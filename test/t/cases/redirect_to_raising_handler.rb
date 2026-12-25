@@ -30,14 +30,15 @@ end
 end
 
 # As without the redirect (test/t/cases/sync_exception.rb), an exception in
-# an output header filter answers 500 with the body of the content handler.
-t.assert('redirect', '/redirect_to_raising_filter: 500 with the body of the content handler, and nginx closes the connection') do
+# an output header filter answers 500 without the body of the content handler.
+t.assert('redirect', '/redirect_to_raising_filter: 500 without the body of the content handler, and nginx closes the connection') do
   before = redirect_raise_active
   status, raw = tcp_client(18134, "GET /redirect_to_raising_filter HTTP/1.0\r\nHost: localhost\r\n\r\n")
   line, body = redirect_raise_split(raw)
   t.assert_equal 'EOF', status
   t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
-  t.assert_equal 'body', body
+  t.assert_include body, '<title>500 Internal Server Error</title>'
+  t.assert_not_equal 'body', body
   after = redirect_raise_active
   t.assert_true after <= before, "active connections grew from #{before} to #{after}"
 end

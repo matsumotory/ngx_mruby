@@ -43,6 +43,9 @@ typedef struct {
   ngx_mrb_code_t *init_code;
   ngx_mrb_code_t *init_worker_code;
   ngx_mrb_code_t *exit_worker_code;
+  // the upstreams whose server this worker has set
+  // (src/common/ngx_mruby_upstream.h)
+  struct ngx_mrb_upstream_server_store_s *upstream_servers;
 
 } ngx_stream_mruby_main_conf_t;
 

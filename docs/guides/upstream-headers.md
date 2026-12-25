@@ -51,8 +51,12 @@ case also sends a key that is not listed and expects 401.
   in a log handler or an output filter, where it has no effect, raises a
   `RuntimeError` that names the method and the handler; v2 ignored it
   ([Where the methods work](../class_and_method/README.md#where-the-methods-work)).
-- nginx's handlers of the well-known request headers, which set `$host` or
-  choose the server from `Host`, do not run for a header that a script
-  sets.
+- nginx uses a request header itself as the script left it, for example in
+  `$http_user_agent`, `auth_basic` and `gzip`
+  ([Changed request headers in nginx](../class_and_method/README.md#changed-request-headers-in-nginx)).
+  What it decided when it received the request does not change, such as
+  `$host` and the `server` block that it chose from `Host`. A value for
+  `Content-Length` or `Transfer-Encoding` has no effect: nginx writes these
+  two for the body that it sends.
 - [Migrating from v2](../migration/README.md#scripts) lists the other
   changes that scripts see.

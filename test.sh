@@ -42,10 +42,16 @@ escape_spaces() {
 # The tests use these modules of nginx besides the default ones:
 # http_auth_request lets a test run a phase handler of nginx that waits for a
 # subrequest after an mruby handler (test/t/cases/request_body_later.rb).
+# http_realip changes the address of the client between two mruby handlers
+# (test/t/cases/client_address.rb).
 # http_v2 and http_v3 let the tests send the same requests over HTTP/2 and
-# HTTP/3 (test/t/cases/http2_http3.rb); http_v3 needs OpenSSL 1.1.1 or later
-# ("HTTP/2 and HTTP/3" in docs/test/README.md).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_v2_module --with-http_v3_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+# HTTP/3 (test/t/cases/http2_http3.rb), where a request can have a body without
+# a header that says so (test/t/cases/rack_env.rb); http_v3 needs OpenSSL 1.1.1 or later
+# ("HTTP/2 and HTTP/3" in docs/test/README.md). http_slice, http_dav,
+# http_addition, http_sub and http_gunzip make or change responses that the
+# output filters of ngx_mruby run on (test/t/cases/response_framing.rb).
+NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
@@ -83,8 +89,10 @@ export NDK_LINKED # for the helpers that write load_module lines (test/t/cases/_
 # that versions are compared as a whole instead of minor and patch separately.
 NGINX_SRC_VERSION_NUM=$((NGINX_SRC_MAJOR * 1000000 + NGINX_SRC_MINOR * 1000 + NGINX_SRC_PATCH))
 
+# stream_ssl_preread lets a test choose a stream server by the name in the TLS
+# handshake (test/t/cases/stream_server_name.rb).
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1011005 ]; then
-    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream"
+    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --with-stream_ssl_preread_module"
 elif [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
     NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --without-stream_access_module"
 else
@@ -130,12 +138,12 @@ if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
   else
       mkdir ${BUILD_DIR}
   fi
-  cd ${BUILD_DIR}
-  if [ ! -e ${NGINX_SRC_VER} ]; then
-      wget http://nginx.org/download/${NGINX_SRC_VER}.tar.gz
+  if [ ! -e ${BUILD_DIR}/${NGINX_SRC_VER} ]; then
+      sh ./fetch_source.sh ${NGINX_SRC_VER}.tar.gz ${BUILD_DIR}
       echo "nginx Downloading ... Done"
-      tar xzf ${NGINX_SRC_VER}.tar.gz
+      tar xzf ${BUILD_DIR}/${NGINX_SRC_VER}.tar.gz -C ${BUILD_DIR}
   fi
+  cd ${BUILD_DIR}
   ln -snf ${NGINX_SRC_VER} nginx_src
   NGINX_SRC=`pwd`'/nginx_src'
   cd ..
@@ -161,12 +169,12 @@ if [ -n "$TEST_SH_SKIP_TESTS" ]; then
 fi
 
 # A build directory whose nginx was configured before test.sh added the
-# http_v2 and http_v3 modules keeps that configuration: the Makefile
+# http_v2, http_v3 and later modules keeps that configuration: the Makefile
 # configures nginx again only when objs/Makefile is missing, and the test
 # configuration would stop nginx with "unknown directive". nginx -V lists
 # the configure options; LeakSanitizer is off for this run, as for nginx -t.
 nginx_v=`ASAN_OPTIONS=detect_leaks=0 ${NGINX_INSTALL_DIR}/sbin/nginx -V 2>&1` || true
-for m in --with-http_v2_module --with-http_v3_module; do
+for m in --with-http_realip_module --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES; do
     case "$nginx_v" in
         *"$m"*) ;;
         *)
@@ -370,6 +378,10 @@ ruby test/t/cases/_stage.rb "${TEST_SH_PORT_OFFSET}" ${STAGE_DIR}
 OTEL_CONF=${STAGED}/conf/conf.d/101-guide-observability.conf
 if [ -z "$TEST_SH_OTEL" ]; then
     rm -f ${OTEL_CONF}
+fi
+# nginx has tunnel_pass since 1.31.0.
+if [ "$NGINX_SRC_VERSION_NUM" -lt 1031000 ]; then
+    rm -f ${STAGED}/conf/conf.d/131-response-framing-tunnel.conf
 fi
 
 sed -e "s|__NGXDOCROOT__|${NGINX_INSTALL_DIR}/html/|g" ${STAGED}/conf/nginx.conf > ${NGINX_INSTALL_DIR}/conf/nginx.conf

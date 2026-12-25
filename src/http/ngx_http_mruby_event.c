@@ -139,6 +139,8 @@ typedef struct ngx_http_mruby_event_state_s {
   // the header filter refused the response, and no other header came since: no
   // body passes
   unsigned refused : 1;
+  // another response of the request took the place of the one that is read
+  unsigned replaced : 1;
   size_t fname_len;
   u_char fname[6];
 
@@ -1113,7 +1115,9 @@ static ngx_int_t ngx_http_mruby_event_edit_send(ngx_http_mruby_event_state_t *st
   if (out == NULL) {
     return NGX_OK;
   }
-  ed->unflushed = !(ed->tail->flush || ed->tail->recycled || ed->tail->last_buf);
+  // The write filter of nginx also sends a recycled buffer, as those of
+  // proxy_buffering are, but the TLS layer keeps it until a flush.
+  ed->unflushed = !(ed->tail->flush || ed->tail->last_buf);
 
   for (last = &ed->busy; *last != NULL; last = &(*last)->next) {
     /* void */
@@ -1515,7 +1519,7 @@ static ngx_int_t ngx_http_mruby_event_edit_buffer(ngx_http_mruby_event_state_t *
 // closes the connection to the upstream, whose rest is not read, and ends the
 // request. Again in each later call, because the proxy module may set the
 // length anew.
-static void ngx_http_mruby_event_edit_end_upstream(ngx_http_request_t *r)
+void ngx_http_mruby_end_upstream(ngx_http_request_t *r)
 {
   ngx_http_upstream_t *u = r->upstream;
   ngx_event_pipe_t *p;
@@ -1555,7 +1559,7 @@ static ngx_int_t ngx_http_mruby_event_edit_cut(ngx_http_mruby_event_state_t *st)
 {
   ngx_http_request_t *r = st->r;
 
-  ngx_http_mruby_event_edit_end_upstream(r);
+  ngx_http_mruby_end_upstream(r);
   if (st->edit->busy != NULL || r->connection->buffered) {
     r->buffered |= NGX_HTTP_MRUBY_EVENT_BUFFERED;
     return NGX_AGAIN;
@@ -1578,8 +1582,8 @@ static ngx_int_t ngx_http_mruby_event_edit_body(ngx_http_mruby_event_state_t *st
       return NGX_ERROR;
     }
     rc = ngx_http_mruby_event_next_body_filter(r, NULL);
-    if (rc == NGX_ERROR) {
-      return NGX_ERROR;
+    if (rc == NGX_ERROR || st->replaced) {
+      return rc;
     }
     ngx_http_mruby_event_edit_reclaim(st);
     if (st->end != NGX_HTTP_MRUBY_EVENT_END_ERROR) {
@@ -1588,7 +1592,7 @@ static ngx_int_t ngx_http_mruby_event_edit_body(ngx_http_mruby_event_state_t *st
           // the proxy module set the length anew when it read the last chunk
           // of the upstream since then, and waits for the trailers
           // (proxy_pass_trailers)
-          ngx_http_mruby_event_edit_end_upstream(r);
+          ngx_http_mruby_end_upstream(r);
         }
         return rc;
       }
@@ -1626,13 +1630,13 @@ static ngx_int_t ngx_http_mruby_event_edit_body(ngx_http_mruby_event_state_t *st
     ed->flushed = 1;
   }
   rc = ngx_http_mruby_event_edit_send(st);
-  if (rc == NGX_ERROR || st->end == NGX_HTTP_MRUBY_EVENT_END_NONE) {
+  if (rc == NGX_ERROR || st->replaced || st->end == NGX_HTTP_MRUBY_EVENT_END_NONE) {
     return rc;
   }
   if (st->end == NGX_HTTP_MRUBY_EVENT_END_ERROR) {
     return ngx_http_mruby_event_edit_cut(st);
   }
-  ngx_http_mruby_event_edit_end_upstream(r);
+  ngx_http_mruby_end_upstream(r);
   return rc;
 }
 
@@ -1701,9 +1705,17 @@ static ngx_int_t ngx_http_mruby_event_header_filter(ngx_http_request_t *r)
   }
   st = ngx_http_mruby_event_find(r);
   if (st != NULL) {
-    // the header of the 502, or of a page of error_page, whose location can
-    // have another filter, also one without change
+    // The header of another response: the 502, the 500 for a response that an
+    // output filter refused, or a page of error_page, whose location can have
+    // another filter, also one without change. The state reads no more, sends
+    // nothing that waits in it, and keeps what the variables give. st->edit
+    // stays until the request ends: a later body filter can make the other
+    // response inside the call of ngx_http_mruby_event_edit_send, as nginx's
+    // image filter and XSLT filter do (ngx_http_filter_finalize_request).
     st->refused = 0;
+    st->failed = 1;
+    st->replaced = 1;
+    r->buffered &= ~NGX_HTTP_MRUBY_EVENT_BUFFERED;
   }
   stream = ngx_http_mruby_event_is_stream(r);
   if (r->header_only || !(stream || (mlcf->event_filter->change && ngx_http_mruby_event_edit_is_ranges(r)))) {
@@ -1841,7 +1853,7 @@ static ngx_int_t ngx_http_mruby_event_body_filter(ngx_http_request_t *r, ngx_cha
   if (st == NULL || st->running) {
     return ngx_http_mruby_event_next_body_filter(r, in);
   }
-  if (st->edit != NULL) {
+  if (st->edit != NULL && !st->replaced) {
     return ngx_http_mruby_event_edit_body(st, in);
   }
   if (st->refused) {

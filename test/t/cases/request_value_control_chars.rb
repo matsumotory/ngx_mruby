@@ -3,14 +3,18 @@
 #
 # Rejected with ArgumentError, which the handler rescues:
 # - Nginx::Request#args= (/args_crlf, /args_nul), #method= (/method_crlf) and
-#   #unparsed_uri= (/unparsed_uri_crlf), Nginx.redirect with an external URL
+#   #unparsed_uri= (/unparsed_uri_crlf), #uri= with a NUL (/uri_nul; a CR or an
+#   LF is accepted, see below), Nginx.redirect with an external URL
 #   (/redirect_crlf, whose response carries no extra header from the value),
 #   and the sub_request query (/sub_query_crlf);
+# - a NUL in the path of a local redirect (/c56_redir_nul) and in the location
+#   of a sub_request (/c56_sub_nul);
 # - an assignment to $args through Nginx::Var, both the method_missing form
 #   (/var_args_crlf, /var_args_nul) and Nginx::Var#set (/var_args_set_crlf).
 # A rejected assignment leaves the original value in place: args=
 # (/args_unchanged), method= (/method_unchanged), unparsed_uri=
-# (/unparsed_uri_unchanged) and the $args variable (/var_args_unchanged).
+# (/unparsed_uri_unchanged), uri= (/uri_unchanged_nul) and the $args variable
+# (/var_args_unchanged).
 #
 # Accepted:
 # - a clean value: args= (/args_clean), method= (/method_clean), the external
@@ -21,10 +25,11 @@
 # - request_line= (/request_line_crlf) and protocol= (/protocol_crlf) do not
 #   raise, and with a proxied upstream (/c56_proto_proxy, /c56_reqline_proxy)
 #   the control characters do not reach the upstream request line;
-# - uri= (/uri_crlf) does not raise and keeps the value; with a proxied
-#   upstream (/c56_uri, with and without a percent-encoded byte in the client
-#   URI) a CR or an LF is sent escaped as %0D%0A, and r.uri = r.uri keeps a
-#   decoded %0A escaped (/c56_uri_echo);
+# - uri= with a CR or an LF (/uri_crlf) does not raise and keeps the value (a
+#   NUL is rejected, see above); with a proxied upstream (/c56_uri, with and
+#   without a percent-encoded byte in the client URI) a CR or an LF is sent
+#   escaped as %0D%0A, and r.uri = r.uri keeps a decoded %0A escaped
+#   (/c56_uri_echo);
 # - a local redirect (/c56_redir_local) and a sub_request location
 #   (/c56_sub_arg) become internal requests, which nginx escapes before it
 #   sends them to the upstream.
@@ -95,6 +100,18 @@ t.assert('request value control chars - uri= with CR and LF is accepted', 'GET /
   status, _, _, body = request_value_get('/uri_crlf')
   t.assert_equal 'EOF', status
   t.assert_equal 'accepted', body
+end
+
+t.assert('request value control chars - uri= with NUL raises', 'GET /uri_nul on 18293') do
+  status, _, _, body = request_value_get('/uri_nul')
+  t.assert_equal 'EOF', status
+  t.assert_equal 'rejected', body
+end
+
+t.assert('request value control chars - a rejected uri= leaves the URI unchanged', 'GET /uri_unchanged_nul on 18293') do
+  status, _, _, body = request_value_get('/uri_unchanged_nul')
+  t.assert_equal 'EOF', status
+  t.assert_equal '/uri_unchanged_nul', body
 end
 
 t.assert('request value control chars - request_line= with CR and LF is accepted', 'GET /request_line_crlf on 18293') do
@@ -270,6 +287,22 @@ t.assert('request value control chars - a sub_request location with CR and LF is
   xsec, ru = recorder_fields(body)
   t.assert_equal '', xsec
   t.assert_true ru.to_s.include?('%0D%0A')
+end
+
+# The path of a local redirect and of a sub_request holds no NUL, as that of
+# Nginx::Request#uri= does not.
+[
+  ['a local redirect with NUL raises', '/c56_redir_nul', 'rejected'],
+  ['a local redirect without NUL reaches its path', '/c56_redir_no_nul', 'path=/c56_path/a'],
+  ['a sub_request location with NUL raises', '/c56_sub_nul', 'rejected'],
+  ['a sub_request location without NUL reaches its path', '/c56_sub_no_nul', 'path=/c56_path/a'],
+].each do |what, path, expected|
+  t.assert("request value control chars - #{what}", "GET #{path} on 18293") do
+    status, status_line, _, body = request_value_get(path)
+    t.assert_equal 'EOF', status
+    t.assert_equal 'HTTP/1.1 200 OK', status_line
+    t.assert_equal expected, body
+  end
 end
 
 # protocol= and request_line= with a CR or an LF do not reach the upstream

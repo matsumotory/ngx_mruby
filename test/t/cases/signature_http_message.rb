@@ -533,12 +533,11 @@ t.assert('signature: body', 'proxy_request_buffering off: a body that nginx has 
   end
 end
 
-t.assert('signature: body', 'a body is compared also after a script changed Content-Length') do
+t.assert('signature: body', 'a body is compared also after a script deleted Content-Length') do
   { 'hello' => 'ok', 'other' => 'Invalid digest' }.each do |signed_body, expected|
     digest = HttpSignatures.content_digest(signed_body, 'sha-256')
     fields = signed([['"content-digest"', digest]]).merge(rules_header('components' => ['content-digest']), 'Content-Digest' => digest)
-    # Content-Length is the last field: nginx then keeps the new one where the
-    # one of the client was.
+    # Content-Length is the last field.
     lines = { 'Host' => 'a', 'Connection' => 'close' }.merge(fields, 'Content-Length' => '5').map { |name, value| "#{name}: #{value}\r\n" }
     status, text = exchange(18200, "POST /length/a HTTP/1.1\r\n#{lines.join}\r\nhello")
     t.assert_equal [200, expected], [status, outcome(JSON.parse(text))]
@@ -767,6 +766,17 @@ t.assert('signature: agents', 'the limit of an agent counts the requests with a 
   t.assert_equal [200, "agent=#{AGENT_A}"], ask.call(a)
   t.assert_equal 503, ask.call(a)[0]
   t.assert_equal [200, "agent=#{AGENT_B}"], ask.call(signed_by.call(B_KEY, AGENT_B))
+end
+
+t.assert('signature: agents', 'two locations of a worker each have the rules of their own name') do
+  now = Time.now.to_i
+  ask = lambda do |name|
+    fields = agent_signed(components: [['"@authority"', name]], 'created' => now, 'expires' => now + 300)
+    raw_request('GET /other/ HTTP/1.1', { 'Host' => name }.merge(fields), nil, 18281)
+  end
+  # / has had its requests for www.example.com
+  t.assert_equal [200, "agent=#{AGENT_A}"], ask.call('other.example.com')
+  t.assert_equal [200, 'agent=authority'], ask.call('www.example.com')
 end
 
 # Acceptance test 14. nginx itself writes each header of a request to the error

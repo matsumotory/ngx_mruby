@@ -3,7 +3,7 @@
 # methods call Nginx::Request#body_json, Nginx::Filter::Body,
 # Nginx::SharedDict and Nginx::Request#store of ngx_mruby, and the core gems
 # below, which a build without them would miss only at the first request.
-# They also call JSON of mattn/mruby-json and Digest::SHA256 of
+# They also call JSON of mrbgems/mruby-json and Digest::SHA256 of
 # mrbgems/digest, which the default build has: a build_config.rb of your own
 # that takes this gem takes those two as well.
 MRuby::Gem::Specification.new('mruby-ngx-mcp') do |spec|

@@ -126,7 +126,16 @@ HTTP/2とHTTP/3は、まだどのテストでも確かめていません。ハ�
 
 ## 新しいバージョンのnginxをサポートする
 
-[nginx_version](../../nginx_version)と[.travis.yml](../../.travis.yml)を編集します。例は[コミット02ddb38](https://github.com/matsumotory/ngx_mruby/commit/02ddb38b68702d9abe8fb0a8c172ee1d80ad2b2d)です。
+[nginx_version](../../nginx_version)と、[.github/workflows/test.yml](../../.github/workflows/test.yml)のビルドのマトリクスのバージョンを編集します。[fetch_source.sh](../../fetch_source.sh)の表に、新しいバージョンのSHA-256を足します。`build.sh`と`test.sh`は、このスクリプトでソースをダウンロードします。SHA-256は、公開元の鍵で署名を確かめたtarballから求めます。
+
+```sh
+V=1.31.11
+curl -fsSLO "https://nginx.org/download/nginx-$V.tar.gz" -O "https://nginx.org/download/nginx-$V.tar.gz.asc"
+for key in arut pluknet thresh sai; do curl -fsSL "https://nginx.org/keys/$key.key" | gpg --import; done
+gpg --verify "nginx-$V.tar.gz.asc" "nginx-$V.tar.gz" && sha256sum "nginx-$V.tar.gz"
+```
+
+`test.yml`にあるnginxかOpenSSLのバージョンが表に無いと、`test/t/cases/source_download.rb`が失敗します。
 
 TODO：古いバージョンのnginxへの対応を終える方針は、まだ書いていません。
 
@@ -134,7 +143,7 @@ TODO：古いバージョンのnginxへの対応を終える方針は、まだ�
 
 このリポジトリのツリーにある[mruby](../../mruby)を最新のバージョンに更新するには、スクリプトの[update-mruby-subtree](../../update-mruby-subtree)を使えます。このスクリプトは、mrubyのupstreamのリポジトリをdep-mrubyとして加え、すべての変更を、現在のブランチへpullします。
 
-更新の前に、[AGENTS.md](../../AGENTS.md)の「Do not」にある、`mruby/`に当てた上流のコミットの一覧を読んでください。更新はツリーを置き換えるので、新しいリリースにそれぞれのコミットがあるかを確かめ、無いものは当て直し、一覧を更新します。
+更新の前に、[AGENTS.md](../../AGENTS.md)の「Do not」にある、`mruby/`に当てた修正の一覧を読んでください。上流のコミットと、このリポジトリの変更があります。更新はツリーを置き換えるので、新しいリリースにそれぞれがあるかを確かめ、無いものは当て直し、一覧を更新します。
 
 ```sh
 git checkout -b BRANCH
@@ -256,7 +265,7 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
    - `v2.x`のREADME.md、AGENTS.md、SECURITY.md、プルリクエストのテンプレートで、`v2.x`をv2系として説明します。
    - `v2.x`にある`mirror-v2x.yml`のコピーを消します。このワークフローを起動するのは`master`へのpushだけなので、そのコピーは動きません。
    - `v2.x`のファイルにある`master`への絶対のリンクを、`v2.x`へ向けます。`v2.x`では、これらのリンクの先がv3系のファイルになるからです。対象は、このリポジトリの`tree/master`と`blob/master`のURL、README.mdにあるCIのバッジの`badge.svg?branch=master`、`docs/install/README.md`にあるダウンロードのリンクの`archive/master.zip`です。URLは、2026-10-04の時点で、README.md、`docs/`、プルリクエストのテンプレートに24個あります。
-   - `docs/install/README.md`と`Dockerfile`にある、デフォルトブランチのクローンに`-b v2.x`を加えます。対象は、`-b`の無い`git clone https://github.com/matsumotory/ngx_mruby.git`です。これが無いと、`v2.x`のインストールガイドに従ったv2系の利用者も、`v2.x`のチェックアウトからDockerfileをビルドした利用者も、v3系を得ます。
+   - `docs/install/README.md`にある、デフォルトブランチのクローンに`-b v2.x`を加えます。対象は、`-b`の無い`git clone https://github.com/matsumotory/ngx_mruby.git`です。これが無いと、`v2.x`のインストールガイドに従ったv2系の利用者が、v3系を得ます。
    - `master`でだけ実行する`site-v2.yml`と`site-dispatch.yml`のコピーを`v2.x`向けに変え、dispatchで`site.yml`を`--ref master`で起動するようにします。こうすると、v2系のドキュメントを変えたときも、`/v2/`に反映されます。
 
    リンク、バッジ、クローンは、次のコマンドで一覧できます。`git grep -n -E 'ngx_mruby/(tree|blob|archive)/master|branch=master|clone https://github\.com/matsumotory/ngx_mruby'`。

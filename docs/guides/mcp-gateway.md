@@ -131,6 +131,23 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
   does not compare the headers `Mcp-Param-*`, which depend on the
   `x-mcp-header` marks of each tool: the service that reads the body
   checks them. Pass them on unchanged.
+- `check` takes a POST only, and answers 405 to another HTTP method: MCP
+  2026-07-28 sends every request as a POST, and the parts have no body to
+  check in a GET or a DELETE of an earlier revision.
+- `check` takes a body of the type `application/json` in UTF-8 without a
+  `Content-Encoding`, and refuses another with 415: a service that follows
+  another `charset` would read another text than the gateway.
+- `check` refuses with 400 and -32700 a body in which a name that the parts
+  read appears twice, or also in another case (`"name"` and `"Name"`) or with a
+  NUL after it (`"name\u0000"`): some
+  readers of JSON ignore the case of names, or end a name at a NUL, and the
+  service would then run
+  another request than the one that the gateway checked. Other names, such
+  as those of the arguments, may differ only in case.
+- The parts read the body and the headers of a request, and not the query of its
+  URL, which `proxy_pass` sends on. When the service takes a setting from there
+  that the gateway has to decide about, check it in the access handler, or drop
+  the query with `set $args "";` in the location.
 - A request of revision 2025-11-25 or older carries headers that no
   server has checked against its body. With the default versions, `check`
   refuses it with -32022, as the specification asks of an intermediary
@@ -146,14 +163,23 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
 - The windows of a limit are fixed and end on the hour (or on the minute,
   for a window of 60 seconds): a principal can send up to twice the limit
   around the end of a window.
-- Size the zone of a limit for one count per principal and tool, and
-  declare it without `evict`, so that no count goes away before its window
-  ends ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)).
+- Size the zone of a limit for the counts of every principal in a window,
+  and declare it without `evict`, so that no count goes away before its
+  window ends ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)).
+  A principal has one count for each tool or method that it names, whether the
+  service has the tool or not, and one more; a count takes 256 bytes. The
+  first 100 names in a window count apart, and those after them share one
+  count, so that one principal takes up to 26 KiB. To count only the tools
+  that exist, call `Nginx::MCP::Policy#check`
+  ([the second guide](mcp-tool-authorization.md)) before the limit.
   When the zone has no room, `Limit#check` refuses the call with 503 and
   -31003 and logs it at the level `error`: the limit holds. The keys of
   `Repeat` come from the arguments, so its zone is a separate one with
   `evict`; when that zone has no room, `Repeat#check` lets the call
   through and logs it.
+- `Repeat` compares arguments of up to 1000 values whatever the order of
+  their keys, and larger ones as the client wrote them, so that a large body
+  does not keep the worker busy.
 - The body reader keeps each answer of the service in memory up to its
   `max_size`, the results of `tools/call` included, to read the code of
   its error. It reads a JSON answer where nginx keeps it, without a Ruby
@@ -166,9 +192,15 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
   larger than its `max_size` (64 KiB by default). It sets `ttlMs` of an
   answer from the cache to the milliseconds that are left. A retry with
   `inputResponses` or `requestState`, and a request without an `id`, are
-  not cached. The key holds the server name and port and the path of the
-  request, so that two services of one nginx can share the dictionary;
-  give `namespace` to tell apart services that share both.
+  not cached. The key holds the server name and port, the host, the path and
+  the query of the request, so that two services of one nginx, and two hosts
+  of one `server` block, can share the dictionary; give `namespace` to tell
+  apart services that share all of them, or answers that depend on another
+  header, or on what the client says of itself in `params._meta`.
+- The client chooses the host and the query of its request, so its requests
+  can make more than one entry of the same answer. Declare the zone of the
+  cache with `evict`, and call the limit before the cache, as the sample
+  does.
 - `clientInfo` is what the client says of itself. Write it to the log, and
   do not decide with it.
 - The codes -31001, -31002 and -31003 are those of these parts, outside the

@@ -35,7 +35,8 @@ response: test/html/guide_http_api.response
 - タイムアウトは、サービスのlocationに設定します。クライアントは、サービスの応答を待ち、その後でAPIの応答を待ちます。
 - メモリの1ページより大きい応答を受け取るには、サンプルのように`subrequest_output_buffer_size`を大きくします。1MBより大きいボディを送るには、`client_max_body_size`を大きくします。どちらもサービスのlocationに書きます。
 - サービスは`https://`で指定し、そのlocationに`proxy_ssl_server_name on`、`proxy_ssl_verify on`、`proxy_ssl_trusted_certificate`を設定します。資格情報を、そのサービスだけに送るためです。
-- サービスのlocationでは、`$http_cookie`のようなヘッダの変数は、クライアントではなく、呼び出しのヘッダから決まります。`set`、`map`、スクリプトが呼び出しの前に決めた値は、そのまま使えます。ただし、`server`のブロックに書いた`set`は、呼び出しでもう一度動き、値を決め直します。サービスのlocationの`proxy_set_header`が何を送るかを確かめてください。`server`や`http`のブロックから引き継ぐものも含みます。
+- サービスのlocationの`proxy_ignore_headers X-Accel-Redirect;`は、残してください。nginxは、レスポンスのこのヘッダに従って、同じサーバーの別のlocationへ移ります。`internal`のlocationにも移り、サブリクエストでは、移った先の`allow`、`deny`、accessハンドラを動かしません。
+- サービスのlocationでは、`$http_cookie`のようなヘッダの変数は、クライアントではなく、呼び出しのヘッダから決まります。`$host`も同じで、`headers:`の`Host`になります。`Host`を渡さなければ、`server_name`の最初の名前です。`set`、`map`、スクリプトが呼び出しの前に決めた値は、そのまま使えます。ただし、`server`のブロックに書いた`set`は、呼び出しでもう一度動き、値を決め直します。サービスのlocationの`proxy_set_header`が何を送るかを確かめてください。`server`や`http`のブロックから引き継ぐものも含みます。
 - `$request_id`は、呼び出しでもクライアントのリクエストと同じ値です。`proxy_set_header X-Request-Id $request_id`で送れば、サービスのログとゲートウェイのログを突き合わせられます。詳しい説明と、使えるメソッド、エラーは、[リファレンス](../../class_and_method/README.md#the-options-of-sub_request)にあります。
 - サンプルは、リクエストのたびに認可サーバーに尋ねます。回数を減らすには、応答を[shared dict](../../directives/README.md#mruby_shared_dict)に数秒だけ残します。キーにはトークンのダイジェストを使います。その場合、取り消されたトークンも、残した応答の期限が切れるまでは通ります。
 - ゲートウェイの資格情報は秘密の値です。サンプルは、テストが値を入れたshared dictから読みます。実際の構成では、nginxだけが読めるファイルから、`mruby_init_worker`などでワーカーごとに1回読み込みます。

@@ -107,7 +107,9 @@ of the two APIs, which the test client starts on ports 12372 and 12373
 - `agent_proxy_route.rb`, an access handler, reads the `model` of the JSON
   body, chooses the upstream block, and sets the credential that the
   upstream gets in place of the client's. A model without an upstream gets
-  403.
+  403. A body that is not JSON gets 400, and so does one that has the model
+  twice or also in another case
+  ([Read one value of a JSON request body](body-json.md) says why).
 - `proxy_pass` relays the response as it arrives (`proxy_buffering off`).
   An error of the upstream, such as 529, reaches the client with its body.
 - `agent_proxy_log.rb`, a log handler, writes one line per request with
@@ -218,9 +220,10 @@ budgets of each key in a shared dictionary, charged by the log handler
 from the usage of the stream, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. It does not charge a response without a stream, and
-charges a stream that the client closes before its last event only for the
-usage that had arrived; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
+upgrade to WebSocket. A stream that the client leaves before the event with
+the usage is charged by an estimate from the events that passed. It does not
+charge a response without a stream;
+[the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
 On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through

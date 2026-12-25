@@ -34,12 +34,39 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
       FileUtils.rm_rf [oniguruma_dir]
     end
 
-    file header do |t|
+    tarball = "#{dir}/onigmo-#{version}.tar.gz"
+    diffs = %w[step-limit case-fold text-end].map { |name| "#{dir}/onigmo-#{version}-#{name}.patch" }
+
+    # Applies the unified diff to the files under the directory to. Its paths
+    # begin with a/ and b/, and each place that it changes is found by its text,
+    # so that the build needs no patch(1).
+    def apply_diff(diff, to)
+      File.binread(diff).split(/^--- a\/.*\n/n).drop(1).each do |part|
+        name, hunks = part.split("\n", 2)
+        path = File.join(to, name[%r{\A\+\+\+ b/(\S+)}, 1])
+        text = File.binread(path)
+        hunks.split(/^@@ .*\n/n).drop(1).each do |hunk|
+          before = hunk.lines.reject { |line| line.start_with?('+') }.map { |line| line[1..-1] }.join
+          after = hunk.lines.reject { |line| line.start_with?('-') }.map { |line| line[1..-1] }.join
+          at = text.index(before)
+          fail "#{diff} does not apply to #{path}" if at.nil? || text.index(before, at + 1)
+          text[at, before.size] = after
+        end
+        File.binwrite(path, text)
+      end
+    end
+
+    # The sources are extracted again when the tarball or a diff is newer, so
+    # that a build directory from before a change of them gets the change.
+    file header => [tarball, *diffs] do |t|
+      FileUtils.rm_rf oniguruma_dir
       FileUtils.mkdir_p oniguruma_dir
       Dir.chdir(build_dir) do
         _pp 'extracting', "onigmo-#{version}"
-        `gzip -dc "#{dir}/onigmo-#{version}.tar.gz" | tar xf -`
+        `gzip -dc "#{tarball}" | tar xf -`
       end
+      diffs.each { |diff| apply_diff(diff, oniguruma_dir) }
+      FileUtils.touch header
     end
 
     def run_command(env, command)
@@ -104,19 +131,8 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
     file "#{dir}/src/mruby_onig_regexp.c" => oniguruma_lib
   end
 
-  if spec.respond_to? :search_package and spec.search_package 'onigmo'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif spec.respond_to? :search_package and spec.search_package 'oniguruma'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'onigmo.h'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'oniguruma.h'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  else
-    spec.bundle_onigmo
-  end
+  # Upstream takes the Onigmo or the Oniguruma that the machine has for
+  # development, when it finds one. That library does not have the changes of
+  # the diffs above.
+  spec.bundle_onigmo
 end

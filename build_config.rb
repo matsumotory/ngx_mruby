@@ -115,11 +115,8 @@ MRuby::Build.new('host') do |conf|
   # refers to, so the symbol table of a worker stays bounded.
   # NGX_MRUBY_SYMBOL_MAX changes the limit. test.sh sets it to 8192: the case
   # that reaches the limit (test/t/cases/core_ext.rb) then creates thousands
-  # of symbols instead of tens of thousands. mruby searches the symbol table
-  # longer for a new symbol the more symbols the table has, so the time grows
-  # with the square of their number, and under valgrind 65536 of them took
-  # minutes. A -D in NGX_MRUBY_CFLAGS cannot do this: rake puts the defines of
-  # conf.defines after the flags.
+  # of symbols instead of tens of thousands. A -D in NGX_MRUBY_CFLAGS cannot do
+  # this: rake puts the defines of conf.defines after the flags.
   symbol_max = ENV['NGX_MRUBY_SYMBOL_MAX']
   symbol_max = '65536' if symbol_max.nil? || symbol_max.empty?
   conf.defines << "MRB_SYMBOL_MAX=#{Integer(symbol_max, 10)}"
@@ -146,7 +143,10 @@ MRuby::Build.new('host') do |conf|
   # iij/mruby-process and iij/mruby-dir. Digest and SecureRandom come from
   # the gems in mrbgems/ below, in place of iij/mruby-digest and
   # monochromegane/mruby-secure-random.
-  conf.gem github: 'mattn/mruby-json'
+  # mattn/mruby-json at a fixed commit, with the fixes that
+  # mrbgems/mruby-json/README.md lists. build_config.rb.lock has no entry for
+  # it.
+  conf.gem './mrbgems/mruby-json'
   # mattn/mruby-onig-regexp with the onigmo that carries the Ruby regexp
   # security fixes (CVE-2026-110264, CVE-2026-89078), built from
   # mrbgems/mruby-onig-regexp in place of GitHub
@@ -185,8 +185,8 @@ MRuby::Build.new('host') do |conf|
   conf.gem './mrbgems/signature'
 
   # Left out of the default build since 3.0.0 (docs/releases/v3.0.0.md):
-  # Vedis, an embedded key-value store; its build clones symisc/vedis at the
-  # head of its default branch, which has had no commit since 2021-11.
+  # Vedis, an embedded key-value store, on a copy of symisc/vedis in the
+  # gem's sources; symisc/vedis has had no commit since 2021-11.
   # conf.gem github: 'matsumotory/mruby-vedis'
   # Cache, a key-value store in shared memory, on a copy of the
   # localmemcache library in the gem's sources; sck/localmemcache has had
@@ -243,7 +243,8 @@ MRuby::Build.new('test') do |conf|
   # mattn/mruby-http with the http_parser that has the fix for CVE-2020-8287
   # (mrbgems/mruby-http/README.md). The default build does not take it.
   conf.gem './mrbgems/mruby-http'
-  conf.gem github: 'mattn/mruby-json'
+  # as in the host build
+  conf.gem './mrbgems/mruby-json'
 
   # The core gems listed at the top of this file (ENV comes from mruby-env),
   # without Process and Signal: the test client has never had Process, and

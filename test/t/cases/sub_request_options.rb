@@ -117,7 +117,7 @@ t.assert('sub_request options', 'a call with options sends nothing of the reques
   got = sro_received(options)
   t.assert_equal ['GET', ''], [got['method'], got['body']]
   expected = SRO_HOST.merge('X-Purpose' => 'options', 'X-Added' => 'by the subrequest', 'X-Cookie-Variable' => '[]', 'X-Agent-Variable' => '[]',
-                            'X-Forwarded-Variable' => '[]', 'X-Host-Variable' => '[gateway.example]', 'X-Host-Header' => '[]')
+                            'X-Forwarded-Variable' => '[]', 'X-Host-Variable' => '[first.sub-request.example]', 'X-Host-Header' => '[]')
   t.assert_equal expected, got['headers']
 
   # without options: the headers of the client, and no body
@@ -128,6 +128,29 @@ t.assert('sub_request options', 'a call with options sends nothing of the reques
 
   # the header that a handler of the subrequest added stays there
   t.assert_equal nil, added
+end
+
+t.assert('sub_request options', '$host is that of the Host in headers:, or the first name of the server, and never that of the client') do
+  # a request of the client with the port in its Host
+  body = sro_send(18277, "GET /content/host HTTP/1.1\r\nHost: gateway.example:8080\r\n")[3]
+  *calls, hostname = JSON.parse(body)
+  got = calls.map { |res| sro_received(res)['headers'] }.map { |h| %w[X-Host-Header X-Host-Variable X-Port-Variable].map { |name| h[name] } }
+  t.assert_equal [%w([] [first.sub-request.example] []),
+                  %w([service.example] [service.example] []),
+                  %w([Service.Example:8443] [service.example] [8443]),
+                  %w([[2001:DB8::1]:8443] [[2001:db8::1]] [8443]),
+                  %w([] [first.sub-request.example] []),
+                  # without options
+                  %w([gateway.example:8080] [gateway.example] [8080])], got
+  # the request of the client keeps its own
+  t.assert_equal 'gateway.example', hostname
+end
+
+t.assert('sub_request options', 'the length of the body of the call stays when a handler of the subrequest assigns another one') do
+  got = sro_call('/content/length').map { |res| sro_received(res) }
+  t.assert_equal [['6', '[6]', '[6]', 'a body'], ['0', '[0]', '[0]', ''], [nil, '[]', '[]', '']],
+                 got.map { |g| [*%w[Content-Length X-Length-Variable X-Length-Map].map { |name| g['headers'][name] }, g['body']] }
+  t.assert_equal [nil, nil, nil], got.map { |g| g['headers']['Transfer-Encoding'] }
 end
 
 t.assert('sub_request options', 'an mruby handler of the subrequest reads the method, the headers and the body of the call') do
@@ -146,7 +169,7 @@ t.assert('sub_request options', 'the values of headers:') do
   got = sro_received(variables)['headers']
   t.assert_equal ['[a=1; b=2]', '[gateway/1.0]', '[192.0.2.1, 192.0.2.2]'],
                  [got['X-Cookie-Variable'], got['X-Agent-Variable'], got['X-Forwarded-Variable']]
-  t.assert_equal ['127.0.0.1:18278', '[gateway.example]', '[service.example]'], [got['Host'], got['X-Host-Variable'], got['X-Host-Header']]
+  t.assert_equal ['127.0.0.1:18278', '[service.example]', '[service.example]'], [got['Host'], got['X-Host-Variable'], got['X-Host-Header']]
 
   # a name that nginx knows and keeps no field for, after the header with
   # three values has filled the first part of the list of headers
@@ -177,7 +200,10 @@ t.assert('sub_request options', 'a mistake raises before the subrequest is poste
   t.assert_equal ['ArgumentError: the value of the header "Authorization" holds a control character'], res['values'].uniq
   t.assert_equal 8, res['values'].size
 
-  t.assert_equal 4, res['framing'].size
+  t.assert_equal ['ArgumentError: the header "Host" is not one host, with or without a port'], res['hosts'].uniq
+  t.assert_equal 8, res['hosts'].size
+
+  t.assert_equal 6, res['framing'].size
   res['framing'].each { |e| t.assert_true e.start_with?('ArgumentError: the header ') && e.end_with?(' is set from body:, not from headers:') }
 
   t.assert_equal 8, res['methods'].size

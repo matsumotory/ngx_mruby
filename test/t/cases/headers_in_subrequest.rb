@@ -98,9 +98,8 @@ end
 # (f) 20 headers or fewer, so the list has only the embedded part. That part is
 # a separate struct in each request (ngx_http_subrequest copies it by value), so
 # the subrequest's delete of X-Strip does not reach the main request, which
-# still forwards X-Strip (strip=s). The main adds X-Main-Add. This is unchanged
-# from before the fix: the embedded part is never shared, so the add there uses
-# ngx_list_push as it did.
+# still forwards X-Strip (strip=s). The main adds X-Main-Add. The embedded part
+# is never shared.
 t.assert('headers_in subrequest - the embedded part only (a small request)', 'GET /p_small on 18106') do
   status, body = hdr_sr('/p_small', ['X-H01: v01', 'X-H02: v02', 'X-Strip: s', 'X-H04: v04', 'X-H05: v05'])
   t.assert_equal 'EOF', status
@@ -109,13 +108,44 @@ end
 
 # (g) 20 headers or fewer (the embedded part only): the main adds X-Main-Add,
 # then an async subrequest adds X-Sub-Add. The main request forwards its own
-# added header (main=main) and not the subrequest's (sub=): the subrequest is
-# made after the main's add, so it copies the longer list and adds past it,
-# leaving the main's slot alone.
+# added header (main=main) and not the subrequest's (sub=).
 t.assert('headers_in subrequest - the embedded part only, the main adds then the subrequest adds', 'GET /p_doubleadd on 18106') do
   status, body = hdr_sr('/p_doubleadd', ['X-H01: v01', 'X-H02: v02', 'X-Strip: s', 'X-H04: v04', 'X-H05: v05'])
   t.assert_equal 'EOF', status
   t.assert_equal "main=main sub= strip=s h01=v01 h22= h40=\n", body
+end
+
+# The other variables are common to a subrequest and the request that made it,
+# as nginx has them: what one of them sets, the other one reads, also when a
+# script of either changes the headers while both run. The same goes for a
+# request with a body.
+def body_after(path, method)
+  body = method == 'POST' ? "Content-Length: 5\r\n\r\nhello" : "\r\n"
+  _, raw = tcp_client(18106, "#{method} #{path} HTTP/1.0\r\nHost: localhost\r\nUser-Agent: client\r\n#{body}")
+  raw.to_s.split("\r\n\r\n", 2)[1]
+end
+%w[GET POST].each do |method|
+  t.assert('headers_in subrequest - a value that a handler sets after its subrequest, in a page that waits for another one',
+           "#{method} /value_page on 18106") do
+    t.assert_equal 'waited set handler', body_after('/value_page', method)
+  end
+
+  t.assert('headers_in subrequest - the request adds a header while its mirror subrequest runs, and each reads a value of the other',
+           "#{method} /value_mirror on 18106") do
+    t.assert_equal 'mirror handler', body_after('/value_mirror', method)
+  end
+
+  t.assert('headers_in subrequest - the request replaces a header while its mirror subrequest runs, and each reads its own',
+           "#{method} /header_mirror on 18106") do
+    t.assert_equal 'main client main', body_after('/header_mirror', method)
+  end
+
+  t.assert('headers_in subrequest - the subrequest replaces a header, and the access log has the one of the client',
+           "#{method} /combined_log on 18106") do
+    t.assert_equal "main= sub= strip= h01=sub h22= h40=\n", body_after('/combined_log', method)
+    log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'headers_in_subrequest.log')
+    t.assert_equal 'client', File.open(log) { |f| f.read }.split('"').last(2)[0]
+  end
 end
 
 t.report

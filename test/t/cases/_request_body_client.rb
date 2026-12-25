@@ -2,7 +2,7 @@
 # Raw TCP client for test/t/cases/request_body_later.rb. It runs with CRuby,
 # like test/t/cases/_tcp_client.rb.
 #
-# Usage: ruby test/t/cases/_request_body_client.rb MODE PORT HOST PATH [COUNT]
+# Usage: ruby test/t/cases/_request_body_client.rb MODE PORT HOST PATH [COUNT|SIZE]
 #        ruby test/t/cases/_request_body_client.rb close_wait PORT
 #
 # parts: sends a POST to 127.0.0.1:PORT whose 20-byte body is written in two
@@ -21,6 +21,9 @@
 #   until the server closes it. It prints "STATUS1:HEX1:STATUS2:HEX2": the
 #   first STATUS is COMPLETE when the first response arrived whole, the
 #   second one is that of the connection after the second request.
+# at_once: the same two requests, with a body of SIZE bytes that is written
+#   with the headers at once.
+# at_once_chunked: the same with a chunked body.
 # timeout: sends the headers of a POST with a 100-byte body and the first 10
 #   bytes of it, then reads until the server closes the connection or LIMIT
 #   seconds pass. It prints "STATUS:SECONDS:HEX", SECONDS being the time
@@ -113,18 +116,28 @@ when 'parts', 'whole', 'bad_chunk'
       'REFUSED'
     end
   print "#{status}:#{received.unpack1('H*')}"
-when 'keepalive'
+when 'keepalive', 'at_once', 'at_once_chunked'
   body = '0123456789abcdefghij'
-  head = "POST #{path} HTTP/1.1\r\nHost: #{host}\r\nContent-Length: #{body.bytesize}\r\n\r\n"
+  body *= Integer(ARGV[4]) / body.bytesize unless mode == 'keepalive'
+  framing = "Content-Length: #{body.bytesize}"
+  if mode == 'at_once_chunked'
+    framing = 'Transfer-Encoding: chunked'
+    body = "#{body.bytesize.to_s(16)}\r\n#{body}\r\n0\r\n\r\n"
+  end
+  head = "POST #{path} HTTP/1.1\r\nHost: #{host}\r\n#{framing}\r\n\r\n"
   first = ''.b
   second = ''.b
   status1 = 'TIMEOUT'
   status2 = 'SKIPPED'
   begin
     Socket.tcp('127.0.0.1', port, connect_timeout: LIMIT) do |sock|
-      sock.write(head + body[0, 10])
-      sleep WAIT
-      sock.write(body[10..])
+      if mode == 'keepalive'
+        sock.write(head + body[0, 10])
+        sleep WAIT
+        sock.write(body[10..])
+      else
+        sock.write(head + body)
+      end
       deadline = now + LIMIT
       loop do
         if (header_end = first.index("\r\n\r\n"))

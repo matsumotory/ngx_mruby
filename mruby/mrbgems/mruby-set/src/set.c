@@ -19,12 +19,26 @@
 /* Use khash.h for set implementation - set mode (no values, only keys) */
 KHASH_DECLARE(set_val, mrb_value, char, FALSE)  /* FALSE = set mode */
 
+/* A Set gives its elements in the order of their places. In a table of up to
+   KSET_PLAIN_BUCKETS buckets, which has room for 224 elements, the place of a
+   String comes from String#hash, so that the order is the same in each
+   process; a lookup there compares 224 elements at most, whatever they are.
+   In a larger table it comes from the hash function with a key. */
+#define KSET_PLAIN_BUCKETS 256
+
 /* Helper for protected hash computation */
 static mrb_value
 kset_hash_body(mrb_state *mrb, void *data)
 {
   mrb_value *key = (mrb_value*)data;
   return mrb_int_value(mrb, mrb_obj_hash_code(mrb, *key));
+}
+
+static mrb_value
+kset_plain_hash_body(mrb_state *mrb, void *data)
+{
+  mrb_value *key = (mrb_value*)data;
+  return mrb_int_value(mrb, mrb_obj_hash_value(mrb, *key));
 }
 
 /* Helper for protected equality check */
@@ -43,10 +57,12 @@ kset_eql_body(mrb_state *mrb, void *data)
 /* Hash and equality functions for mrb_value keys */
 /* These use mrb_protect_error to catch exceptions and prevent leaks in khash rebuild */
 static inline khint_t
-kset_hash_value(mrb_state *mrb, mrb_value key)
+kset_hash_value(mrb_state *mrb, mrb_value key, khint_t n_buckets)
 {
   mrb_bool error;
-  mrb_value result = mrb_protect_error(mrb, kset_hash_body, &key, &error);
+  mrb_value result = mrb_protect_error(mrb,
+                                       n_buckets <= KSET_PLAIN_BUCKETS ? kset_plain_hash_body : kset_hash_body,
+                                       &key, &error);
   if (error) {
     mrb->exc = mrb_obj_ptr(result);  /* Store exception to raise later */
     return 0;  /* Return default hash value */
@@ -85,7 +101,10 @@ kset_equal_value(mrb_state *mrb, mrb_value a, mrb_value b)
   return mrb_test(result);
 }
 
-KHASH_DEFINE(set_val, mrb_value, char, FALSE, kset_hash_value, kset_equal_value)
+/* khash.h uses the hash function in one place, where `h` is the table. */
+#define kset_table_hash_value(mrb, key) kset_hash_value(mrb, key, h->n_buckets)
+
+KHASH_DEFINE(set_val, mrb_value, char, FALSE, kset_table_hash_value, kset_equal_value)
 
 #define KSET_INITIAL_SIZE 4
 #define GOLDEN_RATIO_PRIME 0x9e3779b97f4a7c15ULL
@@ -747,7 +766,7 @@ set_hash_m(mrb_state *mrb, mrb_value self)
     int ai = mrb_gc_arena_save(mrb);
     KSET_FOREACH(set, k) {
       /* Get element's hash code */
-      khint_t elem_hash = (khint_t)mrb_obj_hash_code(mrb, kset_key(set, k));
+      khint_t elem_hash = (khint_t)mrb_obj_hash_value(mrb, kset_key(set, k));
 
       /* XOR is commutative, so order doesn't matter */
       hash ^= elem_hash * GOLDEN_RATIO_PRIME;

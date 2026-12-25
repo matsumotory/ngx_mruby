@@ -33,8 +33,15 @@ class Nginx
 
     private
 
+    # An argument without "=" has the value "", and the last one of a name
+    # counts. Nothing is decoded.
     def args_to_hash(args)
-      Hash[*args.split('&').map { |arg| arg.split('=', 2) }.flatten]
+      hash = {}
+      args.split('&').each do |arg|
+        name, value = arg.split('=', 2)
+        hash[name] = value || '' if name
+      end
+      hash
     end
   end
 
@@ -48,6 +55,7 @@ class Nginx
     Var.new
   end
 
+  # Utils.escape is in src/utils.c.
   class Utils
     class << self
       def encode_parameters(params, delimiter = '&', quote = nil)
@@ -59,29 +67,6 @@ class Nginx
                    params.map { |value| escape(value) }
                  end
         delimiter ? params.join(delimiter) : params
-      end
-
-      def escape(str)
-        reserved_str = [
-          'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'n', 'm', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
-          'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-          '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-          '-', '.', '_', '~'
-        ]
-        tmp = ''
-        str = str.to_s
-        # Percent-encoding works on bytes. String#size and String#[] count
-        # characters instead when mruby is built with MRB_UTF8_STRING (the
-        # mruby-encoding gem of mruby 4.x), so walk the bytes explicitly.
-        str.bytesize.times do |idx|
-          chr = str.byteslice(idx, 1)
-          tmp += if reserved_str.include?(chr)
-                   chr
-                 else
-                   '%' + chr.unpack1('H*').upcase
-                 end
-        end
-        tmp
       end
     end
   end
@@ -175,6 +160,13 @@ class Nginx
 
       class Response
         attr_reader :body, :headers, :status
+
+        # Whether another location answered than the one that sub_request asked
+        # for, because of an X-Accel-Redirect of the service, for example. It is
+        # for Nginx::Signature::RemoteKeys, and no part of the documented API.
+        def __moved?
+          @moved == true
+        end
       end
     end
   end
@@ -183,5 +175,42 @@ end
 module Kernel
   def get_server_class
     Nginx
+  end
+end
+
+# Kernel#rand, Array#shuffle and #sample take their numbers from one
+# generator, which gets its seed when nginx opens the mrb_state. nginx forks
+# the workers after that and gives each of them another seed at its start
+# (src/http/ngx_http_mruby_random.h), except when the script has chosen one.
+if Object.const_defined?(:Random)
+  class Random
+    class << self
+      alias_method :__srand, :srand
+
+      def srand(*seed)
+        before = __srand(*seed)
+        @__seed_chosen = !seed.empty?
+        before
+      end
+
+      # Without an argument, srand makes the new seed from the clock and the next
+      # number of the generator, which has the one of the worker then.
+      def __seed_worker(seed)
+        return if @__seed_chosen
+
+        __srand(seed)
+        __srand
+      end
+    end
+  end
+
+  module Kernel
+    def self.srand(*seed)
+      ::Random.srand(*seed)
+    end
+
+    def srand(*seed)
+      ::Random.srand(*seed)
+    end
   end
 end

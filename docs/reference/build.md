@@ -54,7 +54,8 @@ modules: in it: `ngx_http_mruby_module`, `ngx_stream_mruby_module` with nginx's 
 | `--enable-dynamic-module` | builds ngx_mruby as a dynamic module | a static module |
 | `--with-build-dir=DIR` | the directory that `make clobber` removes; `build.sh` passes `build` or `build_dynamic`, where it puts the nginx source | `build` |
 | `--with-openssl-src=DIR` | OpenSSL sources that nginx builds with (`--with-openssl` of nginx) | the system's OpenSSL |
-| `--with-openssl-opt=OPTIONS` | more options for the build of OpenSSL (`--with-openssl-opt` of nginx) | none |
+| `--with-openssl-rpath=DIR` | the directory in which a dynamic build with `--with-openssl-src` looks for shared libraries first, as one absolute path; only root may write to it ([Building with non-system openssl](../install/README.md#building-with-non-system-openssl)) | none: nginx and the module look where the system does |
+| `--with-openssl-opt=OPTIONS` | more options for the build of OpenSSL (`--with-openssl-opt` of nginx), after the two that `configure` adds with `--with-openssl-src`, `no-autoload-config` and `--openssldir=/etc/ssl` | none |
 | `--with-mruby-root=DIR` | the mruby tree to build | `mruby/` of this repository |
 | `--with-mruby-incdir=DIR` | the include directories of mruby | `src`, `include` and `build/host/include` of the mruby tree |
 | `--with-mruby-libdir=DIR` | the directory of `libmruby.a` | `build/host/lib` of the mruby tree |
@@ -80,8 +81,8 @@ besides the mruby core gems that `NGX_MRUBY_CORE_GEMS` lists
 the commit of each third-party gem
 ([Gem commits](../install/README.md#gem-commits-build_configrblock)).
 
-- `mattn/mruby-json` ([repository](https://github.com/mattn/mruby-json)): `JSON`
-- `mrbgems/mruby-onig-regexp` ([source](../../mrbgems/mruby-onig-regexp)): `OnigRegexp`. It is mattn/mruby-onig-regexp at a fixed commit, bundled with an onigmo that carries the security fixes of the Ruby regexp engine; its `README.md` says where each part comes from
+- `mrbgems/mruby-json` ([source](../../mrbgems/mruby-json)): `JSON`. It is mattn/mruby-json at a fixed commit with changes of this repository. In a `build_config.rb` of your own, write `conf.gem './mrbgems/mruby-json'`
+- `mrbgems/mruby-onig-regexp` ([source](../../mrbgems/mruby-onig-regexp)): `OnigRegexp`. It is mattn/mruby-onig-regexp at a fixed commit, bundled with an onigmo that carries the security fixes of the Ruby regexp engine; its `README.md` says where each part comes from. The build always uses this onigmo, also on a machine that has an Onigmo or an Oniguruma for development (since v3.0.0)
 - `mrbgems/onig-regexp-compat` ([source](../../mrbgems/onig-regexp-compat)): the methods of the `MatchData` of mruby-onig-regexp that the compiler of mruby 4.1 calls for `$1`, `$&` and the other match variables. A `build_config.rb` of your own that takes mruby-onig-regexp takes this gem as well
 - `matsumotory/mruby-redis` ([repository](https://github.com/matsumotory/mruby-redis)): `Redis`, a client that waits for each answer of the Redis server in the worker. Its build clones the hiredis library at the tag v1.5.0, checks its commit and links it statically, and clones matsumotory/mruby-pointer, which the gem depends on. A script that calls it needs a running Redis server
 - `matsumotory/mruby-userdata` ([repository](https://github.com/matsumotory/mruby-userdata)): `Userdata`
@@ -93,7 +94,7 @@ the commit of each third-party gem
 - `mrbgems/digest` ([source](../../mrbgems/digest)): `Digest`, the hashes MD5, RMD160, SHA1, SHA256, SHA384 and SHA512 and `Digest::HMAC`, on the EVP and `EVP_MAC` APIs of OpenSSL 3. The classes and methods are those of iij/mruby-digest, which the default build of v2 has ([Digest](../class_and_method/README.md#digest))
 - `mrbgems/secure-random` ([source](../../mrbgems/secure-random)): `SecureRandom`, whose bytes come from `RAND_bytes` of OpenSSL. The methods are those of monochromegane/mruby-secure-random, which the default build of v2 has ([SecureRandom](../class_and_method/README.md#securerandom))
 - `mrbgems/mcp` ([source](../../mrbgems/mcp)): `Nginx::MCP`, the parts of an MCP gateway in Ruby: the check of the MCP headers against the JSON-RPC body, a limit per principal and tool, the detection of repeated calls, a cache of the answers of `tools/list`, a record for `access_log` and the answers when the service is slow or down ([Nginx::MCP](../class_and_method/README.md#nginxmcp-module))
-- `mrbgems/signature` ([source](../../mrbgems/signature)): `Nginx::Signature`, the verification of JWTs, of signed HTTP requests (RFC 9421) and of RSA, ECDSA and Ed25519 signatures with public keys from a file or the URL of the issuer, on the EVP API of OpenSSL 3 ([Nginx::Signature](../class_and_method/README.md#nginxsignature-module)). It calls `JSON.parse` of mattn/mruby-json: a `build_config.rb` of your own that takes this gem takes that one as well
+- `mrbgems/signature` ([source](../../mrbgems/signature)): `Nginx::Signature`, the verification of JWTs, of signed HTTP requests (RFC 9421) and of RSA, ECDSA and Ed25519 signatures with public keys from a file or the URL of the issuer, on the EVP API of OpenSSL 3 ([Nginx::Signature](../class_and_method/README.md#nginxsignature-module)). It calls `JSON.parse` of `mrbgems/mruby-json`: a `build_config.rb` of your own that takes this gem takes that one as well
 
 `ENV`, `Process` and `Signal` come from the core gems mruby-env,
 mruby-process and mruby-signal, not from iij/mruby-env and

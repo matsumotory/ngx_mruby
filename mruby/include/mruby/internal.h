@@ -112,6 +112,9 @@ size_t mrb_gc_mark_hash(mrb_state*, struct RHash*);
 void mrb_gc_free_hash(mrb_state*, struct RHash*);
 mrb_value mrb_hash_first_key(mrb_state*, mrb_value);
 uint32_t mrb_obj_hash_code(mrb_state *mrb, mrb_value key);
+uint32_t mrb_obj_hash_value(mrb_state *mrb, mrb_value key);
+uint32_t mrb_name_hash_code(mrb_state *mrb, const char *name, size_t len);
+void mrb_init_enum_hash(mrb_state *mrb);
 
 /* irep */
 struct mrb_insn_data mrb_decode_insn(const mrb_code *pc);
@@ -377,6 +380,7 @@ size_t mrb_gc_mark_range(mrb_state *mrb, struct RRange *r);
 
 void mrb_gc_free_str(mrb_state*, struct RString*);
 uint32_t mrb_str_hash(mrb_state *mrb, mrb_value str);
+mrb_value mrb_str_hash_m(mrb_state *mrb, mrb_value str);
 mrb_value mrb_str_dump(mrb_state *mrb, mrb_value str);
 mrb_value mrb_str_inspect(mrb_state *mrb, mrb_value str);
 mrb_bool mrb_str_beg_len(mrb_int str_len, mrb_int *begp, mrb_int *lenp);
@@ -642,10 +646,15 @@ mrb_value mrb_vm_special_get(mrb_state*, mrb_sym);
 void mrb_vm_special_set(mrb_state*, mrb_sym, mrb_value);
 mrb_value mrb_vm_cv_get(mrb_state*, mrb_sym);
 void mrb_vm_cv_set(mrb_state*, mrb_sym, mrb_value);
-mrb_value mrb_vm_const_get(mrb_state*, mrb_sym);
+mrb_value mrb_vm_const_get(mrb_state*, mrb_sym, mrb_bool *cachep);
 mrb_bool mrb_vm_const_defined_p(mrb_state *mrb, const struct RProc *proc, mrb_sym sym);
 mrb_value mrb_vm_const_get_noraise(mrb_state *mrb, const struct RProc *proc, mrb_sym sym);
 mrb_bool mrb_vm_cv_defined_p(mrb_state *mrb, const struct RProc *proc, mrb_sym sym);
+#ifndef MRB_NO_CONST_CACHE
+void mrb_const_cache_forget_irep(mrb_state *mrb, const struct mrb_irep *irep);
+#else
+#define mrb_const_cache_forget_irep(mrb, irep) ((void)0)
+#endif
 mrb_bool mrb_gv_defined(mrb_state *mrb, mrb_sym sym);
 #ifdef MRUBY_VARIABLE_H
 void mrb_gv_foreach(mrb_state *mrb, mrb_iv_foreach_func *func, void *p);

@@ -131,6 +131,7 @@ t.assert('agent reference', 'the proxy answers a request that it does not send o
         '"message":"the request body is not valid JSON with one model"}}'
   t.assert_equal bad, reference('bad_json')
   t.assert_equal bad, reference('duplicate_model')
+  t.assert_equal bad, reference('variant_model')
   t.assert_equal '400|{"type":"error","error":{"type":"invalid_request_error","message":"the request body has no model"}}',
                  reference('no_model')
   t.assert_equal '400|{"error":{"message":"the WebSocket transport is not supported",' \
@@ -207,6 +208,18 @@ end
 
 t.assert('agent reference', 'the access log has one line for each request') do
   t.assert_equal (29 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
+end
+
+t.assert('agent reference', 'a stream that the client leaves before its usage is charged by the events that passed') do
+  # message_start has 512 input tokens; 5 events: 512 * 3 + 5 * 15
+  t.assert_equal reference_line('left_messages', 'left', 'mock-claude-large', 'a', 200, '200', '512', '5', '1611'),
+                 reference_log('left_messages')
+  # no event has the input tokens: 1024 bytes / 4; 8 events: 256 * 2 + 8 * 8
+  t.assert_equal reference_line('left_responses', 'left', 'mock-gpt-plain', 'plain', 200, '200', '256', '8', '576'),
+                 reference_log('left_responses')
+  # 517 and 264 tokens of the 700 of the key
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                 reference('left_budget')
 end
 
 t.assert('agent reference', 'nginx ended without an error or a leak') do

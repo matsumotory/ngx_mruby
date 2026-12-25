@@ -89,6 +89,15 @@ t.assert('ngx_mruby - agent proxy, Responses API', 'access handler rejects a mod
   t.assert_equal '403', responses_route['unknown_model']
 end
 
+t.assert('ngx_mruby - agent proxy', 'access handler rejects a body that is not JSON, or that has the model twice or in another case as well, with 400') do
+  ['{"model":"mock-model-a"', '{"model":"mock-model-a","model":"mock-model-b"}', '{"model":"mock-model-a","Model":"other-model"}'].each do |body|
+    %w[/v1/messages /v1/responses].each do |path|
+      _, raw = tcp_client(AGENT_PROXY_PORT, "POST #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer agent-test-key-1\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+      t.assert_equal [path, body, 'HTTP/1.1 400 Bad Request'], [path, body, raw.split("\r\n")[0]]
+    end
+  end
+end
+
 responses_limit = agent_proxy_client('limit', 'responses')
 
 t.assert('ngx_mruby - agent proxy, Responses API', 'limit_conn per client key: a second request of the key gets the 429 of the error_page') do

@@ -43,7 +43,9 @@
  * receivers of JSON disagree on repeated names, and a proxy that read the
  * first "model" could approve one model while the upstream serves another.
  * Names are compared after their escapes are decoded, so "mod\u0065l" and
- * "model" are the same name.
+ * "model" are the same name. With reject_case_variants: true, a name that
+ * differs from a name of the path only in case raises as well, for a receiver
+ * that takes "Model" for "model".
  *
  * Nothing here recurses on the C stack except the building of the Ruby value
  * of an array or an object, which the check of the whole body bounds to
@@ -53,8 +55,13 @@
 // Arrays and objects that may enclose a value, as JSON.parse of CRuby allows
 // by default (max_nesting)
 #define NGX_MRB_JSON_MAX_DEPTH 100
+// The same for a value that json_member? only checks: an answer can have a
+// value of the request, of up to NGX_MRB_JSON_MAX_DEPTH, inside others
+#define NGX_MRB_JSON_SCAN_DEPTH 200
 // Elements of a path
 #define NGX_MRB_JSON_MAX_PATH 32
+// Names of body_json_members: the marks that Nginx::MCP::Pin takes for a tool
+#define NGX_MRB_JSON_MAX_NAMES 64
 // Top-level members that the index records, and the longest name it records;
 // a body with more members, or a path whose first name is longer while the
 // body has a longer name, is read from the start
@@ -135,11 +142,20 @@ typedef struct {
   unsigned event : 1;
   // it reads a response body (Nginx::Filter::Body#json), for the messages
   unsigned response : 1;
+  // a name that differs from a name of the path only in case is an error
+  // (reject_case_variants: true)
+  unsigned strict : 1;
+  // the error is such a name
+  unsigned variant : 1;
+  // a number that a Float cannot hold is an error (Nginx.read_json)
+  unsigned finite : 1;
+  // the arrays and objects that may enclose a value that is only checked
+  ngx_uint_t max_depth;
 } ngx_mrb_json_reader_t;
 
 /*
- * Where a decoded string goes: compared with target, stored in store up to
- * store_cap bytes, or appended to the Ruby String str. len counts every
+ * Where a decoded string goes: compared with target, its first store_cap bytes
+ * stored in store, or appended to the Ruby String str. len counts every
  * decoded byte.
  */
 typedef struct {
@@ -336,6 +352,7 @@ static void ngx_mrb_json_reader_init(ngx_mrb_json_reader_t *rd, ngx_http_request
   rd->r = r;
   rd->bufs = bufs;
   rd->chunk = chunk;
+  rd->max_depth = NGX_MRB_JSON_MAX_DEPTH;
   ngx_mrb_json_seek(rd, 0);
 }
 
@@ -409,8 +426,8 @@ static ngx_inline void ngx_mrb_json_emit(ngx_mrb_json_sink_t *s, const u_char *d
       s->differ = 1;
     }
   }
-  if (s->store != NULL && s->len + n <= s->store_cap) {
-    ngx_memcpy(s->store + s->len, data, n);
+  if (s->store != NULL && s->len < s->store_cap) {
+    ngx_memcpy(s->store + s->len, data, ngx_min(n, s->store_cap - s->len));
   }
   if (s->ruby) {
     mrb_str_cat(s->mrb, s->str, (const char *)data, n);
@@ -769,14 +786,14 @@ static ngx_int_t ngx_mrb_json_name(ngx_mrb_json_reader_t *rd, int c, ngx_mrb_jso
  */
 static ngx_int_t ngx_mrb_json_skip(ngx_mrb_json_reader_t *rd, ngx_uint_t depth)
 {
-  u_char stack[NGX_MRB_JSON_MAX_DEPTH];
+  u_char stack[NGX_MRB_JSON_SCAN_DEPTH];
   ngx_uint_t n = 0;
   int c;
 
 value:
   c = ngx_mrb_json_ws(rd);
   if (c == '{' || c == '[') {
-    if (depth + n + 1 > NGX_MRB_JSON_MAX_DEPTH) {
+    if (depth + n + 1 > rd->max_depth) {
       return ngx_mrb_json_fail(rd, "arrays and objects nested more than 100 deep");
     }
     rd->p++;
@@ -818,14 +835,67 @@ after:
   return c < 0 ? ngx_mrb_json_fail_end(rd) : ngx_mrb_json_fail(rd, "an unexpected character");
 }
 
+// The next character of a name with its case removed, and *p past it: the
+// ASCII letters, and the other characters of Unicode that a receiver can take
+// for one of them, U+017F (s), U+212A (k), U+0130 and U+0131 (i). Other
+// characters are taken byte by byte.
+static ngx_uint_t ngx_mrb_json_fold(const u_char **p, const u_char *end)
+{
+  const u_char *c = *p;
+
+  if (*c >= 0x80) {
+    if (end - c > 1 && *c == 0xc5 && c[1] == 0xbf) {
+      *p += 2;
+      return 's';
+    }
+    if (end - c > 1 && *c == 0xc4 && (c[1] == 0xb0 || c[1] == 0xb1)) {
+      *p += 2;
+      return 'i';
+    }
+    if (end - c > 2 && *c == 0xe2 && c[1] == 0x84 && c[2] == 0xaa) {
+      *p += 3;
+      return 'k';
+    }
+  }
+  (*p)++;
+  return *c >= 'A' && *c <= 'Z' ? *c | 0x20 : *c;
+}
+
+ngx_flag_t ngx_mrb_json_same_name(const u_char *seen, size_t seen_len, const u_char *name, size_t len)
+{
+  const u_char *seen_end = seen + seen_len, *end = name + len;
+
+  while (seen < seen_end && name < end) {
+    if (ngx_mrb_json_fold(&seen, seen_end) != ngx_mrb_json_fold(&name, end)) {
+      return 0;
+    }
+  }
+  return name == end && (seen == seen_end || *seen == '\0');
+}
+
+/*
+ * Whether a receiver could take the decoded name of len bytes, of which seen
+ * has up to NGX_MRB_JSON_INDEX_KEY_MAX, for name; the caller has found that
+ * they are not equal. A character that folds to a letter has at most 3 bytes.
+ * A name that could be such a name and is too long to compare is taken for
+ * one: it needs a name of more than 85 bytes.
+ */
+static ngx_flag_t ngx_mrb_json_variant(const u_char *seen, size_t seen_len, const u_char *name, size_t len)
+{
+  return ngx_mrb_json_same_name(seen, ngx_min(seen_len, NGX_MRB_JSON_INDEX_KEY_MAX), name, len) ||
+         (seen_len > NGX_MRB_JSON_INDEX_KEY_MAX && seen_len <= 3 * len);
+}
+
 /*
  * The member name of the object at the reader ('{' at rd->p): *value is the
  * offset of its value. Goes on to the end of the object, so that a repeated
- * name is an error. NGX_DECLINED when the object has no such member.
+ * name is an error, and with rd->strict a name that differs from it only in
+ * case. NGX_DECLINED when the object has no such member.
  */
 static ngx_int_t ngx_mrb_json_member(ngx_mrb_json_reader_t *rd, ngx_uint_t depth, const u_char *name, size_t len,
                                      off_t *value)
 {
+  u_char seen[NGX_MRB_JSON_INDEX_KEY_MAX];
   ngx_mrb_json_sink_t s;
   ngx_flag_t found = 0;
   off_t name_off;
@@ -841,6 +911,10 @@ static ngx_int_t ngx_mrb_json_member(ngx_mrb_json_reader_t *rd, ngx_uint_t depth
     ngx_memzero(&s, sizeof(s));
     s.target = name;
     s.target_len = len;
+    if (rd->strict) {
+      s.store = seen;
+      s.store_cap = sizeof(seen);
+    }
     name_off = ngx_mrb_json_offset(rd);
     if (ngx_mrb_json_name(rd, c, &s) != NGX_OK) {
       return NGX_ERROR;
@@ -853,6 +927,9 @@ static ngx_int_t ngx_mrb_json_member(ngx_mrb_json_reader_t *rd, ngx_uint_t depth
       }
       found = 1;
       *value = ngx_mrb_json_offset(rd);
+    } else if (rd->strict && ngx_mrb_json_variant(seen, s.len, name, len)) {
+      rd->variant = 1;
+      return ngx_mrb_json_fail_at(rd, name_off, "a name in another case");
     }
     if (ngx_mrb_json_skip(rd, depth + 1) != NGX_OK) {
       return NGX_ERROR;
@@ -866,6 +943,70 @@ static ngx_int_t ngx_mrb_json_member(ngx_mrb_json_reader_t *rd, ngx_uint_t depth
     if (c == '}') {
       rd->p++;
       return found ? NGX_OK : NGX_DECLINED;
+    }
+    return c < 0 ? ngx_mrb_json_fail_end(rd) : ngx_mrb_json_fail(rd, "an unexpected character");
+  }
+}
+
+/*
+ * The members of the object at the reader ('{' at rd->p) with the n names, in
+ * one pass over the object: the offset of the value of each, or -1. A
+ * repeated name, and a name that differs from one of them only in case, is an
+ * error, with the name in *bad.
+ */
+static ngx_int_t ngx_mrb_json_members(ngx_mrb_json_reader_t *rd, ngx_uint_t depth, ngx_mrb_json_path_t *names,
+                                      mrb_int n, off_t *value, mrb_int *bad)
+{
+  u_char seen[NGX_MRB_JSON_INDEX_KEY_MAX];
+  ngx_mrb_json_sink_t s;
+  off_t name_off;
+  mrb_int i;
+  int c;
+
+  for (i = 0; i < n; i++) {
+    value[i] = -1;
+  }
+  rd->p++;
+  c = ngx_mrb_json_ws(rd);
+  if (c == '}') {
+    rd->p++;
+    return NGX_OK;
+  }
+  for (;;) {
+    ngx_memzero(&s, sizeof(s));
+    s.store = seen;
+    s.store_cap = sizeof(seen);
+    name_off = ngx_mrb_json_offset(rd);
+    if (ngx_mrb_json_name(rd, c, &s) != NGX_OK) {
+      return NGX_ERROR;
+    }
+    ngx_mrb_json_ws(rd);
+    for (i = 0; i < n; i++) {
+      if (s.len == names[i].len && s.len <= sizeof(seen) && ngx_memcmp(seen, names[i].name, s.len) == 0) {
+        if (value[i] >= 0) {
+          *bad = i;
+          rd->repeated = 1;
+          return ngx_mrb_json_fail_at(rd, name_off, "a repeated name");
+        }
+        value[i] = ngx_mrb_json_offset(rd);
+      } else if (ngx_mrb_json_variant(seen, s.len, names[i].name, names[i].len)) {
+        *bad = i;
+        rd->variant = 1;
+        return ngx_mrb_json_fail_at(rd, name_off, "a name in another case");
+      }
+    }
+    if (ngx_mrb_json_skip(rd, depth + 1) != NGX_OK) {
+      return NGX_ERROR;
+    }
+    c = ngx_mrb_json_ws(rd);
+    if (c == ',') {
+      rd->p++;
+      c = ngx_mrb_json_ws(rd);
+      continue;
+    }
+    if (c == '}') {
+      rd->p++;
+      return NGX_OK;
     }
     return c < 0 ? ngx_mrb_json_fail_end(rd) : ngx_mrb_json_fail(rd, "an unexpected character");
   }
@@ -1031,6 +1172,7 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
   u_char *number;
   ngx_flag_t integer;
   size_t len, i;
+  off_t off = ngx_mrb_json_offset(rd);
   mrb_int n = 0, d;
   ngx_flag_t negative;
   mrb_value v;
@@ -1078,6 +1220,9 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
   if (!mrb_read_float((const char *)number, &end, &f)) {
     // the grammar above has been checked, so this is an overflow
     f = number[0] == '-' ? -HUGE_VAL : HUGE_VAL;
+  }
+  if (rd->finite && isinf(f)) {
+    return ngx_mrb_json_limit_at(rd, off, "a number out of the range of a Float");
   }
   *out = mrb_float_value(mrb, f);
   return NGX_OK;
@@ -1190,13 +1335,29 @@ static ngx_mrb_json_member_t *ngx_mrb_json_index_find(ngx_http_mrb_json_index_t 
   return NULL;
 }
 
+// Whether the index has a name that differs from name only in case
+static ngx_flag_t ngx_mrb_json_index_variant(ngx_http_mrb_json_index_t *index, const u_char *name, size_t len)
+{
+  ngx_mrb_json_member_t *m;
+  ngx_uint_t i;
+
+  for (i = 0; i < index->nmembers; i++) {
+    m = &index->members[i];
+    if ((m->len != len || ngx_memcmp(m->name, name, len) != 0) && ngx_mrb_json_same_name(m->name, m->len, name, len)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 /*
- * The value at the path, in *out (nil when the body has none there).
- * NGX_ERROR with rd->error, and rd->repeated with *repeated, the element of
- * the path whose name appears twice.
+ * Moves the reader to the value at the path of n elements; NGX_DECLINED when
+ * the body has none there. NGX_ERROR with rd->error, and rd->repeated or
+ * rd->variant with *repeated, the element of the path whose name appears
+ * twice, or also in another case.
  */
-static ngx_int_t ngx_mrb_json_resolve(mrb_state *mrb, ngx_mrb_json_reader_t *rd, ngx_http_mrb_json_index_t *index,
-                                      ngx_mrb_json_path_t *path, mrb_int n, mrb_value *out, mrb_int *repeated)
+static ngx_int_t ngx_mrb_json_locate(ngx_mrb_json_reader_t *rd, ngx_http_mrb_json_index_t *index,
+                                     ngx_mrb_json_path_t *path, mrb_int n, mrb_int *repeated)
 {
   ngx_mrb_json_member_t *m;
   mrb_int i = 0;
@@ -1205,12 +1366,16 @@ static ngx_int_t ngx_mrb_json_resolve(mrb_state *mrb, ngx_mrb_json_reader_t *rd,
   off_t value = 0;
   int c;
 
-  *out = mrb_nil_value();
-  if (index->object && !path[0].is_index && index->complete &&
-      (path[0].len <= NGX_MRB_JSON_INDEX_KEY_MAX || !index->long_names)) {
+  if (n > 0 && index->object && !path[0].is_index && index->complete &&
+      ((path[0].len <= NGX_MRB_JSON_INDEX_KEY_MAX && !rd->strict) || !index->long_names)) {
+    if (rd->strict && ngx_mrb_json_index_variant(index, path[0].name, path[0].len)) {
+      *repeated = 0;
+      rd->variant = 1;
+      return NGX_ERROR;
+    }
     m = path[0].len <= NGX_MRB_JSON_INDEX_KEY_MAX ? ngx_mrb_json_index_find(index, path[0].name, path[0].len) : NULL;
     if (m == NULL) {
-      return NGX_OK;
+      return NGX_DECLINED;
     }
     if (m->count > 1) {
       *repeated = 0;
@@ -1227,23 +1392,36 @@ static ngx_int_t ngx_mrb_json_resolve(mrb_state *mrb, ngx_mrb_json_reader_t *rd,
     c = ngx_mrb_json_ws(rd);
     if (path[i].is_index) {
       if (c != '[') {
-        return rd->io_error ? NGX_ERROR : NGX_OK;
+        return rd->io_error ? NGX_ERROR : NGX_DECLINED;
       }
       rc = ngx_mrb_json_element(rd, (ngx_uint_t)i, path[i].index, &value);
     } else {
       if (c != '{') {
-        return rd->io_error ? NGX_ERROR : NGX_OK;
+        return rd->io_error ? NGX_ERROR : NGX_DECLINED;
       }
       rc = ngx_mrb_json_member(rd, (ngx_uint_t)i, path[i].name, path[i].len, &value);
     }
     if (rc == NGX_DECLINED) {
-      return NGX_OK;
+      return NGX_DECLINED;
     }
     if (rc != NGX_OK) {
       *repeated = i;
       return NGX_ERROR;
     }
     ngx_mrb_json_seek(rd, value);
+  }
+  return NGX_OK;
+}
+
+// The value at the path, in *out (nil when the body has none there)
+static ngx_int_t ngx_mrb_json_resolve(mrb_state *mrb, ngx_mrb_json_reader_t *rd, ngx_http_mrb_json_index_t *index,
+                                      ngx_mrb_json_path_t *path, mrb_int n, mrb_value *out, mrb_int *repeated)
+{
+  ngx_int_t rc = ngx_mrb_json_locate(rd, index, path, n, repeated);
+
+  *out = mrb_nil_value();
+  if (rc != NGX_OK) {
+    return rc == NGX_DECLINED ? NGX_OK : NGX_ERROR;
   }
   return ngx_mrb_json_build(mrb, rd, (ngx_uint_t)n, out);
 }
@@ -1281,14 +1459,17 @@ static const ngx_mrb_json_what_t ngx_mrb_json_response = {"Nginx::Filter::Body#j
                                                           "the response body is not valid JSON",
                                                           "a repeated name in the response body"};
 
-static void ngx_mrb_json_raise_error(mrb_state *mrb, const ngx_mrb_json_what_t *what, const char *error, off_t offset,
-                                     ngx_flag_t limit)
+static const ngx_mrb_json_what_t ngx_mrb_json_text = {"Nginx.read_json", "read_json cannot return the value",
+                                                      "the text is not valid JSON", "a repeated name in the text"};
+
+static mrb_noreturn void ngx_mrb_json_raise_error(mrb_state *mrb, const ngx_mrb_json_what_t *what, const char *error,
+                                                  off_t offset, ngx_flag_t limit)
 {
   mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "%s: %s at byte %i", limit ? what->limit : what->invalid, error,
              (mrb_int)offset);
 }
 
-static void ngx_mrb_json_raise_read(mrb_state *mrb, ngx_mrb_json_reader_t *rd)
+static mrb_noreturn void ngx_mrb_json_raise_read(mrb_state *mrb, ngx_mrb_json_reader_t *rd)
 {
   if (rd->err != 0) {
     mrb_raisef(mrb, E_RUNTIME_ERROR, "Nginx::Request#body_json: failed to read the request body (errno %d)",
@@ -1340,18 +1521,42 @@ static ngx_http_mrb_json_index_t *ngx_mrb_json_index_get(mrb_state *mrb, ngx_htt
   return index;
 }
 
+// The keyword arguments of the method
+static int ngx_mrb_json_option(mrb_state *mrb, mrb_value key, mrb_value value, void *data)
+{
+  ngx_flag_t *strict = data;
+  const char *name;
+  mrb_int len = 0;
+
+  name = mrb_symbol_p(key) ? mrb_sym_name_len(mrb, mrb_symbol(key), &len) : NULL;
+  if (name == NULL || len != sizeof("reject_case_variants") - 1 ||
+      ngx_memcmp(name, "reject_case_variants", sizeof("reject_case_variants") - 1) != 0) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown keyword: %v", key);
+  }
+  *strict = mrb_test(value);
+  return 0;
+}
+
 /*
  * The path of the arguments of the method in path (at most
- * NGX_MRB_JSON_MAX_PATH elements); returns the number of its elements.
+ * NGX_MRB_JSON_MAX_PATH elements), and in *strict the value of
+ * reject_case_variants:; returns the number of the elements.
  */
-static mrb_int ngx_mrb_json_path_args(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_mrb_json_path_t *path)
+static mrb_int ngx_mrb_json_path_args(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_mrb_json_path_t *path,
+                                      ngx_flag_t *strict)
 {
   const mrb_value *argv;
   mrb_int argc, i;
   mrb_int len;
 
+  *strict = 0;
   if (mrb->c->ci->kw) {
+    // the keyword arguments come as a Hash after the others
     mrb_get_args(mrb, "*", &argv, &argc);
+    if (argc > 0 && mrb_hash_p(argv[argc - 1])) {
+      mrb_hash_foreach(mrb, mrb_hash_ptr(argv[argc - 1]), ngx_mrb_json_option, strict);
+      argc--;
+    }
   } else {
     argc = mrb_get_argc(mrb);
     argv = mrb_get_argv(mrb);
@@ -1381,14 +1586,38 @@ static mrb_int ngx_mrb_json_path_args(mrb_state *mrb, const ngx_mrb_json_what_t 
   return argc;
 }
 
+// Raises the error of the reader; name is the name that rd->repeated and
+// rd->variant are about.
+static mrb_noreturn void ngx_mrb_json_raise(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_mrb_json_reader_t *rd,
+                                            ngx_mrb_json_path_t *name)
+{
+  if (rd->io_error) {
+    ngx_mrb_json_raise_read(mrb, rd);
+  }
+  if (rd->repeated) {
+    if (name->is_index) {
+      // not reached: a repeated name is that of an object
+      mrb_raise(mrb, ngx_mrb_json_error_class(mrb), what->repeated);
+    }
+    mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the name \"%l\" appears more than once in its object",
+               (const char *)name->name, name->len);
+  }
+  if (rd->variant) {
+    mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the name \"%l\" appears in another case in its object",
+               (const char *)name->name, name->len);
+  }
+  ngx_mrb_json_raise_error(mrb, what, rd->error, rd->error_offset, rd->limit);
+}
+
 /*
  * The value at the path of argc elements in the text of bufs, which index
- * has checked; raises its error, the error of the read, or the repeated name
- * of the path.
+ * has checked; raises its error, the error of the read, or the name of the
+ * path that is repeated or, with strict, that another name differs from only
+ * in case.
  */
 static mrb_value ngx_mrb_json_value(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_http_request_t *r,
                                     ngx_chain_t *bufs, ngx_http_mrb_json_index_t *index, ngx_mrb_json_path_t *path,
-                                    mrb_int argc)
+                                    mrb_int argc, ngx_flag_t strict)
 {
   ngx_mrb_json_reader_t rd;
   mrb_int repeated = 0;
@@ -1402,21 +1631,11 @@ static mrb_value ngx_mrb_json_value(mrb_state *mrb, const ngx_mrb_json_what_t *w
   rd.number = index->number;
   rd.event = what == &ngx_mrb_json_event;
   rd.response = what == &ngx_mrb_json_response;
+  rd.strict = strict != 0;
   if (ngx_mrb_json_resolve(mrb, &rd, index, path, argc, &out, &repeated) != NGX_OK) {
     index->chunk = rd.chunk;
     index->number = rd.number;
-    if (rd.io_error) {
-      ngx_mrb_json_raise_read(mrb, &rd);
-    }
-    if (rd.repeated) {
-      if (path[repeated].is_index) {
-        // not reached: a repeated name is that of an object
-        mrb_raise(mrb, ngx_mrb_json_error_class(mrb), what->repeated);
-      }
-      mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the name \"%l\" appears more than once in its object",
-                 (const char *)path[repeated].name, path[repeated].len);
-    }
-    ngx_mrb_json_raise_error(mrb, what, rd.error, rd.error_offset, rd.limit);
+    ngx_mrb_json_raise(mrb, what, &rd, &path[repeated]);
   }
   index->chunk = rd.chunk;
   index->number = rd.number;
@@ -1428,12 +1647,133 @@ static mrb_value ngx_mrb_request_body_json(mrb_state *mrb, mrb_value self)
   ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH];
   ngx_http_mrb_json_index_t *index;
   ngx_http_request_t *r;
+  ngx_flag_t strict;
   mrb_int argc;
 
   r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Request#");
-  argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_body, path);
+  argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_body, path, &strict);
   index = ngx_mrb_json_index_get(mrb, r);
-  return ngx_mrb_json_value(mrb, &ngx_mrb_json_body, r, r->request_body->bufs, index, path, argc);
+  return ngx_mrb_json_value(mrb, &ngx_mrb_json_body, r, r->request_body->bufs, index, path, argc, strict);
+}
+
+// ngx_mrb_json_members for the top-level object, from the index
+static ngx_int_t ngx_mrb_json_index_members(ngx_mrb_json_reader_t *rd, ngx_http_mrb_json_index_t *index,
+                                            ngx_mrb_json_path_t *names, mrb_int n, off_t *value, mrb_int *bad)
+{
+  ngx_mrb_json_member_t *m;
+  mrb_int i;
+
+  for (i = 0; i < n; i++) {
+    *bad = i;
+    if (ngx_mrb_json_index_variant(index, names[i].name, names[i].len)) {
+      rd->variant = 1;
+      return NGX_ERROR;
+    }
+    m = ngx_mrb_json_index_find(index, names[i].name, names[i].len);
+    if (m != NULL && m->count > 1) {
+      rd->repeated = 1;
+      return NGX_ERROR;
+    }
+    value[i] = m == NULL ? -1 : m->value;
+  }
+  return NGX_OK;
+}
+
+// The names of an Array of Strings
+static mrb_int ngx_mrb_json_name_args(mrb_state *mrb, const mrb_value *argv, mrb_int argc, ngx_mrb_json_path_t *names,
+                                      mrb_int max)
+{
+  mrb_int i;
+
+  if (argc > max) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "more than %i names", max);
+  }
+  for (i = 0; i < argc; i++) {
+    mrb_ensure_string_type(mrb, argv[i]);
+    names[i].name = (const u_char *)RSTRING_PTR(argv[i]);
+    names[i].len = RSTRING_LEN(argv[i]);
+    names[i].is_index = 0;
+  }
+  return argc;
+}
+
+/*
+ * Nginx::Request#body_json_members(path, names): the values of several
+ * members of the object at the path, both Arrays of Strings, in an Array that
+ * has nil for a missing one, each as body_json(*path, name,
+ * reject_case_variants: true) returns it, with one pass over the object.
+ * Nginx::MCP reads the members of params in every request with it; it is not
+ * in the reference.
+ */
+static mrb_value ngx_mrb_request_body_json_members(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH], names[NGX_MRB_JSON_MAX_NAMES];
+  off_t value[NGX_MRB_JSON_MAX_NAMES];
+  const mrb_value *path_argv, *names_argv;
+  ngx_http_mrb_json_index_t *index;
+  ngx_mrb_json_reader_t rd;
+  ngx_http_request_t *r;
+  mrb_int path_n, names_n, i, bad = 0;
+  mrb_value out, v;
+  ngx_int_t rc;
+  int ai;
+
+  r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Request#");
+  mrb_get_args(mrb, "aa", &path_argv, &path_n, &names_argv, &names_n);
+  path_n = ngx_mrb_json_name_args(mrb, path_argv, path_n, path, NGX_MRB_JSON_MAX_PATH - 1);
+  names_n = ngx_mrb_json_name_args(mrb, names_argv, names_n, names, NGX_MRB_JSON_MAX_NAMES);
+
+  index = ngx_mrb_json_index_get(mrb, r);
+  if (index->error != NULL) {
+    ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_body, index->error, index->error_offset, index->error_limit);
+  }
+  out = mrb_ary_new_capa(mrb, names_n);
+  for (i = 0; i < names_n; i++) {
+    mrb_ary_push(mrb, out, mrb_nil_value());
+  }
+
+  ngx_mrb_json_reader_init(&rd, r, r->request_body->bufs, index->chunk);
+  rd.number = index->number;
+  rd.strict = 1;
+  if (path_n == 0 && index->object && index->complete && !index->long_names) {
+    rc = ngx_mrb_json_index_members(&rd, index, names, names_n, value, &bad);
+  } else {
+    rc = ngx_mrb_json_locate(&rd, index, path, path_n, &bad);
+    if (rc == NGX_ERROR) {
+      index->chunk = rd.chunk;
+      ngx_mrb_json_raise(mrb, &ngx_mrb_json_body, &rd, &path[bad]);
+    }
+    if (rc == NGX_OK) {
+      rc = ngx_mrb_json_ws(&rd) == '{' ? ngx_mrb_json_members(&rd, (ngx_uint_t)path_n, names, names_n, value, &bad)
+                                       : NGX_DECLINED;
+    }
+  }
+  if (rc == NGX_ERROR) {
+    index->chunk = rd.chunk;
+    ngx_mrb_json_raise(mrb, &ngx_mrb_json_body, &rd, &names[bad]);
+  }
+  if (rc == NGX_OK) {
+    ai = mrb_gc_arena_save(mrb);
+    for (i = 0; i < names_n; i++) {
+      if (value[i] < 0) {
+        continue;
+      }
+      ngx_mrb_json_seek(&rd, value[i]);
+      rc = ngx_mrb_json_build(mrb, &rd, (ngx_uint_t)path_n + 1, &v);
+      index->chunk = rd.chunk;
+      index->number = rd.number;
+      if (rc != NGX_OK) {
+        ngx_mrb_json_raise(mrb, &ngx_mrb_json_body, &rd, &names[i]);
+      }
+      mrb_ary_set(mrb, out, i, v);
+      mrb_gc_arena_restore(mrb, ai);
+    }
+  }
+  index->chunk = rd.chunk;
+  if (rd.io_error) {
+    ngx_mrb_json_raise_read(mrb, &rd);
+  }
+  return out;
 }
 
 static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_http_request_t *r,
@@ -1447,9 +1787,10 @@ static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what
   ngx_buf_t b;
   u_char *number;
   u_char **names;
+  ngx_flag_t strict;
   mrb_int argc;
 
-  argc = ngx_mrb_json_path_args(mrb, what, path);
+  argc = ngx_mrb_json_path_args(mrb, what, path, &strict);
 
   // the data, as one memory buffer: the reader walks it in place
   ngx_memzero(&b, sizeof(ngx_buf_t));
@@ -1487,7 +1828,7 @@ static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what
       index->error_limit = rd.limit;
     }
   }
-  return ngx_mrb_json_value(mrb, what, r, &cl, index, path, argc);
+  return ngx_mrb_json_value(mrb, what, r, &cl, index, path, argc, strict);
 }
 
 mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
@@ -1502,10 +1843,107 @@ mrb_value ngx_mrb_json_response_value(mrb_state *mrb, ngx_http_request_t *r, u_c
   return ngx_mrb_json_data_value(mrb, &ngx_mrb_json_response, r, data, len, slot, 0);
 }
 
+// A reader of the text, a String, without a request
+static void ngx_mrb_json_text_init(ngx_mrb_json_reader_t *rd, ngx_chain_t *cl, ngx_buf_t *b, mrb_value text)
+{
+  ngx_memzero(b, sizeof(ngx_buf_t));
+  b->pos = b->start = (u_char *)RSTRING_PTR(text);
+  b->last = b->end = b->pos + RSTRING_LEN(text);
+  b->memory = 1;
+  cl->buf = b;
+  cl->next = NULL;
+  ngx_mrb_json_reader_init(rd, NULL, cl, NULL);
+}
+
+/*
+ * Nginx.read_json(text): the value of the JSON text, a String, as body_json
+ * reads it: a text that is not valid JSON, a repeated name in any object, a
+ * lone surrogate escape and a number of more than 1024 bytes raise
+ * Nginx::JSONError, and here also a number that a Float cannot hold, which
+ * JSON.generate could not write again. JSON.parse of the default build keeps
+ * the last of repeated names and ends a name at a NUL. Nginx::MCP reads the
+ * events of a stream with it; it is not in the reference.
+ */
+static mrb_value ngx_mrb_json_read_text(mrb_state *mrb, mrb_value self)
+{
+  u_char number[NGX_MRB_JSON_NUMBER_MAX + 1];
+  ngx_mrb_json_reader_t rd;
+  ngx_chain_t cl;
+  ngx_buf_t b;
+  mrb_value text, out = mrb_nil_value();
+
+  mrb_get_args(mrb, "S", &text);
+
+  // number has the token of a number, which the reader takes from the pool of
+  // the request otherwise
+  ngx_mrb_json_text_init(&rd, &cl, &b, text);
+  rd.number = number;
+  rd.finite = 1;
+  if (ngx_mrb_json_build(mrb, &rd, 0, &out) != NGX_OK ||
+      (ngx_mrb_json_ws(&rd) >= 0 && ngx_mrb_json_fail(&rd, "data after the JSON value") != NGX_OK)) {
+    ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_text, rd.error, rd.error_offset, rd.limit);
+  }
+  return out;
+}
+
+/*
+ * Nginx.json_member?(text, path): whether a receiver of the JSON text, a
+ * String, could find a value at the path, an Array of Strings: false when an
+ * object of the path does not have the name, also not twice or in another
+ * case, or when a value of the path is no object. An array counts as true, as
+ * a receiver could look into its elements. It makes no value, so that one that
+ * read_json cannot return, such as a lone surrogate escape, does not matter; a
+ * text that is not valid JSON raises Nginx::JSONError. Nginx::MCP asks it
+ * whether an answer that it cannot read has a list of tools; it is not in the
+ * reference.
+ */
+static mrb_value ngx_mrb_json_text_member_p(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH];
+  ngx_mrb_json_reader_t rd;
+  const mrb_value *argv;
+  ngx_chain_t cl;
+  ngx_buf_t b;
+  mrb_value text;
+  mrb_int n, i;
+  off_t value = 0;
+  ngx_int_t rc;
+  int c;
+
+  mrb_get_args(mrb, "Sa", &text, &argv, &n);
+  n = ngx_mrb_json_name_args(mrb, argv, n, path, NGX_MRB_JSON_MAX_PATH);
+
+  ngx_mrb_json_text_init(&rd, &cl, &b, text);
+  rd.max_depth = NGX_MRB_JSON_SCAN_DEPTH;
+  rd.strict = 1;
+  if (ngx_mrb_json_skip(&rd, 0) != NGX_OK ||
+      (ngx_mrb_json_ws(&rd) >= 0 && ngx_mrb_json_fail(&rd, "data after the JSON value") != NGX_OK)) {
+    ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_text, rd.error, rd.error_offset, rd.limit);
+  }
+
+  ngx_mrb_json_seek(&rd, 0);
+  for (i = 0; i < n; i++) {
+    c = ngx_mrb_json_ws(&rd);
+    if (c != '{') {
+      return mrb_bool_value(c == '[');
+    }
+    rc = ngx_mrb_json_member(&rd, (ngx_uint_t)i, path[i].name, path[i].len, &value);
+    if (rc != NGX_OK) {
+      // the text is valid, so an error is a repeated name or one in another case
+      return mrb_bool_value(rc == NGX_ERROR);
+    }
+    ngx_mrb_json_seek(&rd, value);
+  }
+  return mrb_true_value();
+}
+
 void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_request = mrb_class_get_under(mrb, class, "Request");
 
   mrb_define_class_under(mrb, class, "JSONError", E_STANDARD_ERROR);
   mrb_define_method(mrb, class_request, "body_json", ngx_mrb_request_body_json, MRB_ARGS_ANY());
+  mrb_define_method(mrb, class_request, "body_json_members", ngx_mrb_request_body_json_members, MRB_ARGS_REQ(2));
+  mrb_define_class_method(mrb, class, "read_json", ngx_mrb_json_read_text, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class, "json_member?", ngx_mrb_json_text_member_p, MRB_ARGS_REQ(2));
 }

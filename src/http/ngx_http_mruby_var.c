@@ -8,6 +8,7 @@
 
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_request.h"
 
 #include <ngx_log.h>
 #include <mruby/array.h>
@@ -42,7 +43,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_
 {
   ngx_http_variable_value_t *var;
 
-  var = ngx_http_get_variable(r, name, key);
+  var = ngx_mrb_script_variable(r, name, key);
   if (var == NULL) {
     // name has no NUL byte at its end: log name->len bytes of it
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %V is NULL", MODULE_NAME, __func__, __LINE__,
@@ -51,11 +52,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_
   }
 
   // return variable value wraped with mruby string
-  if (!var->not_found) {
-    return mrb_str_new(mrb, (char *)var->data, var->len);
-  } else {
-    return mrb_nil_value();
-  }
+  return var->not_found ? mrb_nil_value() : mrb_str_new(mrb, (char *)var->data, var->len);
 }
 
 mrb_value ngx_mrb_var_get_fixed(mrb_state *mrb, ngx_mrb_var_id_t id)
@@ -153,8 +150,7 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
 
   /*
    * The value lives as long as the request: a copy in its pool, with a NUL
-   * byte after it for the line of the info level below. The whole value is
-   * copied, also past a NUL byte in it.
+   * byte after it. The whole value is copied, also past a NUL byte in it.
    */
   vlen = RSTRING_LEN(value);
   data = ngx_pnalloc(r->pool, vlen + 1);
@@ -189,8 +185,11 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
     v->set_handler(r, vv, v->data);
   }
 
-  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s val:%s", MODULE_NAME,
-                __func__, __LINE__, len, copy, data);
+  // the value can be a credential for an upstream or a value of the client:
+  // only the level debug has it, as for the set directive of nginx
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s len:%uz", MODULE_NAME,
+                __func__, __LINE__, len, copy, vlen);
+  ngx_log_debug4(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby set $%*s: \"%*s\"", len, copy, vlen, data);
 
   return mrb_str_new(mrb, (char *)vv->data, vv->len);
 }
@@ -419,12 +418,8 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
   ngx_memcpy(ngx_name.data, (u_char *)c_name, ngx_name.len);
 
   key = ngx_hash_strlow(ngx_name.data, ngx_name.data, ngx_name.len);
-  var = ngx_http_get_variable(r, &ngx_name, key);
-  if (var != NULL && !var->not_found) {
-    return mrb_true_value();
-  }
-
-  return mrb_false_value();
+  var = ngx_mrb_script_variable(r, &ngx_name, key);
+  return mrb_bool_value(var != NULL && !var->not_found);
 }
 
 static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)

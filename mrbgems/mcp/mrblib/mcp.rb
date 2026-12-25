@@ -27,9 +27,10 @@
 #   call, and Nginx::MCP::Request#check_tenant refuses a request that names
 #   another tenant in an argument or a header;
 # - Nginx::MCP::Pin pins the definition of each tool from the answers of
-#   tools/list, which Nginx::MCP.read_response reads, refuses the calls of a
-#   tool whose definition changed, and checks the headers Mcp-Param-* of a
-#   call with the x-mcp-header marks of its definition.
+#   tools/list, which Nginx::MCP.read_response reads before the client gets
+#   them, refuses the calls of a tool whose definition changed, and checks the
+#   headers Mcp-Param-* of a call with the x-mcp-header marks of its
+#   definition.
 #
 # A method that refuses a request writes the answer (the status, a JSON-RPC
 # error body, and the headers of the refusal) and returns false; the handler
@@ -62,6 +63,30 @@ class Nginx
     # The methods whose name or URI the client mirrors into Mcp-Name.
     NAMED_METHODS = %w[tools/call resources/read prompts/get].freeze
 
+    # The methods for which the parts decide something of their own.
+    METHODS = (NAMED_METHODS + %w[tools/list server/discover]).freeze
+
+    # The list of tools in a JSON-RPC response of tools/list.
+    TOOLS_PATH = %w[result tools].freeze
+
+    # The error in a JSON-RPC response.
+    ERROR_PATH = %w[error].freeze
+
+    # The characters at which some clients end a line of an SSE stream besides
+    # CR and LF, as String#splitlines of Python does: VT, FF, FS, GS, RS, NEL,
+    # LS and PS. NEL of ISO-8859-1 is one byte, which UTF-8 has inside others.
+    LINE_ENDS = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"].freeze
+    LINE_ENDS_LATIN = (LINE_ENDS + ["\x85"]).freeze
+
+    # The byte order mark of UTF-8, which an SSE stream may start with.
+    BYTE_ORDER_MARK = "\xEF\xBB\xBF".freeze
+
+    # The charsets of an answer whose JSON the pinning compares. The others than
+    # UTF-8 have the bytes of ASCII, so that they change no more than letters
+    # inside the strings.
+    CHARSETS_UTF_8 = %w[utf-8 utf8].freeze
+    CHARSETS = (CHARSETS_UTF_8 + %w[us-ascii iso-8859-1 windows-1252]).freeze
+
     # The longest value that log_variables assigns, in bytes.
     LOG_VALUE_MAX = 256
 
@@ -78,16 +103,50 @@ class Nginx
       # values give equal text.
       def canonical_json(value)
         case value
+        when String
+          JSON.generate(value)
         when Hash
-          '{' + value.keys.map(&:to_s).sort.map { |k| canonical_json(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
+          '{' + value.keys.map(&:to_s).sort.map { |k| JSON.generate(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
         when Array
           '[' + value.map { |v| canonical_json(v) }.join(',') + ']'
+        when Integer
+          # JSON.generate of the default build writes one of more than 63 bits
+          # as a string
+          value.to_s
         when Symbol
           canonical_json(value.to_s)
         else
-          text = JSON.generate([value])
-          text[1, text.size - 2]
+          JSON.generate(value)
         end
+      end
+
+      # The same with the members of every object in their order.
+      def ordered_json(value)
+        case value
+        when Hash
+          '{' + value.map { |k, v| JSON.generate(k.to_s) + ':' + ordered_json(v) }.join(',') + '}'
+        when Array
+          '[' + value.map { |v| ordered_json(v) }.join(',') + ']'
+        else
+          canonical_json(value)
+        end
+      end
+
+      # true when value holds more than max values in its objects and arrays,
+      # at any depth. It counts no further than that.
+      def larger?(value, max)
+        stack = [value]
+        count = 0
+        until stack.empty?
+          value = stack.pop
+          next unless value.is_a?(Hash) || value.is_a?(Array)
+
+          count += value.size
+          return true if count > max
+
+          stack.concat(value.is_a?(Hash) ? value.values : value)
+        end
+        false
       end
 
       # The body of a JSON-RPC error. The id is left out when the request has
@@ -100,7 +159,9 @@ class Nginx
       end
 
       # Answers the request with status and a JSON-RPC error, with the
-      # headers of the Hash headers, from a phase handler. Returns false.
+      # headers of the Hash headers, from a phase handler. An Array has the
+      # values of several headers of one name, as in the headers of the
+      # response of a subrequest. Returns false.
       def answer(status, code, message, data = nil, headers = nil)
         req = Nginx::Request.new.store[STORE_REQUEST]
         reply(status, error_body(req && req.id, code, message, data), code.to_s, headers)
@@ -110,7 +171,7 @@ class Nginx
       # Answers the request with status and the JSON text body.
       def reply(status, body, result, headers = nil)
         r = Nginx::Request.new
-        headers.each { |name, value| r.headers_out[name] = value.to_s } if headers
+        headers.each { |name, value| r.headers_out[name] = value.is_a?(Array) ? value.map(&:to_s) : value.to_s } if headers
         r.content_type = 'application/json'
         r.store[STORE_ANSWERED] = true
         r.store[STORE_RESULT] = result
@@ -193,82 +254,281 @@ class Nginx
       # SSE stream: it records the code of its error, or "ok", for
       # log_variables, pins the tools of an answer of tools/list that
       # Pin#check prepared, and keeps an answer that Cache#serve prepared.
+      # nginx holds the answer that Pin#check prepared back until this method
+      # has compared its definitions and releases it; the client gets 502 for
+      # one that it could not read.
       def read_response
         r = Nginx::Request.new
         store = r.store
         req = store[STORE_REQUEST]
-        return if req.nil? || store[STORE_ANSWERED]
-
-        v = Nginx::Var.new
-        return if v.upstream_status.to_s.empty?
-
-        # Only an answer of the backend with 200 changes the records of the
-        # pinning: a 502 of nginx or another status changes none of them.
         pin = store[STORE_PIN]
-        pin = nil unless v.status.to_s == '200'
+        held = pin && Nginx::Filter::Body.new.held?
+        v = Nginx::Var.new
+        # An answer from proxy_cache has no $upstream_status: the pinning
+        # reads it as well.
+        if req.nil? || store[STORE_ANSWERED] || (!held && v.upstream_status.to_s.empty?)
+          Nginx::Filter::Body.new.release if held
+          return
+        end
+
+        status = v.status.to_s
+        # Only an answer of the backend with a status of success changes the
+        # records of the pinning: a 502 of nginx or another status, which a
+        # client takes for an error, changes none of them.
+        pin = nil unless status.start_with?('2')
+        return read_answer(r, store, req, status, nil) if pin.nil?
+
+        begin
+          compared = read_answer(r, store, req, status, pin)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          # The calls stop when the pinning does not see the answer to its
+          # end, whatever kept it from that.
+          store[STORE_RESULT] = 'unread'
+          compared = Pin.unread(pin, "#{e.class}: #{e.message}")
+        end
+        Nginx::Filter::Body.new.release if compared
+      end
+
+      # Reads the answer. Returns false when the client does not get it: the
+      # pinning has marked the backend as unread for it, or found in a stream
+      # neither a response to the request nor a list of tools. Returns true
+      # otherwise.
+      def read_answer(r, store, req, status, pin)
         body = Nginx::Filter::Body.new
         # #data would copy the body into a Ruby String: the JSON path reads
         # the kept bytes with #json, which raises RuntimeError for a body that
         # the reader could not keep.
         if body.truncated? || body.content_encoding
           store[STORE_RESULT] = 'unread'
-          if pin
-            Pin.unread(pin, body.truncated? ? 'it is larger than the max_size of the body reader' : 'it is compressed (Content-Encoding: ' + body.content_encoding.to_s + ')')
-          end
-          return
+          return true if pin.nil?
+
+          return Pin.unread(pin, body.truncated? ? 'it is larger than the max_size of the body reader' : 'it is compressed (Content-Encoding: ' + body.content_encoding.to_s + ')')
         end
-        state = store[STORE_CACHE]
-        unreadable = false
-        message = begin
-                    if r.content_type.to_s.start_with?('text/event-stream')
-                      # nil when the reader could not keep the body; a
-                      # stream without the response changes no record of
-                      # the pinning
-                      data = body.data
-                      unreadable = data.nil?
-                      data && sse_message(data, req.id)
-                    else
-                      # The result is read whole only for an answer that the
-                      # cache may keep or the pinning reads: a JSON-RPC
-                      # response without an error has a result.
-                      error = body.json('error')
-                      { 'error' => error, 'result' => state || pin ? body.json('result') : error.nil? && {} }
-                    end
-                  rescue Nginx::JSONError, ArgumentError, RuntimeError
-                    unreadable = true
-                    nil
-                  end
-        unless message.is_a?(Hash)
+
+        type = r.content_type.to_s.downcase
+        if pin && body.size > 0 && !charset?(type, CHARSETS)
           store[STORE_RESULT] = 'unread'
-          Pin.unread(pin, 'it is not JSON') if pin && unreadable
-          return
+          return Pin.unread(pin, 'its Content-Type has another charset than UTF-8')
         end
-        error = message['error']
-        if error.is_a?(Hash)
-          store[STORE_RESULT] = error['code'].to_s
+
+        # The response, for the log and the cache; the results that the
+        # pinning compares, and what it could not read.
+        message = nil
+        results = []
+        unread = nil
+        answered = true
+        if type.start_with?('text/event-stream')
+          # nil when the reader could not keep the body
+          data = body.data
+          if data.nil?
+            unread = 'the body reader could not keep it'
+          elsif pin
+            message, results, unread, answered = read_events(data, req.id, charset?(type, CHARSETS_UTF_8) ? LINE_ENDS : LINE_ENDS_LATIN)
+          else
+            message = sse_message(data, req.id)
+          end
+        else
+          begin
+            # The result is read whole only for an answer that the cache may
+            # keep or the pinning reads: a JSON-RPC response without an error
+            # has a result. The error, which can have values of the request, is
+            # for the log alone, so it is read after the result.
+            whole = pin || store[STORE_CACHE]
+            results << body.json('result', reject_case_variants: true) if whole
+            error = body.json('error', reject_case_variants: true)
+            result = whole ? results[0] : error.nil? && {}
+            message = { 'error' => error, 'result' => result }
+            unread = 'it is an array' if pin && error.nil? && result.nil? && body.data.lstrip.start_with?('[')
+          rescue Nginx::JSONError, ArgumentError, RuntimeError => e
+            # An empty body, and a page of HTML with which a filter in front of
+            # the server refuses the request of one client, have nothing that a
+            # client could read either.
+            if pin && results.empty? && body.size > 0
+              data = body.data
+              unread = e.message if definitions?(data) && !html?(type, data)
+            end
+          end
+        end
+        read = pin.nil? || Pin.read(pin, results, unread)
+
+        if !message.is_a?(Hash) || unread
+          store[STORE_RESULT] = 'unread'
+        elsif message['error'].is_a?(Hash)
+          store[STORE_RESULT] = message['error']['code'].to_s
         elsif message['result'].is_a?(Hash)
           store[STORE_RESULT] = 'ok'
           # In a location that pins tools/list, the cache keeps only the
           # answers that the pinning has read.
-          read = pin.nil? || Pin.read(pin, message['result'])
-          Cache.keep(state, v.status.to_s, message['result']) if read
+          Cache.keep(store[STORE_CACHE], status, message['result']) if read
         end
+        return false if read.nil?
+        return true if read || answered
+
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the answer of tools/list of the backend #{pin[2]} has no response to the request"
+        false
       end
 
       # The JSON-RPC response for the request id in the events of an SSE
       # stream: the first event whose data is an object with "result" or
       # "error" and that id. Notifications before it are skipped.
       def sse_message(data, id)
-        data.gsub("\r\n", "\n").split("\n\n").each do |event|
-          lines = event.split("\n").select { |l| l.start_with?('data:') }
-          next if lines.empty?
-
-          text = lines.map { |l| l[5] == ' ' ? l[6, l.size] : l[5, l.size] }.join("\n")
-          message = JSON.parse(text) rescue nil
-          next unless message.is_a?(Hash) && message['id'] == id
-          return message if message.key?('result') || message.key?('error')
+        each_event(without_bom(data)) do |text, _name|
+          message = event_json(text)
+          return message if response?(message, id)
         end
         nil
+      end
+
+      # What an SSE stream has for the pinning: the response for the request
+      # id, the result of every event that has one, whatever its id and the
+      # name of the event, as clients differ in the events that they take,
+      # the reason why an event could not be read, or nil, and whether the
+      # stream has an answer to the request: the response, or an error with a
+      # value that the gateway cannot read. An event that no
+      # client takes for a message, of another name than "message" and without
+      # an object or array in its data, is left out (a keep-alive). A client
+      # that also ends a line at one of line_ends could find an event in a line
+      # that is not data, or in the data of an event that is left out; in the
+      # data of a message, these characters are inside the strings of its JSON.
+      # Clients also differ at a CR alone, which ends a line for some only, at a
+      # line with a field that a stream does not have, which is data for one that
+      # leaves out a second byte order mark, or its bytes as the characters
+      # U+00EF U+00BB U+00BF, and after a byte order mark, whose line a client
+      # that leaves out none does not have.
+      def read_events(data, id, line_ends)
+        response = nil
+        results = []
+        failed = false
+        marked = data.start_with?(BYTE_ORDER_MARK)
+        data = without_bom(data)
+        # a client can go by another media type in the Content-Type
+        unread = 'it is JSON in place of a stream' if data.lstrip.start_with?('{', '[')
+        if data.include?("\r")
+          data = data.gsub("\r\n", "\n")
+          unread ||= 'a line ends with a CR alone' if data.include?("\r")
+        end
+        unread ||= 'the data after a byte order mark has more than one line' if marked && split_data?(data)
+        line_ends = nil unless line_end?(data, line_ends)
+        if line_ends && data.gsub("\r", "\n").split("\n").any? { |line| !line.start_with?('data:') && line_end?(line, line_ends) }
+          unread ||= 'a line has a character at which some clients end it'
+        end
+        others = []
+        each_event(data, others) do |text, name|
+          message = event_json(text)
+          case message
+          when Hash
+            response ||= message if response?(message, id)
+            unread ||= 'an event has a result in another case' if case_variant?(message, 'result')
+            results << message['result']
+          when Array
+            unread ||= 'an event has an array'
+          when nil
+            if name.empty? || name == 'message' || object?(text)
+              if definitions?(text)
+                unread ||= 'an event is not JSON that the gateway reads'
+              else
+                failed ||= Nginx.json_member?(text, ERROR_PATH)
+              end
+            elsif line_ends && line_end?(text, line_ends)
+              unread ||= 'a line has a character at which some clients end it'
+            end
+          end
+        end
+        unread ||= 'a line has a field that a stream does not have' unless others.empty?
+        [response, results, unread, !response.nil? || failed]
+      end
+
+      # true when the first event of a stream starts with a line of data and has
+      # another one.
+      def split_data?(data)
+        first, *rest = data[0, data.index("\n\n") || data.size].split("\n")
+        !first.nil? && first.start_with?('data:') && rest.any? { |line| line.start_with?('data:') }
+      end
+
+      # true when the data of an event, which is no JSON, has an object or an
+      # array after white space, also after that outside ASCII, which some
+      # clients leave out.
+      def object?(text)
+        i = 0
+        i += 1 while (byte = text.getbyte(i)) && (byte <= 0x20 || byte >= 0x7f)
+        [0x7b, 0x5b].include?(byte)
+      end
+
+      def line_end?(text, marks)
+        marks.any? { |mark| text.include?(mark) }
+      end
+
+      # true when a Content-Type, in lower case, names no charset, or only
+      # those of charsets.
+      def charset?(type, charsets)
+        return true unless type.include?('charset')
+
+        type.split(';').all? do |parameter|
+          !parameter.include?('charset') || charsets.include?(parameter.split('=', 2)[1].to_s.delete('"').strip)
+        end
+      end
+
+      # Whether a text that could not be read has a list of tools for a
+      # client: false for valid JSON without one, such as an error whose data
+      # has a value of the request that the gateway cannot read. A request of
+      # one client could otherwise stop the calls of the others.
+      def definitions?(text)
+        text.nil? || Nginx.json_member?(text, TOOLS_PATH)
+      rescue Nginx::JSONError
+        true
+      end
+
+      # true for a page of HTML that is neither JSON nor a stream, also for a
+      # client that looks for the media type anywhere in the Content-Type.
+      def html?(type, text)
+        !text.nil? && type.start_with?('text/html') && !type.include?('text/event-stream') && text.lstrip.start_with?('<')
+      end
+
+      # true for the JSON-RPC response with the id.
+      def response?(message, id)
+        message.is_a?(Hash) && message['id'] == id && (message.key?('result') || message.key?('error'))
+      end
+
+      # The value of the data of an event, or nil when it cannot be read as
+      # JSON (also for null, which is no message).
+      def event_json(text)
+        Nginx.read_json(text)
+      rescue Nginx::JSONError, ArgumentError
+        nil
+      end
+
+      # Yields the data and the name ('' without one) of each event of an SSE
+      # stream that has data, as the HTML Standard reads a stream after its byte
+      # order mark: a line ends with CR LF, LF or CR, and the lines "data" of an
+      # event are joined with LF. An event at the end of the stream without the
+      # blank line after it is yielded as well. others gets the lines with
+      # another field than those of a stream.
+      def each_event(data, others = [])
+        data = data.gsub("\r\n", "\n").gsub("\r", "\n") if data.include?("\r")
+        data.split("\n\n").each do |event|
+          name = ''
+          text = nil
+          event.split("\n").each do |line|
+            if line.start_with?('data:')
+              value = line.byteslice(line.getbyte(5) == 0x20 ? 6 : 5, line.bytesize)
+              text ? text << "\n" << value : text = value
+            elsif line == 'data'
+              text ? text << "\n" : text = ''
+            elsif line.start_with?('event:')
+              name = line.byteslice(line.getbyte(6) == 0x20 ? 7 : 6, line.bytesize)
+            elsif line == 'event'
+              name = ''
+            elsif !line.empty? && !line.start_with?(':', 'id:', 'retry:') && line != 'id' && line != 'retry'
+              others << line
+            end
+          end
+          yield text, name unless text.nil? || text.strip.empty?
+        end
+      end
+
+      # data without the byte order mark of UTF-8
+      def without_bom(data)
+        data.start_with?(BYTE_ORDER_MARK) ? data.byteslice(3, data.bytesize - 3) : data
       end
 
       # Assigns, in a log handler, the variables PREFIXmethod, PREFIXtool,
@@ -296,6 +556,24 @@ class Nginx
         end
       end
 
+      # true when hash has another name that a client could take for name, as
+      # reject_case_variants: true of Nginx::Request#body_json compares them
+      # (see fold).
+      def case_variant?(hash, name)
+        size = name.size
+        hash.keys.any? { |key| (key.size == size || key.include?("\0")) && key != name && fold(key) == fold(name) }
+      end
+
+      # name as a receiver could take it: with its case removed, also that of
+      # the characters outside ASCII that some take for a letter, and up to its
+      # first NUL, where a receiver in C ends it.
+      def fold(name)
+        nul = name.index("\0")
+        name = name[0, nul] if nul
+        name = name.gsub("\u017f", 's').gsub("\u212a", 'k').gsub("\u0130", 'i').gsub("\u0131", 'i') unless name.ascii_only?
+        name.downcase
+      end
+
       # The window of a count: its number since the epoch and the seconds
       # until it ends.
       def window(seconds)
@@ -308,8 +586,40 @@ class Nginx
     # Nginx::Request#body_json and kept in Nginx::Request#store, so that every
     # handler of the request, after an internal redirect too, gets the same
     # object. The location needs mruby_enable_read_request_body on.
+    #
+    # A server that does not tell the case of names apart takes "Name" for
+    # "name", and one in C "name\u0000", and would read another request than
+    # the one that the parts decided about. The parts therefore refuse a body
+    # in which a name that they read also appears in such a form (MCP.fold), as
+    # they refuse a repeated name.
     class Request
-      attr_reader :id, :rpc_method, :name, :protocol_version, :client_name, :client_version, :cursor
+      # The names that the parts read in each request, each group with one pass
+      # over its object. body_json_members refuses a body that has one of them
+      # twice or also in another case.
+      TOP = [[].freeze, %w[jsonrpc id method].freeze].freeze
+      PARAMS = %w[params].freeze
+      PARAM_NAMES = %w[cursor inputResponses requestState].freeze
+      # NAMED_METHODS, with the name or the URI that the client mirrors
+      NAMED_PARAMS = {
+        'tools/call' => (PARAM_NAMES + ['name']).freeze,
+        'prompts/get' => (PARAM_NAMES + ['name']).freeze,
+        'resources/read' => (PARAM_NAMES + ['uri']).freeze,
+      }.freeze
+      META = [%w[params _meta].freeze,
+              %w[io.modelcontextprotocol/protocolVersion io.modelcontextprotocol/clientInfo progressToken].freeze].freeze
+      # The longest id and progressToken, in bytes. The answer of the server
+      # has the id, and each notification of progress the token, so that a
+      # longer one could make the answer of tools/list larger than what the
+      # pinning reads.
+      ID_MAX = 1024
+      POST = 'POST'.freeze
+      CONTENT_TYPE = 'Content-Type'.freeze
+      CONTENT_ENCODING = 'Content-Encoding'.freeze
+      JSON_TYPE = 'application/json'.freeze
+      # The parameters of a Content-Type, in lower case, that name UTF-8.
+      UTF_8 = %w[charset=utf-8 charset="utf-8" charset=utf8 charset="utf8"].freeze
+
+      attr_reader :id, :rpc_method, :name, :protocol_version, :client_name, :client_version, :cursor, :progress_token
 
       # The request of the current HTTP request.
       def self.current
@@ -321,30 +631,39 @@ class Nginx
         r = Nginx::Request.new
         @error = nil
         begin
-          jsonrpc = r.body_json('jsonrpc')
-          @id = r.body_json('id')
-          @rpc_method = r.body_json('method')
-          if jsonrpc != '2.0' || !@rpc_method.is_a?(String) || !(@id.nil? || @id.is_a?(String) || @id.is_a?(Integer))
+          jsonrpc, @id, @rpc_method = r.body_json_members(*TOP)
+          if jsonrpc != '2.0' || !Request.method?(@rpc_method) || !(@id.nil? || Request.id?(@id))
             @error = [INVALID_REQUEST, 'Invalid Request']
-            @id = nil unless @id.is_a?(String) || @id.is_a?(Integer)
+            @id = nil unless Request.id?(@id)
             return
           end
-          @name = r.body_json('params', @rpc_method == 'resources/read' ? 'uri' : 'name') if NAMED_METHODS.include?(@rpc_method)
-          meta = r.body_json('params', '_meta')
-          if meta.is_a?(Hash)
-            @protocol_version = meta['io.modelcontextprotocol/protocolVersion']
-            info = meta['io.modelcontextprotocol/clientInfo']
-            if info.is_a?(Hash)
-              @client_name = info['name'].to_s if info['name'].is_a?(String)
-              @client_version = info['version'].to_s if info['version'].is_a?(String)
-            end
+          @cursor, responses, state, @name = r.body_json_members(PARAMS, NAMED_PARAMS[@rpc_method] || PARAM_NAMES)
+          @retry = !responses.nil? || !state.nil?
+          @protocol_version, info, @progress_token = r.body_json_members(*META)
+          if info.is_a?(Hash)
+            @client_name = info['name'].to_s if info['name'].is_a?(String)
+            @client_version = info['version'].to_s if info['version'].is_a?(String)
           end
-          @cursor = r.body_json('params', 'cursor')
-          @retry = !r.body_json('params', 'inputResponses').nil? || !r.body_json('params', 'requestState').nil?
         rescue Nginx::JSONError
           @error = [PARSE_ERROR, 'Parse error']
           @id = nil
         end
+      end
+
+      # true for a value that the method of a request may have: a String that
+      # no server can take for another one of METHODS, for example
+      # "tools/call\u0000" (MCP.fold).
+      def self.method?(value)
+        return false unless value.is_a?(String)
+        return true if METHODS.include?(value)
+
+        !METHODS.include?(MCP.fold(value))
+      end
+
+      # true for a value that an id of a request may have: an Integer, or a
+      # String of up to ID_MAX bytes. body_json refuses a longer number.
+      def self.id?(value)
+        value.is_a?(Integer) || (value.is_a?(String) && value.bytesize <= ID_MAX)
       end
 
       # true when the request is a tools/call.
@@ -362,16 +681,27 @@ class Nginx
       # needed.
       def arguments
         unless @arguments_read
-          @arguments = Nginx::Request.new.body_json('params', 'arguments')
+          @arguments = Nginx::Request.new.body_json('params', 'arguments', reject_case_variants: true)
           @arguments_read = true
         end
         @arguments
       end
 
       # Checks the request against the revisions in versions (an Array of
-      # Strings) and returns true, or answers it with 400 and returns false:
+      # Strings) and returns true, or answers it and returns false, with 405
+      # and -32600 for another method of HTTP than POST, with which MCP sends
+      # every JSON-RPC message, with 415 and -32600 for
       #
-      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600);
+      # - a Content-Type other than application/json, without a charset or
+      #   with UTF-8 (a request without the header passes), and a
+      #   Content-Encoding other than identity: the service would read
+      #   another text from the body than the parts;
+      #
+      # and with 400 for
+      #
+      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600;
+      #   its id is an Integer or a String of up to 1024 bytes), or that has a
+      #   name that the parts read twice or in another case as well (-32700);
       # - a protocol version (the header MCP-Protocol-Version, or without it
       #   the version in params._meta) that versions does not hold (-32022,
       #   with the supported versions); a request with neither is of revision
@@ -387,10 +717,23 @@ class Nginx
       # A request of an earlier revision that versions holds is not checked:
       # its headers are not trusted, and the parts decide it from its body.
       def check(versions = [PROTOCOL_VERSION])
+        r = Nginx::Request.new
+        unless r.method == POST
+          return MCP.answer(405, INVALID_REQUEST, 'Invalid Request: an MCP request is a POST', nil, { 'Allow' => 'POST' })
+        end
         return MCP.answer(400, @error[0], @error[1]) if @error
 
-        r = Nginx::Request.new
-        header_version = header(r, 'MCP-Protocol-Version')
+        headers = r.headers_in
+        unless json_type?(header(headers, CONTENT_TYPE))
+          return MCP.answer(415, INVALID_REQUEST, 'Invalid Request: the body must be application/json in UTF-8')
+        end
+        coding = header(headers, CONTENT_ENCODING)
+        unless coding.nil? || (coding && (coding.empty? || coding.downcase == 'identity'))
+          return MCP.answer(415, INVALID_REQUEST, 'Invalid Request: the body must have no Content-Encoding', nil,
+                            { 'Accept-Encoding' => 'identity' })
+        end
+
+        header_version = header(headers, 'MCP-Protocol-Version')
         return mismatch('the header MCP-Protocol-Version appears more than once') if header_version == false
 
         body_version = @protocol_version.is_a?(String) ? @protocol_version : nil
@@ -415,13 +758,13 @@ class Nginx
         return mismatch('the header MCP-Protocol-Version is missing') if header_version.nil?
         return mismatch('the protocol version is missing in the body') if body_version.nil?
 
-        method = header(r, 'Mcp-Method')
+        method = header(headers, 'Mcp-Method')
         return mismatch('the header Mcp-Method is missing') if method.nil?
         return mismatch('the header Mcp-Method appears more than once') if method == false
         return mismatch('the header Mcp-Method does not match the body') unless method == @rpc_method
         return true unless NAMED_METHODS.include?(@rpc_method)
 
-        name = header(r, 'Mcp-Name')
+        name = header(headers, 'Mcp-Name')
         return mismatch('the header Mcp-Name is missing') if name.nil?
         return mismatch('the header Mcp-Name appears more than once') if name == false
 
@@ -448,19 +791,21 @@ class Nginx
       # the path of a value under params of the JSON-RPC body (an Array, for
       # example ["arguments", "tenant"]). A source that the request does not
       # have passes; a header given twice, a value that is not a String, and
-      # a body whose path cannot be read are refused.
+      # a body whose path cannot be read, for example as a name of it appears
+      # in another case, are refused.
       def check_tenant(tenant, *sources)
         tenant = tenant.to_s
         r = Nginx::Request.new
+        headers = r.headers_in
         sources.each do |source|
           value = case source
                   when String
-                    given = header(r, source)
+                    given = header(headers, source)
                     # an invalid Base64 form is refused, not taken as absent
                     given.is_a?(String) ? MCP::Request.decode(given) || false : given
                   when Array
                     begin
-                      r.body_json('params', *source)
+                      r.body_json('params', *source, reject_case_variants: true)
                     rescue Nginx::JSONError
                       false
                     end
@@ -475,13 +820,25 @@ class Nginx
 
       private
 
+      # true for the value of a Content-Type (nil without the header, false
+      # for one given twice) that says JSON in UTF-8. JSON has no parameters;
+      # those with another name than charset pass, but not with a quoted
+      # value, which can hold a ";".
+      def json_type?(value)
+        return true if value.nil? || value == JSON_TYPE
+        return false unless value
+
+        type, *parameters = value.downcase.split(';').map { |part| part.strip }
+        type == JSON_TYPE && parameters.all? do |parameter|
+          parameter.start_with?('charset') ? UTF_8.include?(parameter) : !parameter.include?('"')
+        end
+      end
+
       # The value of the header, nil when it is missing, false when it appears
       # more than once.
-      def header(r, name)
-        value = r.headers_in[name]
-        return false if value.is_a?(Array)
-
-        value
+      def header(headers, name)
+        value = headers[name]
+        value.is_a?(Array) ? false : value
       end
 
       def mismatch(why)
@@ -497,11 +854,19 @@ class Nginx
       # window ends; nil for the count when the zone has no room for it.
       def count(dict, prefix, seconds, *parts)
         index, reset = MCP.window(seconds)
-        key = prefix + index.to_s + ':' + Digest::SHA256.hexdigest(parts.join("\0"))
-        [Nginx::SharedDict[dict].incr(key, 1, reset), reset]
+        [Nginx::SharedDict[dict].incr(count_key(prefix, index, parts), 1, reset), reset]
       rescue Nginx::SharedDict::FullError => e
         Nginx.log Nginx::LOG_ERR, "#{self.class}: the shared dictionary #{dict} is full (#{e.message})"
         [nil, reset]
+      end
+
+      # Removes the count of the window.
+      def uncount(dict, prefix, seconds, *parts)
+        Nginx::SharedDict[dict].delete(count_key(prefix, MCP.window(seconds)[0], parts))
+      end
+
+      def count_key(prefix, index, parts)
+        prefix + index.to_s + ':' + Digest::SHA256.hexdigest(parts.join("\0"))
       end
     end
 
@@ -510,6 +875,12 @@ class Nginx
     # `window` seconds, counted in the shared dictionary `dict`.
     class Limit
       include Counter
+
+      # The names of tools and methods that count apart for one principal in
+      # one window. The client chooses the names, also those of tools that the
+      # service does not have, so the names after these share one count: a
+      # principal takes the room of up to NAMES_MAX + 2 counts.
+      NAMES_MAX = 100
 
       def initialize(dict, limit, window, policy = 'mcp')
         raise ArgumentError, 'the limit must be an Integer of 0 or more' unless limit.is_a?(Integer) && limit >= 0
@@ -529,8 +900,17 @@ class Nginx
       # Counts the call and returns true, or answers 429 with RateLimit,
       # RateLimit-Policy and Retry-After and returns false above the limit.
       def check(principal, request)
+        principal = principal.to_s
         subject = request.tool_call? ? request.name.to_s : request.rpc_method.to_s
-        n, reset = count(@dict, 'mcp-limit:', @window, principal.to_s, subject)
+        n, reset = count(@dict, 'mcp-limit:', @window, principal, subject)
+        if n == 1
+          # the first call to this name in the window
+          names, = count(@dict, 'mcp-limit-names:', @window, principal)
+          if names.nil? || names > NAMES_MAX
+            uncount(@dict, 'mcp-limit:', @window, principal, subject)
+            n, reset = count(@dict, 'mcp-limit-rest:', @window, principal)
+          end
+        end
         # A call that cannot be counted is refused: the limit holds.
         if n.nil?
           return MCP.answer(503, SERVICE_UNAVAILABLE, 'The gateway cannot count the call', nil, { 'Retry-After' => reset.to_s })
@@ -553,6 +933,12 @@ class Nginx
     class Repeat
       include Counter
 
+      # The most values of the arguments whose names are sorted. A body of
+      # 1 MiB can have 100,000, whose sort would keep the worker from its
+      # other requests for some tenths of a second; the arguments above this
+      # are compared in the order in which the client wrote them.
+      SORTED_MAX = 1000
+
       def initialize(dict, threshold, window)
         raise ArgumentError, 'the threshold must be an Integer of 1 or more' unless threshold.is_a?(Integer) && threshold >= 1
         raise ArgumentError, 'the window must be an Integer of 1 or more seconds' unless window.is_a?(Integer) && window >= 1
@@ -564,11 +950,18 @@ class Nginx
 
       # Counts the call and returns true, or answers 429 with Retry-After and
       # returns false above the threshold. Other requests than tools/call
-      # pass uncounted.
+      # pass uncounted. Arguments with a repeated name, or with a number that
+      # a Float cannot hold, are answered with 400 and -32700.
       def check(principal, request)
         return true unless request.tool_call?
 
-        n, reset = count(@dict, 'mcp-repeat:', @window, principal.to_s, request.name.to_s, MCP.canonical_json(request.arguments))
+        begin
+          arguments = request.arguments
+          text = MCP.larger?(arguments, SORTED_MAX) ? JSON.generate([arguments]) : MCP.canonical_json(arguments)
+        rescue Nginx::JSONError, JSON::GeneratorError
+          return MCP.answer(400, PARSE_ERROR, 'Parse error')
+        end
+        n, reset = count(@dict, 'mcp-repeat:', @window, principal.to_s, request.name.to_s, text)
         # A call that cannot be counted passes: the detection is a heuristic,
         # and a zone that callers fill with arguments must not stop others.
         return true if n.nil? || n <= @threshold
@@ -605,11 +998,16 @@ class Nginx
         r = Nginx::Request.new
         store = r.store
         return false unless METHODS.include?(request.rpc_method) && !request.id.nil? && !request.retry?
+        return false unless request.cursor.nil? || request.cursor.is_a?(String)
 
-        # The server and the path of the request name the MCP endpoint, whose
-        # answers differ from those of another endpoint of the same nginx.
+        # The server, the host, the path and the query of the request name the
+        # MCP endpoint, whose answers differ from those of another endpoint
+        # of the same nginx. One server {} block can serve several hosts:
+        # $server_name is its first name, $host the one of the request, in
+        # lower case. v.server_name would be Kernel#server_name, which is
+        # "NGINX" for every server.
         v = Nginx::Var.new
-        base = [@namespace, v.server_name.to_s, v.server_port.to_s, r.uri, request.rpc_method,
+        base = [@namespace, v.method_missing(:server_name).to_s, v.server_port.to_s, v.host.to_s, r.uri, v.args.to_s, request.rpc_method,
                 request.protocol_version.to_s, MCP.canonical_json(request.cursor)].join("\0")
         public_key = 'mcp-cache:public:' + Digest::SHA256.hexdigest(base)
         token = token.to_s
@@ -670,7 +1068,7 @@ class Nginx
 
         rest = {}
         result.each { |k, v| rest[k] = v unless k == 'ttlMs' }
-        json = MCP.canonical_json(rest)
+        json = MCP.ordered_json(rest)
         return if json.bytesize > max_size
 
         ttl = TTL_MS_MAX if ttl > TTL_MS_MAX
@@ -726,23 +1124,54 @@ class Nginx
     # description, icons, inputSchema, outputSchema and annotations, as JSON
     # with the keys sorted, and its x-mcp-header marks. A tool whose
     # definition changes in a later answer is marked as stopped, and its
-    # calls are refused. backend names the backend, and scope the set of
+    # calls are refused; after an answer that cannot be read, those of every
+    # tool of the backend are, until an answer is read. backend names the backend, and scope the set of
     # tools within it when the backend gives different sets to different
     # profiles or tenants: tool names are unique only within one server, and
-    # the set may change with the authorization of the request. Declare the
-    # zone without evict and with room for every tool, so that no record
-    # goes away while nginx runs; a restart of nginx empties it.
+    # the set may change with the authorization of the request. The records
+    # of one backend (and scope) take up to max_size bytes of the zone, and a
+    # tool above that has none and cannot be called. Declare the zone without
+    # evict and with room for the max_size of every backend, so that no
+    # record goes away while nginx runs; a restart of nginx empties it.
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
+      DEFINITION_FOLDED = DEFINITION.map { |name| name.downcase }.freeze
+      # The bytes of an entry of a shared dictionary besides its key and its
+      # value.
+      ENTRY_HEAD = 112
+      # The longest name of a tool that gets a record, in bytes. MCP asks for
+      # names of up to 128 characters.
+      NAME_MAX = 1024
+      # The largest body of a tools/list, in bytes. An error can have the text
+      # of the request, in which JSON may take 6 bytes for one: a max_size of
+      # the body reader of 256k has room for it.
+      LIST_MAX = 32_768
+      # The headers of a tools/list with which a client asks for a part of the
+      # answer or for another charset than UTF-8. The transport of MCP has
+      # none of them.
+      LIST_HEADERS = %w[Range If-Range Accept-Charset].freeze
+      # The most marks of a tool: each call compares every one. body_json_members
+      # takes as many names.
+      MARKS_MAX = 64
+      # The most objects of a schema whose properties have marks: a call takes a
+      # pass over its arguments for each.
+      MARK_OBJECTS_MAX = 8
+      # The most properties that lead to a mark: body_json reads its value with
+      # the path params, arguments and theirs, which has at most 32 names.
+      MARK_DEPTH_MAX = 30
+      # The path of the arguments in the body of a tools/call
+      ARGUMENTS = %w[params arguments].freeze
       # The characters of a token of RFC 9110 besides letters and digits.
       TCHAR = '!#$%&\'*+-.^_`|~'.freeze
 
-      def initialize(dict, backend, scope = '')
+      def initialize(dict, backend, scope = '', max_size = 262_144)
         raise ArgumentError, 'the backend must be a non-empty String' unless backend.is_a?(String) && !backend.empty?
+        raise ArgumentError, 'the max_size must be an Integer of 1 or more bytes' unless max_size.is_a?(Integer) && max_size >= 1
 
         scope = scope.to_s
         @dict = dict
         @backend = backend
+        @max_size = max_size
         # The lengths keep a backend and a scope apart from another pair
         # whose joined text is the same.
         @prefix = 'mcp-pin:' + backend.bytesize.to_s + ':' + backend + scope.bytesize.to_s + ':' + scope
@@ -765,61 +1194,110 @@ class Nginx
       #   when a header Mcp-Param-* is missing or does not match the
       #   arguments.
       #
-      # Another request passes.
+      # A tools/list is refused, with 400 or 413 and -32600, when its own
+      # values could make the answer one that the body reader cannot read:
+      # the calls of every client would then be refused until it reads the
+      # next answer. For the same reason, it goes on without the headers of
+      # LIST_HEADERS.
+      #
+      # nginx holds the answer of a tools/list back until the pinning has
+      # compared it. Another request passes, and its answer goes on as it
+      # comes, up to a list of tools in it: a client that finds the response of
+      # its tools/list there would get definitions that were not compared.
       def check(request)
         if request.rpc_method == 'tools/list'
-          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?]
+          return false unless Pin.check_list(request)
+
+          r = Nginx::Request.new
+          headers = r.headers_in
+          LIST_HEADERS.each { |name| headers.delete(name) }
+          r.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?, @max_size]
+          Nginx::Filter::Body.hold
           return true
         end
-        return true unless request.tool_call?
+        return false if request.tool_call? && !check_call(request)
 
+        Nginx::Filter::Body.stop_at(*TOOLS_PATH)
+        true
+      end
+
+      private
+
+      # The checks of a tools/call.
+      def check_call(request)
         dict = Nginx::SharedDict[@dict]
-        unless dict.get(@prefix + ':u').nil?
+        if dict.get(@prefix + ':u') == 1
           return MCP.answer(403, TOOL_NOT_PINNED, 'The answer of tools/list of the backend could not be read')
         end
 
         name = request.name
-        record = name.is_a?(String) ? dict.get(@prefix + ':t:' + name) : nil
+        record = name.is_a?(String) && name.bytesize <= NAME_MAX ? dict.get(@prefix + ':t:' + name) : nil
         if record.nil?
-          return MCP.answer(403, TOOL_NOT_PINNED, 'The backend does not list the tool') unless dict.get(@prefix + ':l').nil?
+          return MCP.answer(403, TOOL_NOT_PINNED, 'The backend does not list the tool') if dict.get(@prefix + ':l') == 1
 
           return MCP.answer(400, HEADER_MISMATCH, 'Header mismatch: the gateway has no definition of the tool; call tools/list')
         end
         return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool changed') if record[0] == 's'
         return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool is not valid') if record[0] == 'i'
 
-        marks = record.bytesize > 65 ? JSON.parse(record.byteslice(65, record.bytesize - 65)) : nil
-        return true unless marks.is_a?(Hash)
+        return true if record.bytesize <= 65
 
-        Pin.check_params(request, marks)
+        Pin.check_params(request, Nginx.read_json(record.byteslice(65, record.bytesize - 65)))
       end
 
-      # Compares each header Mcp-Param-NAME of marks (NAME to the path of a
-      # property in the arguments) with the value at that path, as MCP
-      # 2026-07-28 asks of a server that reads the body: a value that is
-      # given needs its header, and a missing or null value no header.
+      # Checks the values of a tools/list that its answer can have: the id,
+      # the progressToken of each notification of progress, and any other
+      # value of the body in the text of an error. Returns true, or answers
+      # and returns false.
+      def self.check_list(request)
+        r = Nginx::Request.new
+        return refuse_list(413, "the body of a tools/list has up to #{LIST_MAX} bytes") if r.var.content_length.to_i > LIST_MAX
+        return refuse_list(400, 'a tools/list needs an id') if request.id.nil?
+        return refuse_list(400, 'the cursor is not a String') unless request.cursor.nil? || request.cursor.is_a?(String)
+
+        token = request.progress_token
+        return true if token.nil? || MCP::Request.id?(token)
+
+        refuse_list(400, "the progressToken is not an Integer or a String of up to #{MCP::Request::ID_MAX} bytes")
+      end
+
+      def self.refuse_list(status, why)
+        MCP.answer(status, INVALID_REQUEST, 'Invalid Request: ' + why)
+      end
+
+      # Compares each header Mcp-Param-NAME of marks (see .marks) with the value
+      # of its property in the arguments, as MCP 2026-07-28 asks of a server
+      # that reads the body: a value that is given needs its header, and a
+      # missing or null value no header.
       def self.check_params(request, marks)
         # Requests of earlier revisions do not mirror the arguments.
         version = request.protocol_version
         return true unless version.is_a?(String) && version >= PROTOCOL_VERSION
 
         r = Nginx::Request.new
-        arguments = request.arguments
-        marks.each do |name, path|
-          value = arguments
-          path.each { |key| value = value.is_a?(Hash) ? value[key] : nil }
-          header = r.headers_in['Mcp-Param-' + name]
-          what = 'the header Mcp-Param-' + name
-          return mismatch(what + ' appears more than once') if header.is_a?(Array)
-          if value.nil?
-            return mismatch(what + ' has no value in the body') unless header.nil?
-
-            next
+        headers = r.headers_in
+        marks.each do |path, properties|
+          begin
+            values = r.body_json_members(path.empty? ? ARGUMENTS : ARGUMENTS + path, properties.values)
+          rescue Nginx::JSONError
+            what = properties.size == 1 ? 'the header Mcp-Param-' : 'one of the headers Mcp-Param-'
+            return mismatch(what + properties.keys.join(', Mcp-Param-') + ' has a value in the body that cannot be read')
           end
-          return mismatch(what + ' is missing') if header.nil?
+          properties.each_key do |name|
+            what = 'the header Mcp-Param-' + name
+            value = values.shift
+            header = headers['Mcp-Param-' + name]
+            return mismatch(what + ' appears more than once') if header.is_a?(Array)
+            if value.nil?
+              return mismatch(what + ' has no value in the body') unless header.nil?
 
-          header = MCP::Request.decode(header)
-          return mismatch(what + ' does not match the body') unless header && Pin.same?(header, value)
+              next
+            end
+            return mismatch(what + ' is missing') if header.nil?
+
+            header = MCP::Request.decode(header)
+            return mismatch(what + ' does not match the body') unless header && Pin.same?(header, value)
+          end
         end
         true
       end
@@ -832,9 +1310,12 @@ class Nginx
         case value
         when String then header == value
         when Integer
-          return true if header == value.to_s
+          # As text: a Float has fewer digits than an Integer can have, and
+          # to_f reads a number up to the first character that is none.
+          whole, zeros, rest = header.split('.', 3)
+          return header == value.to_s if zeros.nil?
 
-          header.include?('.') && header.delete('-.0123456789').empty? && header.to_f == value.to_f
+          rest.nil? && !zeros.empty? && zeros.delete('0').empty? && (whole == value.to_s || (value == 0 && whole == '-0'))
         when true, false then header == value.to_s
         else false
         end
@@ -850,89 +1331,236 @@ class Nginx
       def self.ready?(state)
         dict_name, prefix, = state
         dict = Nginx::SharedDict[dict_name]
-        dict.get(prefix + ':u').nil? && !dict.get(prefix + ':l').nil?
+        dict.get(prefix + ':u') != 1 && dict.get(prefix + ':l') == 1
       end
 
-      # Pins the tools of the result of an answer of tools/list with 200
-      # (state from #check). Returns true when it read them, false when the
-      # result has no list of tools or a record could not be written. The
-      # mark of a whole answer (":l") needs its first page (a request
-      # without a cursor, ":f") and its last page (no nextCursor): a last
-      # page read alone after the records were emptied does not show every
-      # tool of the backend.
-      def self.read(state, result)
-        tools = result['tools']
-        return false unless tools.is_a?(Array)
+      # Reads the results of an answer of tools/list with a status of success
+      # (state from #check): compares every tool that they have with its
+      # record, and marks the backend as unread when unread names what could
+      # not be read, or when a list or a tool cannot be read. Returns true
+      # when it read a list and nothing was left, nil when it marked the
+      # backend, and false for an answer without a list of tools, such as an
+      # error, which changes no record.
+      def self.read(state, results, unread)
+        # Without room, the backend has no record, and gets no call.
+        room = Pin.reserve(state)
+        lists = []
+        results.each do |result|
+          case Pin.tools(result)
+          when Array
+            lists << result
+            unread ||= 'a tool has no name' if room && !Pin.record(state, result['tools'])
+          when false
+            unread ||= 'its tools are no list'
+          end
+        end
+        if unread
+          Pin.unread(state, unread)
+          return nil
+        end
+        return false unless room
 
-        dict_name, prefix, backend, first = state
+        lists.each { |result| Pin.complete(state, result) }
+        !lists.empty?
+      end
+
+      # The entries of a backend besides the records of its tools: ":u" (the
+      # last answer could not be read), ":f" and ":l" (see complete), each 0
+      # or 1, and ":n", the bytes that the records take. They are made before
+      # the first record. After that no change of the backend needs room: a
+      # mark is written in place, and a stopped tool is a change of one byte
+      # of its record. Returns false when the zone has no room for them: the
+      # backend then has no record, and its calls are refused.
+      def self.reserve(state)
+        dict_name, prefix, backend = state
         dict = Nginx::SharedDict[dict_name]
-        tools.each do |tool|
-          next unless tool.is_a?(Hash) && tool['name'].is_a?(String)
+        return true unless dict.get(prefix + ':n').nil?
 
-          definition = {}
-          DEFINITION.each { |k| definition[k] = tool[k] if tool.key?(k) }
-          digest = Digest::SHA256.hexdigest(MCP.canonical_json(definition))
-          key = prefix + ':t:' + tool['name']
+        [':u', ':f', ':l', ':n'].each { |mark| dict.incr(prefix + mark, 0) }
+        true
+      rescue Nginx::SharedDict::FullError => e
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the tools of the backend #{backend} have no record: #{e.message}; its tools/call requests are refused"
+        false
+      end
+
+      # Writes the record of a new tool. Returns nil, or why it has none: the
+      # zone is full, or the records of the backend would take more than
+      # max_size, so that one backend does not take the room of the others.
+      def self.add(dict, prefix, key, record, max_size)
+        # as the slab allocator of nginx rounds the size of an entry
+        size = 128
+        size *= 2 while size < ENTRY_HEAD + key.bytesize + record.bytesize
+        if dict.incr(prefix + ':n', size) > max_size
+          dict.incr(prefix + ':n', -size)
+          return "the records take the #{max_size} bytes of the backend"
+        end
+        begin
+          dict.set(key, record)
+          nil
+        rescue Nginx::SharedDict::FullError => e
+          dict.incr(prefix + ':n', -size)
+          e.message
+        end
+      end
+
+      # The list of tools of a result; nil when it has none, and false when a
+      # client could find a list there that the gateway does not read.
+      def self.tools(result)
+        return result.is_a?(Array) ? false : nil unless result.is_a?(Hash)
+        return false if MCP.case_variant?(result, 'tools')
+
+        tools = result['tools']
+        tools.nil? || tools.is_a?(Array) ? tools : false
+      end
+
+      # Compares each tool with its record, or records it. Returns false when
+      # one of them has no name to find its record with.
+      def self.record(state, tools)
+        dict_name, prefix, backend, _first, max_size = state
+        dict = Nginx::SharedDict[dict_name]
+        named = true
+        left_out = 0
+        why = nil
+        tools.each do |tool|
+          definition = tool.is_a?(Hash) && tool['name'].is_a?(String) ? Pin.definition(tool) : nil
+          if definition.nil?
+            named = false
+            next
+          end
+
+          name = tool['name']
+          if name.bytesize > NAME_MAX
+            # #check finds no record of it and refuses its calls.
+            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: a tool of the backend #{backend} has a name of #{name.bytesize} bytes; its calls are refused"
+            next
+          end
+          digest = Pin.digest(definition)
+          key = prefix + ':t:' + name
           record = dict.get(key)
           if record.nil?
-            marks = Pin.marks(tool['inputSchema'], [], {})
-            if marks.nil?
-              # A client excludes such a tool (Streamable HTTP, "Schema
-              # Extension"), so the gateway refuses its calls.
-              dict.set(key, 'i' + digest)
-              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{tool['name']} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
-            else
-              dict.set(key, 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks)))
+            marks = digest && Pin.marks(tool['inputSchema'], [], [], {})
+            # A client excludes a tool with a mark that is not valid
+            # (Streamable HTTP, "Schema Extension"), so the gateway refuses
+            # its calls.
+            record = marks.nil? ? 'i' + digest.to_s : 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks))
+            refusal = Pin.add(dict, prefix, key, record, max_size)
+            if refusal
+              left_out += 1
+              why = refusal
+            elsif digest.nil?
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} cannot be read; its calls are refused"
+            elsif marks.nil?
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{Pin.quoted(name)} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
             end
           elsif record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
-            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{tool['name']} of the backend #{backend} changed; its calls are refused"
+            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} changed; its calls are refused"
           end
         end
-        dict.delete(prefix + ':u')
+        if why
+          Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: #{left_out} tools of the backend #{backend} have no record: #{why}; their calls are refused"
+        end
+        named
+      end
+
+      # The name of a tool for the error log, as JSON: the server chooses it,
+      # and a line end in it would start another line of the log.
+      def self.quoted(name)
+        text = JSON.generate(name)
+        text.size > 200 ? text[0, 200] + '...' : text
+      end
+
+      # The digest of the definition of a tool, or nil for one that cannot be
+      # read: JSON.generate refuses a number that a Float does not hold, and a
+      # nesting can be deeper than the stack of calls, whose error is no
+      # StandardError.
+      def self.digest(definition)
+        Digest::SHA256.hexdigest(MCP.canonical_json(definition))
+      rescue Exception # rubocop:disable Lint/RescueException
+        nil
+      end
+
+      # The members of a tool that its digest covers: those of DEFINITION, and
+      # any whose name differs from one of them only in case, which a client
+      # that ignores the case of names takes for it; nil for a tool that also
+      # has its name in another case.
+      def self.definition(tool)
+        others = tool.keys - DEFINITION
+        return tool if others.empty?
+
+        definition = tool.dup
+        others.each do |name|
+          folded = MCP.fold(name)
+          return nil if folded == 'name'
+
+          definition.delete(name) unless DEFINITION_FOLDED.include?(folded)
+        end
+        definition
+      end
+
+      # Notes that a page of tools/list was read. The mark of a whole answer
+      # (":l") needs its first page (a request without a cursor, ":f") and its
+      # last page (no nextCursor): a last page read alone after the records
+      # were emptied does not show every tool of the backend.
+      def self.complete(state, result)
+        dict_name, prefix, _backend, first = state
+        dict = Nginx::SharedDict[dict_name]
+        dict.set(prefix + ':u', 0)
         dict.set(prefix + ':f', 1) if first
         cursor = result['nextCursor']
-        dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || !dict.get(prefix + ':f').nil?)
-        true
-      rescue Nginx::SharedDict::FullError => e
-        Pin.unread(state, "the shared dictionary #{dict_name} is full (#{e.message})")
-        false
+        dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || dict.get(prefix + ':f') == 1)
       end
 
       # Marks the backend as unread: its tools/call requests are refused
       # until an answer of tools/list is read. The reason goes to the error
-      # log, as the configuration has to be corrected.
+      # log, as the configuration has to be corrected. Returns false.
       def self.unread(state, reason)
         dict_name, prefix, backend = state
         Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the answer of tools/list of the backend #{backend} cannot be read: #{reason}; its tools/call requests are refused until an answer is read"
         Nginx::SharedDict[dict_name].set(prefix + ':u', 1)
+        false
       rescue Nginx::SharedDict::FullError => e
-        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} cannot be marked as unread (#{e.message})"
+        # Only a backend without a record has no such mark yet (see reserve).
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} has no record and cannot get one (#{e.message})"
+        false
       end
 
-      # The x-mcp-header marks of an inputSchema: the name of each to the
-      # path of its property, reached through properties only, as the
-      # specification allows; nil when a mark is not valid: not a token of
-      # RFC 9110, the same as another mark in another case, or on a property
-      # whose type names another type than integer, string, boolean and
-      # null (a property without a type is accepted; a call whose value is
-      # not of those types then gets -32020).
-      def self.marks(schema, path, out)
+      # The x-mcp-header marks of an inputSchema: for each object whose
+      # properties have some, the path of the object in the arguments and a
+      # Hash of the names of its marks to those of their properties. The marks
+      # are reached through properties only, as the specification allows. nil
+      # when a mark is not valid: not a token of RFC 9110, the same as another
+      # mark in another case (seen has them), on a property whose type names
+      # another type than integer, string, boolean and null (a property without
+      # a type is accepted; a call whose value is not of those types then gets
+      # -32020), more than MARK_DEPTH_MAX properties deep, after MARKS_MAX
+      # others, or after those of MARK_OBJECTS_MAX other objects.
+      def self.marks(schema, path, out, seen)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
 
+        names = nil
         properties.each do |key, property|
           next unless property.is_a?(Hash)
 
           if property.key?('x-mcp-header')
             mark = property['x-mcp-header']
             return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
-            return nil unless Pin.primitive?(property['type'])
-            return nil if out.keys.any? { |m| m.downcase == mark.downcase }
+            return nil unless Pin.primitive?(property['type']) && path.size < MARK_DEPTH_MAX
 
-            out[mark] = path + [key]
+            folded = mark.downcase
+            return nil if seen.size == MARKS_MAX || seen.key?(folded)
+
+            seen[folded] = true
+            if names.nil?
+              return nil if out.size == MARK_OBJECTS_MAX
+
+              names = {}
+              out << [path, names]
+            end
+            names[mark] = key
           end
-          return nil if Pin.marks(property, path + [key], out).nil?
+          return nil if Pin.marks(property, path + [key], out, seen).nil?
         end
         out
       end

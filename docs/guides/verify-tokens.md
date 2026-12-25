@@ -1,8 +1,9 @@
 # Verify access tokens in nginx
 
-New in v3.0.0, on `next`; no pre-release has it yet. Most authorization
-servers issue access tokens as JWTs that they sign with a private key.
-Whoever has the public key can check such a token without asking the server.
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.5. Most
+authorization servers issue access tokens as JWTs that they sign with a
+private key. Whoever has the public key can check such a token without asking
+the server.
 [`Nginx::Signature::JWT`](../class_and_method/README.md#nginxsignaturejwt)
 does that in an access handler, before nginx sends the request on, so that a
 service behind nginx gets only requests with a good token.
@@ -41,10 +42,12 @@ which runs once when nginx reads its configuration;
 `http` block does the same for all servers. When the file of the keys is
 missing or has no key that can be used, nginx refuses the configuration.
 Each worker gets its copy of the keys when it starts, and no request reads
-or parses a key. All servers of the `http` block share the constants, so
-give each server's rules a name of their own. `__NGXDOCROOT__` is the
-directory into which `test.sh` writes the public key; write the directory of
-your keys there.
+or parses a key. All servers of the `http` block share the constants, so the
+rules are in a Hash under the audience of the server. For another API, copy
+the `server` block and write its name in `server_name` and in `api`: nginx
+does not start while two servers have the same audience. `__NGXDOCROOT__` is
+the directory into which `test.sh` writes the public key; write the directory
+of your keys there.
 
 ```sample
 label: development
@@ -83,7 +86,8 @@ response: test/html/guide_remote_keys.response
 
 nginx starts without asking the issuer, and the first request with a token
 fetches the keys. When many requests come at once, one of them fetches and
-the others wait for it. After that, the keys are in memory, and no request
+up to 64 others wait for it (`max_waiting:`); the rest get 503 with
+`Retry-After`. After that, the keys are in memory, and no request
 waits until they are ten minutes old or a token names a key that is not among
 them. The case checks, besides the response above and the refusals, that
 
@@ -106,7 +110,12 @@ them. The case checks, besides the response above and the refusals, that
   two issuers asks the second `JWT` when the first raises
   `Nginx::Signature::Unverified`, which means that no key has the `kid` of the
   token. This tells the issuers apart only when each token has a `kid` and
-  they do not use the same one.
+  they do not use the same one. For `RemoteKeys`, each issuer has a location of
+  its own as well, with its URL in `proxy_pass` and in `proxy_cache_key`. Where
+  the URL has the name of an `upstream`, the location also needs the host of the
+  issuer
+  ([the reference](../class_and_method/README.md#nginxsignatureremotekeysverifyalgorithm-signature-data-kid--nil---true)
+  says in which directives).
 - **Name the key.** Most issuers write a `kid` into the token. `kid:` gives a
   key in PEM its id; a JWK Set has them. A token whose `kid` no key has is
   refused, and a key without an id is used only for tokens without a `kid`.
@@ -139,6 +148,13 @@ them. The case checks, besides the response above and the refusals, that
   can keep new keys away in the same way, until the keys are fetched for the
   request of another client. Where that is too long, do not accept HTTP/3 in this
   server, or give a smaller `stale:`.
+- **Keep every directive of `/_jwks`**, also those with the default value. A
+  location takes over what `http` and `server` set, such as
+  `proxy_set_header Host $host`, with which the issuer is asked for a name of this
+  server and not for its own. `X-Accel-Redirect` in `proxy_ignore_headers` keeps the
+  response of the issuer from starting a request to another location of the
+  server. [The reference](../class_and_method/README.md#nginxsignatureremotekeysverifyalgorithm-signature-data-kid--nil---true)
+  says what each directive is for.
 - **Verify the certificate of the issuer.** Whoever answers in its name
   chooses the keys, and `proxy_pass` does not check the certificate unless
   `proxy_ssl_verify on` is written.

@@ -53,11 +53,30 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   gemを別のコミットでビルドするには、[gemのコミットとbuild_config.rb.lock](../install/README.md#gemのコミットとbuild_configrblock)に従ってください。
+- `build.sh`と`test.sh`は、nginxとOpenSSLのソースをhttpsでダウンロードし、`fetch_source.sh`にあるSHA-256と比べます。詳しくは[`build.sh`と`test.sh`が、ダウンロードしたnginxとOpenSSLのソースを確かめる](../../releases/v3.0.0.ja.md#buildshとtestshがダウンロードしたnginxとopensslのソースを確かめる1072)にあります。`build.sh`をリポジトリの外にコピーして使うときは、`fetch_source.sh`も一緒にコピーしてください。v2.8.3も同じです。
+- リポジトリの一番上のDockerfileは、置かれたチェックアウトをビルドし、sudoとopenssh-serverをインストールしません。詳しくは[リポジトリの一番上のDockerfileが、置かれたチェックアウトをビルドする](../../releases/v3.0.0.ja.md#リポジトリの一番上のdockerfileが置かれたチェックアウトをビルドする1072)にあります。使いたいバージョンのチェックアウトでイメージをビルドしてください。v2.8.3も同じです。
 - デフォルトのビルドには、auto-sslのmrbgemと、それと一緒に入っていたクラスがありません。詳しくは[既定のビルドからauto-sslのmrbgemと、それに伴うクラスが無くなる](../../releases/v3.0.0.ja.md#既定のビルドからauto-sslのmrbgemとそれに伴うクラスが無くなる556)にあります。それらを使うスクリプトを探す手順は、[スクリプト](#スクリプト)の節に書いてあります。
 - このリリースのどのビルドにもauto-sslのmrbgemはなく、mrubyのビルドは`NGX_MRUBY_AUTO_SSL`をもう読みません。詳しくは[auto-sslのmrbgemと`NGX_MRUBY_AUTO_SSL`が無くなる](../../releases/v3.0.0.ja.md#auto-sslのmrbgemとngx_mruby_auto_sslが無くなる640)にあります。この変数は効かないので、ビルドの環境から外してください。`Nginx::SSL::ACME`で証明書を取得しているサーバーは、アップグレードの前にnginxの[ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)、つまりnginx-acmeに移るか、v2系を使い続けてください。次のコマンドで、それを使うビルドと設定を探します。
 
   ```sh
   grep -rnE 'NGX_MRUBY_AUTO_SSL|auto-ssl|Nginx::SSL::ACME' /path/to/build/scripts /path/to/nginx/conf
+  ```
+- 自前の`build_config.rb`を使うビルドでは、自分の`build_config.rb.lock`からmruby-jsonのエントリーを消し、次のビルドの前に`mruby/build`を消して、`conf.gem github: 'mattn/mruby-json'`を次の行に置き換えてください。詳しくは[デフォルトのビルドは、mruby-jsonを`mrbgems/`から取る](../../releases/v3.0.0.ja.md#デフォルトのビルドはmruby-jsonをmrbgemsから取る)にあります。
+
+  ```ruby
+  conf.gem './mrbgems/mruby-json'
+  ```
+- OnigmoかOnigurumaの開発用のファイルがある機械でも、ビルドは、正規表現に`mrbgems/mruby-onig-regexp`のonigmoを使います。詳しくは[ビルドが、いつも`mrbgems/mruby-onig-regexp`のonigmoを使う](../../releases/v3.0.0.ja.md#ビルドがいつもmrbgemsmruby-onig-regexpのonigmoを使う)にあります。機械のライブラリを使う必要があるビルドのほかは、必要な変更はありません。
+
+  ```ruby
+  # only for the library of the machine; the limit of the steps of a search is in ./mrbgems/mruby-onig-regexp
+  conf.gem github: 'mattn/mruby-onig-regexp'
+  conf.gem './mrbgems/onig-regexp-compat'
+  ```
+- `--with-openssl-src`か`OPENSSL_SRC_VERSION`を使うビルドでは、nginxと動的モジュールが、このOpenSSLのソースツリーで共有ライブラリを探さなくなります。詳しくは[nginxが、`--with-openssl-src`のソースツリーを探さない](../../releases/v3.0.0.ja.md#nginxが--with-openssl-srcのソースツリーを探さない)にあります。静的ビルドは、ライブラリを中に持つので、変えるものはありません。動的モジュールがライブラリを見つけられないと、`nginx -t`が、`libcrypto.so.3: cannot open shared object file`と表示するか、システムのライブラリに無いバージョンの名前を表示します。ソースツリーの`.openssl/lib/`から、`libssl.so.3`と`libcrypto.so.3`を、rootだけが書き込めるディレクトリにコピーし、そのディレクトリを指定してビルドしてください。v2.8.3にも同じオプションがあります。v2.8.3の動的ビルドがソースツリーを使うのは、rootだけがツリーに書き込めるときだけです。
+
+  ```sh
+  BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src=/usr/local/src/openssl-3.5.10 --with-openssl-rpath=/opt/openssl/lib
   ```
 - `./configure --with-mruby-incdir`を使うなら、ディレクトリの一覧に`<mruby_root>/build/host/include`を加えてください。詳しくは[C拡張：`mruby.h`をインクルードするソースに、生成されたヘッダが必要になる](../../releases/v3.0.0.ja.md#c拡張mrubyhをインクルードするソースに生成されたヘッダが必要になる561)にあります。
 - 自前やサードパーティのmrbgemsを使っているなら、[C拡張とmrbgems](#c拡張とmrbgems)の節を見てください。
@@ -77,6 +96,25 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
 
 ## 設定
 
+- [post-readハンドラとserver rewriteハンドラのためにボディを読む前に、`client_max_body_size`が効く](../../releases/v3.0.0.ja.md#post-readハンドラとserver-rewriteハンドラのためにボディを読む前にclient_max_body_sizeが効く)：`mruby_enable_read_request_body on`と、post-readかserver rewriteのハンドラがある`server`のブロックを探してください。nginxがlocationを選ぶ前に応答するものがあるときは、`server`のブロックの`client_max_body_size`を、受け取るボディの最大の大きさにしてください。`Content-Length`がそれより大きいリクエストには413を返し、ハンドラは動きません。応答するものには、ハンドラ自身、`server`のブロックの`return`かリダイレクトの`rewrite`、`error_page`の名前付きのlocationがあります。この413に使う`error_page 413`、`always`を付けた`add_header`、`access_log`、logハンドラも、`server`のブロックに書いてください。locationの中だけに書いたものは効きません。v2.8.3も同じです。
+
+  ```sh
+  grep -rnE 'mruby_(enable_read_request_body|post_read_handler|server_rewrite_handler)' /etc/nginx
+  ```
+
+  ```nginx
+  server {
+      # the largest body that the handler takes; without this line, the limit is 1m
+      client_max_body_size 20m;
+      mruby_enable_read_request_body on;
+      mruby_server_rewrite_handler /etc/nginx/mruby/receive.rb cache;
+
+      # v2: a larger body reaches the handler   v3.0.0: 413, before nginx reads it
+      error_page 413 /too_large.html;
+      root /srv/www;
+  }
+  ```
+
 - [1つのコンテキストに2回書いたstreamのフックを、`nginx -t`が断る](../../releases/v3.0.0.ja.md#1つのコンテキストに2回書いたstreamのフックをnginx--tが断る834)：各`stream {}`のブロックとその中の各`server {}`で、`mruby_stream`と`mruby_stream_code`を合わせて2つ以上書いていないかを探してください。各`stream {}`のブロックでは、`mruby_stream_init`と`mruby_stream_init_code`、`mruby_stream_init_worker`と`mruby_stream_init_worker_code`、`mruby_stream_exit_worker`と`mruby_stream_exit_worker_code`のそれぞれについても、2つ以上書いていないかを探してください。v2系でコードが動いていたのは後のディレクティブなので、それを残し、ほかを消してください。v3.0.0のモジュールの`nginx -t`は、2つ目のディレクティブとその行を示します。
 
   ```
@@ -84,6 +122,8 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   `stream {}`のブロックに1つ、`server {}`に1つ書いたディレクティブは、これまでどおり使えます。そのserverは、自分のコードを動かします。ファイルを読めないstreamのディレクティブの`mrb_string(...) load failed`の行に合わせたアラートは、`mrb_file(`にも合うようにしてください。そのような行は、v3.0.0では、HTTPのディレクティブと同じく`mrb_file(PATH) open failed`になります。
+
+- [`Nginx::Server#add_listener`が、渡されたIPv6のアドレスと`unix:`のパスで待ち受ける](../../releases/v3.0.0.ja.md#nginxserveradd_listenerが渡されたipv6のアドレスとunixのパスで待ち受ける)：`mruby_server_context_handler_code`で`add_listener`を探してください。IPv6のアドレスと`unix:`のパスが、`listen`ディレクティブと同じように使えます。nginxがパスから作っていた名前でUNIXドメインソケットに接続しているクライアントがあれば、設定に書いたパスに接続するように変えてください。v2.8.3も同じです。
 
 - [`http`か`server`のレベル、またはlocationに書いた出力フィルタが、その下のlocationで動く](../../releases/v3.0.0.ja.md#httpかserverのレベルまたはlocationに書いた出力フィルタがその下のlocationで動く835)：フィルタのディレクティブを探し、
 
@@ -96,6 +136,47 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
 - [mrubyのヘッダフィルタだけを持ち、ボディフィルタを持たないlocationが、ファイルをメモリに読み込まない](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを持ちボディフィルタを持たないlocationがファイルをメモリに読み込まない847)：変えるものはありません。レスポンスは変わりません。`mruby_output_header_filter`か`mruby_output_header_filter_code`を持ち、mrubyのボディフィルタを持たないlocationでは、静的なファイルのようにファイルを返すレスポンスについて、nginxがそのファイルを`output_buffers`のバッファへ読み込まなくなります。ボディフィルタを持たないとは、location自身のボディフィルタも、引き継いだボディフィルタも無いことです。`sendfile on`のとき、nginxは、mrubyのフィルタの無いlocationと同じように、先に読み込まずにファイルを`sendfile`で送ります。`sendfile off`のとき、カーネルTLSを使わないHTTPSの接続のとき、gzip、SSI、subのようなフィルタがレスポンスを処理するときは、何も変わりません。
 - [mrubyのヘッダフィルタだけを通るHEADのレスポンスの後と、`Content-Length`の無いレスポンスでmrubyのボディフィルタを通るHEADのレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを通るheadのレスポンスの後とcontent-lengthの無いレスポンスでmrubyのボディフィルタを通るheadのレスポンスの後も接続を使える848)：変えるものはありません。mrubyのヘッダフィルタを持ち、mrubyのボディフィルタを持たないlocationへのHEADのリクエストと、mrubyのボディフィルタを持つlocationへの、`Content-Length`の無いレスポンスになるHEADのリクエストで、nginxはヘッダの後に接続を閉じなくなります。`Content-Length`の無いレスポンスには、`autoindex`の一覧や、`Content-Length`の無いupstreamのレスポンスがあります。nginxは、再利用できる接続を次のリクエストのために開いておきます。クライアントが受け取るヘッダは変わりません。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
 - [mrubyの出力フィルタを通る204と304のレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyの出力フィルタを通る204と304のレスポンスの後も接続を使える849)：変えるものはありません。mrubyのヘッダフィルタかボディフィルタを通る204と304のレスポンスで、nginxはヘッダの後に接続を閉じなくなります。こうしたレスポンスには、静的なファイルへの`If-Modified-Since`か`If-None-Match`の付いたGETにnginxが返す304と、`return 204;`の204があります。クライアントが受け取るステータスとヘッダは変わらず、ヘッダの後にボディは続きません。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
+- [出力ボディフィルタのあるlocationは、`Range`つきのリクエストに、フィルタの作ったボディの全体を返す](../../releases/v3.0.0.ja.md#出力ボディフィルタのあるlocationはrangeつきのリクエストにフィルタの作ったボディの全体を返す)：`mruby_output_body_filter`か`mruby_output_body_filter_code`を自分で持つか、上のブロックから受け継ぐlocationのうち、クライアントが一部だけを求めるファイルやキャッシュされたレスポンスを返すものを探してください。たとえば、ダウンロードの再開や動画です。そこでは、クライアントにボディの全体が200で届きます。範囲で答えるには、このようなファイルを、ボディフィルタの無いlocationから返してください。範囲で答えるupstreamでは、フィルタはその範囲だけを受け取ります。フィルタにボディの全体を渡すには、このヘッダをupstreamに渡さないでください。v2.8.3も同じです。
+
+  ```nginx
+  location /download/ {              # no body filter, here or in a block above: 206 with the range
+      alias /srv/download/;
+  }
+
+  location /pages/ {
+      proxy_set_header Range "";     # the upstream sends the whole body
+      proxy_set_header If-Range "";
+      proxy_pass http://backend;
+      mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
+  }
+  ```
+- [出力ヘッダフィルタのあるlocationは、末尾を越える範囲に416を返す](../../releases/v3.0.0.ja.md#出力ヘッダフィルタのあるlocationは末尾を越える範囲に416を返す)：`mruby_output_header_filter`か`mruby_output_header_filter_code`のコードが、動いた回数を数えるか、動くたびにヘッダを足すのでなければ、必要な変更はありません。このコードは、nginxのほかのエラーページと同じように、416のレスポンスでもう一度動きます。v2.8.3も同じです。
+- [`slice`を使うlocationで、出力ボディフィルタがボディ全体に1回動く](../../releases/v3.0.0.ja.md#sliceを使うlocationで出力ボディフィルタがボディ全体に1回動く)：`mruby_output_body_filter*`が動くlocationで、`slice`を探してください。上のブロックに書いたフィルタが動くlocationも含みます。最初の部分より後ろから始まる範囲には、416を返します。新しいボディの全体を返すには、accessハンドラでヘッダを消してください。大きなファイルは、ボディフィルタの無いlocationから返してください。v2.8.3も同じです。
+
+  ```nginx
+  location /files/ {
+      slice 1m;
+      proxy_set_header Range $slice_range;
+      proxy_pass http://backend;
+      mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
+      # a range after the first part: 416 on v3.0.0; with this line, 200 with the whole new body
+      mruby_access_handler_code 'Nginx::Request.new.headers_in.delete("Range"); Nginx.return Nginx::DECLINED';
+  }
+  ```
+- [出力ヘッダフィルタが101か`CONNECT`のレスポンスにステータスを設定すると、upstreamとの接続を終える](../../releases/v3.0.0.ja.md#出力ヘッダフィルタが101かconnectのレスポンスにステータスを設定するとupstreamとの接続を終える)：upstreamが101を返せるlocation(`proxy_set_header Upgrade`、WebSocket)と、`tunnel_pass`のあるlocationで動く、出力ヘッダフィルタを読んでください。`http`のブロックか`server`のブロックに書いたものも含みます。200以上のステータスと例外は、そこで接続を終えます。クライアントの確認は、upstreamにリクエストが届く前に動くaccessハンドラで行ってください。v2.8.3も同じです。
+
+  ```nginx
+  location /ws/ {
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection upgrade;
+      proxy_pass http://backend;
+      # v2: the two are connected all the same   v3.0.0: 403, and the connection closes
+      mruby_output_header_filter_code 'Nginx.return Nginx::HTTP_FORBIDDEN unless Nginx::Var.new.cookie_session';
+  }
+  ```
+- [出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても、接続を次のリクエストに使える](../../releases/v3.0.0.ja.md#出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても接続を次のリクエストに使える)：必要な変更はありません。v2.8.3も同じです。
+- [失敗したリロードの後に起動したワーカーでも、nginxが使い続ける設定の出力フィルタが動く](../../releases/v3.0.0.ja.md#失敗したリロードの後に起動したワーカーでもnginxが使い続ける設定の出力フィルタが動く)：変えるものはありません。v2.8.3も同じです。v2.8.2までは、リロードが失敗したら、設定を直してもう一度リロードするか、nginxを再起動してください。
 - [`mruby_upstream_keepalive`のあるupstreamブロックで、`least_time header inflight`がレスポンスのヘッダを受け取るまでの時間を集計する](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveのあるupstreamブロックでleast_time-header-inflightがレスポンスのヘッダを受け取るまでの時間を集計する)：`least_time header inflight`と`mruby_upstream_keepalive`の両方がある`upstream {}`のブロックを探してください。
 
   ```sh
@@ -105,6 +186,17 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   `--with-http_ssl_module`付きでビルドしたnginx 1.31では、このようなブロックは、レスポンスごとにヘッダを受け取るまでの時間を集計し、nginx自身の`keepalive`と同じように、ヘッダを早く返すサーバーを優先するようになります。v2.7.17より前のv2系では、1秒後に応答するサーバーにも、すぐに応答するサーバーと同じ数のリクエストを送っていました。ヘッダまでの時間で転送先を選ばせたくないブロックは、`least_conn`のような別の方法に替えてください。
 - [`mruby_upstream_keepalive`は、リクエストボディを送り切っていないupstreamの接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveはリクエストボディを送り切っていないupstreamの接続を保持しない)：変えるものはありません。nginxがリクエストボディを送り切る前にupstreamが応答したとき、その接続を後続のリクエストのために保持せず、nginx自身の`keepalive`と同じように閉じます。次のリクエストは、新しい接続を開きます。v2.7.17も同じです。
 - [`mruby_upstream_keepalive`は、SSL無しでビルドしたモジュールでは、閉じられない接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveはssl無しでビルドしたモジュールでは閉じられない接続を保持しない)：設定で変えるものはありません。`--with-compat`付き、`--with-http_ssl_module`無しでビルドしたモジュールを、SSL付きのnginxで使うとき、`mruby_upstream_keepalive`のあるブロックの`https`のupstreamへの接続を保持しなくなります。このビルドは`ngx_ssl_shutdown`を呼べないので、接続を保持せず、閉じる処理をnginxに任せます。nginxは、リクエストごとに接続を開いて閉じます。使い回すには、`--with-http_ssl_module`付きでモジュールをビルドしてください。v2.7.17も同じです。
+- [`mruby_upstream_keepalive`が、接続をlocationごとに保つ](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveが接続をlocationごとに保つ)：複数のlocationが使う`upstream {}`ブロックで、`mruby_upstream_keepalive`を探してください。v2系では、すべてのlocationが、ブロックのすべての接続を使います。v3.0.0では、自分のlocationが開いた接続だけを使います。また、v3が対応するnginxは、ブロックに`keepalive 0;`が無いと、このディレクティブより先に、自分で接続を保ちます。
+
+  ```nginx
+  upstream backend {
+      server 127.0.0.1:8081;
+      keepalive 0;                         # nginx keeps none itself
+      mruby_upstream_keepalive 16 shared;  # as on v2: for all locations of the block
+  }
+  ```
+
+  `proxy_ssl_certificate`、`proxy_ssl_verify`、`proxy_ssl_name`、`proxy_http_version`がlocationごとに違うときは、`shared`を書かないでください。
 - [変数を展開する引数を持つ`mruby_set`と`mruby_set_code`で、ワーカープロセスが終わらず、レスポンスが返る](../../releases/v3.0.0.ja.md#変数を展開する引数を持つmruby_setとmruby_set_codeでワーカープロセスが終わらずレスポンスが返る921-923)：設定で変えるものはありません。nginx 1.31.3、1.30.4、1.30.5でモジュールをビルドする場合は、ディレクティブを探し、
 
   ```sh
@@ -132,7 +224,7 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
 ほとんどのエントリーは、検索できるメソッドの名前を挙げています。次のコマンドは、設定のスクリプトのファイルからそれらを探します。`/path/to/scripts`は、`*_handler`のディレクティブが指定するファイルのディレクトリに置き換えてください。
 
 ```sh
-grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_function|append_features|prepend_features|extend_object|singleton_method_added|\.(included|extended|prepended|inherited|method_added)\(|initialize_copy|respond_to_missing|respond_to\?|method_defined\?|method_missing|instance_methods|\.methods|iv_var|default_proc *=|FileTest|srand|Random\.new|Set\.new|Set\[|flatten_merge|RuntimeError|\.server *=|upstream_server *=|SystemStackError' /path/to/scripts
+grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|const_missing|IPSocket|module_function|append_features|prepend_features|extend_object|singleton_method_added|\.(included|extended|prepended|inherited|method_added)\(|initialize_copy|respond_to_missing|respond_to\?|method_defined\?|method_missing|instance_methods|\.methods|iv_var|default_proc *=|FileTest|srand|Random\.new|Set\.new|Set\[|flatten_merge|\.hash([^a-z_]|$)|RuntimeError|\.server *=|upstream_server *=|SystemStackError|uri_args|post_args|remote_ip|remote_addr|request_body|\.all([^a-z?]|$)|rack\.input|HTTP::Parser' /path/to/scripts
 ```
 
 `nginx.conf`のファイルにある`*_code`のディレクティブのインラインのコードも、同じように検索してください。次の項目では、名前だけでは足りないところで何を探すかを書き、変更の例を示します。
@@ -145,7 +237,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Nginx.rputs JSON.generate(h)     # {"q":"x"} on both
   ```
 
-- [`Set#inspect`と`Set#to_s`の形式が変わり、`Set#flatten_merge`が無くなる](../../releases/v3.0.0.ja.md#setinspectとsetto_sの形式が変わりsetflatten_mergeが無くなる561)：Setについても、同じように検索してください。`set.to_a.join(",")`は、どちらのバージョンでも同じ文字列を返します。上の検索は、`flatten_merge`も見つけます。`s.flatten_merge(t)`は、`s.merge(Set.new(t).flatten)`に書き換えます。`t`がSetかArrayなら、この式はどちらのバージョンでも、v2系の`s.flatten_merge(t)`と同じSetを返します。`s.merge(t.flatten)`がそのSetを返すのは、`t`がSetのときだけです。`t`がArrayだと、`Array#flatten`は中のArrayを平坦化してSetを残し、`flatten_merge`とは逆になります。
+- [`Set#inspect`と`Set#to_s`の形式が変わり、`Set#flatten_merge`が無くなる](../../releases/v3.0.0.ja.md#setinspectとsetto_sの形式が変わりsetflatten_mergeが無くなる561)：Setについても、同じように検索してください。要素が`sort`で比べられるものなら、`set.to_a.sort.join(",")`は、どちらのバージョンでも同じ文字列を返します。`sort`を付けないと、並び順が違うことがあります(次の項目)。上の検索は、`flatten_merge`も見つけます。`s.flatten_merge(t)`は、`s.merge(Set.new(t).flatten)`に書き換えます。`t`がSetかArrayなら、この式はどちらのバージョンでも、v2系の`s.flatten_merge(t)`と同じSetを返します。`s.merge(t.flatten)`がそのSetを返すのは、`t`がSetのときだけです。`t`がArrayだと、`Array#flatten`は中のArrayを平坦化してSetを残し、`flatten_merge`とは逆になります。
 
   ```ruby
   t = [2, Set.new([3])]
@@ -153,6 +245,18 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Set.new([1]).merge(Set.new(t).flatten)   # the Set of 1, 2 and 3 on both
   Set.new([1]).merge(t.flatten)            # the Set of 1, 2 and a Set that holds 3, on both
   ```
+
+- [`Set`がmruby 4.1のものになり、要素を追加した順に返さない](../../releases/v3.0.0.ja.md#setがmruby-41のものになり要素を追加した順に返さない)：上の検索で見つかるスクリプトが、`first`、`to_a`、`each`、`join`で取り出した要素をどう使っているかを確かめてください。順が要るところでは、要素を並べ替えるか、配列かHashのキーを使います。v3.0.0では、`Set`から派生したクラスは、インスタンス変数を持てません。Setをインスタンス変数に持つクラスに書き換えてください。
+
+  ```ruby
+  s = Set.new(%w[web1 web2 web3 web4 web5])
+  s.first          # v2: "web1"   v3.0.0: another element
+  s.to_a.sort[0]   # "web1" on both
+  ```
+
+- [224個を超える文字列を持つSetの順が、起動とリロードで変わる](../../releases/v3.0.0.ja.md#224個を超える文字列を持つsetの順が起動とリロードで変わる)：順が要るところでは、`set.to_a.sort.join(",")`のように、要素を並べ替えてください。追加した順が要るときは、配列かHashのキーを使ってください。
+
+- [文字列を入れたキーが、その文字列の代わりになるオブジェクトを入れたキーでは見つからなくなる](../../releases/v3.0.0.ja.md#文字列を入れたキーがその文字列の代わりになるオブジェクトを入れたキーでは見つからなくなる)：キーに入れているのが文字列や数値などの組み込みの値だけなら、必要な変更はありません。文字列と等しくなるように`hash`と`eql?`を定義したクラスのオブジェクトを入れているときは、`table[[name.downcase]]`のように、すべてのキーで同じ種類の値を使ってください。v2.8.3も同じです。
 
 - [`NoMethodError`のメッセージがレシーバのクラスを示す](../../releases/v3.0.0.ja.md#nomethoderrorのメッセージがレシーバのクラスを示す561)：`rescue NoMethodError`の近くの`message`と、スクリプトの中の`undefined method`を探してください。
 
@@ -213,6 +317,16 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   end
   ```
 
+- [定数は、`remove_const`の後や`const_missing`があるときも、読むメソッドのクラスから探す](../../releases/v3.0.0.ja.md#定数はremove_constの後やconst_missingがあるときも読むメソッドのクラスから探す)：上の検索で、`const_missing`が見つかります。v2.7.22までのv2系と同じく、定義されていない定数を読むたびに呼ばれます。時間のかかる処理があるときは、その中で定数を設定してください。後の読み取りは、その定数を見つけます。
+
+  ```ruby
+  def self.const_missing(name)
+    const_set(name, load_table(name))   # called once for each name on both
+  end
+  ```
+
+  ほかに変えるものはありません。メソッドは、自分のクラスの定数を読みます。v2.8.3も同じです。
+
 - [文字列の中の`"#@ivar"`、`"#@@cvar"`、`"#$global"`が変数を展開する](../../releases/v3.0.0.ja.md#文字列の中のivarcvarglobalが変数を展開する678)：ダブルクォートの文字列、ヒアドキュメント、バッククォートのコマンドの中の`#@`と`#$`を探してください。次の検索はコメントも見つけます。見つけた行を1行ずつ読んでください。
 
   ```sh
@@ -241,7 +355,19 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Nginx.rputs "a1b2".gsub(/([a-z])(\d)/) { $2 + $1 }
   ```
 
-  これらのブロックの中で、正規表現を使うメソッドを呼ぶときは、その前にグループの値を変数に入れてください。メソッドの中のマッチで、`$1`などの値が変わるためです。この挙動はv2系と同じです。ブロックの後で使うときも、`$~`ではなく、グループの値を取っておいてください。詳しい説明と、マッチに参加しなかったグループで`$~.begin`と`$~.end`が返す値は、[リリースノートの項目](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)にあります。
+  これらのブロックの中で、正規表現を使うメソッドを呼ぶときは、その前にグループの値を変数に入れてください。メソッドの中のマッチで、`$1`などの値が変わるためです。この挙動はv2系と同じです。詳しい説明と、マッチに参加しなかったグループで`$~.begin`と`$~.end`が返す値は、[リリースノートの項目](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)にあります。
+
+- [`String#gsub`と`#scan`のブロックの`$~`が、そのマッチを指す](../../releases/v3.0.0.ja.md#stringgsubとscanのブロックのがそのマッチを指す)：`String#gsub`、`#gsub!`、`#scan`のブロックで、`$~`と`Regexp.last_match`を探してください。どちらも、ブロックを呼び出したマッチのものになり、ブロックで取っておいた`$~`は、後でも自分のグループを持ちます。最初のマッチのグループの値が必要なブロックは、その値を変数に入れてください。v2.8.3も同じです。
+
+  ```ruby
+  # up to v2.8.2: "1a1a"   v2.8.3 and v3.0.0: "1a2b"
+  Nginx.rputs "a1b2".gsub(/([a-z])(\d)/) { $~[2] + $~[1] }
+  ```
+
+- [`String#scan`が、マルチバイト文字の後で見落としていた空のマッチを見つける](../../releases/v3.0.0.ja.md#stringscanがマルチバイト文字の後で見落としていた空のマッチを見つける)：ほとんどのスクリプトでは、必要な変更はありません。空のマッチを数えるスクリプトと、保存した値と比べるスクリプトは、正しい数を受け取ります。v2.8.3も同じです。
+
+- [マッチしなかったときの`MatchData#post_match`と`#pre_match`が`nil`になる](../../releases/v3.0.0.ja.md#マッチしなかったときのmatchdatapost_matchとpre_matchがnilになる)：正規表現がマッチしなかった`String#split`の後に、このどちらかを読むスクリプトでなければ、必要な変更はありません。そこでは`nil`が返ります。v2.8.3も同じです。
+- [`String#sub`と`#gsub`の置換の後方参照が、マッチしたグループになる](../../releases/v3.0.0.ja.md#stringsubとgsubの置換の後方参照がマッチしたグループになる)：必要な変更はありません。`String#sub`と`#gsub`の置き換えの文字列の`\1`と`\k<name>`は、マッチしたグループになります。v2.8.3も同じです。
 
 - [最後のマッチと`$?`がハンドラの1回の実行に属する](../../releases/v3.0.0.ja.md#最後のマッチとがハンドラの1回の実行に属する)：自分のマッチや子プロセスが無いのに、`$~`、`$1`、`$&`、`Regexp.last_match`、`$?`を読むハンドラを探してください。`mruby_set`のハンドラの`$1`を読むcontentハンドラがその例です。文字列は、[`Nginx::Request#store`](../../class_and_method/README.md#nginxrequeststore---hash)かnginxの変数で渡してください。
 - [自分自身を持つ`Array`、`Hash`、`Struct`を比べられる](../../releases/v3.0.0.ja.md#自分自身を持つarrayhashstructを比べられる678)：上の検索は`SystemStackError`を見つけます。書き換える必要があるのは、そうした比較の周りでこの例外を`rescue`するスクリプトだけです。
@@ -261,9 +387,11 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
 
 - [シードを与えた`Random`が別の数を返す](../../releases/v3.0.0.ja.md#シードを与えたrandomが別の数を返す561)：上の検索で`srand`と`Random.new`が見つかります。シードを与えた乱数の生成器の数を期待するテストも探してください。
+- [String、数値、配列の`hash`が、v2.7.22とは別の数になる](../../releases/v3.0.0.ja.md#string数値配列のhashがv2722とは別の数になる561)：v2.7.22以前からアップグレードするときは、上の検索で見つかる`.hash`のうち、`key.hash % n`でサーバーを選ぶところと、その数を保存するところを確かめてください。キーの送り先が、アップグレードのときに1回変わることがあります。v2.8.0からのv2系は、v3.0.0と同じ数です。どのバージョンでも同じ数が必要なときは、`Digest::MD5.hexdigest(key)[0, 8].hex % n`を使ってください。
 - [`Hash#default_proc=`がProcでないオブジェクトに`TypeError`を出す](../../releases/v3.0.0.ja.md#hashdefault_procがprocでないオブジェクトにtypeerrorを出す561)：上の検索で見つかります。`h.default_proc = proc { |hash, key| hash[key] = [] }`のように、Procを渡してください。
 - [キーワード引数を受けるブロックに、キーワード引数を付けて`yield`すると動く](../../releases/v3.0.0.ja.md#キーワード引数を受けるブロックにキーワード引数を付けてyieldすると動く561)：変えるものはありません。この場合に備えて書いた`rescue ArgumentError`には、もう到達しません。
 - [ハンドラのコードで、ブロックや`for`の本体の中の`return`がコードを終える](../../releases/v3.0.0.ja.md#ハンドラのコードでブロックやforの本体の中のreturnがコードを終える561)：スクリプトで変えるものはありません。ハンドラのコードのトップレベルにあるブロックや`for`の本体の中の`return`は、もう`LocalJumpError`を起こしません。ハンドラは、コードが`return`の前に設定したレスポンスで答えます。v2系は500で答えていました。v2.7.0は、contentハンドラがそれまでに書いた出力とともに200で答えていました。`unexpected return (LocalJumpError)`のログのアラートは、この場合にはもう出ません。
+- [整数、浮動小数点数、シンボルに`instance_eval`や`instance_exec`を呼んだ後も、ハンドラの続きが動く](../../releases/v3.0.0.ja.md#整数浮動小数点数シンボルにinstance_evalやinstance_execを呼んだ後もハンドラの続きが動く)：変えるものはありません。ブロックの後のコードが動きます。v2.8.3も同じです。
 - [出力なしで終わるcontentハンドラが、500でなく、空のボディの200で応答する](../../releases/v3.0.0.ja.md#出力なしで終わるcontentハンドラが500でなく空のボディの200で応答する574)：ボディを書かずに終わることがある`mruby_content_handler`と`mruby_content_handler_code`のハンドラを見てください。条件が成り立つときだけ書くハンドラ、`""`や`nil`になりうる値を`Nginx.rputs`に渡すハンドラ、レスポンスのヘッダだけを設定するハンドラ、`Nginx.return Nginx::HTTP_OK`か、201と204以外の200から299のステータスで終わるハンドラです。v3.0.0では、これらは`Content-Length: 0`とともにそのステータスで答えます。ステータスを設定していなければ200です。v2.7.1では、500で答えていました。500に頼っていたハンドラは、意図するステータスを設定してください。
 
   ```ruby
@@ -279,6 +407,27 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 
 - [空のボディで終わる出力のボディフィルタが、接続を閉じずにレスポンスを送る](../../releases/v3.0.0.ja.md#空のボディで終わる出力のボディフィルタが接続を閉じずにレスポンスを送る574)：変えるものはありません。`Nginx::Filter#body=`や`#output`で`""`を設定するボディフィルタや、ボディの無いレスポンスのボディを空のままにするボディフィルタは、ステータスを`Content-Length: 0`とともに送ります。v2.7.2までのv2系は、1バイトも送らずに接続を閉じていました。v2.7.3も、このレスポンスを送ります。
 - [proxyのレスポンスの最後の空のバッファで、mrubyのボディフィルタが2回目に走らなくなった](../../releases/v3.0.0.ja.md#proxyのレスポンスの最後の空のバッファでmrubyのボディフィルタが2回目に走らなくなった)：変えるものはありません。対象は、空のボディにも何かを書くmrubyのボディフィルタを持つlocationで、`Content-Length`の分かるupstreamのレスポンスを返し、前のハンドラが`Nginx.rputs`か`Nginx.echo`で出力してから処理を次へ渡した場合です。このとき、フィルタは、レスポンスの最後の空のバッファで2回目に動かなくなります。そのため、レスポンスの後にバイトが続きません。`unless f.body.empty?`のような条件は、残しても外してもかまいません。v2.7.15も同じです。
+- [出力フィルタの設定したステータスを、プロキシしたレスポンスでも送る](../../releases/v3.0.0.ja.md#出力フィルタの設定したステータスをプロキシしたレスポンスでも送る)：`proxy_pass`や`fastcgi_pass`などを使うlocationの出力ヘッダフィルタと出力ボディフィルタで、`Nginx.return`、`Nginx.send_header`、`Nginx.status_code=`、`Nginx.redirect`を探してください。v2.8.2までは、フィルタが何を設定しても、HTTP/1.1のクライアントにupstreamのステータスが届いていました。v3.0.0では、フィルタの設定したステータスが届きます。v2.8.3も同じです。
+- [出力フィルタのコードが例外を出すと、レスポンスを送らない](../../releases/v3.0.0.ja.md#出力フィルタのコードが例外を出すとレスポンスを送らない)：v2系の`error.log`で、出力ヘッダフィルタと出力ボディフィルタの`mrb_run failed`の行を探してください。フィルタのコードでは、例外を出しうる所を探してください。コードが`rescue`しない例外の後、v2系は、レスポンスをヘッダもボディも元のまま送ります。v3.0.0は、それを送らずに500を返します。ヘッダフィルタの`Nginx.rputs`のように、v3.0.0のフィルタで新しく例外を出すメソッド(下の一覧)も同じです。`Nginx::Filter#body`は10 MB以上のボディで例外を出すので、ボディフィルタを通る大きなダウンロードは500になります。upstreamから来たHEADへのレスポンスでは、フィルタの中のボディは空です。そのため、`JSON.parse`にボディを渡すフィルタは、HEADを使うヘルスチェックに500を返します。先に`f.body.empty?`を確かめてください。`server`のブロックに書いたフィルタは、404や502のようなnginx自身のページでも動きます。そのボディはHTMLです。何かを足すだけのフィルタは、例外を`rescue`して、レスポンスをそのまま送ってください。
+
+  ```ruby
+  # mruby_output_body_filter_code
+  f = Nginx::Filter.new
+  begin
+    f.body = f.body.gsub("http://", "https://")
+  rescue ArgumentError   # a body of 10 MB or more goes on as it came; without the rescue: v2: the body as it was   v3.0.0: 500 without it
+  end
+  ```
+
+  10 MB以上になりうるファイルは、ボディフィルタの無いlocationから送ってもかまいません。クライアントに届くページは、500の`error_page`で決められます。
+- [出力ボディフィルタは、upstreamのHEAD、204、304のレスポンスで、空のボディを受け取る](../../releases/v3.0.0.ja.md#出力ボディフィルタはupstreamのhead204304のレスポンスで空のボディを受け取る)：upstreamの前に置いた出力ボディフィルタを探してください。HEADへのレスポンス、204、304では、`Nginx::Filter#body`が空の文字列になります。v2系ではNULバイトの文字列でした。ボディが必要なフィルタは、空かどうかを確かめてください。フィルタがボディを設定すると、HEADへのレスポンスに`Content-Length`が付きません。そこから長さを読むクライアントや監視は、GETを送るか、フィルタの無いlocationに送ってください。v2.8.3も同じです。
+
+  ```ruby
+  # mruby_output_body_filter_code
+  f = Nginx::Filter.new
+  f.body = "[" + f.body + "]" unless f.body.empty?   # nothing to change in the response to HEAD, a 204 or a 304
+  ```
+- [出力ボディフィルタは、`Content-Length`より短く終わったFastCGIのレスポンスには動かない](../../releases/v3.0.0.ja.md#出力ボディフィルタはcontent-lengthより短く終わったfastcgiのレスポンスには動かない)：`error.log`で`upstream prematurely closed FastCGI`と`the response of the upstream ended after`を探し、`Content-Length`を誤って付けるアプリケーションを直してください。`fastcgi_cache`を使うlocationでは、`fastcgi_cache_key`に`$request_method`を入れてください。v2.8.3も同じです。
 - [`Nginx::Var`のアクセサが、ワーカーで最初に使われたときに`Nginx::Var`のメソッドになる](../../releases/v3.0.0.ja.md#nginxvarのアクセサがワーカーで最初に使われたときにnginxvarのメソッドになる610)：上の検索で`respond_to?`、`method_defined?`、`instance_methods`、`methods`が見つかります。そのうち、`Nginx::Var`のインスタンスか`Nginx::Var`そのものに対するものを見てください。変数についての答えは、そのワーカーが前にその名前にアクセスしたかどうかで変わるようになりました。代わりに`exist?`を使ってください。
 
   ```ruby
@@ -333,7 +482,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   sleep                     # v2: waits until a signal comes   v3.0.0: ArgumentError
   ```
 
-  `fork`と`system`を使う処理は、ほかのプロセスをnginxの外で起動する形に変えてください。`Vedis`と`Cache`のデータは、Redisか自分で用意したストアに置くか、`build_config.rb`のそのgemの行のコメントを外してください。
+  `fork`と`system`を使う処理は、ほかのプロセスをnginxの外で起動する形に変えてください。`Vedis`と`Cache`のデータは、Redisか自分で用意したストアに置くか、`build_config.rb`のそのgemの行のコメントを外してください。いまの`Vedis`のgemは、キーを書いたとおりに読みます([v2.8.3のリリースノート](https://github.com/matsumotory/ngx_mruby/blob/v2.x/docs/releases/v2.8.3.ja.md))。`v["'10.0.0.1'"]`は、`v["10.0.0.1"]`に変えてください。引用符で囲んだままだと、例外も出ずに「見つからない」になります。
 
 - [`Digest`と`SecureRandom`を、OpenSSL 3.0以降が要るngx_mrubyのgemが定義する](../../releases/v3.0.0.ja.md#digestとsecurerandomをopenssl-30以降が要るngx_mrubyのgemが定義する771)：次のコマンドで、結果の変わる呼び出しを探します。見るのは、`Digest`のオブジェクトの`dup`と`clone`、`digest`か`hexdigest`を2回以上呼ぶHMACのオブジェクト、引数を渡す`urlsafe_base64`です。
 
@@ -364,6 +513,14 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   StringIO.new(text, "r+")   # keeps the content on both
   ```
 
+- [`IPSocket.pton`が、NULを含むアドレスに`ArgumentError`を出す](../../releases/v3.0.0.ja.md#ipsocketptonがnulを含むアドレスにargumenterrorを出す)：上の検索で、`IPSocket.pton`が見つかります。NULを含みうる値を渡すところでは、`ArgumentError`をrescueしてください。このメソッドは、アドレスではないほかの文字列には、これまでも`ArgumentError`を出しています。v2.8.3も同じです。
+
+- [`String#to_f`と`Float`が、長い数の文字を最後まで読む](../../releases/v3.0.0.ja.md#stringto_fとfloatが長い数の文字を最後まで読む)：`to_f`と`Float(`を検索してください。80文字より短い文字列の結果は変わりません。リクエストの数を検査した後は、文字列ではなく、`amount.to_s`のように、検査した数を渡してください。v2.8.3も同じです。
+
+- [`Float("0")`が0.0を返す](../../releases/v3.0.0.ja.md#float0が00を返す)：必要な変更はありません。v2.8.3も同じです。例外が出ることを使って0を断っていたスクリプトでは、数を0と比べてください。
+
+- [`Time.gm`が、-100年以前の一部の年でも、正しい日を返す](../../releases/v3.0.0.ja.md#timegmが-100年以前の一部の年でも正しい日を返す)：必要な変更はありません。v2.8.3も同じです。
+
 - [`Nginx::Upstream#server=`と`Nginx::Stream::Connection#upstream_server=`が、serverにできない文字列に`ArgumentError`を出す](../../releases/v3.0.0.ja.md#nginxupstreamserverとnginxstreamconnectionupstream_serverがserverにできない文字列にargumenterrorを出す680)：上の検索は、2つのsetterと`RuntimeError`を見つけます。そのうち、setterの例外をrescueする箇所を見てください。
 
   ```ruby
@@ -386,6 +543,22 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
 
   IPv4アドレスは4つの10進数で書いてください。`127.1`も例外になります。nginxの動作中に変わらない名前は、`upstream {}`ブロックの`server`の行に書き、setterを呼ばないでください。nginxは、この名前のすべてのアドレスを使います。アドレスが2つ以上あると、`Nginx::Upstream.new`はそのupstreamに`RuntimeError`を出すので、その呼び出しも削除するか、`server`の行にIPアドレスを書いてください。解決できない名前があると、nginxは起動しません。
+
+- [`Nginx::Upstream#server=`と`Nginx::Stream::Connection#upstream_server=`が、呼び出したリクエストやセッションのserverを決める](../../releases/v3.0.0.ja.md#nginxupstreamserverとnginxstreamconnectionupstream_serverが呼び出したリクエストやセッションのserverを決める)：上の検索で、2つのセッターが見つかります。リクエストやセッションによってserverを選び、一部でだけセッターを呼ぶハンドラを探してください。残りのリクエストやセッションは、v2系でもv3.0.0でも、ワーカーが最後に設定したserverに行くので、そこでもserverを設定してください。すべてのリクエストでserverを設定するハンドラは、変更しなくてかまいません。v2.8.3も同じです。
+
+  ```ruby
+  servers = { "a.example.com" => "192.0.2.1:80", "b.example.com" => "192.0.2.2:80" }
+  u = Nginx::Upstream.new "backend"
+  u.server = servers[Nginx::Request.new.hostname] || "192.0.2.3:80"   # a server for every request
+  ```
+- [`zone`のあるupstreamでは、`Nginx::Upstream#server`と`Nginx::Stream::Connection#upstream_server`が、呼び出したときのupstreamのserverを返す](../../releases/v3.0.0.ja.md#zoneのあるupstreamではnginxupstreamserverとnginxstreamconnectionupstream_serverが呼び出したときのupstreamのserverを返す)：`zone`と`resolve`のあるupstreamについて、`Nginx::Upstream`か`Nginx::Stream::Connection`のオブジェクトを作り、待った後に`server`か`upstream_server`を読むハンドラを探してください。v3.0.0では、そのときにupstreamにあるserverが返ります。名前を解決できない間は`nil`です。v2.8.3も同じです。
+
+  ```ruby
+  u = Nginx::Upstream.new "backend"
+  Nginx::Async.sleep 100
+  server = u.server          # nil while the upstream has no server
+  Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE if server.nil?
+  ```
 
 - [既定のビルドからauto-sslのmrbgemと、それに伴うクラスが無くなる](../../releases/v3.0.0.ja.md#既定のビルドからauto-sslのmrbgemとそれに伴うクラスが無くなる556)：次のコマンドでデフォルトのビルドに無くなった定数と`Dir`の2つのメソッドを探します。
 
@@ -424,7 +597,28 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Nginx.return Nginx::DECLINED unless body   # goes on to the static module on both
   ```
 
+- [`Nginx::DECLINED`のような0より小さい戻り値は、ハンドラがその前に書いた文字を捨てる](../../releases/v3.0.0.ja.md#nginxdeclinedのような0より小さい戻り値はハンドラがその前に書いた文字を捨てる)：`Nginx.rputs`か`Nginx.echo`を呼んでから、`Nginx::DECLINED`か、ほかの0より小さい値を返すハンドラを探してください。v2系では、そのリクエストで次に文字を書くmrubyのハンドラが、前の文字を自分の文字の前に付けて送ります。v3.0.0では、前の文字を捨てます。後のハンドラのレスポンスに必要な文字は、リクエストのstoreに置いてください。
+
+  ```ruby
+  # in an access handler
+  Nginx.rputs "first line\n"                          # v2: in front of the text of the content handler   v3.0.0: not sent
+  Nginx::Request.new.store[:first] = "first line\n"   # v3.0.0
+  Nginx.return Nginx::DECLINED
+  ```
+
+  ```ruby
+  # in the content handler, on v3.0.0
+  Nginx.rputs Nginx::Request.new.store[:first].to_s + "second line\n"
+  ```
+
 - [`Nginx::Async.sleep`で待つ`mruby_set`のハンドラが変数を設定し、リクエストが先へ進む](../../releases/v3.0.0.ja.md#nginxasyncsleepで待つmruby_setのハンドラが変数を設定しリクエストが先へ進む715)：`mruby_set`と`mruby_set_code`で`Nginx::Async.sleep`を探してください。sleepの後に`Nginx.return`でリクエストを終えていたコードは、そのステータスを後のハンドラから返してください。例えば、変数を読むrewriteハンドラから返します。
+
+- [`mruby_set`のハンドラの1つが`Nginx::Async.sleep`で待つときも、それぞれが動き、自分の変数を設定する](../../releases/v3.0.0.ja.md#mruby_setのハンドラの1つがnginxasyncsleepで待つときもそれぞれが動き自分の変数を設定する)：`mruby_set`か`mruby_set_code`が2つ以上あり、そのうちの1つが`Nginx::Async.sleep`を呼ぶlocationを探してください。v2.8.2までのv2系では、その値が、最後のディレクティブの変数に入っていました。v3.0.0では、本来の変数から読んでください。後のフェーズは、すべてのハンドラが終わってから動きます。
+
+  ```nginx
+  mruby_set_code $a 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED; "A"';   # v2.8.2: $a is empty   v3.0.0: "A"
+  mruby_set_code $b '"B"';                                                        # v2.8.2: $b is "A"     v3.0.0: "B"
+  ```
 
 - [結果なしで終わるrewriteハンドラとserver rewriteハンドラが、次のフェーズのハンドラへ進む](../../releases/v3.0.0.ja.md#結果なしで終わるrewriteハンドラとserver-rewriteハンドラが次のフェーズのハンドラへ進む720)：`Nginx.return`無しか`Nginx.return Nginx::OK`で終わることのある`mruby_rewrite_handler*`と`mruby_server_rewrite_handler*`のハンドラを見てください。v2系では、nginxはこのリクエストに応答せずに終えていました。v3.0.0では、リクエストはlocationのcontentへ進みます。リクエストを終えるハンドラは、意図するステータスを返してください。
 
@@ -446,6 +640,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 
 - [UDPのstreamのセッションがコードを1回だけ実行し、コードが待っている間に届いたデータグラムでは始め直さない](../../releases/v3.0.0.ja.md#udpのstreamのセッションがコードを1回だけ実行しコードが待っている間に届いたデータグラムでは始め直さない727)：`listen ... udp`のサーバーのコードで`Nginx::Stream::Async.sleep`を探してください。v3.0.0では、コードはセッションにつき1回だけ動き、sleepの間に届いたデータグラムでは始め直しません。
 - [`worker_shutdown_timeout`が切れたときに待っているstreamのセッションが、そこで終わる](../../releases/v3.0.0.ja.md#worker_shutdown_timeoutが切れたときに待っているstreamのセッションがそこで終わる727)：変えるものはありません。`worker_shutdown_timeout`がある設定で、タイムアウトが切れたときにまだsleepしているstreamのセッションは、sleepの後のコードを実行せずに終わります。
+- [ポートを返すメソッドが、`listen unix:`では0を返す](../../releases/v3.0.0.ja.md#ポートを返すメソッドがlisten-unixでは0を返す)：`listen unix:`のあるserverで、`mruby_stream*`と`mruby_ssl_handshake_handler*`のコードから、`local_port`と`remote_port`を探してください。どちらも0を返します。v2系とv3.0.0の両方でこのような接続を見分けるには、`Nginx::Stream::Connection.remote_ip`が`"unix:"`で始まるかどうかを確かめてください。v2.8.3も同じです。
 - [ローカルのURIへの`Nginx.redirect`が、ハンドラが終わったときに効く](../../releases/v3.0.0.ja.md#ローカルのuriへのnginxredirectがハンドラが終わったときに効く728)：ハンドラで、パスを渡す`Nginx.redirect`を探してください。v3.0.0では、呼び出しの後のコードがリダイレクト先より先に動き、書いた出力と設定したステータスはクライアントへ送られません。そのコードが設定したレスポンスのヘッダと、変えたリクエストの引数は、リダイレクト先に届きます。
 
   ```ruby
@@ -457,6 +652,15 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 - [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。
 - [`Nginx::Async::HTTP.last_response`が、レスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す](../../releases/v3.0.0.ja.md#nginxasynchttplast_responseがレスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す915)：`Nginx::Async::HTTP.last_response`、または`Nginx::Async::HTTP.sub_request`が返すレスポンスを読み、ステータスが0かを調べているコードや、失敗したサブリクエストの後に前のサブリクエストのステータス、ヘッダ、ボディを使っているコードを探してください。upstreamに接続できないか`proxy_read_timeout`までに応答が無いサブリクエストや、nginxが`return 404;`で応答するサブリクエストのように、レスポンスヘッダの前に終わったサブリクエストについて、v3.0.0は、nginxがそのサブリクエストを終えたときのステータス、空のボディ、サブリクエスト自身のヘッダを返します。nginxがそのサブリクエストを100以上のステータスで終えていないときは、500を返します。v2.7.18も同じです。
 - [`Nginx::Async::HTTP.sub_request`が、ボディも`Content-Length`も無いGETを送る](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがボディもcontent-lengthも無いgetを送る)：サブリクエストのlocationの先のサービスが、サブリクエストからクライアントのボディか`Content-Length`を読んでいなければ、対応は不要です。読んでいるときは、どちらも届かなくなるので、必要な値を`sub_request`のクエリで渡してください。v2.8.2も同じです。
+- [サブリクエストのupstreamに、クライアントの`Content-Length`と`Transfer-Encoding`が届かない](../../releases/v3.0.0.ja.md#サブリクエストのupstreamにクライアントのcontent-lengthとtransfer-encodingが届かない)：`Nginx::Async::HTTP.sub_request`に渡すlocation、その呼び出しをするリクエストのlocation、`server`ブロックで、`$content_length`、`$http_content_length`、`$http_transfer_encoding`と、クライアントのボディの長さを変数に入れるRubyのコードを探してください。どれも無ければ、対応は不要です。この3つのどれかを`Content-Length`か`Transfer-Encoding`として渡す`proxy_set_header`と`grpc_set_header`は消してください。正しい行はnginxが自分で付けます。サブリクエストのlocationでは、rewriteフェーズより後のディレクティブは、この3つを空の値として読みます。クライアントのリクエストのlocationでは、クライアントがボディをチャンクで送ると、`$http_content_length`と`$http_transfer_encoding`は、nginxが送るボディと合いません。サブリクエストのlocationでは、長さを写した変数を送る行も消してください。例えば、`set $length $content_length;`があるときの`proxy_set_header Content-Length $length;`です。この行があると、upstreamには、届かないボディの長さが届きます。v3.0.0では、呼び出しの前に何も`$content_length`を使っていなくても届きます。長さが要るサービスには、別の名前かクエリで渡してください。`method:`、`body:`、`headers:`の無い呼び出しでは、v2.8.3も同じです。v3.0.0の呼び出しは、ボディも送れます。
+
+  ```ruby
+  # v2 and v3.0.0: the service reads the length in the query
+  Nginx::Async::HTTP.sub_request "/check", "length=#{Nginx::Var.new.content_length}"
+  # v3.0.0: the location gets a request with this body and its length
+  Nginx::Async::HTTP.sub_request "/check", nil, method: "POST", body: body
+  ```
+
 - [`Nginx::Async::HTTP.sub_request`と`Nginx::Async::HTTP.last_response`が、upstreamへのサブリクエストのボディ全体を持つ](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestとnginxasynchttplast_responseがupstreamへのサブリクエストのボディ全体を持つ1040)：`proxy_pass`などのupstreamを使うlocationについて、`Nginx::Async::HTTP.sub_request`が返すレスポンスか`Nginx::Async::HTTP.last_response`のボディを読み、そのボディが切れたり空だったりするために、つなぎ合わせたり、やり直したり、長さを調べたりしているコードを探してください。v3.0.0は、そのlocationの出力のボディフィルタを通った後のボディ全体を返すので、そのようなコードは外せます。出力のボディフィルタがあるlocationから、upstreamが送ったバイト列を受け取りたいハンドラは、そのフィルタの無いlocationへサブリクエストを送ってください。メモリページ1つ分より大きいレスポンスには、サブリクエストのlocationで`subrequest_output_buffer_size`を大きくしてください。v2.8.2も同じです。
 - [キーに`:method`、`:body`、`:headers`のどれかを持つクエリのHashは、`Nginx::Async::HTTP.sub_request`のオプションになる](../../releases/v3.0.0.ja.md#キーにmethodbodyheadersのどれかを持つクエリのhashはnginxasynchttpsub_requestのオプションになる1047)：`Nginx::Async::HTTP.sub_request`の2つ目の引数に、シンボルのキーの`:method`、`:body`、`:headers`のどれかを持つHashを渡す呼び出しを探してください。波括弧の無い書き方も含みます。キーを文字列で書くか、クエリを文字列で渡してください。どちらも、v2系で同じクエリになります。
 
@@ -475,7 +679,8 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
 
   `Nginx.rputs`が無ければ、どちらのバージョンもnginxの401のページか、`error_page`のページを返します。nginxのページや`error_page`に頼っていたハンドラは、出力を書かずにステータスを設定してください。出力の後に301、302、303、307、308を設定したとき、`Location`は、スクリプトが`Nginx::Headers_out`で設定した場合だけ付きます。出力の後の200未満のステータスでは500を返します。最初の出力の前に設定したステータスにも、v3.0.0では同じ規則を当てます。v2系は出力を200で送りました。200で送るつもりのハンドラは、出力の後に`Nginx.return Nginx::HTTP_OK`を呼び、ステータスを200に戻してください。`Nginx::HTTP_CLOSE`(444)では、出力の前でも後でも何も送らずに接続を閉じます。出力の後の444はv2系と同じです。v2系は、444の後に書いた出力を200で送りました。
-- [ハンドラで効果の無いメソッドは、そのハンドラで`RuntimeError`を出す](../../releases/v3.0.0.ja.md#ハンドラで効果の無いメソッドはそのハンドラでruntimeerrorを出す826)：`mruby_log_handler*`、`mruby_output_header_filter*`、`mruby_output_body_filter*`、`mruby_set`、`mruby_set_code`のコードで、下の一覧の「新しく例外を出す場所」にあたるメソッドを探してください。v2系ではレスポンスに影響せずに戻ったこれらの呼び出しが、v3.0.0では、メソッドとハンドラを名前で示す`RuntimeError`を出します。呼び出しを消すか、「動く場所」のハンドラへ移してください。フェーズのハンドラは、post_read、server rewrite、rewrite、access、contentのハンドラを指します。
+- [contentハンドラのボディを、自分の応答のヘッダが出たときだけ送る](../../releases/v3.0.0.ja.md#contentハンドラのボディを自分の応答のヘッダが出たときだけ送る)：ヘッダフィルタが答えたり拒んだりしないレスポンスのハンドラには、必要な変更はありません。nginxがヘッダフィルタでリクエストに答えたときと、ヘッダフィルタがレスポンスを拒んだときは、クライアントにその答えだけが届きます。そのステータスのページは、`error_page`で返せます。v2.8.3も同じです。
+- [ハンドラで効果の無いメソッドは、そのハンドラで`RuntimeError`を出す](../../releases/v3.0.0.ja.md#ハンドラで効果の無いメソッドはそのハンドラでruntimeerrorを出す826)：`mruby_log_handler*`、`mruby_output_header_filter*`、`mruby_output_body_filter*`、`mruby_set`、`mruby_set_code`のコードで、下の一覧の「新しく例外を出す場所」にあたるメソッドを探してください。v2系ではレスポンスに影響せずに戻ったこれらの呼び出しが、v3.0.0では、メソッドとハンドラを名前で示す`RuntimeError`を出します。出力フィルタでは、フィルタのほかの例外と同じく、クライアントにレスポンスの代わりに500が届きます。呼び出しを消すか、「動く場所」のハンドラへ移してください。フェーズのハンドラは、post_read、server rewrite、rewrite、access、contentのハンドラを指します。
 
   - リクエストを読む`Nginx::Request`のgetter、`Nginx::Headers_in#[]`、`Nginx::Var`の読み出し、`Nginx::Connection`、`Nginx::Server`のgetter：動く場所は、リクエストのすべてのハンドラとフィルタです。新しく例外を出す場所はありません。
   - リクエストを変える`uri=`、`args=`、`method=`、`request_line=`、`Nginx::Headers_in#[]=`と`#delete`：動く場所は、`mruby_set`のハンドラとフェーズのハンドラです。新しく例外を出す場所は、logハンドラ、ヘッダフィルタ、ボディフィルタです。
@@ -537,6 +742,75 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   end
   ```
 
+- [`alias`と`proxy_pass`は、`Nginx::Request#uri=`がlocationの外へ変えたURIを削らない](../../releases/v3.0.0.ja.md#aliasとproxy_passはnginxrequesturiがlocationの外へ変えたuriを削らない)、[`Nginx::Request#uri=`に渡した空の値は、パス`/`になる](../../releases/v3.0.0.ja.md#nginxrequesturiに渡した空の値はパスになる)、[ファイルの型は、`Nginx::Request#uri=`の後の拡張子で決まる](../../releases/v3.0.0.ja.md#ファイルの型はnginxrequesturiの後の拡張子で決まる)：`alias`か、URIを書いた`proxy_pass`のあるlocationで、パスからlocationの名前を取り除く`uri=`を探してください。upstreamには、スクリプトが書いたパスが、`proxy_pass`のURIを付けずに届きます。`alias`は500で応答するので、このようにファイルを返すlocationでは`root`を使ってください。空のパスは`/`になり、ファイルの型は新しいパスの拡張子で決まります。v2.8.3も同じです。
+
+  ```nginx
+  location /api/ {
+      # a request for /api/users/1; v2.8.2: the upstream gets /v1/s/1   v3.0.0: /users/1
+      mruby_rewrite_handler_code 'r = Nginx::Request.new; r.uri = r.uri.sub("/api", ""); Nginx.return Nginx::DECLINED';
+      proxy_pass http://backend/v1/;   # without the handler, the upstream gets /v1/users/1 on both
+  }
+  ```
+- [URIを書かない`proxy_pass`と`grpc_pass`が、`Nginx::Request#uri=`の設定したパスを送る](../../releases/v3.0.0.ja.md#uriを書かないproxy_passとgrpc_passがnginxrequesturiの設定したパスを送る)、[`Nginx::Request#uri=`のパスを、エンコードしてupstreamへ送る](../../releases/v3.0.0.ja.md#nginxrequesturiのパスをエンコードしてupstreamへ送る)：`proxy_pass http://backend;`のようにupstreamの名前の後に何も書かない`proxy_pass`か、`grpc_pass`へ進むリクエストのハンドラで、`uri=`を探してください。`try_files`か`error_page`と、名前つきのlocationを通るリクエストも含みます。v2系では、upstreamにクライアントのリクエストターゲットが届きます。v3.0.0では、新しいパスに、リクエストのクエリが付いて届きます。ファイルの名前のように、nginxの中だけのためにパスを変えるところでは、`proxy_pass http://backend$request_uri;`と書いてください。`$request_uri`は、どちらの系列でもクライアントのリクエストターゲットです。`proxy_cache_key`が`$request_uri`を使い、新しいパスがそれ以外の値でも変わるときは、キーに`$uri`を足してください。`uri=`には、どの`proxy_pass`でも、クエリを付けずにデコードしたパスを渡してください。v3.0.0では、nginxがエンコードします。
+
+  ```nginx
+  location /app/ {
+      # a request for /app/a%2Fb?q=1; v2: the upstream gets /app/a%2Fb?q=1   v3.0.0: /new/a/b?q=1
+      mruby_rewrite_handler_code 'r = Nginx::Request.new; r.uri = r.uri.sub("/app/", "/new/"); Nginx.return Nginx::DECLINED';
+      proxy_pass http://backend;   # with "http://backend$request_uri;", /app/a%2Fb?q=1 on both
+  }
+  ```
+
+  ```ruby
+  # with proxy_pass http://backend/; and a request for /old
+  r.uri = "/new/a%20b?q=2"     # v2: the upstream gets /new/a%20b?q=2   v3.0.0: /new/a%2520b%3Fq=2
+  r.uri = "/new/a b"           # v3.0.0: with the line below, /new/a%20b?q=2
+  r.args = "q=2"
+  ```
+- [nginxがURIをファイルに対応させないと、`mruby_add_handler`が500を返す](../../releases/v3.0.0.ja.md#nginxがuriをファイルに対応させないとmruby_add_handlerが500を返す)：`alias`のあるlocationで、`mruby_add_handler on`を探してください。`rewrite ... break`がURIを変えるか、スクリプトが`Nginx::Request#uri=`でURIをlocationの外へ変えるところでは、`alias`でなく`root`を書いてください。v2.8.3も同じです。
+
+  ```nginx
+  location /scripts/ {
+      # a request for /scripts/old/x.rb; with "alias /srv/scripts/;", v2.8.2: no response   v3.0.0: 500
+      root /srv;                                          # runs /srv/scripts/new/x.rb on both
+      rewrite ^/scripts/old/(.*)$ /scripts/new/$1 break;
+      mruby_add_handler on;
+  }
+  ```
+- [リクエストのときに読めないかコンパイルできないスクリプトのファイルは、そのリクエストだけを500にする](../../releases/v3.0.0.ja.md#リクエストのときに読めないかコンパイルできないスクリプトのファイルはそのリクエストだけを500にする)：必要な変更はありません。v2系では、nginxがこのようなリクエストの接続を応答せずに閉じます。v3.0.0では、クライアントに500か、500の`error_page`が返り、アクセスログのステータスは500になります。`error.log`の監視は、そのスクリプトのファイルを使うリクエストの、`failed to recompile`の行の次に、ファイルの例外を見つけます。
+- [URIを書かない`proxy_pass`が、`Nginx::Request#args=`と`#uri_args=`の設定した引数を送る](../../releases/v3.0.0.ja.md#uriを書かないproxy_passがnginxrequestargsとuri_argsの設定した引数を送る)：`proxy_pass http://backend;`のようにupstreamの名前の後に何も書かない`proxy_pass`か、`grpc_pass`のあるlocationで、`args=`と`uri_args=`を探してください。v2系では、upstreamにクライアントのクエリが届きます。v3.0.0では、nginxが正規化したパスの後に、新しいクエリが付いて届きます。`proxy_cache_key`を書いていない`proxy_cache`は、同じリクエストターゲットをキーに使います。スクリプトが消す引数だけが違うリクエストは、保存した1つのレスポンスを共有します。その引数でレスポンスが変わるときは、`proxy_cache_key`を書いてください。1バイトずつ決めたリクエストターゲットが要るときは、`args=`の後に`unparsed_uri=`で設定してください。
+
+  ```ruby
+  # with proxy_pass http://backend; and a request for /a%2Fb?old=1
+  r = Nginx::Request.new
+  r.args = "new=1"   # v2: the upstream gets /a%2Fb?old=1   v3.0.0: /a/b?new=1
+  ```
+- [`Nginx::Request#content_type=`は、nginxのフィルタにも効く](../../releases/v3.0.0.ja.md#nginxrequestcontent_typeはnginxのフィルタにも効く)：`gzip on`、`charset`、`ssi on`、`sub_filter`のあるところで、`content_type=`を探してください。`http`と`server`のレベルに書いたものも含みます。v2系では、これらのフィルタはハンドラの出力をそのままにします。v2.8.3が変えるのは、出力フィルタだけです。v3.0.0では、ハンドラの出力にも効きます。SSIの命令を書かずに`text/html`を返すハンドラのlocationには、`ssi off;`を書いてください。
+
+  ```nginx
+  location /hello {
+      # v2: the body is sent as it is   v3.0.0 with "ssi on;" in the server: nginx runs SSI commands in it
+      ssi off;
+      mruby_content_handler_code '
+        Nginx::Request.new.content_type = "text/html"
+        Nginx.rputs "<p>hello</p>"
+      ';
+  }
+  ```
+
+- [nginxが、`Nginx::Headers_in#delete`と`#[]=`の後のリクエストヘッダを読む](../../releases/v3.0.0.ja.md#nginxがnginxheaders_indeleteとの後のリクエストヘッダを読む)：nginxが自分でも使うヘッダと、設定が`$http_NAME`で読むヘッダに対する、`headers_in`の`delete`と`[]=`を探してください。nginxが使うヘッダは、`Accept-Encoding`、`Range`、`If-`で始まるヘッダ、`Authorization`、`Cookie`、`User-Agent`、`X-Forwarded-For`、`Expect`、`Upgrade`などです。v3.0.0では、nginxは、スクリプトが変えた後のヘッダで処理を続けます。クライアントが送っていないヘッダも同じです。`Content-Length`と`Transfer-Encoding`だけは、[`[]=`で値を渡しても変わりません](../../releases/v3.0.0.ja.md#nginxheaders_inがcontent-lengthとtransfer-encodingを変えない)。名前の書き方が違っても同じです。この2つは、nginxが、自分の送るボディに合わせて書きます。v2.8.3も同じです。v2.8.2までは、スクリプトの行がnginxの行と並んでupstreamに届いていました。upstreamが受け取る値だけを変えるには、リクエストヘッダはそのままにして、upstreamへのヘッダを設定してください。
+
+  ```nginx
+  # v2.8.2: nginx still compresses the response for the client   v3.0.0: it does not
+  mruby_access_handler_code 'Nginx::Request.new.headers_in.delete "Accept-Encoding"';
+
+  # on both, only the upstream gets no Accept-Encoding
+  proxy_set_header Accept-Encoding "";
+  ```
+
+  クライアントが送ったヘッダについては、v2.8.3も同じです。v2.8.3では、スクリプトが足したヘッダを、nginx自身は使いません。
+- [`Nginx::Headers_out#delete`の後のヘッダを、その名前と値で送る](../../releases/v3.0.0.ja.md#nginxheaders_outdeleteの後のヘッダをその名前と値で送る)：必要な変更はありません。`delete`の後に足したヘッダは、消したヘッダがレスポンスの最後のヘッダだったときも、渡した名前と値を持ちます。v2.8.3も同じです。
+
 - [`Nginx::Headers_out`で設定した`Content-Length`が、nginx自身の長さになる](../../releases/v3.0.0.ja.md#nginxheaders_outで設定したcontent-lengthがnginx自身の長さになる874)：大文字と小文字を問わず、`Content-Length`を扱う`headers_out`の呼び出しを探してください。v2.7.13までは、スクリプトの値がnginxの行とは別の2行目になりました。[v2.7.14](../../releases/v2.7.14.ja.md#nginxheaders_outで設定したcontent-lengthを応答のヘッダ行として送らなくなりました)は、スクリプトの値を送りません。v3.0.0では、`[]=`はnginxがボディを区切る長さを設定するので、レスポンスの`Content-Length`は1行だけになります。v3.0.0は、ヘッダを送る前に、nginxが送るボディの長さと違う値をその長さに置き換え、`error.log`に`warn`の行を出します。長さが分からないレスポンスは、chunkedで送ります。`[]`は、スクリプトが設定した値を返し、設定が無ければ、nginxがそのレスポンスに持つ長さを返します。`delete`は長さを外すので、レスポンスはchunkedになります。`[]=`に非負の十進でない値を渡すと、`ArgumentError`になります。
 
   ```ruby
@@ -551,6 +825,85 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   # in mruby_output_header_filter_code of a location whose proxy_pass upstream sends a Content-Length
   Nginx::Request.new.headers_out.delete "Content-Length"   # v3.0.0: no Content-Length, Transfer-Encoding: chunked (HTTP/1.1)
   ```
+
+- [`Nginx::Headers_out#[]=`が、`Transfer-Encoding`を送らない](../../releases/v3.0.0.ja.md#nginxheaders_outがtransfer-encodingを送らない)：必要な変更はありません。v2.8.3も同じです。
+
+- [先に`$request_body`が読まれていても、後のハンドラとアクセスログがリクエストのボディを受け取る](../../releases/v3.0.0.ja.md#先にrequest_bodyが読まれていても後のハンドラとアクセスログがリクエストのボディを受け取る)：設定の`log_format`、`map`、`proxy_set_header`などで`$request_body`と`$request_body_file`を探し、そこでボディを読むハンドラを確かめてください。v2系より多くのリクエストで、ボディを受け取ります。ボディの全体を見る必要のあるスクリプトは、v2系と同じく、`nil`を拒否してください。`$request_body`を書くアクセスログには、これまで無かったボディが残ります。v2.8.3も同じです。
+
+  ```ruby
+  body = Nginx::Request.new.body                      # v2: can be nil although nginx has the body   v3.0.0: the body
+  Nginx.return Nginx::HTTP_BAD_REQUEST if body.nil?   # no body, or one that is larger than client_body_buffer_size, on both
+  ```
+- [`mruby_post_read_handler`が、nginxのrealipの後に動く](../../releases/v3.0.0.ja.md#mruby_post_read_handlerがnginxのrealipの後に動く)、[先に読まれた`$remote_addr`も、クライアントのアドレスになる](../../releases/v3.0.0.ja.md#先に読まれたremote_addrもクライアントのアドレスになる)：`set_real_ip_from`を探し、そこに`mruby_post_read_handler*`と、`remote_ip`、`$remote_addr`、`$binary_remote_addr`をロードバランサのアドレスと比べるハンドラがあるかを確かめてください。ロードバランサのアドレスは`$realip_remote_addr`にあります。モジュールに読ませるために`real_ip_header`のヘッダをpost_readハンドラで書くことは、できなくなります。ロードバランサが送るヘッダの名前を書いてください。`location`に書いた`set_real_ip_from`では、rewriteハンドラは今もモジュールより前に動きますが、そこで読んだ値は、後のハンドラとアクセスログに残りません。v2.8.3で変わるのは、この最後の点だけです。
+
+  ```nginx
+  server {
+      set_real_ip_from 192.0.2.10;    # the load balancer
+      real_ip_header X-Forwarded-For;
+      mruby_post_read_handler_code '
+          Nginx::Connection.new.remote_ip      # v2: 192.0.2.10   v3.0.0: the address of the client
+          Nginx::Var.new.realip_remote_addr    # 192.0.2.10 on both
+          Nginx.return Nginx::DECLINED
+      ';
+  }
+  ```
+- [`Nginx::Headers_in#all`、`Nginx::Headers_out#all`、`Nginx::Async::HTTP::Response#headers`が、同じ名前のヘッダの値をすべて持つ](../../releases/v3.0.0.ja.md#nginxheaders_inallnginxheaders_outallnginxasynchttpresponseheadersが同じ名前のヘッダの値をすべて持つ)：`headers_in`、`headers_out`、`Nginx::Headers_in`、`Nginx::Headers_out`に対する`.all`と、`Nginx::Async::HTTP.sub_request`の返すレスポンスと`Nginx::Async::HTTP.last_response`に対する`.headers`を探してください。値はArrayのことがあり、大文字と小文字だけが違う名前は1つのエントリーになります。
+
+  ```ruby
+  # X-Role: a, X-Role: b, x-role: c
+  hin = Nginx::Request.new.headers_in
+  hin.all        # v2: {"X-Role" => "b", "x-role" => "c"}   v3.0.0: {"X-Role" => ["a", "b", "c"]}
+  hin["X-Role"]  # ["a", "b", "c"] on both
+  hin.all.each { |name, value| [value].flatten.each { |v| Nginx.echo "#{name}: #{v}" } }   # runs on both
+  ```
+- [Rackの`rack.input`が、どのメソッドでもリクエストのボディを持つ](../../releases/v3.0.0.ja.md#rackのrackinputがどのメソッドでもリクエストのボディを持つ)：`run`が呼ぶアプリケーションで、`rack.input`と`HTTP_`を探してください。locationには、`mruby_enable_read_request_body on`と、アプリケーションが受け付けるボディの大きさの`client_body_buffer_size`が要ります。無いと、`rack.input`を読んだときに例外になります。同じ名前の複数のヘッダは、上の`Nginx::Headers_in#all`の変更で、1つの値につながります。v2.8.3も同じです。
+
+  ```ruby
+  env["rack.input"].read        # a PATCH with a body; v2: ""   v3.0.0: the body
+  env["HTTP_X_FORWARDED_FOR"]   # two such headers, a and b; v2: "b"   v3.0.0: "a, b"
+  ```
+- [ステップの多すぎる正規表現の検索が`RegexpError`を出す](../../releases/v3.0.0.ja.md#ステップの多すぎる正規表現の検索がregexperrorを出す)、[`Regexp#match?`、`String#match?`、`String#=~`が、検索のエラーを例外として出す](../../releases/v3.0.0.ja.md#regexpmatchstringmatchstringが検索のエラーを例外として出す)：リクエストボディなどの長い値に使う正規表現のうち、繰り返しの中に繰り返しのあるもの(`(a+)+`)と、繰り返しの後に失敗しうるものが続くもの(`\s+$`)を探してください。ステップの少ない書き方に変えるか、500以外で応答するところでは例外を`rescue`するか、初期化のコードで別の上限を設定してください(`mruby_init_code 'Regexp.step_limit = 1_000_000_000';`)。v2.8.3も同じです。
+
+  ```ruby
+  begin
+    body =~ /\s+$/       # v2: takes as long as it needs   v3.0.0: RegexpError after 100,000,000 steps
+  rescue RegexpError
+    Nginx.return Nginx::HTTP_BAD_REQUEST
+  end
+  body =~ /\S\s+\z/     # few steps on both
+  ```
+- [正規表現が文字の途中で終わる文字列を扱い、`String#split`がNULを含む文字列を扱う](../../releases/v3.0.0.ja.md#正規表現が文字の途中で終わる文字列を扱いstringsplitがnulを含む文字列を扱う)：`sub`、`gsub`、`split`の`ArgumentError`を`rescue`するコードと、分けた結果に`nil`があるかを調べるコードを探してください。UTF-8として正しくない値を拒否する必要があるハンドラは、先に調べてください。v2.8.3も同じです。
+
+  ```ruby
+  "aaa\xF0".sub(/[^a]+/, "x")    # v2: ArgumentError   v3.0.0: "aaax"
+  "ab\xF0".split(/[^a-b]+/, 2)   # v2: ["ab", nil]     v3.0.0: ["ab", ""]
+  "a\0b,c".split(/,/)            # v2: ArgumentError   v3.0.0: ["a\0b", "c"]
+  ```
+- [`Nginx::Request#uri_args`と`#post_args`で、`=`の無い引数の値が`""`になる](../../releases/v3.0.0.ja.md#nginxrequesturi_argsとpost_argsでの無い引数の値がになる)：上の検索で、`uri_args`と`post_args`が見つかります。`=`の無い引数があるかどうかは、`key?`で調べるか、値を`""`と比べてください。v2.8.3も同じです。
+
+  ```ruby
+  # a request for /x?a&b=1&c
+  args = Nginx::Request.new.uri_args   # v2: {"a" => "b", "1" => "c"}   v3.0.0: {"a" => "", "b" => "1", "c" => ""}
+  args.key?("a")                       # whether the argument is there, on v3.0.0
+  ```
+- [`mrbgems/mruby-http`の`HTTP::Parser`は、文字列の最初のメッセージを読む](../../releases/v3.0.0.ja.md#mrbgemsmruby-httpのhttpparserは文字列の最初のメッセージを読む)：`mrbgems/mruby-http`を入れたビルドのスクリプトで、`HTTP::Parser`を探してください。デフォルトのビルドには、このgemは入っていません。最初のメッセージの後のデータは、新しいパーサーに渡してください。このようなデータを拒否する必要があるときは、長さを比べてください。v2.8.3も同じです。
+
+  ```ruby
+  # two requests, for /a and for /b, in one String
+  HTTP::Parser.new.parse_request(two).path   # v2: "/b"   v3.0.0: "/a"
+  ```
+- [`Kernel#rand`の数が、ワーカーごとに違うものになる](../../releases/v3.0.0.ja.md#kernelrandの数がワーカーごとに違うものになる)：必要な変更はありません。すべてのワーカーで同じ数が要るときだけ、`mruby_init_code`で`srand(n)`を呼んでください。v2.8.3も同じです。
+- [上限が`2**32`以上の`rand(n)`が、範囲全体から、前とは別の数を返す](../../releases/v3.0.0.ja.md#上限が232以上のrandnが範囲全体から前とは別の数を返す)：ほとんどのスクリプトには、必要な変更はありません。種を決めて、`2**32`以上の上限を使うときは、前とは別の数が出ます。トークンのように、他人に当てられてはいけない値には、`SecureRandom.hex(16)`を使ってください。
+- [`Redis#sadd`、`#srem`、`#pfadd`、`#pfcount`、`#pfmerge`、`#watch`は、Stringでない値に`TypeError`を出す](../../releases/v3.0.0.ja.md#redissaddsrempfaddpfcountpfmergewatchはstringでない値にtypeerrorを出す)と、[`Redis.new`と`Redis.connect_set_udptr`は、Stringでないホストと数でないポートに`TypeError`を出す](../../releases/v3.0.0.ja.md#redisnewとredisconnect_set_udptrはstringでないホストと数でないポートにtypeerrorを出す)：`grep -rnE '\.(sadd|srem|pfadd|pfcount|pfmerge|watch)|Redis\.(new|connect_set_udptr)' /path/to/your/scripts`で呼び出しを探してください。ヘッダ、引数、`ENV`から取るキー、ホスト、ポートは、無いことがあります。そのときにどうするかを呼び出しの前に決めるか、`TypeError`をrescueしてください。nginxは、`nginx.conf`に`env REDIS_HOST;`が無いと、ワーカーの環境変数を消します。v2系のビルドはgemをcloneするので、同じ変更が入ります。
+
+  ```ruby
+  # v2: no exception for a host that is nil   v3.0.0: TypeError
+  redis = Redis.new(ENV["REDIS_HOST"] || "127.0.0.1", 6379)
+
+  role = Nginx::Headers_in.new["X-Role"]   # nil without the header, an Array for several of them
+  redis.sadd "roles", role if role.is_a?(String)
+  ```
+- [`Redis#set`が、オプションのHashをそのまま残す](../../releases/v3.0.0.ja.md#redissetがオプションのhashをそのまま残す)：定数などに置いて、複数の`Redis#set`で使うオプションのHashを探してください。どのキーにも期限が付き、`"NX"`がどのキーも守るようになります。v2系が期限なしで書いたキーには、`Redis#expire`で期限を付けるか、消してください。
 
 `Dir.children`、`Dir#each_child`、`Dir.empty?`と、`Dir`に対する`Enumerable`のメソッドは、v2系のスクリプトには新しいものです。最初の2つは`.`と`..`を含みません。詳しくは[新機能](../../releases/v3.0.0.ja.md#新機能)にあります。
 
@@ -587,6 +940,13 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 
   ```sh
   nginx -t -e stderr 2>&1 | grep 'mechanism enabled'
+  ```
+
+- [`info`のレベルのエラーログには、値でなく値の長さを書く](../../releases/v3.0.0.ja.md#infoのレベルのエラーログには値でなく値の長さを書く)：`set variable key:`、`return value=(`、`hooked mruby inline`に対するパターンを探してください。これらの行には、値とコードの代わりに、その長さが入ります。v2.8.3も同じです。
+
+  ```
+  v2:     ... set variable key:token val:abc
+  v3.0.0: ... set variable key:token len:3
   ```
 
 - [`Nginx.module_version`と`mechanism enabled`の行が3.0.0を示す](../../releases/v3.0.0.ja.md#nginxmodule_versionとmechanism-enabledの行が300を示す823)：スクリプトで`Nginx.module_version`を探し、ログのパーサとアラートのルールで、`ngx_mruby/`の後のバージョンに対するパターンを探してください。`2.7.1`のようなv2系のバージョンとの比較や、`ngx_mruby/2\.`のようなパターンは、もう一致しません。v3.0.0とそのプレリリースは`3.0.0`を示します。

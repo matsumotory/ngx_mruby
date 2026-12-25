@@ -56,6 +56,7 @@ static mrb_value ngx_mrb_set_filter_body(mrb_state *mrb, mrb_value self)
   ctx->body_length = RSTRING_LEN(body);
   ctx->body = ngx_palloc(r->pool, ctx->body_length);
   ngx_memcpy(ctx->body, RSTRING_PTR(body), ctx->body_length);
+  ctx->body_replaced = 1;
 
   return mrb_fixnum_value(ctx->body_length);
 }

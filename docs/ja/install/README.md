@@ -182,12 +182,11 @@ gemを別のコミットに移すには、次のようにします。
 
 `build_config.rb`にgemを加えると、次のビルドはそのブランチの先頭をクローンし、そのgemと、それが依存するgemのエントリーをロックに加えます。変更と一緒にロックをコミットしてください。gemを消してもrakeはそのエントリーを残します。rakeは読んだエントリーをすべて書き戻すからです。そのためエントリーは自分でロックから消してください。同梱のmrubyを更新した後は、`mruby/build`を消してビルドし、更新と一緒にロックをコミットしてください。rakeは新しいバージョンを記録します。新しいmrubyが自分のgemとして持つようになった依存先はクローンしなくなるので、そのエントリーを消してください。
 
-ビルドが取ってくるもののうち、ロックが固定しないものが2つあります。
+ビルドが取ってくることのあるもののうち、ロックが固定しないものが1つあります。
 
 - mruby/mgem-list。mrubyは、`mgem:`で宣言したgemのリポジトリや、ソースを指定せずに宣言した依存先のうちmruby自身のgemでないもののリポジトリを探すために、このgemの一覧の先頭をクローンします。デフォルトのgemの一覧には、mruby/mgem-listは必要ありません。mruby 4.0.0に更新する前までは、`test`のビルドに要りました。matsumotory/mruby-simplehttpは、`NO_SSL`を設定しない限り、ソースを指定せずにmruby-polarsslに依存し、その一覧がリポジトリのluisbebop/mruby-polarsslを返していました。そのgemはmruby 3.4で削除されたmruby-printに依存するので、今は`build_config.rb`が`test`のビルドに`NO_SSL`を設定しています。そのため、`test`のビルドの`SimpleHttp`はHTTPSを使えません。テストは今はこのビルドを使わず、HTTPSのリクエストをcurlと`openssl s_client`で送ります。加えたgemにこの一覧が要る場合、ロックはgemのコミットを固定しますが、URLは一覧が決めます。一覧が別のURLを返すようになると、ロックにはそのエントリーが無いので、rakeはそのリポジトリの先頭をクローンします。そのため、`build_config.rb`はサードパーティのgemを`github:`で宣言します。
-- symisc/vedis。デフォルトのビルドが入れないmatsumotory/mruby-vedisを入れたビルドで取ってきます。matsumotory/mruby-vedisの`mrbgem.rake`は、gemのビルドのディレクトリの`mruby/build/host/mrbgems/mruby-vedis/vedis`が無いとき、`git clone`でvedisをそこにクローンします。このときクローンするのは、デフォルトのブランチの先頭です。
 
-コミットを指定したクローンはリポジトリの履歴をすべて持つので、最初のビルドは、ロックの無いビルドより多くのデータを取ってきます。デフォルトのビルドは13個のクローンを作ります。`mruby/build/repos/host`に8個、`mruby/build/repos/test`に5個です。`test`のビルドは、mruby-httpを、リポジトリにある`mrbgems/mruby-http`から取ります。2026年12月14日に、空の`mruby/build`からビルドした後に`du -sk`で測ると、クローンは約8.1 MiBで、内訳は7.0 MiBと1.0 MiBでした。mruby 4.0.0に更新する前は、`test`のビルドがluisbebop/mruby-polarsslとそのサブモジュールのARMmbed/mbedtlsもクローンしていました。当時デフォルトのビルドのクローンが使っていた約178 MiBの大部分は、これらでした。
+コミットを指定したクローンはリポジトリの履歴をすべて持つので、最初のビルドは、ロックの無いビルドより多くのデータを取ってきます。デフォルトのビルドは10個のクローンを作り、その大きさは約3.0 MiBです。`mruby/build/repos/host`に6個(2.0 MiB)、`mruby/build/repos/test`に4個(1.0 MiB)で、大きさは2026年12月24日に`du -sk`で測りました。mruby-onig-regexpとmruby-json、`test`のビルドのmruby-httpは、リポジトリの`mrbgems/`にあるので、クローンしません。mruby 4.0.0に更新する前は、`test`のビルドがluisbebop/mruby-polarsslとそのサブモジュールのARMmbed/mbedtlsもクローンしていました。当時デフォルトのビルドのクローンが使っていた約178 MiBの大部分は、これらでした。
 
 ## 3. バイナリを<wbr>ビルドする
 
@@ -207,7 +206,7 @@ make install
 
 デフォルトのprefixは`$PWD/build/nginx`です。ビルドするユーザーが書き込めれば、`sudo`は必要ありません。
 
-nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.11です。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
+nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.11です。スクリプトは、tarballをhttpsでダウンロードし、`fetch_source.sh`にあるSHA-256と違えば止まります。`fetch_source.sh`に無いバージョンは、確かめていないことを1行出してビルドします。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
 
 `NGINX_SRC_ENV`は既存のnginxソースを選びます。インストールまで終わる前に、そのツリーを消さないでください。
 
@@ -230,7 +229,7 @@ make
 make install
 ```
 
-現在のオプションは`./configure --help`で確認できます。`--with-build-dir`、`--with-mruby-root`、`--with-ndk-root`、`--with-openssl-src`、`--with-openssl-opt`などがあります。
+現在のオプションは`./configure --help`で確認できます。`--with-build-dir`、`--with-mruby-root`、`--with-ndk-root`、`--with-openssl-src`、`--with-openssl-rpath`、`--with-openssl-opt`などがあります。
 
 `--with-mruby-incdir`を指定する場合は、mrubyの`build/host/include`も含めてください。デフォルトは`<mruby_root>/src <mruby_root>/include <mruby_root>/build/host/include`です。ngx_mrubyが使う`<mruby/presym.h>`は、この場所に生成されるヘッダを読み込みます。
 
@@ -269,6 +268,20 @@ make install
 ```
 
 ソースのOpenSSLにも、同じ理由で3.0以降が要ります。CIは、この方法で3.5.10をビルドします。全セルのうち1つのセルでは、4.xの最新のリリースである4.1.1をビルドします([実行するジョブの選択](../test/README.md#実行するジョブの選択))。過去のOpenSSL 1.0.2g取得例を、現在の推奨手順として使わないでください。独自のOpenSSLビルドには別途検証が必要です。
+
+チェックアウトは、一度ビルドしたOpenSSLを残します。その後にOpenSSLのオプションが変わると、`build.sh`は、このOpenSSLをビルドし直し、nginxのconfigureもやり直します(v3.0.0-rc.5から)。以前の版でビルドしたチェックアウトでも同じです。OpenSSLのバージョンを変えるときは、新しいチェックアウトを使ってください。mrubyのgemは、ビルドし直しません。
+
+`configure`は、このOpenSSLが自分からはソースツリーのファイルを使わないように、オプションを2つ足します。`no-autoload-config`は、設定ファイル`openssl.cnf`を読まないようにします。`--openssldir=/etc/ssl`は、既定のCA証明書を`/etc/ssl`で探すようにします。`--with-openssl-opt`のオプションは、この2つの後ろに付きます。別のディレクトリにするには、`--with-openssl-opt=--openssldir=/etc/pki/tls`のように書きます。SSLのモジュールのあるnginxは、このソースツリーを、自分のためにもう一度ビルドします。nginxのオプション(`NGINX_CONFIG_OPT_ENV`、`--with-ngx-config-opt`)の中の`--with-openssl-opt`は、このビルドだけに使われます。`build.sh`と`./configure`の`--with-openssl-opt`は、両方のビルドに使われ、nginxのオプションの中のものを置き換えます。
+
+静的ビルドでは、このOpenSSLのライブラリがnginxのバイナリに入り、nginxは、動くときに、自分からはソースツリーを使いません(v3.0.0-rc.5から)。動的モジュールは、このOpenSSLの共有ライブラリ`libssl`と`libcrypto`を必要とすることがあります。そのときは、`readelf -d`の`NEEDED`にこの2つが出ます。nginxは、それをシステムと同じ場所で探します。別のディレクトリに置いたときは、その場所を指定してください。
+
+```sh
+NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src=/absolute/path/to/openssl-source --with-openssl-rpath=/opt/openssl/lib
+```
+
+nginxとモジュールは、必要なすべてのライブラリを、システムの場所より先にこのディレクトリで探します。nginxのマスタープロセスは、ふつうrootで動きます。そのため、このディレクトリと、その上のディレクトリは、rootだけが書き込めるようにしてください。ビルドは、共有ライブラリをソースツリーの`.openssl/lib/`に残します。そこからコピーして使い、ホームディレクトリや`/tmp`の下のディレクトリは指定しないでください。ファイルに入っている場所は、`readelf -d`の`RUNPATH`で確認できます。
+
+`ssl_engine`で名前を指定したエンジンと、`OPENSSL_CONF`のファイルがパスを付けずに指定したプロバイダは、どちらのビルドでも、OpenSSLがソースツリーの`.openssl/lib/`で探します。使うときは、ソースツリーとその上のディレクトリを、rootだけが書き込めるようにしてください。nginxの環境変数`OPENSSL_ENGINES`と`OPENSSL_MODULES`で、別のディレクトリを指定することもできます。
 
 #### 動的モジュールとしてビルドする
 
@@ -420,7 +433,7 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 | バイナリがない | `build.sh`はコンパイルまでです。`make install`と設定済みprefixを確認します。 |
 | `unknown directive` | ビルドしたnginxを使います。動的ビルドはmainの`load_module`と対応バイナリを確認します。 |
 | ビルドエラー | 開発用パッケージと、ビルドログの最初のエラーを確認する。 |
-| 取得エラー | 対象タグのnginxを取得し、`NGINX_SRC_ENV`で指定。 |
+| 取得エラー、SHA-256の不一致 | 対象タグのnginxを取得し、`NGINX_SRC_ENV`で指定。 |
 | `bind()`に失敗 | 未使用ポートを選ぶ。他者のプロセスは停止しない。 |
 | Ruby実行エラー | `$RUN_DIR/logs/error.log`を参照。絶対パス・権限・コードを確認。 |
 | 本文の不一致 | `nginx -t`、URL・ポート・ログを確認。接続成功だけでは不十分です。 |
@@ -462,6 +475,15 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 
 ## Dockerの<wbr>参考例
 
-v3系のリリースのイメージは、[イメージで導入する](#イメージで導入する)を参照してください。別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
+v3系のリリースのイメージは、[イメージで導入する](#イメージで導入する)を参照してください。リポジトリの一番上の[Dockerfile](https://github.com/matsumotory/ngx_mruby/blob/next/Dockerfile)は、置かれたチェックアウトを、`docker/conf/`の設定例と一緒にビルドします。
+
+```sh
+docker build -t ngx_mruby .
+docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
+curl http://127.0.0.1:10080/mruby-hello
+docker stop ngx_mruby
+```
+
+別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
 
 このソースビルドに、レジストリのアカウントは不要です。

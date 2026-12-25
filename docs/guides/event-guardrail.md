@@ -27,12 +27,16 @@ A guardrail is as good as what it sees. The event filter does not see:
 
   ```ruby
   stream = begin
-             Nginx::Request.new.body_json("stream")
+             Nginx::Request.new.body_json("stream", reject_case_variants: true)
            rescue Nginx::JSONError
              nil
            end
   Nginx.return Nginx::HTTP_BAD_REQUEST unless stream == true
   ```
+
+  With `reject_case_variants: true`, it also refuses a body that has the name
+  in another case, `"Stream"`, which an API that ignores the case of names
+  would read.
 
   For an MCP server, no request says which of the two forms the answer has.
   [`mruby_output_body_filter`](body-filter.md) of the same location can
@@ -168,8 +172,8 @@ default), and it cannot rely on code that raised an exception. By default (`on_e
 unchecked pass:
 
 - Before the header of the response, the client gets 502, without the headers of
-  the response. When a handler wrote the response, nginx closes the connection
-  without sending one (over HTTP/2 and HTTP/3, it resets the stream).
+  the response, from a handler as from the upstream, and `error_page` can handle
+  it.
 - After it, the client gets the events before the one in question, and then an
   incomplete response: the connection of HTTP/1.1 closes without the last
   chunk, and the stream of HTTP/2 or HTTP/3 is reset. A client of HTTP/1.0, or of

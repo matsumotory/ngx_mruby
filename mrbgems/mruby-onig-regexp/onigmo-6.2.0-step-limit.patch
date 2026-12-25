@@ -1,0 +1,498 @@
+A limit for the steps of a search, onig_search_with_step_limit(). ngx_mruby
+adds it to the sources of onigmo-6.2.0.tar.gz ("A limit for the steps of a
+search" in README.md); mrbgem.rake applies this file after it has extracted
+them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
+
+--- a/onigmo.h
++++ b/onigmo.h
+@@ -634,6 +634,7 @@
+ #define ONIGERR_UNEXPECTED_BYTECODE                           -14
+ #define ONIGERR_MATCH_STACK_LIMIT_OVER                        -15
+ #define ONIGERR_PARSE_DEPTH_LIMIT_OVER                        -16
++#define ONIGERR_SEARCH_STEP_LIMIT_OVER                        -17
+ #define ONIGERR_DEFAULT_ENCODING_IS_NOT_SET                   -21
+ #define ONIGERR_SPECIFIED_ENCODING_CANT_CONVERT_TO_WIDE_CHAR  -22
+ /* general error */
+@@ -845,6 +846,12 @@
+ OnigPosition onig_search(OnigRegex, const OnigUChar* str, const OnigUChar* end, const OnigUChar* start, const OnigUChar* range, OnigRegion* region, OnigOptionType option);
+ ONIG_EXTERN
+ OnigPosition onig_search_gpos(OnigRegex, const OnigUChar* str, const OnigUChar* end, const OnigUChar* global_pos, const OnigUChar* start, const OnigUChar* range, OnigRegion* region, OnigOptionType option);
++/* onig_search() that ends with ONIGERR_SEARCH_STEP_LIMIT_OVER when it needs
++   more than *steps steps. The steps that it took are subtracted from *steps,
++   so that several searches can share one limit. */
++#define ONIG_HAVE_SEARCH_WITH_STEP_LIMIT
++ONIG_EXTERN
++OnigPosition onig_search_with_step_limit(OnigRegex, const OnigUChar* str, const OnigUChar* end, const OnigUChar* start, const OnigUChar* range, OnigRegion* region, OnigOptionType option, unsigned long long* steps);
+ ONIG_EXTERN
+ OnigPosition onig_match(OnigRegex, const OnigUChar* str, const OnigUChar* end, const OnigUChar* at, OnigRegion* region, OnigOptionType option);
+ ONIG_EXTERN
+--- a/regerror.c
++++ b/regerror.c
+@@ -61,6 +61,8 @@
+     p = "match-stack limit over"; break;
+   case ONIGERR_PARSE_DEPTH_LIMIT_OVER:
+     p = "parse depth limit over"; break;
++  case ONIGERR_SEARCH_STEP_LIMIT_OVER:
++    p = "search step limit over"; break;
+   case ONIGERR_DEFAULT_ENCODING_IS_NOT_SET:
+     p = "default multibyte-encoding is not set"; break;
+ #if 0
+--- a/regexec.c
++++ b/regexec.c
+@@ -740,6 +740,7 @@
+       level--;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_GET_MEM_RANGE(k, mnum, start, end) do {\
+@@ -936,6 +937,7 @@
+       break;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_STOP_BT_END do {\
+@@ -951,6 +953,7 @@
+       break;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK(isnull,id,s) do {\
+@@ -965,6 +968,7 @@
+       }\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK_REC(isnull,id,s) do {\
+@@ -986,6 +990,7 @@
+       level++;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK_MEMST(isnull,id,s,reg) do {\
+@@ -995,6 +1000,7 @@
+     STACK_BASE_CHECK(k, "STACK_NULL_CHECK_MEMST"); \
+     if (k->type == STK_NULL_CHECK_START) {\
+       if (k->u.null_check.num == (id)) {\
++        COUNT_STACK_AS_STEPS(k);\
+         if (k->u.null_check.pstr != (s)) {\
+           (isnull) = 0;\
+           break;\
+@@ -1036,6 +1042,7 @@
+     if (k->type == STK_NULL_CHECK_START) {\
+       if (k->u.null_check.num == (id)) {\
+         if (level == 0) {\
++          COUNT_STACK_AS_STEPS(k);\
+           if (k->u.null_check.pstr != (s)) {\
+             (isnull) = 0;\
+             break;\
+@@ -1091,6 +1098,7 @@
+     else if (k->type == STK_CALL_FRAME) level--;\
+     else if (k->type == STK_RETURN)     level++;\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_RETURN(addr)  do {\
+@@ -1109,18 +1117,43 @@
+     else if (k->type == STK_RETURN)\
+       level++;\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ 
++#define NO_SEARCH_STEP_LIMIT   (~0ULL)
++
++/* A step is one alternative that the matcher goes back to, one jump back in a
++ * loop, one call of a group, one character that ".*" takes, or one byte that is
++ * the same in a comparison with a group. A way down the stack that does not
++ * take the elements off, and the way back to the head of a character over bytes
++ * that are not valid, count one step for 8 elements or bytes. */
++#define COUNT_SEARCH_STEPS(n) do {\
++  if (steps_left < (unsigned long long )(n)) goto step_limit_over;\
++  steps_left -= (unsigned long long )(n);\
++} while(0)
++
++#define COUNT_BYTES_AS_STEPS(n) do {\
++  if ((n) >= 8) COUNT_SEARCH_STEPS((n) >> 3);\
++} while(0)
++
++/* The elements of the stack from the top down to k */
++#define COUNT_STACK_AS_STEPS(k)  COUNT_BYTES_AS_STEPS(stk - (k))
++
+ #define STRING_CMP(s1,s2,len) do {\
+-  while (len-- > 0) {\
+-    if (*s1++ != *s2++) goto fail;\
++  const UChar* cmp_start = s2;\
++  while (len > 0 && *s1 == *s2) {\
++    s1++; s2++; len--;\
+   }\
++  COUNT_SEARCH_STEPS(s2 - cmp_start);\
++  if (len > 0) goto fail;\
+ } while(0)
+ 
+ #define STRING_CMP_IC(case_fold_flag,s1,ps2,len,text_end) do {\
+-  if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
+-    goto fail; \
++  const UChar* cmp_start = *(ps2);\
++  int is_same = string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end);\
++  COUNT_SEARCH_STEPS(*(ps2) - cmp_start);\
++  if (is_same == 0) goto fail; \
+ } while(0)
+ 
+ static int string_cmp_ic(OnigEncoding enc, int case_fold_flag,
+@@ -1134,6 +1167,7 @@
+   s2   = *ps2;
+   end1 = s1 + mblen;
+   while (s1 < end1) {
++    *ps2 = s2;
+     if (s2 >= text_end) return 0;
+     len1 = ONIGENC_MBC_CASE_FOLD(enc, case_fold_flag, &s1, text_end, buf1);
+     len2 = ONIGENC_MBC_CASE_FOLD(enc, case_fold_flag, &s2, text_end, buf2);
+@@ -1152,19 +1186,18 @@
+ }
+ 
+ #define STRING_CMP_VALUE(s1,s2,len,is_fail) do {\
+-  is_fail = 0;\
+-  while (len-- > 0) {\
+-    if (*s1++ != *s2++) {\
+-      is_fail = 1; break;\
+-    }\
++  const UChar* cmp_start = s2;\
++  while (len > 0 && *s1 == *s2) {\
++    s1++; s2++; len--;\
+   }\
++  COUNT_SEARCH_STEPS(s2 - cmp_start);\
++  is_fail = (len > 0);\
+ } while(0)
+ 
+ #define STRING_CMP_VALUE_IC(case_fold_flag,s1,ps2,len,text_end,is_fail) do {\
+-  if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
+-    is_fail = 1; \
+-  else \
+-    is_fail = 0; \
++  const UChar* cmp_start = *(ps2);\
++  is_fail = (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0);\
++  COUNT_SEARCH_STEPS(*(ps2) - cmp_start);\
+ } while(0)
+ 
+ 
+@@ -1245,13 +1278,15 @@
+ static int backref_match_at_nested_level(regex_t* reg,
+ 	 OnigStackType* top, OnigStackType* stk_base,
+ 	 int ignore_case, int case_fold_flag,
+-	 int nest, int mem_num, UChar* memp, UChar** s, const UChar* send)
++	 int nest, int mem_num, UChar* memp, UChar** s, const UChar* send,
++	 OnigDistance* steps)
+ {
+   UChar *ss, *p, *pstart, *pend = NULL_UCHARP;
+   int level;
+   OnigStackType* k;
+ 
+   level = 0;
++  ss = *s;
+   k = top;
+   k--;
+   while (k >= stk_base) {
+@@ -1266,21 +1301,21 @@
+ 	if (mem_is_in_memp(k->u.mem.num, mem_num, memp)) {
+ 	  pstart = k->u.mem.pstr;
+ 	  if (pend != NULL_UCHARP) {
+-	    if (pend - pstart > send - *s) return 0; /* or goto next_mem; */
++	    if (pend - pstart > send - *s) goto differ; /* or goto next_mem; */
+ 	    p  = pstart;
+-	    ss = *s;
+ 
+ 	    if (ignore_case != 0) {
+ 	      if (string_cmp_ic(reg->enc, case_fold_flag,
+ 				pstart, &ss, pend - pstart, send) == 0)
+-		return 0; /* or goto next_mem; */
++		goto differ; /* or goto next_mem; */
+ 	    }
+ 	    else {
+ 	      while (p < pend) {
+-		if (*p++ != *ss++) return 0; /* or goto next_mem; */
++		if (*p++ != *ss++) goto differ; /* or goto next_mem; */
+ 	      }
+ 	    }
+ 
++	    *steps = ((top - k) >> 3) + (ss - *s);
+ 	    *s = ss;
+ 	    return 1;
+ 	  }
+@@ -1295,6 +1330,8 @@
+     k--;
+   }
+ 
++ differ:
++  *steps = ((top - k) >> 3) + (ss - *s);
+   return 0;
+ }
+ #endif /* USE_BACKREF_WITH_LEVEL */
+@@ -1449,6 +1486,7 @@
+   OnigStackIndex si;
+   OnigStackIndex *repeat_stk;
+   OnigStackIndex *mem_start_stk, *mem_end_stk;
++  unsigned long long steps_left = msa->steps_left;
+ #ifdef USE_COMBINATION_EXPLOSION_CHECK
+   int scv;
+   unsigned char* state_check_buff = msa->state_check_buff;
+@@ -2151,6 +2189,7 @@
+ 
+     CASE(OP_ANYCHAR_STAR)  MOP_IN(OP_ANYCHAR_STAR);
+       while (DATA_ENSURE_CHECK1) {
++	COUNT_SEARCH_STEPS(1);
+ 	STACK_PUSH_ALT(p, s, sprev, pkeep);
+ 	n = enclen(encode, s, end);
+ 	DATA_ENSURE(n);
+@@ -2163,6 +2202,7 @@
+ 
+     CASE(OP_ANYCHAR_ML_STAR)  MOP_IN(OP_ANYCHAR_ML_STAR);
+       while (DATA_ENSURE_CHECK1) {
++	COUNT_SEARCH_STEPS(1);
+ 	STACK_PUSH_ALT(p, s, sprev, pkeep);
+ 	n = enclen(encode, s, end);
+ 	if (n > 1) {
+@@ -2180,6 +2220,7 @@
+ 
+     CASE(OP_ANYCHAR_STAR_PEEK_NEXT)  MOP_IN(OP_ANYCHAR_STAR_PEEK_NEXT);
+       while (DATA_ENSURE_CHECK1) {
++	COUNT_SEARCH_STEPS(1);
+ 	if (*p == *s) {
+ 	  STACK_PUSH_ALT(p + 1, s, sprev, pkeep);
+ 	}
+@@ -2195,6 +2236,7 @@
+ 
+     CASE(OP_ANYCHAR_ML_STAR_PEEK_NEXT)MOP_IN(OP_ANYCHAR_ML_STAR_PEEK_NEXT);
+       while (DATA_ENSURE_CHECK1) {
++	COUNT_SEARCH_STEPS(1);
+ 	if (*p == *s) {
+ 	  STACK_PUSH_ALT(p + 1, s, sprev, pkeep);
+ 	}
+@@ -2691,17 +2733,20 @@
+ #ifdef USE_BACKREF_WITH_LEVEL
+     CASE(OP_BACKREF_WITH_LEVEL)
+       {
+-	int len;
++	int len, is_same;
+ 	OnigOptionType ic;
+ 	LengthType level;
++	OnigDistance level_steps;
+ 
+ 	GET_OPTION_INC(ic,    p);
+ 	GET_LENGTH_INC(level, p);
+ 	GET_LENGTH_INC(tlen,  p);
+ 
+ 	sprev = s;
+-	if (backref_match_at_nested_level(reg, stk, stk_base, ic,
+-		  case_fold_flag, (int )level, (int )tlen, p, &s, end)) {
++	is_same = backref_match_at_nested_level(reg, stk, stk_base, ic,
++		  case_fold_flag, (int )level, (int )tlen, p, &s, end, &level_steps);
++	COUNT_SEARCH_STEPS(level_steps);
++	if (is_same) {
+ 	  while (sprev + (len = enclen(encode, sprev, end)) < s)
+ 	    sprev += len;
+ 
+@@ -3024,9 +3069,12 @@
+ 
+     CASE(OP_LOOK_BEHIND)  MOP_IN(OP_LOOK_BEHIND);
+       GET_LENGTH_INC(tlen, p);
++      q = s;
+       s = (UChar* )ONIGENC_STEP_BACK(encode, str, s, end, (int )tlen);
++      COUNT_BYTES_AS_STEPS(q - (IS_NULL(s) ? str : s));
+       if (IS_NULL(s)) goto fail;
+       sprev = (UChar* )onigenc_get_prev_char_head(encode, str, s, end);
++      COUNT_BYTES_AS_STEPS(s - (IS_NULL(sprev) ? str : sprev));
+       MOP_OUT;
+       JUMP;
+ 
+@@ -3034,6 +3082,7 @@
+       GET_RELADDR_INC(addr, p);
+       GET_LENGTH_INC(tlen, p);
+       q = (UChar* )ONIGENC_STEP_BACK(encode, str, s, end, (int )tlen);
++      COUNT_BYTES_AS_STEPS(s - (IS_NULL(q) ? str : q));
+       if (IS_NULL(q)) {
+ 	/* too short case -> success. ex. /(?<!XXX)a/.match("a")
+ 	   If you want to change to fail, replace following line. */
+@@ -3044,6 +3093,7 @@
+ 	STACK_PUSH_LOOK_BEHIND_NOT(p + addr, s, sprev, pkeep);
+ 	s = q;
+ 	sprev = (UChar* )onigenc_get_prev_char_head(encode, str, s, end);
++	COUNT_BYTES_AS_STEPS(s - (IS_NULL(sprev) ? str : sprev));
+       }
+       MOP_OUT;
+       JUMP;
+@@ -3111,6 +3161,7 @@
+ #ifdef USE_SUBEXP_CALL
+     CASE(OP_CALL)  MOP_IN(OP_CALL);
+       GET_ABSADDR_INC(addr, p);
++      COUNT_SEARCH_STEPS(1);
+       STACK_PUSH_CALL_FRAME(p);
+       p = reg->p + addr;
+       MOP_OUT;
+@@ -3144,6 +3195,7 @@
+ 	MOP_OUT;
+       }
+       MOP_IN(OP_FAIL);
++      COUNT_SEARCH_STEPS(1);
+       STACK_POP;
+       p     = stk->u.state.pcode;
+       s     = stk->u.state.pstr;
+@@ -3167,8 +3219,15 @@
+  finish:
+   STACK_SAVE;
+   if (xmalloc_base) xfree(xmalloc_base);
++  msa->steps_left = steps_left;
+   return best_len;
+ 
++ step_limit_over:
++  STACK_SAVE;
++  if (xmalloc_base) xfree(xmalloc_base);
++  msa->steps_left = 0;
++  return ONIGERR_SEARCH_STEP_LIMIT_OVER;
++
+ #ifdef ONIG_DEBUG
+  stack_error:
+   STACK_SAVE;
+@@ -3523,6 +3582,7 @@
+   OnigMatchArg msa;
+ 
+   MATCH_ARG_INIT(msa, option, region, at, at);
++  msa.steps_left = NO_SEARCH_STEP_LIMIT;
+ #ifdef USE_COMBINATION_EXPLOSION_CHECK
+   {
+     int offset = at - str;
+@@ -3790,10 +3850,11 @@
+   return onig_search_gpos(reg, str, end, start, start, range, region, option);
+ }
+ 
+-extern OnigPosition
+-onig_search_gpos(regex_t* reg, const UChar* str, const UChar* end,
++static OnigPosition
++search_gpos_in_steps(regex_t* reg, const UChar* str, const UChar* end,
+ 	    const UChar* global_pos,
+-	    const UChar* start, const UChar* range, OnigRegion* region, OnigOptionType option)
++	    const UChar* start, const UChar* range, OnigRegion* region, OnigOptionType option,
++	    unsigned long long* steps)
+ {
+   ptrdiff_t r;
+   UChar *s, *prev;
+@@ -3863,6 +3924,18 @@
+ # endif /* USE_FIND_LONGEST_SEARCH_ALL_OF_RANGE */
+ #endif /* USE_MATCH_RANGE_MUST_BE_INSIDE_OF_SPECIFIED_RANGE */
+ 
++  /* the way from the position p back to the head pr of the character before */
++#define COUNT_PREV_CHAR_HEAD(p, pr) do {\
++  if (IS_NOT_NULL(pr) && (p) - (pr) >= 8) {\
++    unsigned long long prev_steps = (unsigned long long )((p) - (pr)) >> 3;\
++    if (msa.steps_left < prev_steps) {\
++      msa.steps_left = 0;\
++      r = ONIGERR_SEARCH_STEP_LIMIT_OVER;\
++      goto finish;\
++    }\
++    msa.steps_left -= prev_steps;\
++  }\
++} while(0)
+ 
+   /* anchor optimize: resume search range */
+   if (reg->anchor != 0 && str < end) {
+@@ -3972,6 +4045,7 @@
+       prev = (UChar* )NULL;
+ 
+       MATCH_ARG_INIT(msa, option, region, start, start);
++      msa.steps_left = *steps;
+ #ifdef USE_COMBINATION_EXPLOSION_CHECK
+       msa.state_check_buff = (void* )0;
+       msa.state_check_buff_size = 0;   /* NO NEED, for valgrind */
+@@ -3988,6 +4062,7 @@
+ #endif
+ 
+   MATCH_ARG_INIT(msa, option, region, start, global_pos);
++  msa.steps_left = *steps;
+ #ifdef USE_COMBINATION_EXPLOSION_CHECK
+   {
+     int offset = (MIN(start, range) - str);
+@@ -3997,8 +4072,10 @@
+ 
+   s = (UChar* )start;
+   if (range > start) {   /* forward search */
+-    if (s > str)
++    if (s > str) {
+       prev = onigenc_get_prev_char_head(reg->enc, str, s, end);
++      COUNT_PREV_CHAR_HEAD(s, prev);
++    }
+     else
+       prev = (UChar* )NULL;
+ 
+@@ -4022,6 +4099,7 @@
+ 	do {
+ 	  if (! forward_search_range(reg, str, end, s, sch_range,
+ 				     &low, &high, &low_prev)) goto mismatch;
++	  COUNT_PREV_CHAR_HEAD(low, low_prev);
+ 	  if (s < low) {
+ 	    s    = low;
+ 	    prev = low_prev;
+@@ -4136,6 +4214,7 @@
+ 
+  finish:
+   MATCH_ARG_FREE(msa);
++  *steps = msa.steps_left;
+ 
+   /* If result is mismatch and no FIND_NOT_EMPTY option,
+      then the region is not set in match_at(). */
+@@ -4160,7 +4239,26 @@
+ 
+  match:
+   MATCH_ARG_FREE(msa);
++  *steps = msa.steps_left;
+   return s - str;
++}
++
++extern OnigPosition
++onig_search_gpos(regex_t* reg, const UChar* str, const UChar* end,
++	    const UChar* global_pos,
++	    const UChar* start, const UChar* range, OnigRegion* region, OnigOptionType option)
++{
++  unsigned long long steps = NO_SEARCH_STEP_LIMIT;
++
++  return search_gpos_in_steps(reg, str, end, global_pos, start, range, region, option, &steps);
++}
++
++extern OnigPosition
++onig_search_with_step_limit(regex_t* reg, const UChar* str, const UChar* end,
++	    const UChar* start, const UChar* range, OnigRegion* region, OnigOptionType option,
++	    unsigned long long* steps)
++{
++  return search_gpos_in_steps(reg, str, end, start, start, range, region, option, steps);
+ }
+ 
+ extern OnigPosition
+--- a/regint.h
++++ b/regint.h
+@@ -170,7 +170,7 @@
+ # define USE_UPPER_CASE_TABLE
+ #else /* RUBY */
+ 
+-# define CHECK_INTERRUPT_IN_MATCH_AT
++# define CHECK_INTERRUPT_IN_MATCH_AT COUNT_SEARCH_STEPS(1)
+ 
+ # define st_init_table                  onig_st_init_table
+ # define st_init_table_with_size        onig_st_init_table_with_size
+@@ -890,6 +890,7 @@
+   OnigRegion*    region;
+   const UChar* start;   /* search start position */
+   const UChar* gpos;    /* global position (for \G: BEGIN_POSITION) */
++  unsigned long long steps_left;  /* before ONIGERR_SEARCH_STEP_LIMIT_OVER */
+ #ifdef USE_FIND_LONGEST_SEARCH_ALL_OF_RANGE
+   OnigPosition best_len;  /* for ONIG_OPTION_FIND_LONGEST */
+   UChar* best_s;

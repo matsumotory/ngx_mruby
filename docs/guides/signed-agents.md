@@ -1,9 +1,9 @@
 # Tell signed agents apart
 
-New in v3.0.0, on `next`; no pre-release has it yet. Some crawlers and agents
-sign their requests with HTTP Message Signatures (RFC 9421), in the form that a
-draft of the IETF calls Web Bot Auth. The signature shows which agent sent the
-request.
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.5. Some
+crawlers and agents sign their requests with HTTP Message Signatures (RFC
+9421), in the form that a draft of the IETF calls Web Bot Auth. The signature
+shows which agent sent the request.
 [`Nginx::Signature::WebBotAuth`](../class_and_method/README.md#nginxsignaturewebbotauth)
 verifies it in a handler, so that a limit, an answer or a line of the log can
 depend on the agent.
@@ -40,6 +40,11 @@ An agent publishes its keys in a directory at a URL of its own and writes this
 URL into the header `Signature-Agent`. nginx fetches the directory through the
 location `/_agents/example`, once for all workers. `__NGXDOCROOT__` is the
 directory into which `test.sh` writes the certificate; write yours there.
+
+All servers of the `http` block share the constants, so the agents are in a Hash
+under the name of the server. For another site, copy the `server` block and write
+its name in `server_name` and in `site`: nginx does not start while two servers
+have the same name there.
 
 ```sample
 label: development
@@ -87,8 +92,12 @@ compares the response. It also checks that
   names, and treats an agent that is not in the list as a client without a
   signature. A signature that has expired or is for another server gets 403
   whoever made it, because `verify` checks this before it looks up the agent. To
-  add an agent, write a location for its keys, a `RemoteKeys` with the name of
-  that location, and its URL. The URL is compared byte for byte with the one in
+  add an agent, write a location for its keys, with the URL of its directory in
+  `proxy_pass` and in `proxy_cache_key`, a `RemoteKeys` with the name of that
+  location, and its URL. Where `proxy_pass` has the name of an `upstream`, the
+  location also needs the host of the agent
+  ([the reference](../class_and_method/README.md#nginxsignatureremotekeysverifyalgorithm-signature-data-kid--nil---true)
+  says in which directives). The URL is compared byte for byte with the one in
   `Signature-Agent`. The draft uses the URL of the directory itself; some agents
   write only the first part, `https://agent.example`. When an agent uses both,
   list both with the same `RemoteKeys`.
@@ -110,6 +119,14 @@ compares the response. It also checks that
   holds it back less. Behind another proxy, let the
   [realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) set
   the address of the client first.
+- **At most 64 requests wait for the keys of an agent** (`max_waiting:` of
+  `RemoteKeys`), each for up to two seconds for each of its signatures. A request
+  with two signatures can wait twice, and then counts twice. While nginx fetches a
+  directory, the next requests with a key that it does not know go on at once as
+  requests without a signature, also one of the agent with a key that it has just
+  added.
+  `limit_req` and `limit_conn` do not bound the requests that wait here, because
+  they run after the rewrite handler.
 - **Put the handler into the location and not into the `server` block.** nginx
   runs a rewrite handler of the `server` block also for the request that fetches
   the keys. `verify` raises `RuntimeError` in that request, so a handler that
@@ -119,9 +136,9 @@ compares the response. It also checks that
 - **A key that the agent withdraws** is accepted until nginx has fetched a new
   directory, for up to ten minutes and a day. The points on `RemoteKeys` in
   [Verify access tokens in nginx](verify-tokens.md#what-to-keep-in-mind) hold
-  here as well: the cache of the location, `verify` as the first thing that the
-  handler waits for, what is left over HTTP/3, and a restart to drop a key at
-  once.
+  here as well: every directive of the location, its cache, `verify` as the first
+  thing that the handler waits for, what is left over HTTP/3, and a restart to
+  drop a key at once.
 - **Do not log the signature.** The URL of the agent and the `reason` of the
   exception may go to a log. The header fields of the signature may not: whoever
   reads them can send them again until they expire.

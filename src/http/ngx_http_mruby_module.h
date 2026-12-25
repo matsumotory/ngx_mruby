@@ -139,7 +139,15 @@ typedef struct {
   // in the server configuration of an upstream {} block: the peer.init that
   // ngx_http_mruby_upstream_peer_hook replaced, set when it does
   ngx_http_upstream_init_peer_pt upstream_peer_init;
+  // the largest client_max_body_size of the server and its locations, 0 when
+  // one of them has no limit (ngx_http_mruby_merge_max_body_size)
+  off_t max_body_size;
 } ngx_http_mruby_srv_conf_t;
+
+// $request_body and $request_body_file
+#define NGX_HTTP_MRUBY_BODY_VARIABLES 2
+// $remote_addr, $binary_remote_addr and $remote_port
+#define NGX_HTTP_MRUBY_ADDRESS_VARIABLES 3
 
 typedef struct ngx_http_mruby_main_conf_t {
   ngx_mrb_state_t *state;
@@ -151,9 +159,12 @@ typedef struct ngx_http_mruby_main_conf_t {
    * anywhere: uses[kind][form] is 1 once a directive of that kind and form
    * has set its code (ngx_http_mruby_handler_directive), and
    * uses[NGX_HTTP_MRUBY_CODE_CONTENT][NGX_MRB_CODE_TYPE_FILE] once
-   * mruby_add_handler is on anywhere (ngx_http_mruby_add_handler_directive).
+   * mruby_add_handler is on anywhere (ngx_http_mruby_add_handler_directive),
+   * and that of an inline rewrite handler once mruby_set or mruby_set_code
+   * has set its code (ngx_http_mruby_set_inner).
    * Postconfiguration adds only the phase handlers and the output filters
-   * that are used (ngx_http_mruby_init, ngx_http_mruby_handler_init).
+   * that are used (ngx_http_mruby_init, ngx_http_mruby_handler_init), and
+   * always the header filter.
    */
   ngx_flag_t uses[NGX_HTTP_MRUBY_CODES][NGX_MRB_CODE_FORMS];
   /*
@@ -184,11 +195,29 @@ typedef struct ngx_http_mruby_main_conf_t {
    * options.
    */
   ngx_int_t request_id_index;
+  // those of $request_body and $request_body_file, whose values a handler can
+  // read before nginx has read the body, that something in the configuration
+  // refers to, by their index: nginx keeps the values of these only
+  ngx_uint_t body_indexes[NGX_HTTP_MRUBY_BODY_VARIABLES];
+  ngx_uint_t body_variables;
+  // the same of the variables of the address of the client; none when nginx
+  // has no realip module, which changes the address
+  ngx_uint_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
+  ngx_uint_t address_variables;
+  // the variables whose values nginx takes from the request headers
+  // (ngx_mrb_header_variables_init)
+  ngx_array_t header_variables;
+  // the index in r->variables of the values that come from the length of the
+  // body, or NGX_ERROR (ngx_mrb_length_variables_init)
+  ngx_int_t length_values;
   // the dictionaries of mruby_shared_dict
   ngx_http_mruby_shared_dicts_t *shared_dicts;
   // mruby_upstream_first_byte_timeout sets a time anywhere, so that
   // postconfiguration installs the hook on the peers of the upstreams
   ngx_flag_t uses_upstream_peer;
+  // the upstreams whose server this worker has set
+  // (src/common/ngx_mruby_upstream.h)
+  struct ngx_mrb_upstream_server_store_s *upstream_servers;
 } ngx_http_mruby_main_conf_t;
 
 #define NGX_HTTP_MRUBY_VAR_PREFIX_ACCESSORS_MAX 16
@@ -203,6 +232,10 @@ typedef struct ngx_http_mruby_loc_conf_t {
   ngx_flag_t add_handler;
   ngx_flag_t enable_read_request_body;
   ngx_msec_t upstream_first_byte_timeout;
+  // the name that "alias" and a "proxy_pass" with a URI cut off the beginning
+  // of a URI in this location (ngx_http_mruby_merge_uri_prefix); empty where
+  // an alias cuts nothing
+  ngx_str_t uri_prefix;
 
   // the filter handlers of the form of the later filter directive of the
   // location, or, without one, of the level above it; NULL without a filter
@@ -215,6 +248,16 @@ typedef struct ngx_http_mruby_loc_conf_t {
   // without one, of the level above it; NULL without a body reader
   struct ngx_http_mruby_body_reader_conf_s *body_reader;
 } ngx_http_mruby_loc_conf_t;
+
+/*
+ * nginx evaluates the variable of this index again at its next use, also when
+ * it had no value (not_found).
+ */
+static ngx_inline void ngx_http_mruby_forget_variable(ngx_http_request_t *r, ngx_uint_t index)
+{
+  r->variables[index].valid = 0;
+  r->variables[index].not_found = 0;
+}
 
 extern ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 extern ngx_http_output_body_filter_pt ngx_http_next_body_filter;

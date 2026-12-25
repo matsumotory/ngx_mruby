@@ -73,8 +73,8 @@ can live in files of its own:
 
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own (18080
-  to 18299, of which every number up to 18199 is taken; 18116 by the second nginx that
-  `test/t/cases/_second_instance.rb` starts, 18180, 18181 and 18185 by
+  to 18399, of which every number up to 18199 is taken; 18116 by the second nginx that
+  `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302 and 18369 by
   the nginx of `test/t/cases/_workers.rb`, 18202 to 18204 by the nginx of
   `test/t/cases/_upstream_notify.rb`, and 18205 and 18206 by the nginx and the
   mock upstream of `test/t/cases/_upstream_earlyresp.rb`, and 18275 by the
@@ -120,6 +120,9 @@ can live in files of its own:
   and `test/soak/http_client.rb`, runs the mock LLM upstream on 12372 and
   12373 while it sends its requests (see "Mock LLM upstream" below), and
   prints `key=value` lines.
+  `_source_download.sh` is the shell script with which `source_download.rb`
+  runs `build.sh` and `test.sh` up to nginx's configure, with a tarball of its
+  own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
@@ -448,8 +451,8 @@ ready pull request and on each edit of its title or body ([Public
 text](#public-text)), and `nginx-tests` on "Run
 workflow" only, which
 `nginx-tests-nightly.yml` on `master` starts on `next` every night
-([nginx-tests in CI](#nginx-tests-in-ci)). `mruby-master` runs on its own
-schedule and on "Run workflow" ([The suite against mruby
+([nginx-tests in CI](#nginx-tests-in-ci)). `mruby-master` runs on
+"Run workflow" only ([The suite against mruby
 master](#the-suite-against-mruby-master)). GitHub runs a schedule only
 from the workflow files on `master`, so `image-rebuilds` runs from
 `master` too, every day at 03:47 UTC (12:47 JST) and on "Run workflow"
@@ -500,7 +503,7 @@ of the site (`site/dist/`, `site/build-screenshots/`, `site/generated/`,
 `site/.astro/`), a file
 that `./configure` or the Makefile writes at the top (`Makefile`, `config`,
 `config.status`, `autom4te.cache/`, `mrbgems_config`, `.mruby_version`, the
-`.openssl_*_done` files), `.vagrant/`, a tag file of GNU Global or ctags, a
+`.openssl_*_done` files, `.openssl_options`), `.vagrant/`, a tag file of GNU Global or ctags, a
 `.log` file, `.env` or `.env.*`, private key material, an editor or OS
 leftover, `node_modules/`, `__pycache__/` or a `.pyc` file, or a core dump. A
 file of the first list also fails when it is empty (0 bytes), unless its name
@@ -843,13 +846,21 @@ languages, Ruby among them, and to C and C++ analyzed without a build
 
 `.github/workflows/gem-heads.yml` runs `test/gem_heads.sh` every Monday, on
 "Run workflow", and on ready pull requests that change `build_config.rb`,
-the script or the workflow. For each `conf.gem github:` line of
-`build_config.rb`, it reports the head of the branch that a build clones
-(the line's `branch:`, or `master`, mruby's default when the line has
-none), whether the gem's default branch is another branch, whether the
-repository was renamed or archived, and whether the head moved since the
-previous report. The `conf.gem mgem:` line (`mruby-secure-random`) is not
-checked: mruby resolves it through the mgem-list repository.
+the script or the workflow. For each GitHub repository that a
+build clones, it reports the head of the branch that the build takes,
+whether the default branch is another branch, whether the repository was
+renamed or archived, and whether the head moved since the previous report.
+The repositories are:
+
+- the gem of each `conf.gem github:` line of `build_config.rb`, at the line's
+  `branch:`, or at `master`, mruby's default when the line has none;
+- the gems that these gems, and those of `mrbgems/`, depend on, such as
+  `mruby-pointer` of `mruby-redis`, and `mruby/mgem-list`, which has the
+  repository of a dependency that names none;
+- a library that a gem clones without naming a commit. hiredis is not in the
+  report, because `mruby-redis` checks its commit.
+
+The script reads each `mrbgem.rake` as text, and does not run it.
 
 The previous report is the artifact `gem-heads` of the newest successful
 scheduled or manual run of the workflow on `master`; artifacts are kept for
@@ -938,9 +949,18 @@ without a commit, for a check of a given day.
 sh test.sh
 ```
 
+`test.sh` and `build.sh` download the nginx source over https with
+`fetch_source.sh`, which checks its SHA-256 for the versions of its table
+("Adding newer version nginx support" in
+[docs/DEVELOPMENT.md](../DEVELOPMENT.md#adding-newer-version-nginx-support)).
+
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
 `--with-http_ssl_module`, `--with-http_auth_request_module`,
-`--with-http_v2_module`, `--with-http_v3_module` and `--with-stream`
+`--with-http_realip_module`, `--with-http_v2_module`,
+`--with-http_v3_module`, `--with-http_slice_module`,
+`--with-http_dav_module`, `--with-http_addition_module`,
+`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream` and
+`--with-stream_ssl_preread_module`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`, and
 [HTTP/2 and HTTP/3](#http2-and-http3) for the OpenSSL that the http3 module
 needs), so the test
@@ -965,6 +985,16 @@ when its symbols change. Other headers are not dependencies (`touch` the
 nginx was configured before `config.in` added the dependency does not have
 it in `objs/Makefile`: remove that file as above and run `test.sh` once
 without `ONLY_BUILD_NGX_MRUBY`.
+
+The headers under `mruby/include/` are not dependencies of the objects of
+ngx_mruby either, and objects that were compiled with another `struct
+mrb_state` make nginx end with a segmentation fault when it starts. When the
+last commit that changed `mruby/` is not the one of the build before, the
+Makefile removes `mruby/build`; mruby then writes `mruby/presym/id.h` again,
+and the objects are compiled again. It does so only in a checkout whose
+`.git` is a directory. In a git worktree, where `.git` is a file, in a source
+tree without `.git`, and after an edit of these headers that is not
+committed, run `rm -rf mruby/build` before the build.
 
 The suite stops at the first file of tests that fails
 (`test/t/ngx_mruby.rb`, then each case of `test/t/cases/`). With
@@ -996,11 +1026,10 @@ $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 every other build keeps 65536, `test/nginx-tests/run.sh`, the soak and the
 comparison of performance included. `test/t/cases/core_ext.rb` reaches the
 limit: with the 65536 of the default it would have to make eight times as many
-symbols, and mruby takes longer for each new symbol the more it has, which
-under valgrind was 800 seconds of the suite. A value of your own is used as it
-is; the case fails with a limit that it does not reach. An existing mruby build
-is not rebuilt when only this value changes, so remove `mruby/build` first (the
-case fails there too, instead of passing without reaching the limit).
+symbols. A value of your own is used as it is; the case fails with a limit that
+it does not reach. An existing mruby build is not rebuilt when only this value
+changes, so remove `mruby/build` first (the case fails there too, instead of
+passing without reaching the limit).
 
 `TEST_SH_PART=K/N` runs a part of the suite, with `1 <= K <= N`: part 1 runs
 `test/t/ngx_mruby.rb`, and part K runs the K-th of N groups of the case files.
@@ -1220,12 +1249,12 @@ with 11 CPUs:
 ### Ports
 
 The ports of the suite are the numbers from 12345 to 12399 and from 18080
-to 18299: the `listen` directives of `test/conf/`, the addresses of
+to 18399: the `listen` directives of `test/conf/`, the addresses of
 `add_listener`, the second nginx of `test/t/cases/_second_instance.rb`
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
-18185, 18288, 18289, 12379 and 12393, in `test/conf/workers/`), the independent UDP
+18185, 18288, 18289, 18302, 18369, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
@@ -1235,10 +1264,13 @@ upstream of `test/t/cases/_body_reader_client.rb` (18232),
 the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
 which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
 the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP ports
-18173, 18274 and 18286 of the HTTP/3 of `test/t/cases/http2_http3.rb`,
-`test/t/cases/signature_http_message.rb` and `test/t/cases/event_change.rb` (the TCP ports of the
+18173, 18274, 18286, 18307, 18343 and 18355 of the HTTP/3 of `test/t/cases/http2_http3.rb`,
+`test/t/cases/signature_http_message.rb`, `test/t/cases/event_change.rb`,
+`test/t/cases/filter_stop.rb`, `test/t/cases/request_body_limit_http2_http3.rb`
+and `test/t/cases/rack_env.rb` (the TCP ports of the
 same numbers are those of their HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
-below), and the
+below), the UDP port 18372 of the DNS server of
+`test/t/cases/_upstream_resolve.rb`, and the
 ports that the tests, the hook scripts and the expected outputs of
 `test/html/` name. The upstream servers of `test/t/cases/_first_byte.rb` listen
 on ports that the system chooses, above these ranges. `TEST_SH_PORT_OFFSET` (an integer, default 0) moves all
@@ -1246,7 +1278,7 @@ of them by the same amount, so that two checkouts can run `test.sh` at the
 same time on one machine, each with its own offset:
 
 ```console
-$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19299
+$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19399
 ```
 
 Before it installs the configuration, `test.sh` runs
@@ -1288,7 +1320,7 @@ The rule is textual, so a new test keeps to it:
   alike, so the case still checks that `Filter#output` converts an Integer
   with `to_s` into five bytes.
 - The offset must keep every port between 10000 and 65535, so that every
-  number stays five digits long (an offset from -2345 to 47236); `_stage.rb`
+  number stays five digits long (an offset from -2345 to 47136); `_stage.rb`
   fails otherwise. It must also keep the ports apart from those of other
   runs: the soak test (12360 to 12362, `SOAK_PORT_BASE`), the performance
   comparison (12370 to 12372, `PERF_PORT_BASE`) and nginx-tests (8000 to
@@ -1297,13 +1329,13 @@ The rule is textual, so a new test keeps to it:
 
 Two runs need two checkouts as well as two offsets: one build directory
 holds one test nginx, its logs and its copy of the suite. The two offsets
-must keep the ranges of the two runs apart. The range from 18080 to 18299
-has 220 numbers, so the offsets differ by 220 or more. The range from 12345
-to 12399 of one run lands on the range from 18080 to 18299 of the other
-when the difference of the offsets is from 5681 (18080 - 12399) to 5954
-(18299 - 12345), with either sign, so the difference is not in that
-interval. With an offset above 14468 (32767 - 18299), the ports of 18080 to
-18299 reach the default ephemeral range of Linux (32768 to 60999), where a
+must keep the ranges of the two runs apart. The range from 18080 to 18399
+has 320 numbers, so the offsets differ by 320 or more. The range from 12345
+to 12399 of one run lands on the range from 18080 to 18399 of the other
+when the difference of the offsets is from 5681 (18080 - 12399) to 6054
+(18399 - 12345), with either sign, so the difference is not in that
+interval. With an offset above 14368 (32767 - 18399), the ports of 18080 to
+18399 reach the default ephemeral range of Linux (32768 to 60999), where a
 client socket can take a port before nginx binds it. The offsets 0 and 1000
 of the example meet all three conditions.
 
@@ -1323,8 +1355,10 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 `test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`,
 `test/t/cases/agent_reference.rb` the mode `agent_reference`,
 `test/t/cases/mcp_gateway.rb` the mode `mcp_limit`,
-`test/t/cases/signature.rb` the mode `signature`, and
-`test/t/cases/signature_remote_keys.rb` the mode `remote_keys`:
+`test/t/cases/signature.rb` the mode `signature`,
+`test/t/cases/signature_remote_keys.rb` the mode `remote_keys`,
+`test/t/cases/content_length_no_filter.rb` the mode `content_length`, and
+`test/t/cases/failed_reload.rb` the mode `failed_reload`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1337,10 +1371,13 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `mcp_limit` | `test/conf/workers/mcp_limit.conf` | 4 | 18180 | `Nginx::MCP::Limit` with 10 calls per principal and tool in each hour, counted in a shared dictionary. `test/t/cases/_mcp_limit.rb` sends 40 `tools/call` requests of one principal to one tool, eight at a time, each on a connection of its own (`reuseport`). The case asserts that 10 answer 200 and 30 answer 429 with `RateLimit-Policy: "mcp";q=10;w=3600`, that the answers came from more than one worker, and on the stop, the error log and the reports of the sanitizers and valgrind. When the requests ran across the end of an hour, the helper sends them again once, with another principal. |
 | `signature` | `test/conf/workers/signature.conf` | 2 | 18288, stream 18289 | `Nginx::Signature::JWT` with the keys of a file that `mruby_init` and `mruby_stream_init` read once, in the master. `test/t/cases/_signature_workers.rb` makes two keys and their tokens with the `openssl` command, writes the first key into the file and starts nginx. 40 requests with a token of the first key, each on a connection of its own (`reuseport`), are accepted by both workers; a request without a token and one with a token of the second key get 401. A stream session accepts the first token and refuses the same one with another signature and that of the second key. Then the file gets the second key instead of the first, and nginx reloads: once the old workers have ended, the second token is accepted and the first refused, on both protocols. |
 | `remote_keys` | `test/conf/workers/remote_keys.conf` | 2 | 18180, 18181 | `Nginx::Signature::RemoteKeys`, whose set the workers share in a dictionary. `test/t/cases/_remote_keys_workers.rb` makes two keys and their tokens with the `openssl` command, and a key server on 18181 answers the set of a file after half a second and counts its requests. 20 requests at once, each on a connection of its own (`reuseport`), get 200 from both workers with one fetch. The key server adds the second key, and 20 requests at once with a token of it get 200 with one more fetch. After a reload, both new workers accept the token without a fetch. After a second reload with `max_age: 1`, a set that is older is fetched once and the token is accepted; then the key server withdraws the key, and both workers refuse the token after one more fetch. No step waits for `retry_after`: a location of the configuration ends it. |
+| `content_length` | `test/conf/workers/content_length.conf` | 1 | 18302 | `Content-Length` set with `Nginx::Headers_out` in a configuration without an mruby output filter. Each request and a `GET /next` go over one connection, and the case asserts on the response and on what follows it. |
+| `failed_reload` | `test/conf/workers/failed_reload.conf` | 1 | 18369 | The output filters of a worker that starts after a failed reload. The helper reloads nginx with five configurations, one after the other, that nginx cannot take: an unknown directive after an `http {}` block without an mruby output filter, the same with a header filter, two charsets without a `charset_map`, an `mruby_init_code` that raises, and a variable of `mruby_variable` that `map` defines. After each, it ends the worker, and the worker that the master starts in its place answers through the header filter, the body filter, the event filter and the body reader of the first configuration, a request with `Range` with 206, and a conditional one with 304. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
-no line at the level `error` or above (`error`, `crit`, `alert`, `emerg`),
+no line at the level `error` or above (`error`, `crit`, `alert`, `emerg`;
+the reloads of `failed_reload` write one each),
 no sanitizer line is in its logs, and under valgrind the `ERROR SUMMARY` of
 the master and of every worker counts 0 errors.
 
@@ -1502,6 +1539,7 @@ then the values that every version must give:
 | `/content` | A content handler sets the status (201), the Content-Type, a header and a body in two `Nginx.rputs` |
 | `/headers_in` | `Nginx::Headers_in` reads a header of the request, adds one and deletes one, and reads the Host header, which gives what `$http_host` gives: the host over HTTP/1.1 and HTTP/2, and `nil` over HTTP/3, where nginx takes `:authority` for `$host` and adds no Host header |
 | `/headers_out` | `Nginx::Headers_out` sets, replaces and deletes headers, and sets the Content-Type and a relative Location, which nginx makes absolute |
+| `/precondition/...` | The 412 of nginx for a request whose precondition fails is the same for a handler that writes a body, one that writes none, an access handler and a static file |
 | `/body` | A content handler reads the request body and writes it back: 10 bytes, and 100,000 bytes, which arrive in several reads or frames. `Nginx::Request#body` is nginx's `$request_body`, which is empty for a body in a temporary file, with every version, so the location has a `client_body_buffer_size` of 128k |
 | `/filter` | A header filter and a body filter change the output of a content handler |
 | `/sleep` | `Nginx::Async.sleep` in a content handler |
@@ -1911,6 +1949,23 @@ value can see. Both macros go to nginx only, which also compiles ngx_mruby.
 No other cell sets them, so the cell under valgrind runs the pools as a
 build without the macros does.
 
+## Testing the OpenSSL options of configure
+
+`test/configure_openssl_src_test.sh` runs `./configure` with
+`--with-openssl-src`, `--with-openssl-rpath` and `--with-openssl-opt` in a
+directory of its own, on source trees that hold only the version of OpenSSL. It
+checks the directory that a dynamic build gives to nginx for shared libraries,
+the values for which `configure` stops, the options for the build of OpenSSL, and
+what `make` builds again when they change. It builds nothing, and takes about a
+minute:
+
+```console
+$ sh test/configure_openssl_src_test.sh
+```
+
+No CI job runs it. The author of a change of `configure.in` or `Makefile.in` runs
+it before the pull request is marked ready.
+
 ## nginx's own test suite (nginx-tests)
 
 `sh test/nginx-tests/run.sh` runs nginx's own test suite,
@@ -1934,7 +1989,7 @@ Both binaries are built from the same source with the same options:
   and `build_nginxtests/mruby/src`: the static module (for `mruby`), the
   options that `test.sh` gave nginx (`NGX_CONFIG_OPT` of the generated
   `Makefile`), and the modules that
-  test files of the suite need and `test.sh` does not build
+  test files of the suite need, of which `test.sh` builds only some
   (`NGINX_MODULES` in `run.sh`: mail, the SSL, preread, realip and GeoIP
   modules of stream, and the optional HTTP modules, such as realip, sub,
   slice, gunzip, dav, mp4, XSLT, the image filter and perl). A test file
@@ -2228,13 +2283,13 @@ the modules of `test.sh`, and no run with code. After: the three runs above.
   skipped before. The pinned commit is older than nginx 1.31.11: at
   nginx-tests `a4a6bbd1163e` (2026-12-22), the three pass on nginx without ngx_mruby;
   moving the pin is a row of the queue in [HANDOFF.md](../HANDOFF.md).
-- Six files fail with the code only, with the subtests that `known.txt`
-  lists:
+- Six files failed with the code only. `known.txt` lists two of them, with
+  these subtests; the other four pass since v3.0.0-rc.5:
 
   | Files | Subtests | Cause |
   |---|---|---|
   | `error_log.t`, `syslog.t` | 4, 5, 7; 48 | By design: ngx_mruby logs messages at the `info` level around the code of a handler ([Messages logged around the code of a handler](../directives/README.md#messages-logged-around-the-code-of-a-handler)), and these subtests expect a fixed number of messages at that level |
-  | `range.t`, `range_clearing.t`, `perl.t`, `image_filter.t` | 31 to 35; 3; 16; 39 | A defect of ngx_mruby: after an mruby header filter, a status that a later header filter of nginx returns does not reach the client, which gets no response. In these files, it is the 416 of the range filter, and the 415 of the image filter for an image whose `Content-Length` is larger than `image_filter_buffer`. Its 415 for a file that is not an image, which comes from its body filter, reaches the client. The row "The status of a later header filter is lost" of the queue in [HANDOFF.md](../HANDOFF.md) has the cause and the fix to make |
+  | `range.t`, `range_clearing.t`, `perl.t`, `image_filter.t` | 31 to 35; 3; 16; 39 | In this run, a status that a header filter of nginx returned after an mruby header filter did not reach the client, which got no response: the 416 of the range filter, and the 415 of the image filter for an image whose `Content-Length` is larger than `image_filter_buffer`. The client gets it since v3.0.0-rc.5 ([release notes](../releases/v3.0.0.md), "A range past the end of a file gets 416 through an output header filter") |
 
 - Each block of the code ran, without an exception: the post-read handler
   10088 times, the access handler 6730, the content handler 2493, the header
@@ -2273,16 +2328,15 @@ and leaves the checkout as it is:
   commit.
 - It copies the sources, the uncommitted changes included, and puts the
   fetched tree in place of `mruby/`.
-- Of the fixes of mruby that the bundled tree carries ("Do not" in
-  `AGENTS.md`), those that mruby/mruby has published are in its `master`
-  already. It applies the one that upstream mruby does not have
+- Of the changes of `mruby/` ("Do not" in `AGENTS.md`), the commits of
+  mruby/mruby are in its `master` already. Of the changes of this
+  repository, it applies the one that handlers which wait need
   (`test/mruby-master/vm-break-vmexec.patch`, `src/vm.c`), as an update of
-  `mruby/` would, so that the run does not fail every night for a defect
-  that is already known. The summary says whether the patch applied. When
-  it does not, the run goes on without it, and someone reads `mrb_vm_exec`
-  of that mruby: the patch is removed here when mruby has a fix of its
-  own, and made again when the code around the line moved. A fix added to "Do not" that upstream mruby lacks needs its patch
-  here as well.
+  `mruby/` would. The summary says whether the patch applied. When it does
+  not, the run goes on without it: read `mrb_vm_exec` of that mruby, and
+  make the patch again for it, or remove it when it is no longer needed. The
+  other changes of this repository are not in the run, so the summary has
+  their tests among the failed ones.
 - It builds with `test.sh`: the static module, the nginx version of
   `nginx_version`, the options of `test.sh` (`-DMRB_GC_STRESS` included).
   `build_config.rb` is the one of the checkout, so a core gem that this
@@ -2338,18 +2392,17 @@ checkout:
 $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && sh test/mruby-master/run.sh'
 ```
 
-### The nightly run
+### The run in CI
 
-`.github/workflows/mruby-master.yml` runs the script every day at 20:23
-UTC (05:23 JST) on `next`, on `ubuntu-22.04` with the OpenSSL of the
-distribution, and on "Run workflow". GitHub runs a schedule only from the
-workflow file on `master`; as for [Proposals](#proposals), the job checks
+`.github/workflows/mruby-master.yml` runs the script on `next`, on
+`ubuntu-22.04` with the OpenSSL of the distribution. The run is started by
+hand when it is needed, with "Run workflow" (`gh workflow run
+mruby-master.yml --ref next`). As for [Proposals](#proposals), the job checks
 out `next` whichever branch the run comes from, the file is the same on
-both branches, and a change of the job is made in both (`gh workflow run
-mruby-master.yml --ref next`). The step that runs the script has a time
-limit below that of the job, so that a run that hangs still writes the job
-summary and saves the logs, and a patch of `src/vm.c` that did not apply is
-a warning annotation of the run. It has one cell: a plain run of the static
+both branches, and a change of the job is made in both. The step that runs
+the script has a time limit below that of the job, so that a run that hangs
+still writes the job summary and saves the logs, and a patch of `src/vm.c`
+that did not apply is a warning annotation of the run. It has one cell: a plain run of the static
 module, without a sanitizer or valgrind, because what differs from the
 runs of `test.yml` is meant to be mruby alone. No pull request runs it and
 `ci-ok` does not need it.
@@ -3349,8 +3402,8 @@ run again. The script therefore records these inputs in
 the top of a git work tree, else a checksum of its files without
 `mruby/build` and `mruby/bin`, the output of the `test.sh` build), the file
 names under `mrbgems/`, checksums of `build_config.rb`, `config.in`,
-`configure`, `Makefile.in`, `build.sh` and `nginx_version`,
-`NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`), the
+`configure`, `Makefile.in`, `build.sh`, `nginx_version` and
+`fetch_source.sh`, `NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`), the
 nginx configure options and the gem lock of the build. When the stamp
 differs from that of the last build, mruby and nginx are built from scratch,
 with new clones of the gems; the downloaded nginx source is kept. The new
@@ -3469,7 +3522,9 @@ aarch64.
 `OP_GETCONST` of mruby's VM (`mruby/src/vm.c`) calls `mrb_vm_const_get`
 only when its constant cache misses. The cache has 64 entries
 (`MRB_CONST_CACHE_SIZE`), chosen by a hash of the address of the irep and
-the symbol, so a lookup misses for two reasons:
+the position of the symbol in it, and an entry holds the constant for one
+class of the method that reads it. A lookup of code that runs in methods of
+one class misses for two reasons:
 
 - Two lookups that a request makes take the same entry, and then both
   miss on every request. Whether they do depends on where the ireps were
@@ -3487,8 +3542,9 @@ the symbol, so a lookup misses for two reasons:
   once. `mrb_const_set`, `mrb_const_remove` and `mrb_define_const_id`
   (`mruby/src/variable.c`) and `mrb_include_module` and
   `mrb_prepend_module` (`mruby/src/class.c`) clear it, so a constant set
-  in Ruby (`OP_SETCONST`, `Module#const_set`), `include`, `prepend` and
-  `extend` do as well; `Rack.run` of `mrbgems/rack-based-api` calls
+  in Ruby (`OP_SETCONST`, `Module#const_set`), `Module#remove_const`,
+  `include`, `prepend` and `extend` do as well; `Rack.run` of
+  `mrbgems/rack-based-api` calls
   `Kernel.const_set` on every request. Such misses are the cost of the
   code that clears, and do not depend on the layout.
 

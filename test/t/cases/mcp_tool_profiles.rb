@@ -494,6 +494,20 @@ t.assert('mcp tool profiles: refused by the service', 'a 401 or 403 with another
   end
 end
 
+# A service that takes more than one kind of credentials names each of them in a
+# header of its own (RFC 9110, section 11.6.1).
+t.assert('mcp tool profiles: refused by the service', 'two challenges go on as two headers') do
+  challenges = ['Bearer error="invalid_token"', 'Basic realm="documents"']
+  ['{"jsonrpc":"2.0","id":"ID","error":{"code":-32001,"message":"No access"}}', 'No access'].each do |body|
+    McpProfiles.with('raw' => body, 'raw_status' => '401', 'raw_headers' => JSON.generate('WWW-Authenticate' => challenges)) do
+      [McpProfiles.request(48, 'tools/list', token: research), McpProfiles.call(48, 'search', token: research)].each do |res|
+        t.assert_equal 'HTTP/1.1 401 Unauthorized', res[:status], body
+        t.assert_equal challenges, res[:raw].split("\r\n\r\n", 2)[0].scan(/^www-authenticate: (.*?)\r?$/i).flatten, body
+      end
+    end
+  end
+end
+
 t.assert('mcp tool profiles: unreadable', 'a list of 200 KB is cut; one above subrequest_output_buffer_size ends the request without a response') do
   padded = lambda do |cursor, size|
     tools = [McpProfiles.tool('purge_documents', 'description' => 'x' * size), McpProfiles.tool('search')]

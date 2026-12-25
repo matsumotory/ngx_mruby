@@ -117,6 +117,16 @@ and, for 4.1, `NEWS.md` in `mruby/`.
 
   To build a gem at another commit, follow
   [Gem commits](../install/README.md#gem-commits-build_configrblock).
+- `build.sh` and `test.sh` download the sources of nginx and OpenSSL over
+  https, and compare them with the SHA-256 that `fetch_source.sh` has
+  ([`build.sh` and `test.sh` check the nginx and OpenSSL sources that they download](../releases/v3.0.0.md#buildsh-and-testsh-check-the-nginx-and-openssl-sources-that-they-download-1072)).
+  If you copy `build.sh` out of the repository, copy `fetch_source.sh` as
+  well. v2.8.3 does the same.
+- The Dockerfile at the top of the repository builds the checkout that it is
+  in, and installs neither sudo nor openssh-server
+  ([The Dockerfile at the top of the repository builds the checkout that it is in](../releases/v3.0.0.md#the-dockerfile-at-the-top-of-the-repository-builds-the-checkout-that-it-is-in-1072)).
+  Build the image in a checkout of the version that you want. v2.8.3 does the
+  same.
 - The default build no longer has the auto-ssl mrbgem and the classes that
   came with it
   ([The default build leaves out the auto-ssl mrbgem and the classes that came with it](../releases/v3.0.0.md#the-default-build-leaves-out-the-auto-ssl-mrbgem-and-the-classes-that-came-with-it-556)).
@@ -133,6 +143,40 @@ and, for 4.1, `NEWS.md` in `mruby/`.
 
   ```sh
   grep -rnE 'NGX_MRUBY_AUTO_SSL|auto-ssl|Nginx::SSL::ACME' /path/to/build/scripts /path/to/nginx/conf
+  ```
+- With a `build_config.rb` of your own, remove the entry of mruby-json from your
+  `build_config.rb.lock`, remove `mruby/build` before the next build, and write
+  this line in place of `conf.gem github: 'mattn/mruby-json'`
+  ([The default build takes mruby-json from `mrbgems/mruby-json`](../releases/v3.0.0.md#the-default-build-takes-mruby-json-from-mrbgemsmruby-json)):
+
+  ```ruby
+  conf.gem './mrbgems/mruby-json'
+  ```
+- The build takes the onigmo of `mrbgems/mruby-onig-regexp` for the regular
+  expressions, also on a machine that has an Onigmo or an Oniguruma for
+  development
+  ([The build always takes the onigmo of `mrbgems/mruby-onig-regexp`](../releases/v3.0.0.md#the-build-always-takes-the-onigmo-of-mrbgemsmruby-onig-regexp)).
+  Nothing to change, unless a build has to use the library of the machine:
+
+  ```ruby
+  # only for the library of the machine; the limit of the steps of a search is in ./mrbgems/mruby-onig-regexp
+  conf.gem github: 'mattn/mruby-onig-regexp'
+  conf.gem './mrbgems/onig-regexp-compat'
+  ```
+- With `--with-openssl-src` or `OPENSSL_SRC_VERSION`, nginx and a dynamic
+  module no longer look for shared libraries in the source tree of this
+  OpenSSL
+  ([nginx looks for no library in the source tree of `--with-openssl-src`](../releases/v3.0.0.md#nginx-looks-for-no-library-in-the-source-tree-of---with-openssl-src)).
+  A static build needs no change: it has the libraries inside. When a
+  dynamic module does not find them, `nginx -t` says
+  `libcrypto.so.3: cannot open shared object file`, or names a version that
+  the library of the system does not have. Copy `libssl.so.3` and
+  `libcrypto.so.3` from `.openssl/lib/` of the tree into a directory that
+  only root can write to, and name it. v2.8.3 has the same option, and uses the
+  source tree in a dynamic build only when root alone can write to it:
+
+  ```sh
+  BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src=/usr/local/src/openssl-3.5.10 --with-openssl-rpath=/opt/openssl/lib
   ```
 - With `./configure --with-mruby-incdir`, add
   `<mruby_root>/build/host/include` to the list of directories
@@ -174,6 +218,35 @@ repository. Builds with `build.sh` do not change.
 
 ## Configurations
 
+- [`client_max_body_size` applies before nginx reads the body for a post-read or a server rewrite handler](../releases/v3.0.0.md#client_max_body_size-applies-before-nginx-reads-the-body-for-a-post-read-or-a-server-rewrite-handler):
+  look for `server` blocks with `mruby_enable_read_request_body on` and a
+  post-read or a server rewrite handler. When something there answers a request
+  before nginx selects a location, set `client_max_body_size` in the `server`
+  block to the largest body that it takes: a request with a larger
+  `Content-Length` gets 413, and the handler does not run. The answer can come
+  from the handler itself, from a `return` or a `rewrite` that redirects in the
+  `server` block, or from the named location of an `error_page`. Write
+  `error_page 413`, `add_header` with `always`, `access_log` and a log handler
+  that are for these 413 into the `server` block as well: those that only a
+  location has do not apply to them. v2.8.3 does the same:
+
+  ```sh
+  grep -rnE 'mruby_(enable_read_request_body|post_read_handler|server_rewrite_handler)' /etc/nginx
+  ```
+
+  ```nginx
+  server {
+      # the largest body that the handler takes; without this line, the limit is 1m
+      client_max_body_size 20m;
+      mruby_enable_read_request_body on;
+      mruby_server_rewrite_handler /etc/nginx/mruby/receive.rb cache;
+
+      # v2: a larger body reaches the handler   v3.0.0: 413, before nginx reads it
+      error_page 413 /too_large.html;
+      root /srv/www;
+  }
+  ```
+
 - [`nginx -t` refuses a stream hook given twice in one context](../releases/v3.0.0.md#nginx--t-refuses-a-stream-hook-given-twice-in-one-context-834):
   look in each `stream {}` block and each of its `server {}` blocks for
   more than one of `mruby_stream` and `mruby_stream_code`, and in each
@@ -193,6 +266,13 @@ repository. Builds with `build.sh` do not change.
   `mrb_string(...) load failed` line of a stream directive whose file
   cannot be read matches `mrb_file(` as well: such a line is now
   `mrb_file(PATH) open failed`, as for the HTTP directives.
+
+- [`Nginx::Server#add_listener` listens on the IPv6 address or the `unix:` path that it gets](../releases/v3.0.0.md#nginxserveradd_listener-listens-on-the-ipv6-address-or-the-unix-path-that-it-gets):
+  look for `add_listener` in `mruby_server_context_handler_code`. An IPv6
+  address and a `unix:` path work there, as with the `listen` directive. If a
+  client connects to a UNIX-domain socket under the name that nginx made from
+  the path, change it so that it connects to the path in the configuration.
+  v2.8.3 does the same.
 
 - [Output filters given at `http` or `server` level, or in a location, run in the locations below them](../releases/v3.0.0.md#output-filters-given-at-http-or-server-level-or-in-a-location-run-in-the-locations-below-them-835):
   find the filter directives,
@@ -239,6 +319,73 @@ repository. Builds with `build.sh` do not change.
   status and the header that the client receives are the same, and no body
   follows the header. To close a connection deliberately, configure
   nginx's keep-alive policy (`keepalive_timeout`, `keepalive_requests`).
+- [A location with an output body filter answers a `Range` request with the whole body that the filter makes](../releases/v3.0.0.md#a-location-with-an-output-body-filter-answers-a-range-request-with-the-whole-body-that-the-filter-makes):
+  look for locations with `mruby_output_body_filter` or
+  `mruby_output_body_filter_code`, their own or an inherited one, that serve
+  files or cached responses of which clients ask for a part, such as
+  downloads that continue, or videos. The client gets the whole body with
+  200 there. To answer with the range, serve such files from a location
+  without a body filter. An upstream that answers with a range itself gives
+  the filter only that part; to give it the whole body, do not pass the
+  header on. v2.8.3 does the same:
+
+  ```nginx
+  location /download/ {              # no body filter, here or in a block above: 206 with the range
+      alias /srv/download/;
+  }
+
+  location /pages/ {
+      proxy_set_header Range "";     # the upstream sends the whole body
+      proxy_set_header If-Range "";
+      proxy_pass http://backend;
+      mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
+  }
+  ```
+- [A range past the end of a file gets 416 through an output header filter](../releases/v3.0.0.md#a-range-past-the-end-of-a-file-gets-416-through-an-output-header-filter):
+  nothing to change, unless the code of `mruby_output_header_filter` or
+  `mruby_output_header_filter_code` counts its runs, or adds a header with
+  each run: it runs a second time for the 416, as it does for every error
+  page of nginx. v2.8.3 does the same.
+- [An output body filter runs once, on the whole body, in a location with nginx's `slice`](../releases/v3.0.0.md#an-output-body-filter-runs-once-on-the-whole-body-in-a-location-with-nginxs-slice):
+  look for `slice` in locations in which an `mruby_output_body_filter*` runs,
+  their own or one of a block above. A client that asks for a range after the
+  first part gets 416. To answer it with the whole new body, remove the header in
+  an access handler, and serve large files from a location without a body
+  filter. v2.8.3 does the same:
+
+  ```nginx
+  location /files/ {
+      slice 1m;
+      proxy_set_header Range $slice_range;
+      proxy_pass http://backend;
+      mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
+      # a range after the first part: 416 on v3.0.0; with this line, 200 with the whole new body
+      mruby_access_handler_code 'Nginx::Request.new.headers_in.delete("Range"); Nginx.return Nginx::DECLINED';
+  }
+  ```
+- [A status that an output header filter sets for a 101 or for `CONNECT` ends the connection to the upstream](../releases/v3.0.0.md#a-status-that-an-output-header-filter-sets-for-a-101-or-for-connect-ends-the-connection-to-the-upstream):
+  read the output header filters that run in locations whose upstream can answer
+  101 (`proxy_set_header Upgrade`, WebSocket), or with `tunnel_pass`, also those
+  that are given in the `http` block or in a `server` block. A status from 200
+  up, or an exception, ends the connection there. Check the client in an access
+  handler, which runs before the upstream gets the request. v2.8.3 does the
+  same:
+
+  ```nginx
+  location /ws/ {
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection upgrade;
+      proxy_pass http://backend;
+      # v2: the two are connected all the same   v3.0.0: 403, and the connection closes
+      mruby_output_header_filter_code 'Nginx.return Nginx::HTTP_FORBIDDEN unless Nginx::Var.new.cookie_session';
+  }
+  ```
+- [A response through an output body filter keeps the connection when a later filter of nginx makes it chunked](../releases/v3.0.0.md#a-response-through-an-output-body-filter-keeps-the-connection-when-a-later-filter-of-nginx-makes-it-chunked):
+  nothing to change. v2.8.3 does the same.
+- [A worker that starts after a failed reload runs the output filters of the configuration that nginx kept](../releases/v3.0.0.md#a-worker-that-starts-after-a-failed-reload-runs-the-output-filters-of-the-configuration-that-nginx-kept):
+  nothing to change. v2.8.3 does the same. Up to v2.8.2, after a reload that
+  failed, correct the configuration and reload again, or restart nginx.
 - [`least_time header inflight` counts the time of the header in an upstream block with `mruby_upstream_keepalive`](../releases/v3.0.0.md#least_time-header-inflight-counts-the-time-of-the-header-in-an-upstream-block-with-mruby_upstream_keepalive):
   look for the `upstream {}` blocks that have both `least_time header
   inflight` and `mruby_upstream_keepalive`,
@@ -265,6 +412,23 @@ repository. Builds with `build.sh` do not change.
   `mruby_upstream_keepalive`: nginx opens one for each request and closes
   it. To reuse them, build the module with `--with-http_ssl_module`.
   v2.7.17 does the same.
+- [`mruby_upstream_keepalive` keeps a connection for the location that opened it](../releases/v3.0.0.md#mruby_upstream_keepalive-keeps-a-connection-for-the-location-that-opened-it):
+  look for `mruby_upstream_keepalive` in an `upstream {}` block that
+  several locations use. On v2, every location uses every connection of the
+  block. On v3.0.0, each uses its own, and the nginx versions that v3
+  supports keep connections before this directive does, unless the block has
+  `keepalive 0;`:
+
+  ```nginx
+  upstream backend {
+      server 127.0.0.1:8081;
+      keepalive 0;                         # nginx keeps none itself
+      mruby_upstream_keepalive 16 shared;  # as on v2: for all locations of the block
+  }
+  ```
+
+  Leave out `shared` when the locations differ in `proxy_ssl_certificate`,
+  `proxy_ssl_verify`, `proxy_ssl_name` or `proxy_http_version`.
 - [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker or leaves the request without a response](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-or-leaves-the-request-without-a-response-921-923):
   nothing to change in a configuration. If you build the module on nginx
   1.31.3, 1.30.4 or 1.30.5, find the directives,
@@ -319,7 +483,7 @@ script files of a configuration (replace `/path/to/scripts` with the
 directories of the files that the `*_handler` directives name):
 
 ```sh
-grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_function|append_features|prepend_features|extend_object|singleton_method_added|\.(included|extended|prepended|inherited|method_added)\(|initialize_copy|respond_to_missing|respond_to\?|method_defined\?|method_missing|instance_methods|\.methods|iv_var|default_proc *=|FileTest|srand|Random\.new|Set\.new|Set\[|flatten_merge|RuntimeError|\.server *=|upstream_server *=|SystemStackError' /path/to/scripts
+grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|const_missing|IPSocket|module_function|append_features|prepend_features|extend_object|singleton_method_added|\.(included|extended|prepended|inherited|method_added)\(|initialize_copy|respond_to_missing|respond_to\?|method_defined\?|method_missing|instance_methods|\.methods|iv_var|default_proc *=|FileTest|srand|Random\.new|Set\.new|Set\[|flatten_merge|\.hash([^a-z_]|$)|RuntimeError|\.server *=|upstream_server *=|SystemStackError|uri_args|post_args|remote_ip|remote_addr|request_body|\.all([^a-z?]|$)|rack\.input|HTTP::Parser' /path/to/scripts
 ```
 
 Search the inline code of the `*_code` directives in the `nginx.conf`
@@ -338,8 +502,10 @@ not enough, and show the change.
   ```
 
 - [`Set#inspect` and `Set#to_s` use a new format, and `Set#flatten_merge` is removed](../releases/v3.0.0.md#setinspect-and-setto_s-use-a-new-format-and-setflatten_merge-is-removed-561):
-  the same search for a Set; `set.to_a.join(",")` gives the same string on
-  both versions. The search above also finds `flatten_merge`:
+  the same search for a Set; `set.to_a.sort.join(",")` gives the same string
+  on both versions for elements that `sort` can compare. Without `sort`, the
+  order can differ (the next item). The search above also finds
+  `flatten_merge`:
   `s.flatten_merge(t)` becomes `s.merge(Set.new(t).flatten)`, which gives
   on both versions the Set that `s.flatten_merge(t)` gave on v2, when `t`
   is a Set or an Array. `s.merge(t.flatten)` gives that Set only when `t`
@@ -352,6 +518,30 @@ not enough, and show the change.
   Set.new([1]).merge(Set.new(t).flatten)   # the Set of 1, 2 and 3 on both
   Set.new([1]).merge(t.flatten)            # the Set of 1, 2 and a Set that holds 3, on both
   ```
+
+- [`Set` is the one of mruby 4.1, which does not keep the order in which the elements were added](../releases/v3.0.0.md#set-is-the-one-of-mruby-41-which-does-not-keep-the-order-in-which-the-elements-were-added):
+  look at what the scripts that the search finds do with `first`, `to_a`,
+  `each` and `join`. Sort the elements where the order matters, or use an
+  Array or the keys of a Hash. A class derived from `Set` cannot have
+  instance variables on v3.0.0: write a class that holds a Set in one of its
+  own.
+
+  ```ruby
+  s = Set.new(%w[web1 web2 web3 web4 web5])
+  s.first          # v2: "web1"   v3.0.0: another element
+  s.to_a.sort[0]   # "web1" on both
+  ```
+
+- [A Set with more than 224 Strings gives them in another order each time nginx starts or reloads](../releases/v3.0.0.md#a-set-with-more-than-224-strings-gives-them-in-another-order-each-time-nginx-starts-or-reloads):
+  sort the elements where their order matters, as in
+  `set.to_a.sort.join(",")`. For the order in which they were added, use an
+  Array or the keys of a Hash.
+
+- [A key with a String is no longer found by a key with an object that stands for that String](../releases/v3.0.0.md#a-key-with-a-string-is-no-longer-found-by-a-key-with-an-object-that-stands-for-that-string):
+  nothing to change for keys that hold only Strings, numbers and other
+  built-in values. Where a class of yours defines `hash` and `eql?` so that
+  its objects are equal to Strings, put the same kind of value in all the
+  keys, for example `table[[name.downcase]]`. v2.8.3 does the same.
 
 - [The message of `NoMethodError` names the class of the receiver](../releases/v3.0.0.md#the-message-of-nomethoderror-names-the-class-of-the-receiver-561):
   look for `message` next to `rescue NoMethodError`, and for
@@ -437,6 +627,20 @@ not enough, and show the change.
   end
   ```
 
+- [A constant is looked up for the class of the method that reads it, also after `remove_const` and with `const_missing`](../releases/v3.0.0.md#a-constant-is-looked-up-for-the-class-of-the-method-that-reads-it-also-after-remove_const-and-with-const_missing):
+  the search above finds `const_missing`. It is called for each read of a
+  constant that is not defined, as on v2 up to v2.7.22. When it takes long,
+  set the constant in it, and the later reads find it:
+
+  ```ruby
+  def self.const_missing(name)
+    const_set(name, load_table(name))   # called once for each name on both
+  end
+  ```
+
+  Nothing else to change: a method reads the constants of its own class. v2.8.3
+  does the same.
+
 - [`"#@ivar"`, `"#@@cvar"` and `"#$global"` in a string interpolate the variable](../releases/v3.0.0.md#ivar-cvar-and-global-in-a-string-interpolate-the-variable-678):
   look for `#@` and `#$` in double-quoted strings, heredocs and backquoted
   commands. The search also finds comments; read each line that it finds:
@@ -472,10 +676,35 @@ not enough, and show the change.
 
   In such a block, read the groups into variables before you call a method
   that matches something itself: its match replaces `$1` and the others, as
-  with v2. For the code after the block, keep these values and not `$~`.
+  with v2.
   [The entry](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001)
   has the details, and what `$~.begin` and `$~.end` give for a group that
   took no part in the match.
+
+- [`$~` in the block of `String#gsub` and `#scan` has the groups of its own match](../releases/v3.0.0.md#-in-the-block-of-stringgsub-and-scan-has-the-groups-of-its-own-match):
+  look for `$~` and `Regexp.last_match` in the blocks of `String#gsub`,
+  `#gsub!` and `#scan`. They are those of the match that the block is called
+  for, and a `$~` that the block keeps goes on to have its groups. A block that
+  needs the groups of the first match keeps them in a variable. v2.8.3 does
+  the same:
+
+  ```ruby
+  # up to v2.8.2: "1a1a"   v2.8.3 and v3.0.0: "1a2b"
+  Nginx.rputs "a1b2".gsub(/([a-z])(\d)/) { $~[2] + $~[1] }
+  ```
+
+- [`String#scan` finds the matches of the empty text that it missed after a multibyte character](../releases/v3.0.0.md#stringscan-finds-the-matches-of-the-empty-text-that-it-missed-after-a-multibyte-character):
+  nothing to change for most scripts. A script that counts matches of the
+  empty text, or compares them with a stored value, gets the right number.
+  v2.8.3 does the same.
+
+- [`MatchData#post_match` and `#pre_match` are `nil` after a match that did not happen](../releases/v3.0.0.md#matchdatapost_match-and-pre_match-are-nil-after-a-match-that-did-not-happen):
+  nothing to change, unless a script reads one of them after a
+  `String#split` whose regular expression did not match: it gets `nil` there.
+  v2.8.3 does the same.
+- [A backref in the replacement of `String#sub` and `#gsub` is the group that matched](../releases/v3.0.0.md#a-backref-in-the-replacement-of-stringsub-and-gsub-is-the-group-that-matched):
+  nothing to change. `\1` and `\k<name>` in the replacement of `String#sub`
+  and `#gsub` give the group that matched. v2.8.3 does the same.
 
 - [The last match and `$?` belong to the run of a handler](../releases/v3.0.0.md#the-last-match-and--belong-to-the-run-of-a-handler):
   look for handlers that read `$~`, `$1`, `$&`, `Regexp.last_match` or `$?`
@@ -510,6 +739,12 @@ not enough, and show the change.
 - [A seeded `Random` gives other numbers](../releases/v3.0.0.md#a-seeded-random-gives-other-numbers-561):
   the search above finds `srand` and `Random.new`; look also for tests that
   expect the numbers of a seeded generator.
+- [`hash` of a String, a number or an Array is another number than in v2.7.22](../releases/v3.0.0.md#hash-of-a-string-a-number-or-an-array-is-another-number-than-in-v2722-561):
+  the search above finds `.hash`. When you upgrade from v2.7.22 or earlier,
+  look at a script that picks a server with `key.hash % n` or stores the
+  number: a key can go to another server, once. v2.8.0 and the later versions
+  of v2 have the numbers of v3.0.0. For a number that stays the same in every
+  version, use `Digest::MD5.hexdigest(key)[0, 8].hex % n`.
 - [`Hash#default_proc=` raises `TypeError` for an object that is not a Proc](../releases/v3.0.0.md#hashdefault_proc-raises-typeerror-for-an-object-that-is-not-a-proc-561):
   the search above finds it; pass a Proc, for example
   `h.default_proc = proc { |hash, key| hash[key] = [] }`.
@@ -523,6 +758,8 @@ not enough, and show the change.
   before the `return`, where v2 answered 500 (v2.7.0 answered 200 with the
   output that a content handler had written before it). Log alerts on
   `unexpected return (LocalJumpError)` no longer fire for it.
+- [A handler goes on after `instance_eval` or `instance_exec` on an Integer, a Float or a Symbol](../releases/v3.0.0.md#a-handler-goes-on-after-instance_eval-or-instance_exec-on-an-integer-a-float-or-a-symbol):
+  nothing to change: the code after the block runs. v2.8.3 does the same.
 - [A content handler that ends without output answers 200 with an empty body instead of 500](../releases/v3.0.0.md#a-content-handler-that-ends-without-output-answers-200-with-an-empty-body-instead-of-500-574):
   look at the `mruby_content_handler` and `mruby_content_handler_code`
   handlers that can end without writing a body: a handler that writes only
@@ -558,6 +795,55 @@ not enough, and show the change.
   second time on the empty buffer at the end of the response, so no bytes
   follow the response. A guard such as `unless f.body.empty?` can stay or
   go. v2.7.15 does the same.
+- [The status that an output filter sets goes out for a proxied response too](../releases/v3.0.0.md#the-status-that-an-output-filter-sets-goes-out-for-a-proxied-response-too):
+  look for `Nginx.return`, `Nginx.send_header`, `Nginx.status_code=` and
+  `Nginx.redirect` in the output header and body filters of locations with
+  `proxy_pass`, `fastcgi_pass` and the like. Up to v2.8.2, an HTTP/1.1 client
+  got the status of the upstream whatever the filter set; on v3.0.0, it gets
+  the one of the filter. v2.8.3 does the same.
+- [The response does not go out when the code of an output filter raises](../releases/v3.0.0.md#the-response-does-not-go-out-when-the-code-of-an-output-filter-raises):
+  look in `error.log` of v2 for the lines `mrb_run failed` of output header
+  and body filters, and in their code for what can raise. After an exception
+  that the code does not rescue, v2 sends the response as it was, with its
+  headers and its body, and v3.0.0 sends 500 without them. That includes the
+  methods that raise in a filter on v3.0.0 only, such as `Nginx.rputs` in a
+  header filter (the table below), and `Nginx::Filter#body` for a body of
+  10 MB or more, so a large download through a body filter gets 500. The body is
+  empty in the filter for the response to HEAD of an upstream, so a filter
+  that calls `JSON.parse` on it answers a health check with HEAD with 500:
+  test `f.body.empty?` first. A filter of the `server` block also runs on
+  nginx's own pages, such as a 404 or a 502, whose body is HTML. A filter that
+  only adds something rescues the exception to let the response go on:
+
+  ```ruby
+  # mruby_output_body_filter_code
+  f = Nginx::Filter.new
+  begin
+    f.body = f.body.gsub("http://", "https://")
+  rescue ArgumentError   # a body of 10 MB or more goes on as it came; without the rescue: v2: the body as it was   v3.0.0: 500 without it
+  end
+  ```
+
+  Files that can have 10 MB or more can also go to a location without a
+  body filter. An `error_page` for 500 gives the page that the client gets.
+- [An output body filter sees an empty body for HEAD, 204 and 304 responses of an upstream](../releases/v3.0.0.md#an-output-body-filter-sees-an-empty-body-for-head-204-and-304-responses-of-an-upstream):
+  look for output body filters in front of an upstream. For the response to
+  HEAD, a 204 and a 304, `Nginx::Filter#body` is an empty String there, where
+  v2 gave NUL bytes, so a filter that needs a body tests for one. When the
+  filter sets the body, the response to HEAD has no `Content-Length`: a
+  client or a check that reads it from there sends a GET, or asks a location
+  without the filter. v2.8.3 does the same:
+
+  ```ruby
+  # mruby_output_body_filter_code
+  f = Nginx::Filter.new
+  f.body = "[" + f.body + "]" unless f.body.empty?   # nothing to change in the response to HEAD, a 204 or a 304
+  ```
+- [An output body filter does not run on a FastCGI response that ends before its `Content-Length`](../releases/v3.0.0.md#an-output-body-filter-does-not-run-on-a-fastcgi-response-that-ends-before-its-content-length):
+  look for `upstream prematurely closed FastCGI` and `the response of the
+  upstream ended after` in `error.log`, and correct an application that sets a
+  wrong `Content-Length`. In a location with `fastcgi_cache`, put
+  `$request_method` into `fastcgi_cache_key`. v2.8.3 does the same.
 - [The accessors of `Nginx::Var` become methods of `Nginx::Var` at their first use in a worker](../releases/v3.0.0.md#the-accessors-of-nginxvar-become-methods-of-nginxvar-at-their-first-use-in-a-worker-610):
   the search above finds `respond_to?`, `method_defined?`, `instance_methods`
   and `methods`; look at the ones on an `Nginx::Var` or on `Nginx::Var`
@@ -647,7 +933,11 @@ not enough, and show the change.
 
   Start other processes outside nginx instead of `fork` and `system`, and
   keep the data of `Vedis` and `Cache` in Redis or in a store of your own,
-  or uncomment the gem's line in `build_config.rb`.
+  or uncomment the gem's line in `build_config.rb`. The gem of `Vedis` now
+  reads a key as it is written
+  ([the release notes of v2.8.3](https://github.com/matsumotory/ngx_mruby/blob/v2.x/docs/releases/v2.8.3.md)):
+  write `v["10.0.0.1"]` in place of `v["'10.0.0.1'"]`. With the quotes it
+  finds nothing and raises no error.
 
 - [`Digest` and `SecureRandom` come from gems of ngx_mruby that need OpenSSL 3.0 or later](../releases/v3.0.0.md#digest-and-securerandom-come-from-gems-of-ngx_mruby-that-need-openssl-30-or-later-771):
   this finds the calls whose result changes; look at the `dup` and `clone`
@@ -683,6 +973,24 @@ not enough, and show the change.
   StringIO.new(text, "r+")   # keeps the content on both
   ```
 
+- [`IPSocket.pton` raises `ArgumentError` for an address that contains a NUL](../releases/v3.0.0.md#ipsocketpton-raises-argumenterror-for-an-address-that-contains-a-nul):
+  the search above finds `IPSocket.pton`. Where the value can contain a NUL,
+  rescue the `ArgumentError` that the method already raises for other text
+  that is not an address. v2.8.3 does the same.
+
+- [`String#to_f` and `Float` read all the characters of a long number](../releases/v3.0.0.md#stringto_f-and-float-read-all-the-characters-of-a-long-number):
+  look for `to_f` and `Float(`. Strings of fewer than 80 characters give the
+  numbers that they gave. After the check of a number of a request, pass on
+  the number, for example as `amount.to_s`, and not the String. v2.8.3 does
+  the same.
+
+- [`Float("0")` gives 0.0](../releases/v3.0.0.md#float0-gives-00):
+  nothing to change. v2.8.3 does the same. A script that refuses a zero
+  because of the exception compares the number with 0 instead.
+
+- [`Time.gm` of some years before the year -99 gives the right day](../releases/v3.0.0.md#timegm-of-some-years-before-the-year--99-gives-the-right-day):
+  nothing to change. v2.8.3 does the same.
+
 - [`Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` raise `ArgumentError` for a string that cannot be a server](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680):
   the search above finds both setters and `RuntimeError`; look at the ones
   that rescue an exception of a setter.
@@ -715,6 +1023,32 @@ not enough, and show the change.
   raises `RuntimeError` for that upstream, so remove that call too, or write an
   IP address in the `server` line. A name that does not resolve stops nginx at
   start.
+
+- [`Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` set the server of the request or session that calls them](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-set-the-server-of-the-request-or-session-that-calls-them):
+  the search above finds both setters; look at the handlers that choose the
+  server by the request or the session, and call the setter only for some of
+  them. The others go to the server that the worker set last, on both v2 and
+  v3.0.0, so set the server for them as well. A handler that sets the server
+  for every request needs no change. v2.8.3 does the same:
+
+  ```ruby
+  servers = { "a.example.com" => "192.0.2.1:80", "b.example.com" => "192.0.2.2:80" }
+  u = Nginx::Upstream.new "backend"
+  u.server = servers[Nginx::Request.new.hostname] || "192.0.2.3:80"   # a server for every request
+  ```
+- [In an upstream with a `zone`, `Nginx::Upstream#server` and `Nginx::Stream::Connection#upstream_server` return the server that the upstream has when they are called](../releases/v3.0.0.md#in-an-upstream-with-a-zone-nginxupstreamserver-and-nginxstreamconnectionupstream_server-return-the-server-that-the-upstream-has-when-they-are-called):
+  look for handlers that create an `Nginx::Upstream` or
+  `Nginx::Stream::Connection` object for an upstream with `zone` and
+  `resolve`, wait, and then read `server` or `upstream_server`. On v3.0.0,
+  they get the server that the upstream has at that time, or `nil` while the
+  name does not resolve. v2.8.3 does the same:
+
+  ```ruby
+  u = Nginx::Upstream.new "backend"
+  Nginx::Async.sleep 100
+  server = u.server          # nil while the upstream has no server
+  Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE if server.nil?
+  ```
 
 - [The default build leaves out the auto-ssl mrbgem and the classes that came with it](../releases/v3.0.0.md#the-default-build-leaves-out-the-auto-ssl-mrbgem-and-the-classes-that-came-with-it-556):
   this finds the constants and the two `Dir` methods that the default
@@ -755,8 +1089,8 @@ not enough, and show the change.
 
 - [An access or post_read handler that writes output ends the request after the response](../releases/v3.0.0.md#an-access-or-post_read-handler-that-writes-output-ends-the-request-after-the-response-715):
   nothing to change. Such a handler answers once and nginx keeps the
-  connection, where v2 went on with the phases and closed it; log alerts
-  on its `header already sent` lines no longer fire.
+  connection, where v2 up to v2.8.2 went on with the phases and closed it; log
+  alerts on its `header already sent` lines no longer fire.
 - [A handler that sets no result does not take the result of an earlier handler](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715):
   look for a server rewrite, rewrite, post_read or access handler that calls
   `Nginx.return` for every request, for example
@@ -772,11 +1106,41 @@ not enough, and show the change.
   Nginx.return Nginx::DECLINED unless body   # goes on to the static module on both
   ```
 
+- [A return code below 0, such as `Nginx::DECLINED`, drops the text that the handler wrote before it](../releases/v3.0.0.md#a-return-code-below-0-such-as-nginxdeclined-drops-the-text-that-the-handler-wrote-before-it):
+  look for handlers that call `Nginx.rputs` or `Nginx.echo` and then return
+  `Nginx::DECLINED` or another value below 0. On v2, the next mruby handler
+  of the request that writes text sends the earlier text in front of its own;
+  on v3.0.0, the text is dropped. When the response of the later handler
+  needs the text, keep it in the store of the request:
+
+  ```ruby
+  # in an access handler
+  Nginx.rputs "first line\n"                          # v2: in front of the text of the content handler   v3.0.0: not sent
+  Nginx::Request.new.store[:first] = "first line\n"   # v3.0.0
+  Nginx.return Nginx::DECLINED
+  ```
+
+  ```ruby
+  # in the content handler, on v3.0.0
+  Nginx.rputs Nginx::Request.new.store[:first].to_s + "second line\n"
+  ```
+
 - [An `mruby_set` handler that waits in `Nginx::Async.sleep` sets its variable, and the request goes on](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715):
   look for `Nginx::Async.sleep` in `mruby_set` and `mruby_set_code`. Code
   that called `Nginx.return` after the sleep to end the request returns
   that status from a later handler, for example a rewrite handler that
   reads the variable.
+
+- [Each `mruby_set` handler runs and sets its own variable when one of them waits in `Nginx::Async.sleep`](../releases/v3.0.0.md#each-mruby_set-handler-runs-and-sets-its-own-variable-when-one-of-them-waits-in-nginxasyncsleep):
+  look for a location with more than one `mruby_set` or `mruby_set_code`, of
+  which one calls `Nginx::Async.sleep`. On v2 up to v2.8.2, the value of that
+  one went into the variable of the last directive; on v3.0.0, read it from
+  its own variable. The later phases run when all of them have ended:
+
+  ```nginx
+  mruby_set_code $a 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED; "A"';   # v2.8.2: $a is empty   v3.0.0: "A"
+  mruby_set_code $b '"B"';                                                        # v2.8.2: $b is "A"     v3.0.0: "B"
+  ```
 
 - [A rewrite or server rewrite handler that ends without a result goes on to the next phase handler](../releases/v3.0.0.md#a-rewrite-or-server-rewrite-handler-that-ends-without-a-result-goes-on-to-the-next-phase-handler-720):
   look at the `mruby_rewrite_handler*` and `mruby_server_rewrite_handler*`
@@ -816,6 +1180,12 @@ not enough, and show the change.
   nothing to change; with `worker_shutdown_timeout`, a stream session whose
   code still sleeps when the timeout expires ends without the code after
   the sleep.
+- [The port methods return 0 on a `listen unix:`](../releases/v3.0.0.md#the-port-methods-return-0-on-a-listen-unix):
+  look for `local_port` and `remote_port` in the code of `mruby_stream*` and
+  `mruby_ssl_handshake_handler*` of servers with `listen unix:`. They return 0
+  there. To tell such a connection apart on both v2 and v3.0.0, check whether
+  `Nginx::Stream::Connection.remote_ip` starts with `"unix:"`. v2.8.3 does the
+  same.
 - [`Nginx.redirect` with a local URI takes effect when the handler ends](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-takes-effect-when-the-handler-ends-728):
   look for `Nginx.redirect` with a path in the handlers. On v3.0.0 the code
   after the call runs before the target; its output and its status are not
@@ -850,6 +1220,33 @@ not enough, and show the change.
   reads the client's body or its `Content-Length` from the subrequest. It no
   longer gets them; pass what it needs in the query of `sub_request`. v2.8.2
   does the same.
+- [The upstream of a subrequest gets no `Content-Length` and no `Transfer-Encoding` of the client](../releases/v3.0.0.md#the-upstream-of-a-subrequest-gets-no-content-length-and-no-transfer-encoding-of-the-client):
+  look for `$content_length`, `$http_content_length` and
+  `$http_transfer_encoding`, and for Ruby code that gives a variable the
+  length of the client's body, in the locations that
+  `Nginx::Async::HTTP.sub_request` names, in the locations of the requests
+  that call it, and in the `server` block. Nothing to do when there is none.
+  Remove a `proxy_set_header` or a `grpc_set_header` that passes one of the
+  three on as `Content-Length` or `Transfer-Encoding`: nginx writes the right
+  lines itself. In the location of a subrequest, the directives after the
+  rewrite phase read the three as empty. In the location of the client's
+  request, `$http_content_length` and `$http_transfer_encoding` do not match
+  the body that nginx sends when the client sent it in chunks.
+  In the location of a subrequest, also remove the one that sends a copy of
+  the length, such as `proxy_set_header Content-Length $length;` with
+  `set $length $content_length;`: its upstream gets the length of a body that
+  does not follow, on v3.0.0 also when nothing had used `$content_length`
+  before the call. A service that needs the length gets it under another name,
+  or in the query. v2.8.3 does the same for a call without `method:`, `body:`
+  and `headers:`. On v3.0.0, a call can also send the body itself:
+
+  ```ruby
+  # v2 and v3.0.0: the service reads the length in the query
+  Nginx::Async::HTTP.sub_request "/check", "length=#{Nginx::Var.new.content_length}"
+  # v3.0.0: the location gets a request with this body and its length
+  Nginx::Async::HTTP.sub_request "/check", nil, method: "POST", body: body
+  ```
+
 - [`Nginx::Async::HTTP.sub_request` and `Nginx::Async::HTTP.last_response` have the whole body of a subrequest to an upstream](../releases/v3.0.0.md#nginxasynchttpsub_request-and-nginxasynchttplast_response-have-the-whole-body-of-a-subrequest-to-an-upstream-1040):
   look for code that reads the body of the response of
   `Nginx::Async::HTTP.sub_request`, or of `Nginx::Async::HTTP.last_response`,
@@ -909,14 +1306,21 @@ not enough, and show the change.
   output. `Nginx::HTTP_CLOSE` (444) with output, before or after it, sends
   nothing and closes the connection, as v2 does for 444 after the output;
   v2 sent output written after 444 with 200.
+- [The body of a content handler goes out only with the header of its own response](../releases/v3.0.0.md#the-body-of-a-content-handler-goes-out-only-with-the-header-of-its-own-response):
+  nothing to change for a handler whose response no header filter answers or
+  refuses. When nginx answers a request in its header filters, or when one of
+  them refuses the response, the client gets that answer alone, and
+  `error_page` can give the page for its status.
+  v2.8.3 does the same.
 - [Methods that have no effect in a handler raise a `RuntimeError` there](../releases/v3.0.0.md#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826):
   look in the code of `mruby_log_handler*`, `mruby_output_header_filter*`,
   `mruby_output_body_filter*`, `mruby_set` and `mruby_set_code` for the
   methods of the rows below whose handler is in the third column, and for
   `Nginx::Filter#body` outside a body filter. On v3.0.0 each such call
   raises a `RuntimeError` that names the method and the handler, where v2
-  returned without an effect on the response. Remove the call, or move it
-  to a handler of the second column.
+  returned without an effect on the response. In an output filter, the client
+  then gets 500 without the response, as after every exception of a filter.
+  Remove the call, or move it to a handler of the second column.
 
   | Methods | Where they work | New raise |
   |---|---|---|
@@ -1003,9 +1407,10 @@ not enough, and show the change.
   ```
 
 - [Headers and request values set from Ruby raise `ArgumentError` for a CR, an LF or a NUL](../releases/v3.0.0.md#headers-and-request-values-set-from-ruby-raise-argumenterror-for-a-cr-an-lf-or-a-nul):
-  look for handlers that build a header, a redirect URL, the query, the
-  method or the unparsed URI of a request from a value of the client, and for
-  `mruby_set $args`. Where such a value can contain a CR, an LF or a NUL,
+  look for handlers that build a header, a redirect URL, the path, the query,
+  the method or the unparsed URI of a request from a value of the client, and
+  for `mruby_set $args`. A path raises for a NUL only (since v2.8.3 on the v2
+  line). Where such a value can contain a CR, an LF or a NUL,
   remove these bytes first, or rescue the `ArgumentError` and answer with a
   status of your own. The code of `mruby_set $args` cannot rescue it, so
   remove the bytes there. v2.8.2 does the same, except for `mruby_set $args`:
@@ -1021,6 +1426,134 @@ not enough, and show the change.
     Nginx.return Nginx::HTTP_BAD_REQUEST
   end
   ```
+
+- [`alias` and `proxy_pass` do not cut a URI that `Nginx::Request#uri=` takes out of the location](../releases/v3.0.0.md#alias-and-proxy_pass-do-not-cut-a-uri-that-nginxrequesturi-takes-out-of-the-location),
+  [an empty value of `Nginx::Request#uri=` is the path `/`](../releases/v3.0.0.md#an-empty-value-of-nginxrequesturi-is-the-path-)
+  and [the type of a file follows the extension of the URI that `Nginx::Request#uri=` set](../releases/v3.0.0.md#the-type-of-a-file-follows-the-extension-of-the-uri-that-nginxrequesturi-set):
+  look for `uri=` in the handlers of locations with `alias`, or with a
+  `proxy_pass` that has a URI, that take the name of the location off the
+  path. The upstream gets the path that the script wrote, without the URI of
+  `proxy_pass`, and `alias` answers 500, so a location that serves files that
+  way uses `root`. An empty path is `/`, and the type of a file follows the
+  extension of the new path. v2.8.3 does the same:
+
+  ```nginx
+  location /api/ {
+      # a request for /api/users/1; v2.8.2: the upstream gets /v1/s/1   v3.0.0: /users/1
+      mruby_rewrite_handler_code 'r = Nginx::Request.new; r.uri = r.uri.sub("/api", ""); Nginx.return Nginx::DECLINED';
+      proxy_pass http://backend/v1/;   # without the handler, the upstream gets /v1/users/1 on both
+  }
+  ```
+- [`proxy_pass` without a URI and `grpc_pass` send the path that `Nginx::Request#uri=` set](../releases/v3.0.0.md#proxy_pass-without-a-uri-and-grpc_pass-send-the-path-that-nginxrequesturi-set)
+  and [the path that `Nginx::Request#uri=` sets is encoded for an upstream](../releases/v3.0.0.md#the-path-that-nginxrequesturi-sets-is-encoded-for-an-upstream):
+  look for `uri=` in the handlers of requests that go to a `proxy_pass` that
+  has nothing after the name of the upstream (`proxy_pass http://backend;`), or
+  to `grpc_pass`, also through `try_files` or `error_page` and a named location.
+  On v2, the upstream gets the request target of the client; on v3.0.0, it gets
+  the new path with the query of the request. Where a script changes the path
+  for nginx alone, such as the name of a file, write
+  `proxy_pass http://backend$request_uri;`. `$request_uri` is the request target
+  of the client on both lines, so a `proxy_cache_key` that names it needs `$uri`
+  as well when the new path depends on more than that. Give `uri=` a decoded
+  path without a query, with every `proxy_pass`: nginx encodes it on v3.0.0:
+
+  ```nginx
+  location /app/ {
+      # a request for /app/a%2Fb?q=1; v2: the upstream gets /app/a%2Fb?q=1   v3.0.0: /new/a/b?q=1
+      mruby_rewrite_handler_code 'r = Nginx::Request.new; r.uri = r.uri.sub("/app/", "/new/"); Nginx.return Nginx::DECLINED';
+      proxy_pass http://backend;   # with "http://backend$request_uri;", /app/a%2Fb?q=1 on both
+  }
+  ```
+
+  ```ruby
+  # with proxy_pass http://backend/; and a request for /old
+  r.uri = "/new/a%20b?q=2"     # v2: the upstream gets /new/a%20b?q=2   v3.0.0: /new/a%2520b%3Fq=2
+  r.uri = "/new/a b"           # v3.0.0: with the line below, /new/a%20b?q=2
+  r.args = "q=2"
+  ```
+- [`mruby_add_handler` answers 500 when nginx does not map the URI to a file](../releases/v3.0.0.md#mruby_add_handler-answers-500-when-nginx-does-not-map-the-uri-to-a-file):
+  look for `mruby_add_handler on` in locations with `alias`. Where a
+  `rewrite ... break` changes the URI, or a script takes it out of the location
+  with `Nginx::Request#uri=`, write `root` instead of `alias`. v2.8.3 does the
+  same:
+
+  ```nginx
+  location /scripts/ {
+      # a request for /scripts/old/x.rb; with "alias /srv/scripts/;", v2.8.2: no response   v3.0.0: 500
+      root /srv;                                          # runs /srv/scripts/new/x.rb on both
+      rewrite ^/scripts/old/(.*)$ /scripts/new/$1 break;
+      mruby_add_handler on;
+  }
+  ```
+- [A script file that cannot be read or compiled at a request gives 500 to that request only](../releases/v3.0.0.md#a-script-file-that-cannot-be-read-or-compiled-at-a-request-gives-500-to-that-request-only):
+  nothing to change. On v2, nginx closes the connection of such a request
+  without a response; on v3.0.0, the client gets 500 or the `error_page` for
+  it, and the access log has the status 500. A monitor of `error.log` finds
+  the exception of the file after the line `failed to recompile`, at the
+  request whose script it is.
+- [`proxy_pass` without a URI sends the arguments that `Nginx::Request#args=` and `#uri_args=` set](../releases/v3.0.0.md#proxy_pass-without-a-uri-sends-the-arguments-that-nginxrequestargs-and-uri_args-set):
+  look for `args=` and `uri_args=` in locations with a `proxy_pass` that has
+  nothing after the name of the upstream (`proxy_pass http://backend;`), or
+  with `grpc_pass`. On v2, the upstream gets the query of the client; on
+  v3.0.0, it gets the new query, after the path as nginx has normalized it.
+  A `proxy_cache` without a `proxy_cache_key` uses the same target as its key,
+  so requests that differ only in an argument that the script removes share
+  one stored response: write a `proxy_cache_key` when the responses differ by
+  it. When the upstream needs another target byte by byte, set it with
+  `unparsed_uri=` after `args=`:
+
+  ```ruby
+  # with proxy_pass http://backend; and a request for /a%2Fb?old=1
+  r = Nginx::Request.new
+  r.args = "new=1"   # v2: the upstream gets /a%2Fb?old=1   v3.0.0: /a/b?new=1
+  ```
+- [`Nginx::Request#content_type=` sets the type that nginx's filters test](../releases/v3.0.0.md#nginxrequestcontent_type-sets-the-type-that-nginxs-filters-test):
+  look for `content_type=` where `gzip on`, `charset`, `ssi on` or
+  `sub_filter` is set, at `http` or `server` level too. On v2, these filters
+  leave the output of a handler as it is, and v2.8.3 changes this for output
+  filters only. On v3.0.0, they apply to it. Write `ssi off;` in the locations
+  whose handlers write `text/html` without SSI commands:
+
+  ```nginx
+  location /hello {
+      # v2: the body is sent as it is   v3.0.0 with "ssi on;" in the server: nginx runs SSI commands in it
+      ssi off;
+      mruby_content_handler_code '
+        Nginx::Request.new.content_type = "text/html"
+        Nginx.rputs "<p>hello</p>"
+      ';
+  }
+  ```
+
+- [nginx reads the request headers as `Nginx::Headers_in#delete` and `#[]=` left them](../releases/v3.0.0.md#nginx-reads-the-request-headers-as-nginxheaders_indelete-and--left-them):
+  look for `headers_in` with `delete` and `[]=` on a header that nginx uses
+  itself, such as `Accept-Encoding`, `Range`, the `If-` headers,
+  `Authorization`, `Cookie`, `User-Agent`, `X-Forwarded-For`, `Expect` and
+  `Upgrade`, or on one that the configuration reads as `$http_NAME`. On
+  v3.0.0, nginx goes on with the header as the script left it, also with one
+  that the client did not send. `Content-Length` and `Transfer-Encoding` are
+  the exceptions:
+  [`[]=` with a value has no effect on them](../releases/v3.0.0.md#nginxheaders_in-does-not-change-content-length-and-transfer-encoding),
+  in any spelling of the name, because nginx writes both for the body that it
+  sends. v2.8.3 does
+  the same; up to v2.8.2, the line of the script reached the upstream next to
+  that of nginx. To change only what an upstream receives, leave the request
+  header as it is and set the one of the upstream:
+
+  ```nginx
+  # v2.8.2: nginx still compresses the response for the client   v3.0.0: it does not
+  mruby_access_handler_code 'Nginx::Request.new.headers_in.delete "Accept-Encoding"';
+
+  # on both, only the upstream gets no Accept-Encoding
+  proxy_set_header Accept-Encoding "";
+  ```
+
+  v2.8.3 does the same for the headers that the client sent; there, nginx
+  itself goes on without a header that the script adds.
+- [A header that is added after `Nginx::Headers_out#delete` keeps its name and its value](../releases/v3.0.0.md#a-header-that-is-added-after-nginxheaders_outdelete-keeps-its-name-and-its-value):
+  nothing to change. A header that is added after `delete` has the name and
+  the value that it was given, also when the deleted one was the last one of
+  the response. v2.8.3 does the same.
 
 - [`Content-Length` set through `Nginx::Headers_out` is nginx's own length](../releases/v3.0.0.md#content-length-set-through-nginxheaders_out-is-nginxs-own-length-874):
   look for `headers_out` with `Content-Length` in any case. Up to
@@ -1048,6 +1581,140 @@ not enough, and show the change.
   # in mruby_output_header_filter_code of a location whose proxy_pass upstream sends a Content-Length
   Nginx::Request.new.headers_out.delete "Content-Length"   # v3.0.0: no Content-Length, Transfer-Encoding: chunked (HTTP/1.1)
   ```
+
+- [`Nginx::Headers_out#[]=` does not send a `Transfer-Encoding`](../releases/v3.0.0.md#nginxheaders_out-does-not-send-a-transfer-encoding):
+  nothing to change. v2.8.3 does the same.
+
+- [The later handlers and the access log get the request body also when `$request_body` was read before](../releases/v3.0.0.md#the-later-handlers-and-the-access-log-get-the-request-body-also-when-request_body-was-read-before):
+  look for `$request_body` and `$request_body_file` in the configuration, in a
+  `log_format`, a `map` or a `proxy_set_header`, and for the handlers there that
+  read the body. They get a body in more requests than on v2. A script that has
+  to see the whole body refuses `nil`, as on v2, and an access log with
+  `$request_body` has bodies that were missing. v2.8.3 does the same:
+
+  ```ruby
+  body = Nginx::Request.new.body                      # v2: can be nil although nginx has the body   v3.0.0: the body
+  Nginx.return Nginx::HTTP_BAD_REQUEST if body.nil?   # no body, or one that is larger than client_body_buffer_size, on both
+  ```
+- [`mruby_post_read_handler` runs after nginx's realip module](../releases/v3.0.0.md#mruby_post_read_handler-runs-after-nginxs-realip-module)
+  and [`$remote_addr` is the address of the client also after a handler has read it too early](../releases/v3.0.0.md#remote_addr-is-the-address-of-the-client-also-after-a-handler-has-read-it-too-early):
+  look for `set_real_ip_from`, and there for `mruby_post_read_handler*` and for
+  handlers that compare `remote_ip`, `$remote_addr` or `$binary_remote_addr`
+  with the address of the load balancer, which is in `$realip_remote_addr`. A
+  post_read handler cannot write the header of `real_ip_header` for the module
+  any more: name the header that the load balancer sends. For a
+  `set_real_ip_from` in a `location`, the rewrite handlers still run before the
+  module, and what they read does not stay for the later handlers and the access
+  log. v2.8.3 makes only this last change:
+
+  ```nginx
+  server {
+      set_real_ip_from 192.0.2.10;    # the load balancer
+      real_ip_header X-Forwarded-For;
+      mruby_post_read_handler_code '
+          Nginx::Connection.new.remote_ip      # v2: 192.0.2.10   v3.0.0: the address of the client
+          Nginx::Var.new.realip_remote_addr    # 192.0.2.10 on both
+          Nginx.return Nginx::DECLINED
+      ';
+  }
+  ```
+- [`Nginx::Headers_in#all`, `Nginx::Headers_out#all` and `Nginx::Async::HTTP::Response#headers` have every value of the headers of one name](../releases/v3.0.0.md#nginxheaders_inall-nginxheaders_outall-and-nginxasynchttpresponseheaders-have-every-value-of-the-headers-of-one-name):
+  look for `.all` on `headers_in`, `headers_out`, `Nginx::Headers_in` and
+  `Nginx::Headers_out`, and for `.headers` on the response that
+  `Nginx::Async::HTTP.sub_request` returns and on
+  `Nginx::Async::HTTP.last_response`. A value can be an Array, and names that
+  differ only in case are one entry:
+
+  ```ruby
+  # X-Role: a, X-Role: b, x-role: c
+  hin = Nginx::Request.new.headers_in
+  hin.all        # v2: {"X-Role" => "b", "x-role" => "c"}   v3.0.0: {"X-Role" => ["a", "b", "c"]}
+  hin["X-Role"]  # ["a", "b", "c"] on both
+  hin.all.each { |name, value| [value].flatten.each { |v| Nginx.echo "#{name}: #{v}" } }   # runs on both
+  ```
+- [`rack.input` of a Rack application has the request body for every method](../releases/v3.0.0.md#rackinput-of-a-rack-application-has-the-request-body-for-every-method):
+  look for `rack.input` and `HTTP_` in the applications that `run` calls. The
+  location needs `mruby_enable_read_request_body on` and a
+  `client_body_buffer_size` as large as the bodies that the application takes,
+  or reading `rack.input` raises. A value of several headers of one name is
+  joined, by the change of `Nginx::Headers_in#all` above. v2.8.3 does the same:
+
+  ```ruby
+  env["rack.input"].read        # a PATCH with a body; v2: ""   v3.0.0: the body
+  env["HTTP_X_FORWARDED_FOR"]   # two such headers, a and b; v2: "b"   v3.0.0: "a, b"
+  ```
+- [A search with a regular expression that takes too many steps raises `RegexpError`](../releases/v3.0.0.md#a-search-with-a-regular-expression-that-takes-too-many-steps-raises-regexperror)
+  and [`Regexp#match?`, `String#match?` and `String#=~` raise an error of the search](../releases/v3.0.0.md#regexpmatch-stringmatch-and-string-raise-an-error-of-the-search):
+  look for regular expressions on long values, such as a request body, that have
+  a loop in a loop (`(a+)+`), or a loop before something that can fail
+  (`\s+$`). Write them so that they need few steps, rescue the exception where
+  another answer than 500 is due, or set another limit in the init code
+  (`mruby_init_code 'Regexp.step_limit = 1_000_000_000';`). v2.8.3 does the same:
+
+  ```ruby
+  begin
+    body =~ /\s+$/       # v2: takes as long as it needs   v3.0.0: RegexpError after 100,000,000 steps
+  rescue RegexpError
+    Nginx.return Nginx::HTTP_BAD_REQUEST
+  end
+  body =~ /\S\s+\z/     # few steps on both
+  ```
+- [Regular expressions take a String that ends inside of a character, and `String#split` one with a NUL](../releases/v3.0.0.md#regular-expressions-take-a-string-that-ends-inside-of-a-character-and-stringsplit-one-with-a-nul):
+  look for code that rescues `ArgumentError` of `sub`, `gsub` or `split`, or that
+  tests the parts for `nil`. A handler that has to refuse a value that is not
+  valid UTF-8 tests it before. v2.8.3 does the same:
+
+  ```ruby
+  "aaa\xF0".sub(/[^a]+/, "x")    # v2: ArgumentError   v3.0.0: "aaax"
+  "ab\xF0".split(/[^a-b]+/, 2)   # v2: ["ab", nil]     v3.0.0: ["ab", ""]
+  "a\0b,c".split(/,/)            # v2: ArgumentError   v3.0.0: ["a\0b", "c"]
+  ```
+- [`Nginx::Request#uri_args` and `#post_args` give an argument without `=` the value `""`](../releases/v3.0.0.md#nginxrequesturi_args-and-post_args-give-an-argument-without--the-value-):
+  the search above finds `uri_args` and `post_args`. Test whether an argument
+  without `=` is there with `key?`, or for the value `""`. v2.8.3 does the same:
+
+  ```ruby
+  # a request for /x?a&b=1&c
+  args = Nginx::Request.new.uri_args   # v2: {"a" => "b", "1" => "c"}   v3.0.0: {"a" => "", "b" => "1", "c" => ""}
+  args.key?("a")                       # whether the argument is there, on v3.0.0
+  ```
+- [`HTTP::Parser` of `mrbgems/mruby-http` reads the first message of a String](../releases/v3.0.0.md#httpparser-of-mrbgemsmruby-http-reads-the-first-message-of-a-string):
+  look for `HTTP::Parser` in the scripts of a build with `mrbgems/mruby-http`,
+  which the default build does not have. Pass the data after the first message to
+  a new parser, and compare the lengths where such data are to be refused. v2.8.3
+  does the same:
+
+  ```ruby
+  # two requests, for /a and for /b, in one String
+  HTTP::Parser.new.parse_request(two).path   # v2: "/b"   v3.0.0: "/a"
+  ```
+- [`Kernel#rand` gives each worker numbers of its own](../releases/v3.0.0.md#kernelrand-gives-each-worker-numbers-of-its-own):
+  nothing to change, unless the workers have to have the same numbers: call
+  `srand(n)` in `mruby_init_code` then. v2.8.3 does the same.
+- [`rand(n)` with a limit of `2**32` or more gives other numbers, from the whole range below the limit](../releases/v3.0.0.md#randn-with-a-limit-of-232-or-more-gives-other-numbers-from-the-whole-range-below-the-limit):
+  nothing to change for most scripts. With a seed and a limit of `2**32` or
+  more, the numbers are others than before. For a value that nobody may
+  guess, such as a token, use `SecureRandom.hex(16)`.
+- [`Redis#sadd`, `#srem`, `#pfadd`, `#pfcount`, `#pfmerge` and `#watch` raise `TypeError` for a value that is not a String](../releases/v3.0.0.md#redissadd-srem-pfadd-pfcount-pfmerge-and-watch-raise-typeerror-for-a-value-that-is-not-a-string),
+  and [`Redis.new` and `Redis.connect_set_udptr` raise `TypeError` for a host that is not a String and a port that is not a number](../releases/v3.0.0.md#redisnew-and-redisconnect_set_udptr-raise-typeerror-for-a-host-that-is-not-a-string-and-a-port-that-is-not-a-number):
+  find the calls with `grep -rnE '\.(sadd|srem|pfadd|pfcount|pfmerge|watch)|Redis\.(new|connect_set_udptr)' /path/to/your/scripts`.
+  A key, a host or a port that comes from a header, an argument or `ENV` can be
+  missing: decide what that means before the call, or rescue the `TypeError`.
+  nginx removes the environment variables of its workers unless `nginx.conf` has
+  `env REDIS_HOST;`. A build of v2 has the same change, because it clones the gem:
+
+  ```ruby
+  # v2: no exception for a host that is nil   v3.0.0: TypeError
+  redis = Redis.new(ENV["REDIS_HOST"] || "127.0.0.1", 6379)
+
+  role = Nginx::Headers_in.new["X-Role"]   # nil without the header, an Array for several of them
+  redis.sadd "roles", role if role.is_a?(String)
+  ```
+- [`Redis#set` leaves its Hash of options as it is](../releases/v3.0.0.md#redisset-leaves-its-hash-of-options-as-it-is):
+  look for a Hash of options that several calls of `Redis#set` share, for example a
+  constant. Every key has its time to live now, and `"NX"` protects every key. Give
+  the keys that v2 wrote without a time to live one with `Redis#expire`, or delete
+  them.
 
 `Dir.children`, `Dir#each_child`, `Dir.empty?` and the methods of
 `Enumerable` on a `Dir` are new to scripts of v2; the first two leave out
@@ -1118,6 +1785,16 @@ not enough, and show the change.
 
   ```sh
   nginx -t -e stderr 2>&1 | grep 'mechanism enabled'
+  ```
+
+- [At the level `info`, the error log has the length of a value, not the value](../releases/v3.0.0.md#at-the-level-info-the-error-log-has-the-length-of-a-value-not-the-value):
+  look for patterns on `set variable key:`, `return value=(` and
+  `hooked mruby inline`. The lines have lengths in place of the values and the
+  code. v2.8.3 does the same:
+
+  ```
+  v2:     ... set variable key:token val:abc
+  v3.0.0: ... set variable key:token len:3
   ```
 
 - [`Nginx.module_version` and the `mechanism enabled` line give 3.0.0](../releases/v3.0.0.md#nginxmodule_version-and-the-mechanism-enabled-line-give-300-823):

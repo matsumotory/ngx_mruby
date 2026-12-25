@@ -48,6 +48,9 @@ location /hello {
 }
 ```
 
+When the script file of a handler, of `mruby_set` or of an output header or body filter without 'cache' cannot be read or compiled at the time it is invoked, only that request fails: it gets 500, which `error_page` can replace, and `error.log` has the line `failed to recompile` and the exception of the file. For a filter, the 500 takes the place of the response, as after an exception of its code ([A filter that raises](#a-filter-that-raises)). A log handler runs after the response, which does not change.
+This holds since v3.0.0-rc.5; up to v3.0.0-rc.4 nginx closed the connection without a response in most of these cases, and the next handler that ran in the worker could fail too.
+
 ## Inline code
 
 You can write mruby code in nginx.conf instead of creating a script file. The compiled code is cached.
@@ -153,20 +156,20 @@ They are in the log when `error_log` is at `info` or `debug`, and not at `notice
 For an access handler with `Nginx.return Nginx::DECLINED`, they are these, each followed by the client, the server and the request:
 
 ```
-hooked mruby inline access code: Nginx.return Nginx::DECLINED
-ngx_mruby INFO ngx_mrb_run_request:1225: already finish this fiber, can not resume
-ngx_mruby INFO ngx_mrb_finalize_rputs:328: mrb_run info: rputs_chain is null and return NGX_OK
+hooked mruby inline access code: 28 bytes
+ngx_mruby INFO ngx_mrb_run_request:1413: already finish this fiber, can not resume
+ngx_mruby INFO ngx_mrb_finalize_rputs:412: mrb_run info: rputs_chain is null and return NGX_OK
 ```
 
 The messages are:
 
-* `hooked mruby file-based NAME code: ...` and `hooked mruby inline NAME code: ...`, with the path of the script or the code of the directive, before the code of a phase handler, of `mruby_set` or of the body filter runs. `NAME` is the phase (`post_read`, `server_rewrite`, `rewrite`, `access`, `content` or `log`), `set_handler`, or `body_filter_handler` (inline `body_filter_inline_handler`). The other filters, the body reader and `mruby_stream_code` have no such message
+* `hooked mruby file-based NAME code: ...` and `hooked mruby inline NAME code: ... bytes`, with the path of the script or the length of the code in the directive, before the code of a phase handler, of `mruby_set` or of the body filter runs. `NAME` is the phase (`post_read`, `server_rewrite`, `rewrite`, `access`, `content` or `log`), `set_handler`, or `body_filter_handler` (inline `body_filter_inline_handler`). The other filters, the body reader and `mruby_stream_code` have no such message
 * `mrb_run info: ai=...` when the request reads and compiles the script file again, without the parameter `cache` and without `mruby_cache on`
-* `set variable key:... val:...` for each nginx variable that the code sets through `Nginx::Var`
+* `set variable key:... len:...`, with the name and the length of the value, for each nginx variable that the code sets through `Nginx::Var`
 * `already can resume this fiber` when the code waits (`Nginx::Async`). When nginx calls a phase handler again after the wait, it logs its `hooked` message again
 * `the handler waits; its code is not run again` when nginx runs the phases while the code of a phase handler or `mruby_stream_code` still waits, for example for another datagram of a UDP session
 * `already finish this fiber, can not resume` when the code has ended, also with an exception, which is logged at `error`
-* `fiber done in request phase` and `mrb_run info: return value=(...)` for the result of `mruby_set`
+* `fiber done in request phase` and `mrb_run info: return value len:...`, with the length of the value, for the result of `mruby_set`
 * `mrb_run info: rputs_chain is null and return NGX_OK`, in most cases, when a phase handler or the body filter has ended without output
 
 The name and the number before the message are the function and the line of the source, so they change between versions.
@@ -317,6 +320,9 @@ Phase:   initialize master process
 
 When set to the value on, mruby scripts are added as handlers.
 You can run the script files directly without endpoint definition.
+nginx maps the URI to a file with `root` or `alias`, as it does for static files. A URI whose file does not exist gets 404.
+A URI that nginx does not map to a file gets 500 (since v3.0.0-rc.5; up to v3.0.0-rc.4 the request got no response): that is the case in a location with `alias` when a `rewrite ... break` changed the URI, or when a script took it out of the location with `Nginx::Request#uri=`. Use `root` in such a location.
+The script is read and compiled at each request, also with `mruby_cache on`. A file that cannot be read or compiled, such as a directory, gives 500 to the request for it only (see [Caching compile code](#caching-compile-code)).
 
 ## mruby_cache
 
@@ -349,6 +355,7 @@ Phase:   NGX_HTTP_POST_READ_PHASE
 
 'mruby_post_read_handler' and 'mruby_post_read_handler_code' are called at NGX_HTTP_POST_READ_PHASE.
 It is first phase of HTTP request handling.
+nginx's [realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) works in the same phase, before these handlers (since v3.0.0; on the 2.x line, after them): in a server with `set_real_ip_from`, `Nginx::Connection#remote_ip` and `$remote_addr` are the address of the client here, and `$realip_remote_addr` is that of the load balancer. The module has read the header of `real_ip_header` by then, so a handler that changes this header does not change the address. For a `set_real_ip_from` in a `location`, which nginx has not selected yet, decide on the address in an access handler ([Nginx::Connection#remote_ip](../class_and_method/README.md#nginxconnectionremote_ip)).
 
 ## mruby_server_rewrite_handler, mruby_server_rewrite_handler_code, mruby_rewrite_handler and mruby_rewrite_handler_code
 
@@ -499,6 +506,8 @@ Since v3.0.0, when the variable is `$args`, a value that contains a CR, an LF or
 `Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). The handler ends as after any other exception: the variable is empty and the request goes on. A redirect with a URL works there. To send the request to another location, call `Nginx.redirect` in a rewrite or access handler.
 
 When the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. When the code returns, the variable is set and the request goes on with the next handler of its phase, as without the sleep, so the later phases (`proxy_pass`, a content handler) read the value. A status that the code sets with `Nginx.return` does not end the request, with or without the sleep. Since v3.0.0; on v2, a request whose code slept ended without a response, unless an earlier handler of the request had returned `Nginx::DECLINED`, and a status set after the sleep ended the request with that status (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)).
+
+A later `mruby_set` or `mruby_set_code` of the same script also starts while the code of an earlier one sleeps, and each sets its own variable. When several of them sleep, the request goes on when the last one has ended, so the later phases read the values of all. An exception after the sleep of one answers 500, and the others do not go on. Since v3.0.0-rc.5; up to v3.0.0-rc.4 the code of the later one did not run, and its variable got the value of the earlier one.
 
 ## mruby_variable
 
@@ -683,6 +692,17 @@ A body filter reads the response body with `Nginx::Filter#body` and can replace 
 The response then has exactly that body, and `Content-Length` is its length.
 Since v2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in v2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
 
+The body filter makes a new body from the whole one, so nginx cuts no range out of a response that goes through it: a request with a `Range` header for a static file or a cached response gets the whole new body with 200, and nginx adds no `Accept-Ranges`. In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the header announced the range, which did not fit the new body.
+A 206 that an upstream made goes through the filter as the part that the upstream sent, with the `Content-Range` of the upstream. To give the filter the whole body there, do not pass the header on: `proxy_set_header Range "";` and `proxy_set_header If-Range "";`.
+
+In a location with the `slice` directive of nginx, nginx asks the upstream for the response in parts. The body filter runs once, on the whole body, when it has all the parts, and the whole body is in memory, as without `slice`.
+The slice module starts with the part that has the first byte of a `Range`. For a range that starts after the first part, the filter has no whole body, and the client gets 416. To send the whole new body with 200 instead, remove the header in an access handler: `Nginx::Request.new.headers_in.delete("Range")`.
+When a part does not come, is longer than its range, or gives another length of the whole body in its `Content-Range` than the first part, nginx closes the connection without a response. The length changes when the file on the upstream changes while nginx asks for its parts, or when the first part comes from a cache that has the parts of an older file. nginx also closes the connection when it goes to another location for a part, for an `error_page`, after an exception in a header filter for example, or for the `X-Accel-Redirect` of the upstream: the response of that location is no part of the body. `error_page` applies to the first part, whose response is that of the request. The response to HEAD has no `Content-Length` when the body has more than one part, and the filter does not run for it.
+In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the filter ran for each part on its own, and a response of more than one part did not come whole.
+
+A body filter runs when it has the whole body, and the header of the response waits for it.
+When the upstream ends the response before its `Content-Length`, the filter does not run, and nginx closes the connection of the client without a response. In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the client waited for `send_timeout` first. With `fastcgi_pass`, those versions could also run the filter on the part of the body that had arrived, with NUL bytes after it up to the `Content-Length`, and the client got the result as a whole response.
+
 In a location that a subrequest runs, such as one that an SSI page includes with `<!--# include virtual=... -->`, the body filter works on the body of the subrequest, and the parent response goes on after it with the rest of the page.
 When the page includes more than one location, nginx sends the body of each include in the order of the page, after the includes before it.
 Since v2.7.10 this also holds for an include that is not the first of the page and has a body filter, when its content handler wrote the body with `Nginx.rputs` or `Nginx.echo`, or when a rewrite handler of the location wrote with them before the request went on to the content; up to v2.7.9 the client got at most the part of the page before such an include, and nginx closed the connection after `send_timeout` (see [the v2.7.10 release notes](../releases/v2.7.10.md)).
@@ -693,9 +713,56 @@ There `Nginx::Filter#body` and `Nginx::Filter#body=` raise a `RuntimeError` (`#b
 A response that ends at its header, the response to a HEAD request or a 204 or 304, sends no body after the header in a location with an output filter, and nginx keeps an otherwise reusable connection for the next request.
 Up to v2.7.11, nginx closed the connection after such a response when it passed a header filter in a location without a body filter, or a body filter, except a HEAD response with a known length through a body filter, which keeps its connection since v2.7.5 (see [the v2.7.12 release notes](../releases/v2.7.12.md)).
 
-`Nginx::Async.sleep` and `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` in both kinds of filter (since v2.7.1), because nginx cannot resume a filter that waits.
+For the response to HEAD, a 204 or a 304 of an upstream, nginx has no body to give to a body filter, whatever `Content-Length` it has: `Nginx::Filter#body` returns an empty string there. When the filter leaves the body as it is, the `Content-Length` of the upstream stays. When it sets one, the response has no `Content-Length`, because the length that the response with a body would have is not known, unless the filter also set another status, with which the body goes out.
+In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the filter saw as many NUL bytes as the `Content-Length` of the upstream.
+
+nginx's `dav` module answers a PUT with a header alone. The header goes out at once, and a body filter does not run; in v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the client got no response in a location with a body filter.
+
+nginx connects the client with the upstream after the 101 of an upstream to a request with `Upgrade` (WebSocket), and after the 200 to `CONNECT` in a location with `tunnel_pass` (nginx 1.31.0 and later). What follows the header is no body and does not go through the filters: the header goes out at once, and a body filter does not run.
+A header filter can refuse the connection: when it sets another status from 200 up, for example with `Nginx.return 403`, the client gets that status with an empty body, without the page of an `error_page`, nginx ends the request to the upstream, and the connection of the client closes. After an exception in the filter, nginx ends the request to the upstream as well, and the client gets 500. The upstream has seen the request by then, so a check of the client belongs in an access handler.
+In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the status of the filter had no effect on the connection.
+
+`Nginx::Async.sleep` and `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` in both kinds of filter (since v2.7.1), because nginx cannot resume a filter that waits. A filter that calls `Fiber.yield` ends as after an exception.
 
 `Nginx.redirect` with a local URI raises a `RuntimeError` in both kinds of filter and makes no internal redirect, because nginx is sending the response of the request (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). A redirect with a URL sets `Location` and the status there, as before.
+
+### A filter that raises
+
+When the code of a header filter or a body filter ends with an exception that it does not rescue, the client gets 500 in place of the response: the filter has not checked or changed all of it, so none of its headers and nothing of its body go out. Since v3.0.0; on v2, and in v3.0.0-rc.4 and earlier, the client got the response as it was, with the status 500 or with that of the upstream (see [the release notes of v3.0.0](../releases/v3.0.0.md#the-response-does-not-go-out-when-the-code-of-an-output-filter-raises)). `error.log` has the exception at the `error` level (`mrb_run failed`), as in the other handlers. The same holds for a filter whose script file cannot be read or compiled at the request. `mruby_output_event_filter` with the parameter `change` stops a stream in the same way ([The parameter change](#the-parameter-change)).
+
+This holds for every response: a static file, `return`, a handler, an upstream, a cached response, and a page that nginx makes itself, such as a redirect, a 401, a 404 or the 502 for an upstream that it cannot reach. The 500 takes the place of that page as well, without its `Location` or `WWW-Authenticate`. A filter that reads each body as JSON raises for the HTML of such a page, so a filter of the `server` block tests the type or the status of the response first.
+
+- `error_page` handles the 500. Without one, the client gets nginx's own page, on which the filters of the location do not run. nginx uses `error_page` once for a request: when the filter raises on a page that nginx made itself, such as a 404, the `error_page` for 500 applies only with `recursive_error_pages on`.
+- When the location of the `error_page` has an upstream, that upstream gets the body of the request, also one that nginx wrote to a file. With `proxy_request_buffering off` (`fastcgi_request_buffering` and the like), and with `grpc_pass`, nginx passes the body on to the first upstream without keeping it: the second upstream can then wait for a body that does not come, and the client gets 504 after `proxy_read_timeout`, as after an `error_page` for a status of the first upstream.
+- The location of an `error_page` runs its own filters, also those that it takes from the `server` or `http` block. When such a filter raises on the page as well, the client gets nginx's own page. A location of an `error_page` that must not run a filter of the server gives one of the same kind that does nothing, such as `mruby_output_body_filter_code 'nil';`.
+- nginx closes a connection of HTTP/1.1 after a 500, as after every 500 of its own.
+- In a subrequest, the 500 is the response of the subrequest: a page with an SSI include has the page of the 500 in place of the include, `auth_request` answers 500 after an exception in a header filter (nginx sends no body there, so no body filter runs), and `Nginx::Async::HTTP.sub_request` gives the status 500 and an empty body.
+- `proxy_cache` and the like keep the response of the upstream when a body filter refused it. They keep none when a header filter did, because nginx reads no more of the response then.
+- When a header filter raises, nginx does not read the body of the response. The code of `mruby_output_body_reader` runs for nginx's own page only, and that of `mruby_output_event_filter` does not run, so code that records the usage in a response gets nothing of it.
+- When a body filter raises, the code of `mruby_output_body_reader`, which comes before it, has run for the response, and runs again for nginx's own page. `Nginx::Var.new.status` is 500 in the second run.
+- With `slice`, a header filter runs for each slice, and the header of the response goes out with the first one. When the filter raises on a later slice, the response ends there as an incomplete one, and nginx closes the connection.
+- The body filter runs for the response to HEAD of an upstream too, and `Nginx::Filter#body` is an empty string there. A filter that raises for an empty body, such as one that calls `JSON.parse`, answers a health check with HEAD with 500. Test `f.body.empty?` first.
+- `Nginx::Filter#body` raises an `ArgumentError` for a body of 10485760 bytes or more (10 MB, `MRB_STR_LENGTH_MAX` in `build_config.rb`). Files and downloads that can be as large belong in a location without a body filter, or their filter rescues the exception.
+
+To let the response go on when the code fails, rescue the exception. The response goes out with what the code had changed until then, so assign the body last:
+
+```nginx
+location /status {
+    proxy_pass http://backend;
+    mruby_output_body_filter_code '
+      f = Nginx::Filter.new
+      begin
+        status = JSON.parse(f.body)
+        status["served_by"] = "edge"
+        f.body = JSON.generate(status)
+      rescue => e
+        Nginx.log Nginx::LOG_WARN, "the body goes on as it came: #{e.message}"
+      end
+    ';
+}
+```
+
+A filter that has to keep something from the client, such as one that masks a value or refuses a response, does not rescue the exception, or answers in the `rescue` with a body of its own. A response without `Content-Length`, such as a chunked one or nginx's own 304, does not run a body filter: its headers and its body go out as they are, also when the filter would raise for it ([Filters](../concepts/filters.md)). So delete a header that must not go out in a header filter, which runs for these responses too.
 
 ## mruby_output_event_filter and mruby_output_event_filter_code
 
@@ -792,7 +859,7 @@ When the filter cannot check an event, or the whole response, `on_error=` decide
 
 | Why | `on_error=stop` (default) | `on_error=pass` |
 |---|---|---|
-| The response has a `Content-Encoding` other than `identity`, is a part of a stream (status 206), or has several ranges (status 206 with the media type `multipart/byteranges`) | The client gets 502, which `error_page` can handle, and nothing of the response, its headers included. For the output of a handler, nginx closes the connection without a response (below). | The response goes on unchecked. |
+| The response has a `Content-Encoding` other than `identity`, is a part of a stream (status 206), or has several ranges (status 206 with the media type `multipart/byteranges`) | The client gets 502, which `error_page` can handle, and nothing of the response, its headers included, from a handler as from the upstream (below). | The response goes on unchecked. |
 | The code raised an exception that it did not rescue, or called `Fiber.yield` | The response ends as an incomplete one. | The event goes on as it came, without the events of `#insert`, and the filter goes on with the next event. |
 | A listed event is larger than `max_size` | The same. | The same. |
 | An event that went on under a name that is not listed gets a listed name in a later `event` field | The same; the event has no empty line then, and a client discards it. | The same. |
@@ -804,9 +871,9 @@ About the responses that the filter refuses:
 
 - The media type of a response with several ranges is that of its parts only in its body, so the filter cannot tell whether they are parts of a stream. With `change`, it refuses every such response of the location, also one that is not a stream. A client can ask for ranges with the header `Range`; `proxy_set_header Range "";` and `proxy_set_header If-Range "";`, as in the example, make the upstream send the whole response. nginx itself cuts no range out of a stream that a filter with `change` reads, so a client that asks for one gets the whole stream, checked.
 - The 502 has none of the headers that the response had so far: those of the upstream, and those that a handler set before. The headers of `add_header` with the parameter `always` are set later, and it has them.
-- Of the output of a handler (`Nginx.rputs`, `Nginx.echo`) that the filter refuses, the client gets nothing, and no 502: nginx closes an HTTP/1.1 connection without a response and resets the stream of HTTP/2 and HTTP/3, and `error_page` does not apply. This also holds for a handler that relays the response of a `Nginx::Async::HTTP.sub_request`. In a subrequest, such as a part of an SSI page or the location of a `sub_request`, the client's own response ends there, as an incomplete one when its header was sent. In the access log, `$status` is not 502 but 000 or 200, and `$mruby_event_end` is `error`, except when it was the response of a subrequest.
+- The output of a handler (`Nginx.rputs`, `Nginx.echo`), or of a handler that relays the response of a `Nginx::Async::HTTP.sub_request`, is refused as the response of an upstream is. Before its header, the client gets 502, which `error_page` can handle, and `$status` is 502 in the access log; after its header, the response ends as an incomplete one (above). In a subrequest, such as a part of an SSI page or the location of a `sub_request`, a 502 before the header is the response of the subrequest, which the parent reads: a page puts its body where the include was, and the location of a `sub_request` gives its status. `$mruby_event_end` is `error`, and the parent keeps its own `$status`.
 - The filter sees the headers of the upstream or of the handler that made the response. A `Content-Encoding` that `add_header` sets comes after it and is not refused.
-- The page of `error_page` is a response like any other. When its location has a filter with `change` and the page is a stream itself, that filter reads it, and refuses it when it cannot check it; the client then gets the 502 page of nginx, or no response when a handler wrote the page.
+- The page of `error_page` is a response like any other. When its location has a filter with `change` and the page is a stream itself, that filter reads it, and refuses it when it cannot check it; the client then gets the 502 page of nginx, from a handler as from the upstream.
 
 What is different from a filter that only reads:
 
@@ -844,7 +911,7 @@ Context: http, server, location, if in location
 Phase:   
 ```
 
-Since v3.0.0. Keeps the body of each response, of any length and with either framing (`Content-Length` or chunked), and runs the code once at the end of the response, with [Nginx::Filter::Body](../class_and_method/README.md#nginxfilterbody-class) reading what it kept. The reader only reads: every byte of the response goes on unchanged and in the call of the filter chain that brought it, nothing is held back, and the code cannot change the response; only the last bytes wait for the code (below). [The body reader guide](../guides/body-reader.md) shows what it is for.
+Since v3.0.0. Keeps the body of each response, of any length and with either framing (`Content-Length` or chunked), and runs the code once at the end of the response, with [Nginx::Filter::Body](../class_and_method/README.md#nginxfilterbody-class) reading what it kept. The reader only reads: every byte of the response goes on unchanged and in the call of the filter chain that brought it, nothing is held back, and the code cannot change the response; only the last bytes wait for the code (below). An answer whose list of tools [Nginx::MCP::Pin](../class_and_method/README.md#what-reaches-the-client) has to compare is the exception: nginx holds it back until the code has read it. [The body reader guide](../guides/body-reader.md) shows what it is for.
 
 ```nginx
 mruby_variable $mcp_tools;
@@ -893,6 +960,17 @@ The directive force to read the request body.
 When the body is not complete yet, a post-read, server rewrite, rewrite, access or content handler runs once nginx has read the rest of it, and the request then goes on with the later phases, also with a phase handler that waits for a subrequest, such as `auth_request`.
 If the client closes the connection or `client_body_timeout` expires first, nginx ends the request and the handler does not run; after `client_body_timeout` nginx closes the connection without a response, and the access log records status 408.
 Before v2.7.1, a server rewrite, rewrite or content handler whose body was not complete never ran, and the client got no response; after a post-read or access handler had waited for the body, a later phase handler that waits for a subrequest, such as `auth_request`, was not resumed.
+It is also resumed when nginx has read the last part of the body without a wait (since v2.8.3 and v3.0.0-rc.5).
+
+A post-read and a server rewrite handler run before nginx selects the location of the request, and so before it compares the body with the `client_max_body_size` of that location. For them, the limits are:
+
+- A request whose `Content-Length` is larger than the `client_max_body_size` of the server and of every location in it gets 413 before nginx reads the body, and the handler does not run. With `client_max_body_size 0` for the server or for one of the locations, there is no such limit. A named location does not count: when one of these handlers or a `return` of the server block gives a status whose `error_page` is a named location, the request has the limit of this item, also if the named location has a larger one.
+- A body with a `Content-Length` up to the largest of these limits is read, and the handler runs. nginx then applies the limit of the location that it selects. When only one location takes large bodies, nginx therefore reads such a body for the other locations too, and answers 413 after that. To keep the smaller limits, read the body in access handlers of the locations instead, or give the location with the larger limit a server of its own.
+- While nginx reads a body without a `Content-Length` (chunked, or over HTTP/2 or HTTP/3 without the header), it applies the limit of the server, also when the location has a larger one.
+
+nginx has not selected a location when it answers the 413 of the first and of the last item, so it uses the configuration of the `server` block. An `error_page 413`, an `add_header` with `always`, an `access_log` or a `mruby_log_handler` that only a location has does not apply to these responses: write it in the `server` block too.
+
+(Up to v2.8.2 and v3.0.0-rc.4, nginx read a body of any `Content-Length` for these two handlers, and compared it with the limit afterwards.)
 
 `mruby_set` and `mruby_set_code` handlers, log handlers and header and body filters cannot wait for the rest of the body, because nginx goes on as soon as they return.
 They see the body only when it is complete before they run: when an earlier handler or module has read it, or, for HTTP/1.x with a `Content-Length` header, when the whole body is in the buffer that nginx read the request headers into (`client_header_buffer_size`, or a buffer of `large_client_header_buffers` when the headers needed one).
@@ -900,29 +978,47 @@ A chunked body, an HTTP/2 or HTTP/3 body, and a body of which only a part is in 
 Otherwise they run without the body (`Nginx::Request#body` returns `nil`), and ngx_mruby logs that at the `info` level.
 A body that a post-read, server rewrite, rewrite, access or content handler is still waiting for does not count as complete either: when nginx ends that read without the rest of the body (the client closes the connection, `client_body_timeout` expires, or nginx answers 400 or 413 to the body), a log handler or a filter that runs afterwards runs at once, without waiting for the rest, and the waiting handler does not run.
 `Nginx::Request#body` then returns the part of the body that nginx had read before it ended the read, or `nil` when that part did not fit in `client_body_buffer_size` and nginx had written it to a temporary file.
-A later handler that can wait, or a module such as `proxy_pass`, still reads the whole body.
+A later handler that can wait, or a module such as `proxy_pass`, still reads the whole body. Every handler that runs after nginx has read the body gets it, a header filter and a log handler included, also when an earlier handler, or the `set` directive of nginx, has read `Nginx::Request#body`, `$request_body` or `$request_body_file` before the body was complete, or a subrequest, which has no body, has read them. The access log has the body as well; only when the `set` directive or a subrequest read the variable too early, and no handler of ngx_mruby has run since nginx read the body, nginx writes `-` as it does without ngx_mruby.
+A variable that nginx computes from `$request_body`, such as the one of a `map`, keeps the value of its first use in the request, as the variables of nginx do: read it only after the body is complete.
 To give these handlers the whole body, read it first in a handler that can wait and runs before them, such as a server-level `mruby_post_read_handler_code`.
 Before v2.7.1, such a handler did not run its code when the body was not complete, and the body read that it had started ran the phases of the request again when it completed (since v2.7.1 it runs at once, without waiting for the rest of the body, as described above).
 
 ## mruby_upstream_keepalive
 
 ```
-Syntax:  mruby_upstream_keepalive connections;
+Syntax:  mruby_upstream_keepalive connections [shared];
 Default: -
 Context: upstream
 Phase:   initialize master process
 ```
 
-Activates the cache for connections to upstream servers.
-It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
+Activates the cache for connections to upstream servers. Write `keepalive 0;` in the same block:
+
+```nginx
+upstream backend {
+    server 127.0.0.1:8081;
+    keepalive 0;
+    mruby_upstream_keepalive 16;
+}
+```
+
+nginx itself keeps 32 connections of a block that has no `keepalive` (since nginx 1.29.7, so in every nginx that v3 supports), as `keepalive 32 local` does, and it keeps a connection before this directive can. Without `keepalive 0;`, this directive gets only the connections that nginx gives up, for example after `keepalive_requests` requests, and neither `connections` nor `shared` decides what the locations of the block use.
+
+With `keepalive 0;`, it works as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive) with the parameter `local`:
+
+- A request gets only a connection that a request of the same location opened (since v3.0.0-rc.5). Locations that share an `upstream {}` block can so differ in what belongs to the connection: the client certificate (`proxy_ssl_certificate`), the check of the server (`proxy_ssl_verify`, `proxy_ssl_name`) and the version of HTTP (`proxy_http_version`). An `if` block that takes the request counts as a location of its own.
+- With `shared`, every location of the block uses every connection, as with `keepalive N` without `local`, and as this directive did in v3.0.0-rc.4 and earlier and does on the 2.x line. Use it when many locations with the same settings send requests to one block, so that they need fewer connections.
+- `connections` is the number of idle connections that a worker keeps for the block, of all its locations together.
+- A connection stays until the upstream closes it, or until its place is needed for a newer one: the limits of nginx's `keepalive_requests`, `keepalive_time` and `keepalive_timeout` do not apply to it.
+
+Two settings differ from request to request in one location when they hold variables (`proxy_ssl_certificate $file`, `proxy_ssl_name $host`): the connections of that location are shared by all of them, as with nginx's `keepalive`.
+With `proxy_ssl_session_reuse off`, each connection opens a TLS session with the certificate of its own location. Set it in locations of one block that have different client certificates, or give each of them an `upstream {}` block: with `on`, the default, the locations of a block share the TLS session of each server, and with it the certificate that opened the session.
 
 `sticky learn` with the parameter `header` (nginx 1.29.6 and later) and `least_time header inflight` (nginx 1.31) of the same `upstream {}` block work as they do with nginx's `keepalive`.
 Before v3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before v3.0.0-alpha.5 it was kept and reused for a later request.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before v3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
-
-TODO: describe the difference between keepalive and mruby_upstream_keepalive.
 
 ## mruby_upstream_first_byte_timeout
 
@@ -1026,8 +1122,12 @@ Context: stream
 Phase:   initialize master process
 ```
 
-The code runs once while nginx reads the configuration, in the master process, before nginx starts the workers.
+The code runs once for each configuration, in the master process, after nginx has read the configuration and opened its ports, and before it starts the workers.
 Each worker gets a copy of what it leaves in the mruby state of the `stream {}` block.
+
+An exception that the code does not rescue ends nginx, also in a reload: the master process exits with the status 1, and does not go on with the configuration from before the reload as it does after an exception in `mruby_init`.
+The workers from before the reload still answer, but nothing starts a new worker when one of them ends, and `nginx -s` does not reach them.
+`nginx -t` runs the code, and exits with 1 when it raises; `nginx -s reload` does not find the exception. Run `nginx -t` before each reload.
 
 ## mruby_stream_init_worker and mruby_stream_init_worker_code
 
@@ -1085,6 +1185,38 @@ Phase:   NGX_STREAM_ACCESS_PHASE
 The code runs once per session, in the access phase of the stream module, before nginx reads data from the client and before it connects to the upstream of `proxy_pass`.
 It reads the session through [Nginx::Stream::Connection](../class_and_method/README.md#nginxstreamconnection-class), and closes the session by setting `Nginx::Stream::Connection.stream_status = Nginx::Stream::ABORT`.
 In the `stream` block, the code applies to every `server` that has none of its own.
+
+When several `server` blocks have the same `listen` address and nginx chooses among them by `server_name`, the code that runs is that of the default server of the address: the first of the blocks, or the one with `default_server`. nginx reads the name from the TLS handshake in a later phase, with `listen ... ssl` as well as with `ssl_preread on`. The code of another block does not run, also when nginx then answers with that block, and nginx does not report it. The directives `allow` and `deny` of nginx work in the same phase and in the same way.
+An access control for such an address therefore belongs in its default server, where it decides for the connections of every name. For code of its own for each name, give each name a `listen` address of its own. With the event method epoll or kqueue (the default on Linux, FreeBSD and macOS), nginx can pass a connection on to that address by the name, and the code of the `server` that gets the connection runs:
+
+```nginx
+stream {
+  map $ssl_preread_server_name $listen_of_name {
+    a.example.com 127.0.0.1:12351;
+    b.example.com 127.0.0.1:12352;
+  }
+
+  server {
+    listen 12350;
+    ssl_preread on;
+    pass $listen_of_name;
+  }
+
+  server {
+    listen 127.0.0.1:12351;
+    mruby_stream /path/to/a.rb;
+    proxy_pass 192.0.2.10:443;
+  }
+
+  server {
+    listen 127.0.0.1:12352;
+    mruby_stream /path/to/b.rb;
+    proxy_pass 192.0.2.11:443;
+  }
+}
+```
+
+`ssl_preread` and `$ssl_preread_server_name` come from the nginx module `ngx_stream_ssl_preread_module`, which nginx does not build by default. The example needs an nginx configured with `--with-stream_ssl_preread_module`; without that module, nginx does not start with it (`unknown directive "ssl_preread"`). `build.sh` does not give the option by default: set `NGINX_CONFIG_OPT_ENV` to all the nginx options that you need, this one among them ([Using build.sh](../install/README.md#3-a-using-buildsh)).
 
 ## mruby_stream_server_context_code
 

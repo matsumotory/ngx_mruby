@@ -62,7 +62,7 @@ end
 # 2026-07-28 that a client sends: for a tools/call, Mcp-Param-Tenant from
 # the argument tenant, as the x-mcp-header mark of the tools asks. headers
 # replaces or removes (nil) them.
-def mcp_request(id, method, params, token: nil, headers: {})
+def mcp_request(id, method, params, token: nil, headers: {}, port: 18270, args: '')
   params = params.merge('_meta' => {
     'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
     'io.modelcontextprotocol/clientInfo' => { 'name' => 'example-agent', 'version' => '1.0.0' },
@@ -82,10 +82,10 @@ def mcp_request(id, method, params, token: nil, headers: {})
   end
   fields['Authorization'] = "Bearer #{token}" if token
   fields.merge!(headers)
-  head = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:18270\r\n"
+  head = "POST /mcp#{args} HTTP/1.1\r\nHost: 127.0.0.1:#{port}\r\n"
   fields.each { |name, value| Array(value).each { |v| head += "#{name}: #{v}\r\n" } }
   head += "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n"
-  status, got_fields, got_body = mcp_http(18270, head, body)
+  status, got_fields, got_body = mcp_http(port, head, body)
   { status: status, fields: got_fields, body: got_body }
 end
 
@@ -338,8 +338,8 @@ end
 
 t.assert('mcp tool authorization: pinning', 'an answer that the body reader cannot keep marks the server as unread until one is read') do
   res = mcp_request(43, 'tools/list', { 'cursor' => 'large' }, token: reader_a)
-  t.assert_equal ok, res[:status]
-  t.assert_true res[:body].bytesize > 300_000, "the answer reached the client unchanged (#{res[:body].bytesize} bytes)"
+  t.assert_equal 'HTTP/1.1 502 Bad Gateway', res[:status]
+  t.assert_false res[:body].include?('search_documents'), 'the client gets nothing of the answer'
   res = mcp_request(44, 'tools/call', mcp_search('tenant-a'), token: reader_a)
   t.assert_true mcp_refusal(res, forbidden, -31007, 'The answer of tools/list of the backend could not be read'), res.inspect
   t.assert_equal ok, mcp_request(45, 'tools/list', {}, token: reader_a)[:status]
@@ -425,6 +425,44 @@ t.assert('mcp tool authorization: cache', 'tools/list comes from the cache only 
   mcp_empty_records
   t.assert_equal ok, mcp_request(73, 'tools/list', { 'cursor' => 'cached' }, token: reader_a)[:status]
   t.assert_equal before + 2, mcp_count(key)
+end
+
+# The query of the URL is not among what the access handler checks.
+t.assert('mcp tool authorization: allowed call', 'the query of the client does not reach the server') do
+  before = mcp_count('/backend/tenant-a args')
+  t.assert_equal ok, mcp_request(90, 'tools/list', {}, token: reader_a, args: '?tenant=tenant-b')[:status]
+  t.assert_equal before, mcp_count('/backend/tenant-a args')
+end
+
+# A second endpoint of the same http block (132-mcp-tool-authorization-copy.conf)
+# with the same script: each has the rules of its URL.
+t.assert('mcp tool authorization: endpoints', 'two endpoints with the script of the sample have rules of their own') do
+  reader = mcp_token('reader', 'tenant-a', 'aud' => 'http://127.0.0.1:18391/mcp')
+  t.assert_equal ok, mcp_request(91, 'tools/list', {}, token: reader_a)[:status]
+  # the token and the records of one endpoint do not count at the other
+  t.assert_equal 'HTTP/1.1 401 Unauthorized', mcp_request(92, 'tools/list', {}, token: reader_a, port: 18391)[:status]
+  res = mcp_request(93, 'tools/call', mcp_write('tenant-a'), token: reader, port: 18391)
+  t.assert_true mcp_refusal(res, bad, -32020, 'Header mismatch: the gateway has no definition of the tool; call tools/list'), res.inspect
+  before = mcp_count('/backend/tenant-b tools/list')
+  t.assert_equal ok, mcp_request(94, 'tools/list', {}, token: reader, port: 18391)[:status]
+  t.assert_equal before + 1, mcp_count('/backend/tenant-b tools/list')
+  # the tools of the profile, and the server of the tenant
+  t.assert_true mcp_request(95, 'tools/call', mcp_write('tenant-a'), token: reader, port: 18391)[:body].include?('done for tenant-b')
+  res = mcp_request(96, 'tools/call', mcp_search('tenant-a'), token: reader, port: 18391)
+  t.assert_true mcp_refusal(res, forbidden, -31006, 'The tool is not allowed'), res.inspect
+  t.assert_equal forbidden, mcp_request(97, 'tools/call', mcp_write('tenant-a'), token: reader_a)[:status]
+end
+
+# nginx follows X-Accel-Redirect of an answer to a location of the gateway,
+# an internal one too, unless the location ignores the header.
+t.assert('mcp tool authorization: headers of the server', 'X-Accel-Redirect does not lead to a location of the gateway') do
+  mcp_setup('X-Key' => 'redirect:tenant-a', 'X-Value' => '/_jwks')
+  res = mcp_request(80, 'tools/list', { 'cursor' => '2' }, token: reader_a)
+  mcp_setup('X-Key' => 'redirect:tenant-a', 'X-Value' => '')
+  t.assert_equal ok, res[:status]
+  tools = JSON.parse(res[:body]).dig('result', 'tools') || []
+  t.assert_equal %w[write_note], tools.map { |tool| tool['name'] }
+  t.assert_nil res[:fields]['x-accel-redirect']
 end
 
 t.report

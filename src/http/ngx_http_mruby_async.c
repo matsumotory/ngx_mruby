@@ -67,6 +67,10 @@ typedef struct {
  *   docs/proposals/core-alpha1.md).
  * - sub_request is the data of the post handler of the subrequest that the
  *   record waits for, or NULL.
+ * - set_var_target is the variable of the directive of an mruby_set handler,
+ *   which gets the value of the code after a wait, and next_set the next one
+ *   of the handlers of the same script that wait (ctx->wait is the first).
+ *   nginx goes on with the script while they wait.
  *
  * Every wait ends through the wake and nginx's phase checker: the timer only
  * marks the record READY and posts the request with posted, and the end of a
@@ -111,6 +115,8 @@ struct ngx_http_mrb_fiber_s {
   mrb_value response;
   mrb_int response_slot;
   ngx_mrb_async_http_ctx_t *sub_request;
+  ngx_str_t *set_var_target;
+  ngx_http_mrb_fiber_t *next_set;
 };
 
 // The data of ngx_mrb_async_http_response_body
@@ -138,6 +144,47 @@ static ngx_flag_t ngx_mrb_handler_can_wait(ngx_http_mruby_handler_kind_t kind)
     return 1;
   default:
     return 0;
+  }
+}
+
+// Makes nginx evaluate $request_body and $request_body_file again at their next
+// use when it has kept "no value" of them, which is the value of a time before
+// nginx has read the body, or of a subrequest without a body, which shares the
+// variables of the request that made it.
+static ngx_inline void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_uint_t i;
+
+  for (i = 0; i < mmcf->body_variables; i++) {
+    if (r->variables[mmcf->body_indexes[i]].not_found) {
+      ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+    }
+  }
+}
+
+/*
+ * Makes nginx evaluate the variables again whose values the code of a handler
+ * can have read too early. nginx keeps the value of a variable that something
+ * in the configuration refers to, and the later handlers, an upstream and the
+ * access log would get that value.
+ * - The body: proxy_pass, for example, may read it after the handler.
+ * - The address of the client: nginx's realip module replaces that of the peer
+ *   in the post_read phase, before the handlers of ngx_mruby
+ *   (ngx_http_mruby_handler_init), and in the preaccess phase of a location
+ *   with a set_real_ip_from of its own. A redirect, error_page or try_files
+ *   can lead to such a location after any handler, until the response header
+ *   is sent.
+ */
+static void ngx_mrb_forget_early_values(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_uint_t i;
+
+  ngx_mrb_forget_missing_body(r, mmcf);
+
+  if (mmcf->address_variables != 0 && !r->main->header_sent) {
+    for (i = 0; i < mmcf->address_variables; i++) {
+      ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
+    }
   }
 }
 
@@ -306,6 +353,9 @@ ngx_mrb_fiber_outcome_t ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mr
   }
   ngx_mrb_fiber_init(&f->base, mrb, NGX_MRB_FIBER_HTTP);
   f->kind = kind;
+  if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    f->set_var_target = ctx->set_var_target;
+  }
   f->sleep.r = r;
   f->response = mrb_nil_value();
   f->response_slot = NGX_MRB_GC_ROOTS_NONE;
@@ -333,6 +383,7 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
 {
   ngx_http_mrb_fiber_t *f = (ngx_http_mrb_fiber_t *)fiber_proc;
   ngx_http_request_t *r = f->sleep.r;
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   mrb_value handler_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
   ngx_mrb_fiber_outcome_t outcome;
@@ -349,6 +400,10 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
     return NGX_MRB_FIBER_RAISED;
   }
   ctx->fiber_proc = fiber_proc;
+
+  // The set directive of nginx or a subrequest, for example, may have read the
+  // variables of the body before nginx had read it.
+  ngx_mrb_forget_missing_body(r, mmcf);
 
   // The execution context of the fiber, with its record: Nginx::Async,
   // Nginx.return and Nginx.redirect read it. The context that ran before
@@ -380,6 +435,8 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
 
   outcome = ngx_mrb_fiber_resume(&f->base, argp, &handler_result, ngx_http_mrb_fiber_log_raise, &exec);
   ngx_mrb_exec_pop(mrb, &exec);
+
+  ngx_mrb_forget_early_values(r, mmcf);
 
   if (outcome != NGX_MRB_FIBER_WAITS) {
     ngx_http_mrb_fiber_drop_response(f);
@@ -413,9 +470,14 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
       // code did not run to its end; without it, the two are the same.
       return NGX_MRB_FIBER_RAISED;
     }
+    if (f->kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || f->kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      // the response does not go out, as after an exception
+      return NGX_MRB_FIBER_RAISED;
+    }
     // the handler ends as a finished one with status 500, which
     // ngx_mrb_finalize_rputs returns as it does after an exception
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+    r->headers_out.status_line.len = 0;
     f->result = NGX_HTTP_INTERNAL_SERVER_ERROR;
     f->has_result = 1;
     return NGX_MRB_FIBER_RETURNED;
@@ -478,14 +540,17 @@ static mrb_value ngx_http_mrb_set_assign(mrb_state *mrb, void *userdata)
  * returns, its value is assigned to the variable and the phases go on with
  * the next handler, as nginx does when the rewrite module's handler returns
  * NGX_DECLINED; the directives of the same script after the mruby_set ran
- * before the sleep, without the value. A status that the code set with
- * Nginx.return does not end the handler, as without a wait. An exception
+ * before the sleep, without the value. When another mruby_set among them
+ * waits too, the phases go on when the last of these handlers has ended, so
+ * that the later phases read the variable of each. A status that the code set
+ * with Nginx.return does not end the handler, as without a wait. An exception
  * answers 500: no phase checker is left to end the request, because the
  * rewrite module's handler returned already.
  */
 static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mrb_fiber_t *f)
 {
   mrb_state *mrb = f->base.mrb;
+  ngx_http_mrb_fiber_t **p;
   ngx_mrb_exec_t exec;
   ngx_mrb_fiber_outcome_t outcome;
   ngx_http_mrb_set_assign_t assign;
@@ -503,7 +568,9 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   exec.log = r->connection->log;
   ngx_mrb_exec_push(mrb, &exec);
 
-  ctx->wait = NULL;
+  for (p = &ctx->wait; *p != f; p = &(*p)->next_set) { /* void */
+  }
+  *p = f->next_set;
   ctx->sub_response_more = 0;
   ctx->async_sleep_pending = 0;
   outcome = ngx_mrb_run_fiber(mrb, &f->base.fiber, &value);
@@ -518,13 +585,13 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   } else if (outcome == NGX_MRB_FIBER_RAISED) {
     // ngx_mrb_fiber_resume has logged the exception and cleared mrb->exc
     rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-  } else if (ctx->set_var_target.len > 1 && ctx->set_var_target.data[0] == '$') {
+  } else if (f->set_var_target->len > 1 && f->set_var_target->data[0] == '$') {
     // the value of the ended fiber is in no frame any more
     mrb_gc_protect(mrb, value);
     // the name of the variable without the leading dollar
     assign.r = r;
-    assign.name = ctx->set_var_target.data + 1;
-    assign.len = ctx->set_var_target.len - 1;
+    assign.name = f->set_var_target->data + 1;
+    assign.len = f->set_var_target->len - 1;
     assign.value = value;
     // no Ruby code runs here: an exception of the assignment (the
     // conversion of the value to a String) comes back as the result
@@ -536,7 +603,7 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
     }
   } else {
     ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0, "%s NOTICE %s:%d: invalid variable name error name: %V",
-                  MODULE_NAME, __func__, __LINE__, &ctx->set_var_target);
+                  MODULE_NAME, __func__, __LINE__, f->set_var_target);
     rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
 
@@ -544,10 +611,18 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   ngx_mrb_exec_pop(mrb, &exec);
 
   if (rc == NGX_DECLINED) {
+    if (ctx->wait != NULL) {
+      return;
+    }
     r->phase_handler++;
     r->write_event_handler = ngx_http_core_run_phases;
     ngx_http_core_run_phases(r);
   } else if (rc != NGX_DONE) {
+    // the code of the others does not go on: the request ends
+    for (f = ctx->wait; f != NULL; f = f->next_set) {
+      ngx_http_mrb_fiber_drop_wait(f);
+    }
+    ctx->wait = NULL;
     ngx_http_finalize_request(r, rc);
   }
 }
@@ -565,8 +640,22 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx;
   ngx_http_mrb_fiber_t *f;
 
+  // A "return" in the location, for example, has ended this subrequest while an
+  // mruby_set handler slept. nginx leaves this handler set when the subrequest
+  // runs in the background, as the copy that the mirror module makes, and the
+  // subrequest does not go on. The request of a client goes on in the location of
+  // its post_action, where nginx has set done as well.
+  if (r->background && r->done) {
+    return;
+  }
+
   ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   f = ctx != NULL ? ctx->wait : NULL;
+
+  // of the mruby_set handlers that wait, the one that was woken
+  while (f != NULL && f->base.state == NGX_MRB_FIBER_WAITING && f->next_set != NULL) {
+    f = f->next_set;
+  }
 
   if (f != NULL && f->base.state == NGX_MRB_FIBER_WAITING) {
     return;
@@ -597,6 +686,9 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
 
 void ngx_http_mrb_fiber_wait_on_nginx(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mrb_fiber_t *f)
 {
+  if (f->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    f->next_set = ctx->wait;
+  }
   ctx->wait = f;
   r->write_event_handler = ngx_http_mrb_wait_handler;
 
@@ -624,6 +716,19 @@ ngx_int_t ngx_http_mrb_fiber_call_again(ngx_http_request_t *r, ngx_http_mruby_ct
                                         ngx_http_mrb_fiber_t **record, ngx_mrb_fiber_outcome_t *outcome)
 {
   ngx_http_mrb_fiber_t *f = ctx->wait;
+
+  if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    // ngx_http_mrb_resume_set resumes these handlers. Another mruby_set of the
+    // script starts its code; the one that waits does not start again.
+    while (f != NULL && f->set_var_target != ctx->set_var_target) {
+      f = f->next_set;
+    }
+    if (f == NULL) {
+      return NGX_DECLINED;
+    }
+    r->write_event_handler = ngx_http_mrb_wait_handler;
+    return NGX_DONE;
+  }
 
   if (f == NULL || f->kind != kind || f->sleep.r != r) {
     return NGX_DECLINED;
@@ -834,38 +939,6 @@ static mrb_value ngx_mrb_async_abandon_wait(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
-static mrb_value build_response_headers_to_hash(mrb_state *mrb, ngx_http_headers_out_t headers_out)
-{
-  ngx_list_part_t *part;
-  ngx_table_elt_t *header;
-  ngx_uint_t i;
-  mrb_value hash, key, value;
-  int ai;
-
-  hash = mrb_hash_new(mrb);
-  part = &(headers_out.headers.part);
-  header = part->elts;
-
-  ai = mrb_gc_arena_save(mrb);
-  for (i = 0; /* void */; i++) {
-    if (i >= part->nelts) {
-      if (part->next == NULL) {
-        mrb_gc_arena_restore(mrb, ai);
-        break;
-      }
-      part = part->next;
-      header = part->elts;
-      i = 0;
-    }
-    key = mrb_str_new(mrb, (const char *)header[i].key.data, header[i].key.len);
-    value = mrb_str_new(mrb, (const char *)header[i].value.data, header[i].value.len);
-    mrb_hash_set(mrb, hash, key, value);
-    mrb_gc_arena_restore(mrb, ai);
-  }
-
-  return hash;
-}
-
 // response for sub_request
 /*
  * The status of the response of the subrequest sr, which nginx finalizes with
@@ -904,10 +977,12 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * and rc is returned unchanged, as ngx_http_auth_request_done does. nginx
  * then wakes the parent, whose write event handler runs its phases
  * (ngx_http_mrb_wait_handler), and the handler resumes the fiber in the
- * parent's own run of the phases, after the subrequest has ended. A record
- * that does not wait for this subrequest is left alone: its owner ended
- * (CANCELLED), its fiber ended, or it began another wait after the
- * Fiber.yield of this one raised.
+ * parent's own run of the phases, after the subrequest has ended. nginx does
+ * not wake the parent of a subrequest in the background
+ * (ngx_mrb_async_http_sub_request), so it is posted here. A record that does
+ * not wait for this subrequest is left alone: its owner ended (CANCELLED), its
+ * fiber ended, or it began another wait after the Fiber.yield of this one
+ * raised.
  */
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
@@ -957,6 +1032,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ctx->sub_response_headers = sr->headers_out;
   ctx->sub_response_body = NULL;
   ctx->sub_response_body_length = 0;
+  // nginx counts down when a request goes to another location, for the
+  // X-Accel-Redirect of a service, a try_files or a rewrite. The response that
+  // an error_page leads to is not here: nginx calls this function before it
+  ctx->sub_response_moved = sr->uri_changes != NGX_HTTP_MAX_URI_CHANGES + 1;
 
   if ((sr->headers_out.status != 0 || rc == NGX_OK) && sr->out) {
     buffer = sr->out->buf;
@@ -976,6 +1055,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   }
   f->has_response = 1;
   f->base.state = NGX_MRB_FIBER_READY;
+
+  if (sr->background) {
+    ngx_http_post_request(sr->parent, f->posted);
+  }
 
   return rc;
 }
@@ -1017,6 +1100,7 @@ typedef struct {
   ngx_http_request_body_t *request_body;
   ngx_http_variable_value_t *variables;
   ngx_http_headers_in_t headers_in;
+  in_port_t port;
 } ngx_mrb_async_http_options_t;
 
 // The data of ngx_mrb_async_http_add_header
@@ -1109,10 +1193,7 @@ static int ngx_mrb_async_http_add_header(mrb_state *mrb, mrb_value key, mrb_valu
   if (!ngx_mrb_is_token(name.data, name.len)) {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header name %!v is not a token of RFC 9110", key);
   }
-  if ((name.len == sizeof("Content-Length") - 1 &&
-       ngx_strncasecmp(name.data, (u_char *)"Content-Length", name.len) == 0) ||
-      (name.len == sizeof("Transfer-Encoding") - 1 &&
-       ngx_strncasecmp(name.data, (u_char *)"Transfer-Encoding", name.len) == 0)) {
+  if (ngx_mrb_is_body_length_header(name.data, name.len)) {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header %!v is set from body:, not from headers:", key);
   }
 
@@ -1172,7 +1253,8 @@ static const ngx_mrb_async_http_method_t *ngx_mrb_async_http_find_method(mrb_sta
  *   auth_request_set, and the named captures) starts with the value that the
  *   parent has at the call, so that the location can use what the
  *   configuration and Ruby decided. nginx still computes one that is not
- *   cacheable again where a directive uses it.
+ *   cacheable again where a directive uses it, as one that comes from the
+ *   length of the client's body.
  * - Any other variable has no value yet, and nginx computes it from the
  *   subrequest. So does a variable that set gives under a name of nginx's
  *   own families ($http_NAME, $cookie_NAME), whose element has the flags of
@@ -1213,6 +1295,39 @@ static ngx_http_variable_value_t *ngx_mrb_async_http_copy_variables(ngx_http_req
 }
 
 /*
+ * Sets $host and $request_port of the subrequest from the Host of headers:, as
+ * nginx sets those of a request, whose rules a Host has to follow as well. In
+ * a call without one, $host is the first name of the server block, as in a
+ * request without one. The names in the client's request are not used, as none
+ * of its headers is.
+ */
+static void ngx_mrb_async_http_set_host(mrb_state *mrb, ngx_http_request_t *r, ngx_mrb_async_http_options_t *o)
+{
+  ngx_table_elt_t *h = o->headers_in.host;
+  ngx_str_t host;
+  ngx_int_t rc;
+
+  o->port = 0;
+  if (h == NULL) {
+    return;
+  }
+
+  host = h->value;
+#if (nginx_version >= 1029003)
+  rc = ngx_http_validate_host(&host, &o->port, r->pool, 0);
+#else
+  rc = ngx_http_validate_host(&host, r->pool, 0);
+#endif
+  if (rc == NGX_ERROR) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of Nginx::Async::HTTP.sub_request");
+  }
+  if (rc != NGX_OK || h->next != NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "the header \"Host\" is not one host, with or without a port");
+  }
+  o->headers_in.server = host;
+}
+
+/*
  * Checks the options (nil for one that the call omits) and fills o from them.
  * Raises for a mistake and for a failed allocation; what it allocated until
  * then stays in the request pool, unused.
@@ -1249,6 +1364,7 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
     data.headers_in = &o->headers_in;
     mrb_hash_foreach(mrb, mrb_hash_ptr(headers), ngx_mrb_async_http_add_header, &data);
   }
+  ngx_mrb_async_http_set_host(mrb, r, o);
 
   o->variables = ngx_mrb_async_http_copy_variables(r);
   if (o->variables == NULL) {
@@ -1294,7 +1410,6 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
  * the options give. It only assigns, so nothing fails once the subrequest is
  * posted.
  *
- * - The host that nginx matched the client's request with stays, for $host.
  * - The list of headers was made in o, which ends with the call, so a last
  *   that points to the part embedded there is moved to the one in sr.
  * - discard_body says that the parent discards the client's body: the proxy
@@ -1307,14 +1422,14 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
  */
 static void ngx_mrb_async_http_set_options(ngx_http_request_t *sr, ngx_mrb_async_http_options_t *o)
 {
-  ngx_str_t server = sr->headers_in.server;
-
   sr->method = o->method->method;
   sr->method_name = o->method->name;
   sr->header_only = o->method->method == NGX_HTTP_HEAD;
 
   sr->headers_in = o->headers_in;
-  sr->headers_in.server = server;
+#if (nginx_version >= 1029003)
+  sr->port = o->port;
+#endif
   if (sr->headers_in.headers.last == &o->headers_in.headers.part) {
     sr->headers_in.headers.last = &sr->headers_in.headers.part;
   }
@@ -1335,7 +1450,9 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_mrb_exec_t *exec;
   mrb_value path, query_params, method, body, headers;
   ngx_mrb_async_http_options_t options;
+  ngx_mrb_no_body_t no_body;
   ngx_str_t *args = NULL;
+  ngx_uint_t flags;
   mrb_int argc;
 
   // __sub_request(location, query = nil) or, for a call with options,
@@ -1362,6 +1479,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   if (RSTRING_LEN(path) == 0) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "http_sub_request path len is 0");
   }
+  ngx_mrb_reject_nul_in_path(mrb, (const u_char *)RSTRING_PTR(path), (size_t)RSTRING_LEN(path));
 
   // Every allocation of the wait is made and checked, and the owner hook and
   // the slot are in place, before the subrequest is posted, so that a failure
@@ -1402,6 +1520,12 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 
   if (argc > 2) {
     ngx_mrb_async_http_prepare_options(mrb, r, method, body, headers, &options);
+    no_body.post_subrequest = ps;
+  } else if (ngx_mrb_no_body_prepare(r, ps, &no_body) != NGX_OK) {
+    /* The subrequest is a GET without a body. ngx_http_subrequest sets its
+     * method, but gives it the headers and the body of the request that makes
+     * it: it gets those of a request without a body instead. */
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of Nginx::Async::HTTP.sub_request");
   }
 
   f = ngx_http_mrb_fiber_prepare_wait(mrb, r, ctx);
@@ -1417,7 +1541,17 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 
   ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "http_sub_request send to %V", actx->uri);
 
-  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, NGX_HTTP_SUBREQUEST_IN_MEMORY) != NGX_OK) {
+  // nginx takes a subrequest that has ended out of r->postponed when it makes
+  // the parent the active request of the connection. A request in the
+  // background, such as the copy that the mirror module makes, never is: it
+  // and its connection would stay. Its subrequest runs in the background as
+  // well, outside r->postponed; the response is in memory.
+  flags = NGX_HTTP_SUBREQUEST_IN_MEMORY;
+  if (r->background) {
+    flags |= NGX_HTTP_SUBREQUEST_BACKGROUND;
+  }
+
+  if (ngx_http_subrequest(r, actx->uri, args, &sr, no_body.post_subrequest, flags) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
 
@@ -1428,20 +1562,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     return self;
   }
 
-  /* Make the subrequest a body-less GET. ngx_http_subrequest sets its method
-   * to GET but copies headers_in from the main request and shares its
-   * request_body, so the subrequest still carries the Content-Length of the
-   * client's body (sr->headers_in.content_length_n), which it does not read.
-   * Detach the body and clear the length, so the subrequest carries neither a
-   * body nor a Content-Length. A chunked client already has content_length_n
-   * -1 here, because the proxy's chunked branch needs r->reading_body, which a
-   * subrequest does not set; clearing the chunked flag and the headers keeps
-   * that explicit. */
-  sr->request_body = NULL;
-  sr->headers_in.content_length_n = -1;
-  sr->headers_in.content_length = NULL;
-  sr->headers_in.chunked = 0;
-  sr->headers_in.transfer_encoding = NULL;
+  ngx_mrb_no_body_set(sr, &no_body);
 
   ctx->sub_response_more = 1;
 
@@ -1455,7 +1576,7 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   struct RClass *response_class, *http_class, *async_class, *ngx_class;
   mrb_value sub_response_instance;
 
-  mrb_value headers = build_response_headers_to_hash(mrb, ctx->sub_response_headers);
+  mrb_value headers = ngx_mrb_header_list_all(mrb, &ctx->sub_response_headers.headers);
   mrb_value status = mrb_fixnum_value(ctx->sub_response_status);
   mrb_value body = mrb_str_new(mrb, (char *)ctx->sub_response_body, ctx->sub_response_body_length);
 
@@ -1471,6 +1592,9 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_HEADERS), headers);
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_STATUS), status);
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_BODY), body);
+  if (ctx->sub_response_moved) {
+    mrb_iv_set(mrb, sub_response_instance, mrb_intern_lit(mrb, "@moved"), mrb_true_value());
+  }
   return sub_response_instance;
 }
 

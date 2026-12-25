@@ -52,6 +52,7 @@ on:
       - 'build_config.rb.lock'
       - 'mrbgems/**/mrbgem.rake'
       - 'mrbgems/mruby-http/**'
+      - 'mrbgems/mruby-json/**'
       - 'mrbgems/mruby-onig-regexp/**'
       - 'mruby/lib/mruby/build/load_gems.rb'
       - 'mruby/lib/mruby/build/command.rb'

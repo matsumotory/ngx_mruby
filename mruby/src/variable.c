@@ -1323,13 +1323,17 @@ L_RETRY:
   return mrb_undef_value();
 }
 
+/* *cachep, unless NULL, is cleared when const_missing answers for the constant:
+   the hook is called for each read, as in CRuby, and what it gives is not the
+   constant */
 static mrb_value
-const_get(mrb_state *mrb, struct RClass *base, mrb_sym sym, mrb_bool skip)
+const_get(mrb_state *mrb, struct RClass *base, mrb_sym sym, mrb_bool skip, mrb_bool *cachep)
 {
   mrb_value v = const_get_nohook(mrb, base, sym, skip);
 
   /* call const_missing hook */
   if (mrb_undef_p(v)) {
+    if (cachep) *cachep = FALSE;
     mrb_value mod = mrb_obj_value(base);
     if (mrb_func_basic_p(mrb, mod, MRB_SYM(const_missing), mrb_mod_const_missing)) {
       return mrb_const_missing(mrb, mod, sym);
@@ -1370,11 +1374,13 @@ MRB_API mrb_value
 mrb_const_get(mrb_state *mrb, mrb_value mod, mrb_sym sym)
 {
   mod_const_check(mrb, mod);
-  return const_get(mrb, mrb_class_ptr(mod), sym, FALSE);
+  return const_get(mrb, mrb_class_ptr(mod), sym, FALSE, NULL);
 }
 
+/* the constant `sym` a lexical read finds; *cachep is cleared when
+   const_missing gives it */
 mrb_value
-mrb_vm_const_get(mrb_state *mrb, mrb_sym sym)
+mrb_vm_const_get(mrb_state *mrb, mrb_sym sym, mrb_bool *cachep)
 {
   const struct RProc *proc = mrb->c->ci->proc;
   struct RClass *c = MRB_PROC_TARGET_CLASS(proc), *c2;
@@ -1406,7 +1412,7 @@ mrb_vm_const_get(mrb_state *mrb, mrb_sym sym)
     }
     if (c2 && (c2->tt == MRB_TT_CLASS || c2->tt == MRB_TT_MODULE)) c = c2;
   }
-  return const_get(mrb, c, sym, TRUE);
+  return const_get(mrb, c, sym, TRUE, cachep);
 }
 
 /* Non-raising lexical constant lookup for `defined?`. Mirrors the search
@@ -1474,6 +1480,19 @@ mrb_const_cache_clear(mrb_state *mrb)
 
   for (int i=0; i<MRB_CONST_CACHE_SIZE; cc++,i++) {
     cc->irep = NULL;
+  }
+}
+
+/* Forget the entries of one irep before its memory is freed. The cache is
+   keyed by the irep's address, so the next irep allocated at that address
+   would otherwise inherit answers resolved in another scope. */
+void
+mrb_const_cache_forget_irep(mrb_state *mrb, const mrb_irep *irep)
+{
+  struct mrb_const_cache_entry *cc = mrb->const_cache;
+
+  for (int i=0; i<MRB_CONST_CACHE_SIZE; cc++,i++) {
+    if (cc->irep == irep) cc->irep = NULL;
   }
 }
 #endif

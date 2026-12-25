@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys|content_length|failed_reload
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -48,6 +48,13 @@
 # remote_keys: two workers that share the keys of
 #   Nginx::Signature::RemoteKeys, and two reloads. The requests and the keys
 #   that it prints are in _remote_keys_workers.rb.
+# content_length: one worker of a configuration without an mruby output
+#   filter. The script sends each request and GET /next on one connection.
+# failed_reload: one worker. For each configuration of FAILED_RELOADS, which
+#   nginx cannot take, the script sends SIGHUP to the master, waits for the
+#   error, ends the worker with SIGTERM, and sends the requests of
+#   FAILED_RELOAD_REQUESTS to the worker that the master starts in its place
+#   for the configuration that it keeps.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -117,6 +124,15 @@
 #                   the dictionary whose size the reload changes
 #   sum_after, requests_after  shared_dict: the counter after the reload, and
 #                   the answer of one more /incr
+#   exchange PATH   content_length: what nginx sent for the request to PATH
+#                   and GET /next, encoded as hex
+#   response STAGE NAME  failed_reload: what nginx sent for the request NAME,
+#                   encoded as hex. STAGE is "start" or the name of the
+#                   configuration that the last reload could not take
+#   worker STAGE    failed_reload: the pid of the worker that answered
+#   readers STAGE   failed_reload: how many times the body reader has run
+#   reload_error    failed_reload: the first line that each failed reload
+#                   wrote to the error log at the level error or above
 #   seconds         the time of the whole run
 #   error           only when a step failed; the keys of the later steps are
 #                   then missing
@@ -141,6 +157,8 @@ MODES = {
   'mcp_limit' => { workers: 4, http: [18180], stream: [] },
   'signature' => { workers: 2, http: [18288], stream: [18289] },
   'remote_keys' => { workers: 2, http: [18180, 18181], stream: [], connections: 256 },
+  'content_length' => { workers: 1, http: [18302], stream: [] },
+  'failed_reload' => { workers: 1, http: [18369], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -239,8 +257,10 @@ class WorkersNginx
     File.join(@prefix, name)
   end
 
-  def write_conf(generation)
-    body = @template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
+  # template is what follows the events block: the configuration of the mode,
+  # or another one.
+  def write_conf(generation, template = @template)
+    body = template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
     @values.each { |text, value| body = body.gsub(text, value.to_s) }
     File.write(@conf, [
       dynamic_module_lines(@install),
@@ -322,8 +342,8 @@ class WorkersNginx
     @pid
   end
 
-  def reload(generation)
-    write_conf(generation)
+  def reload(generation, template = @template)
+    write_conf(generation, template)
     Process.kill(:HUP, master)
   end
 
@@ -606,6 +626,82 @@ def run_shared_dict(nginx)
   out 'resized_after', get(port, '/size?dict=resized')
 end
 
+def run_content_length(nginx)
+  port = MODES['content_length'][:http][0]
+  nginx.start
+  %w[/short /long /delete /proxied].each do |path|
+    payload = "GET #{path} HTTP/1.1\r\nHost: localhost\r\n\r\n" \
+              "GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    out "exchange #{path}", exchange(port, payload).unpack1('H*')
+  end
+end
+
+# The configurations that a reload cannot take. None uses an mruby output body
+# filter, event filter or body reader, which the configuration that the nginx
+# started with does.
+FAILED_RELOADS = {
+  # nginx has read the http {} block when it finds the error
+  'after_http' => "http { access_log off; server { listen 127.0.0.1:18369; } }\nno_such_directive on;\n",
+  # the same, behind a block that uses an mruby output header filter
+  'header_only' => 'http { access_log off; server { listen 127.0.0.1:18369; ' \
+                   "mruby_output_header_filter_code '1'; } }\nno_such_directive on;\n",
+  # the charset module of nginx, whose filters come before those of ngx_mruby,
+  # finds no charset_map for the two charsets when nginx makes the lists
+  'charset_map' => 'http { access_log off; charset koi8-r; source_charset windows-1251; ' \
+                   "server { listen 127.0.0.1:18369; } }\n",
+  # mruby_init runs while nginx makes the lists of the output filters
+  'init_raises' => "http { access_log off; mruby_init_code 'raise %(no init)'; server { listen 127.0.0.1:18369; } }\n",
+  # so does the check of mruby_variable, for a variable that map defines after it
+  'variable_taken' => 'http { access_log off; mruby_variable $v; map $uri $v { default 1; } ' \
+                      "server { listen 127.0.0.1:18369; } }\n",
+}.freeze
+
+FAILED_RELOAD_REQUESTS = {
+  'masked' => "GET /masked.txt HTTP/1.1\r\n",
+  'marked' => "GET /marked.txt HTTP/1.1\r\n",
+  'event' => "GET /event.txt HTTP/1.1\r\n",
+  'read' => "GET /read.txt HTTP/1.1\r\n",
+  # nginx's own filters answer these
+  'range' => "GET /plain.txt HTTP/1.1\r\nRange: bytes=3-6\r\n",
+  'not_modified' => "GET /plain.txt HTTP/1.1\r\nIf-Modified-Since: Tue, 19 Jan 2038 03:14:07 GMT\r\n",
+}.freeze
+
+def run_failed_reload(nginx)
+  port = MODES['failed_reload'][:http][0]
+  answers = lambda do |stage|
+    out "worker #{stage}", nginx.workers.join(',')
+    FAILED_RELOAD_REQUESTS.each do |name, request|
+      raw = exchange(port, "#{request}Host: localhost\r\nConnection: close\r\n\r\n")
+      out "response #{stage} #{name}", raw.unpack1('H*')
+    end
+    out "readers #{stage}", nginx.log.count { |l| l.include?('failed reload: read 8 bytes') }
+  end
+
+  workers = nginx.start do
+    FileUtils.mkdir_p(nginx.prefix_path('html'))
+    %w[masked marked read plain].each { |name| File.write(nginx.prefix_path("html/#{name}.txt"), "id=1234\n") }
+    File.write(nginx.prefix_path('html/event.txt'), "data: id=1234\n\n")
+  end
+  out 'workers', workers.join(',')
+  answers.call('start')
+
+  FAILED_RELOADS.each_with_index do |(name, template), i|
+    before = nginx.log.grep(ERROR_LEVEL).size
+    nginx.reload(i + 2, template)
+    out 'reload_error', wait_until("the reload #{name} to fail") { nginx.log.grep(ERROR_LEVEL)[before] }
+    # The master starts another worker for one that ends without being told to
+    # by the master, whatever its exit status is, except 2.
+    old = nginx.workers
+    old.each { |pid| nginx.kill(:TERM, pid) }
+    wait_until("the worker after the reload #{name}") do
+      nginx.check_running
+      current = nginx.workers
+      current.size == workers.size && (current & old).empty?
+    end
+    answers.call(name)
+  end
+end
+
 mode = ARGV[0]
 unless MODES.key?(mode)
   out 'error', "unknown mode #{mode.inspect}"
@@ -620,6 +716,8 @@ begin
   when 'reload' then run_reload(nginx)
   when 'shutdown' then run_shutdown(nginx)
   when 'shared_dict' then run_shared_dict(nginx)
+  when 'content_length' then run_content_length(nginx)
+  when 'failed_reload' then run_failed_reload(nginx)
   when 'agent_reference'
     require_relative '_agent_reference'
     run_agent_reference(nginx)

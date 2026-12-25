@@ -162,6 +162,11 @@ ngx_int_t ngx_mrb_code_reload(mrb_state *mrb, ngx_mrb_code_t *code)
 
   proc = ngx_mrb_code_load(mrb, code, fp);
   fclose(fp);
+  // The proc does not use the compiler context. Free it here, and not after
+  // the run: the handler returns early when it waits, and the code of
+  // mruby_add_handler, which is made for one request, is gone when the handler
+  // ends.
+  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(mrb, code);
 
   if (!mrb_proc_p(proc)) {
     return NGX_ERROR;

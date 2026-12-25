@@ -61,8 +61,40 @@ module Kernel
       end
     end
 
+    # The body of the request as a String, for a request of any method. nginx
+    # gives a script only a body that it has read and keeps in memory. A body
+    # that the script cannot get is an exception when the application reads
+    # rack.input, so that it does not look like an empty one.
+    def self.request_body r
+      if r.__body_unread?
+        raise "rack.input: nginx has not read the request body (mruby_enable_read_request_body on)"
+      end
+      v = r.var
+      body = v.request_body
+      return body unless body.nil?
+      if v.request_body_file
+        raise "rack.input: the request body is larger than client_body_buffer_size, and nginx keeps it in a file"
+      end
+      ""
+    end
+
+    # Adds the request headers to env. The headers of one name are one value,
+    # as RFC 3875 (4.1.18) asks and as the $http_ variables of nginx have it.
+    def self.add_headers env, headers
+      headers.all.each do |name, v|
+        k = name.upcase.gsub('-', '_')
+        separator = k == 'COOKIE' ? '; ' : ', '
+        v = v.join(separator) if v.kind_of?(Array)
+        # X-Name and X_Name, with underscores_in_headers on
+        v = env["HTTP_#{k}"] + separator + v if env.key?("HTTP_#{k}")
+        env["HTTP_#{k}"] = v
+        # Rack spec doesn't allow env contains HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH,
+        # but don't want to break backward compatibility.
+        env[k] = v if k == 'CONTENT_TYPE' || k == 'CONTENT_LENGTH'
+      end
+    end
+
     def self.build_env r, c
-      input = (r.method == "POST" || r.method == "PUT") ? lambda {r.body} : lambda {""}
       env = {
         "REQUEST_METHOD"    => r.method,
         "SCRIPT_NAME"       => "",
@@ -80,20 +112,12 @@ module Kernel
         "rack.run_once"     => false,
         "rack.hijack?"      => false,
         "rack.logger"       => Logger.new,
-        "rack.input"       => LazyStringIO.new(input),
+        "rack.input"       => LazyStringIO.new(lambda { request_body r }),
         "server.name"       => server_name,
         "server.version"    => Server.server_version,
       }
 
-      # add rquest headers into env
-      r.headers_in.all.each do |k, v|
-        k = k.upcase.gsub('-', '_')
-        env["HTTP_#{k}"] = v 
-        # Rack spec doesn't allow env contains HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH,
-        # but don't want to break backward compatibility.
-        env[k] = v if k == 'CONTENT_TYPE' || k == 'CONTENT_LENGTH'
-      end
-
+      add_headers env, r.headers_in
       env
     end
 

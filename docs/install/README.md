@@ -341,7 +341,7 @@ build, and commit the lock with the update: rake records the new version, and
 a dependency that the new mruby provides as one of its own gems is no longer
 cloned, so delete its entry.
 
-The lock does not pin everything that the build fetches:
+The lock does not pin everything that a build can fetch:
 
 - mruby/mgem-list. mruby clones the head of this list of gems to find the
   repository of a gem declared with `mgem:`, or of a dependency declared
@@ -357,19 +357,14 @@ The lock does not pin everything that the build fetches:
   URL; if the list ever gives another URL, the lock has no entry for it, and
   rake clones the head of that repository. `build_config.rb` therefore
   declares its gems with `github:`.
-- symisc/vedis, in a build that takes matsumotory/mruby-vedis, which the
-  default build leaves out. The `mrbgem.rake` of that gem clones vedis with
-  `git clone` into the build directory of the gem
-  (`mruby/build/host/mrbgems/mruby-vedis/vedis`) when that directory does not
-  exist, at the head of its default branch.
 
 Because a clone made at a commit has the whole history of the repository,
 the first build fetches more than a build without the lock. The default
-build makes 13 clones: 8 in `mruby/build/repos/host` and 5 in
-`mruby/build/repos/test`; the `test` build takes mruby-http from
-`mrbgems/mruby-http`, which is in the repository. Measured with `du -sk`
-on 2026-12-14 after a build from an empty `mruby/build`, they take about
-8.1 MiB (7.0 MiB and 1.0 MiB). Before
+build makes 10 clones, which take about 3.0 MiB: 6 in
+`mruby/build/repos/host` (2.0 MiB) and 4 in `mruby/build/repos/test`
+(1.0 MiB; measured with `du -sk` on 2026-12-24). It does not clone
+mruby-onig-regexp, mruby-json and the mruby-http of the `test` build,
+which are in the repository, under `mrbgems/`. Before
 the update to mruby 4.0.0, the `test` build also cloned
 luisbebop/mruby-polarssl with its submodule ARMmbed/mbedtls, which made up
 most of the about 178 MiB that the clones of the default build took then.
@@ -398,7 +393,10 @@ nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 Without that variable, the script selects `nginx_version` from the checkout.
 This development snapshot selects 1.31.11. Use the explicit source above for
 this walkthrough; inspect `nginx -V` and upstream changes when choosing
-another version.
+another version. The script downloads the tarball over https and stops when its
+SHA-256 is not the one that `fetch_source.sh` has for the version. A version
+that `fetch_source.sh` does not have is built without that check, and the
+script prints a line that says so.
 
 `NGINX_SRC_ENV` selects an existing nginx source tree. Keep that tree until
 the build and installation are finished. `NUM_THREADS_ENV=4` can bound
@@ -425,7 +423,7 @@ make install
 
 Run `./configure --help` for the current options, including
 `--with-build-dir`, `--with-mruby-root`, `--with-ndk-root`,
-`--with-openssl-src` and `--with-openssl-opt`.
+`--with-openssl-src`, `--with-openssl-rpath` and `--with-openssl-opt`.
 
 If you pass `--with-mruby-incdir`, its list of directories must include the `build/host/include` directory of the mruby build (the default list is `<mruby_root>/src <mruby_root>/include <mruby_root>/build/host/include`), because ngx_mruby includes `<mruby/presym.h>`, which includes the headers that the mruby build generates there.
 
@@ -473,6 +471,47 @@ newest release of 4.x ("Which jobs a run starts" in
 [docs/test/README.md](../test/README.md#which-jobs-a-run-starts)). Do not reuse the historical OpenSSL 1.0.2g download
 example as a current installation recommendation. A custom OpenSSL build
 needs its own validation.
+
+A checkout keeps the OpenSSL that it has built. When the options for it have
+changed since, `build.sh` builds this OpenSSL again and configures nginx again
+(since v3.0.0-rc.5), also in a checkout that an earlier version has built. Use
+a fresh checkout for another version of OpenSSL: the gems of mruby are not
+built again.
+
+`configure` adds two options to those of this OpenSSL, so that it takes nothing
+from the source tree by itself: with `no-autoload-config`, it does not read its
+configuration file, `openssl.cnf`, and with `--openssldir=/etc/ssl`, it looks for
+the default CA certificates in `/etc/ssl`. The options of `--with-openssl-opt`
+come after these two: `--with-openssl-opt=--openssldir=/etc/pki/tls` names another
+directory. An nginx with SSL modules builds the source tree once more for itself.
+A `--with-openssl-opt` among the options of nginx (`NGINX_CONFIG_OPT_ENV`,
+`--with-ngx-config-opt`) applies to that build only.
+`--with-openssl-opt` of `build.sh` and `./configure` applies to both builds, in
+place of the one among the options of nginx.
+
+In a static build, nginx has the libraries of this OpenSSL in its binary and
+takes nothing from the source tree by itself when it runs (since
+v3.0.0-rc.5). A dynamic module can need the shared libraries `libssl` and
+`libcrypto` of this OpenSSL; `readelf -d` then lists them as `NEEDED`. nginx
+looks for them where the system does. When they are in another directory, name
+it:
+
+```sh
+NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src=/absolute/path/to/openssl-source --with-openssl-rpath=/opt/openssl/lib
+```
+
+nginx and the module look in that directory before those of the system, for
+every library that they need, and the master process of nginx usually runs as
+root. So only root may write to the directory and to those above it. The build
+leaves the shared libraries in `.openssl/lib/` of the source tree: copy them
+from there, and do not name a directory under a home directory or `/tmp`.
+`readelf -d` shows the directory as `RUNPATH`.
+
+OpenSSL looks for an engine that `ssl_engine` names, and for a provider that the
+file of `OPENSSL_CONF` names without a path, in `.openssl/lib/` of the source
+tree, in both kinds of build. When you use one, let only root write to the tree
+and to the directories above it, or name other directories in the environment of
+nginx (`OPENSSL_ENGINES`, `OPENSSL_MODULES`).
 
 #### Building ngx_mruby as a dynamic module
 
@@ -657,7 +696,7 @@ If the trial fails, check these before changing configuration:
 | Binary missing | `build.sh` compiles; run `make install`, then inspect the configured prefix. |
 | `unknown directive` | Use the built nginx; for a dynamic build, check the main-context `load_module` path and matching binary. |
 | Build cannot find a header or library | Install the development packages, not only the runtime command; read the first compiler/configure error. |
-| nginx source download fails | Use the exact matching nginx git tag with `NGINX_SRC_ENV` as above. |
+| nginx source download fails, or its SHA-256 is not the one that `fetch_source.sh` has | Use the exact matching nginx git tag with `NGINX_SRC_ENV` as above. |
 | `bind()` fails | Another process owns the port; choose a free loopback port. Do not stop a process you do not own. |
 | Script cannot be opened or a Ruby exception occurs | Read `$RUN_DIR/logs/error.log`; check the absolute file path, permissions and Ruby code. |
 | curl does not return the expected body | Check `nginx -t`, the exact URL/port and the error log; a connection success alone is not verification. |
@@ -721,7 +760,19 @@ run the same code. Stop nginx and start it again:
 ## Playing with an example Docker image
 
 For the images of the v3 releases, see
-[Installing the image](#installing-the-image). The separate
+[Installing the image](#installing-the-image). The
+[Dockerfile](https://github.com/matsumotory/ngx_mruby/blob/next/Dockerfile)
+at the top of the repository builds the checkout that it is in, with the
+example configuration of `docker/conf/`:
+
+```sh
+docker build -t ngx_mruby .
+docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
+curl http://127.0.0.1:10080/mruby-hello
+docker stop ngx_mruby
+```
+
+The separate
 [docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
 is a historical example, not the version-pinned installation verified here.
 Its image, configuration and dependencies need independent review before

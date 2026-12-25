@@ -155,4 +155,24 @@ t.assert('http2_http3 - the SSL handshake handler runs for the handshake of each
   end
 end
 
+# The client gets the whole 412 of nginx, with its error page and nothing of
+# the handler, as for a static file.
+%w[static body no_body access].each do |name|
+  t.assert('http2_http3 - a failed precondition gives the 412 of nginx', "GET /precondition/#{name} with If-Match") do
+    HttpVersions::VERSIONS.each do |version|
+      res = begin
+        HttpVersions.request(version, HTTP2_HTTP3_PORT, "/precondition/#{name}", headers: { 'If-Match' => '"no-such-etag"' })
+      rescue RuntimeError => e
+        e.message
+      end
+      t.assert_equal 412, res.respond_to?(:code) ? res.code : res, "status over HTTP/#{version}"
+      next unless res.respond_to?(:code)
+
+      t.assert_equal version, res.version, "HTTP/#{version} answered with HTTP/#{res.version}"
+      t.assert_true res.body.include?('412 Precondition Failed'), "error page over HTTP/#{version}: #{res.body.inspect}"
+      t.assert_equal res.headers['content-length'], res.body.bytesize.to_s, "length over HTTP/#{version}"
+    end
+  end
+end
+
 t.report

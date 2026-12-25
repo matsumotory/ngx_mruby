@@ -28,6 +28,7 @@
 #   cache   proxy_cache and proxy_store
 #   others  responses without events, headers, gzip, a file, SSI, a
 #           subrequest, inheritance
+#   cut     an upstream that ends or stops in the middle of a stream, over TLS
 #   http23  HTTP/2 and HTTP/3
 #
 # The upstream runs in this process: a test gives a block that writes the
@@ -467,19 +468,16 @@ def exchange(path, ops: {}, port: PORT, headers: {}, method: 'GET', client: nil,
              error_log_from)
 end
 
-# A request whose response is the output of a handler, which the filter
-# refuses: the client gets no byte, and nginx closes the connection. log_end
-# is $mruby_event_end in the access log, not found when the filter refused
-# the response of a subrequest.
-def closed(path, headers, log_end = 'error', &answer)
-  id = next_id
-  done = UPSTREAM.plan(id, &answer) if answer
-  lines = { 'Host' => 'localhost', 'X-Case' => id, 'Connection' => 'close' }.merge(headers)
-  got = raw_request("GET #{path} HTTP/1.1\r\n#{lines.map { |k, v| "#{k}: #{v}\r\n" }.join}\r\n")
-  upstream_value(done) if answer
-  log = log_line(id)
-  first_problem(expect('what the client got', ''.b, got), expect('$mruby_event_end', log_end.to_s, log.end),
-                expect('seen', '', log.seen))
+# A request whose response is the output of a handler that a filter cannot
+# check: the client gets 502, as it does for a response from upstream, with
+# nothing of the refused output; error_page can handle it. The filter acts
+# before the first event, so seen is empty and $mruby_event_end is error.
+def refused_502(path, headers, &answer)
+  result = exchange(path, headers: headers, &answer)
+  first_problem(expect('status', 502, result.status),
+                result.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{result.body.inspect}",
+                expect('ending', :complete, result.ending),
+                expect('$mruby_event_end', 'error', result.log.end), expect('seen', '', result.log.seen))
 end
 
 def upstream_value(done)
@@ -1063,16 +1061,22 @@ def run_errors
                   expect('ending', :complete, result.ending))
   end
 
-  # The output of a handler that the filter refuses: nginx closes the
-  # connection, and the client gets nothing, of the output or of a page.
+  # The output of a handler that a filter cannot check: the client gets 502,
+  # as it does for a response from upstream, which error_page can handle.
   test('error_page_handler_refused') do
-    closed('/fallback_stream', { 'X-Encoding' => 'br' }, &answer_with('x', **encoded))
+    refused_502('/fallback_stream', { 'X-Encoding' => 'br' }, &answer_with('x', **encoded))
   end
   { 'encoding' => { 'X-Encoding' => 'br' }, 'status' => { 'X-Status' => '206' },
     'status_first' => { 'X-Status-First' => '206' },
     'parts' => { 'X-Status' => '206', 'X-Type' => 'multipart/byteranges; boundary=1' } }.each do |key, headers|
-    %w[/handler /access_handler /handler_fallback].each do |path|
-      test("#{path.delete('/')}_#{key}_stop") { closed(path, given.merge(headers)) }
+    %w[/handler /access_handler].each do |path|
+      test("#{path.delete('/')}_#{key}_stop") { refused_502(path, given.merge(headers)) }
+    end
+    # error_page catches the 502 and sends its page in its place.
+    test("handler_fallback_#{key}_stop") do
+      result = exchange('/handler_fallback', headers: given.merge(headers))
+      first_problem(expect('status', 503, result.status), expect('body', '{"error":"unchecked"}', result.body),
+                    expect('ending', :complete, result.ending))
     end
     test("handler_#{key}_pass") do
       result = exchange('/handler_pass', headers: given.merge(headers))
@@ -1080,16 +1084,24 @@ def run_errors
                     expect('the ETag', '"handler"', result.headers['etag']), expect('body', text.b, result.body),
                     expect('ending', :complete, result.ending), expect('$mruby_event_end', '', result.log.end))
     end
-    # in a subrequest: of a page, and of the handler of a request
-    %w[/page_handler.shtml /sub_request_handler].each do |path|
-      test("#{path[/\w+/]}_#{key}_stop") { closed(path, given.merge(headers), nil) }
+    # In a subrequest the 502 reaches the parent: a page embeds its body, and
+    # the handler of a request sends its status and a bar.
+    test("page_handler_#{key}_stop") do
+      result = exchange('/page_handler.shtml', headers: given.merge(headers))
+      first_problem(expect('status', 200, result.status),
+                    result.body.start_with?('before|') && result.body.end_with?('|after') ? nil : "body #{result.body.inspect}",
+                    result.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{result.body.inspect}")
+    end
+    test("sub_request_handler_#{key}_stop") do
+      result = exchange('/sub_request_handler', headers: given.merge(headers))
+      first_problem(expect('status', 200, result.status), expect('body', '502|', result.body))
     end
   end
   { 'encoding' => ['200 OK', { headers: { 'Content-Encoding' => 'br' } }], 'status' => ['206 Partial Content', part],
     'parts' => ['206 Partial Content', parts] }.each do |key, (status, options)|
     test("relay_#{key}_stop") do
-      closed('/relay', options[:type] ? { 'X-Type' => options[:type] } : {},
-             &answer_with(key == 'parts' ? ranges : text, status, **options))
+      refused_502('/relay', options[:type] ? { 'X-Type' => options[:type] } : {},
+                  &answer_with(key == 'parts' ? ranges : text, status, **options))
     end
   end
   test('relay') do
@@ -1401,13 +1413,14 @@ def run_memory
   # allocations after the 100th event and after the last one, which the code
   # inserts there as an event. The events are changed in every way, and every
   # fifth is larger than the buffers of nginx and than the blocks that the
-  # filter keeps. An allocation for each event of one kind would add 380
-  # large ones, or blocks. nginx keeps some small structures for the output
-  # that waits, which it uses again, and may need a few more of them later; in
-  # a build with NGX_DEBUG_PALLOC (the sanitizer cell of CI), each counts as a
-  # large allocation.
+  # filter keeps. An allocation for each event of one kind would add 580
+  # large ones, or two blocks and more. nginx keeps some small structures for
+  # the output that waits, which it uses again, and may need a few more of them
+  # later: one more block when the last one has no room for them. In a build with
+  # NGX_DEBUG_PALLOC (the sanitizer cell of CI), each counts as a large
+  # allocation.
   ways = %w[send data delete insert insert_data]
-  events = (1..2000).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
+  events = (1..3000).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
   events << "event: update\ndata: end\n\n"
   { 'unbuffered' => '/pool', 'buffered' => '/pool_buffered' }.each do |key, path|
     test("pool_#{key}") do
@@ -1428,7 +1441,7 @@ def run_memory
       next "#{pools.size} measurements of the pool, not 2" unless pools.size == 2
 
       first_problem(expect('ending', :complete, result.ending),
-                    expect('the blocks of the pool at the end', pools[0][0], pools[1][0]),
+                    pools[1][0] <= pools[0][0] + 1 ? nil : "the pool has #{pools.map(&:first).join(', then ')} blocks",
                     pools[1][1] < pools[0][1] + 50 ? nil : "the pool has #{pools.map(&:last).join(', then ')} large allocations",
                     want == got.reject { |name, _| name == 'pool' } ? nil : 'the events differ')
     end
@@ -1651,6 +1664,35 @@ def run_others
   end
 end
 
+# The upstream closes its connection after four events, or sends nothing more
+# until proxy_read_timeout: the client gets the four events, and then sees that
+# the response is not complete. curl exits with 18 for a cut response of HTTP/1.1
+# and with 92 for a stream of HTTP/2 that was reset.
+def run_cut
+  stream = deltas(1..4).join
+  { '1.1' => 18, '2' => 92 }.each do |version, status|
+    { 'buffered' => '/cut', 'unbuffered' => '/cut_unbuffered' }.each do |key, path|
+      %w[closes stops].each do |how|
+        test("http#{version}_#{key}_#{how}") do
+          id = next_id
+          done = UPSTREAM.plan(id) do |x|
+            x.start
+            deltas(1..4).each { |event| x.write(event) }
+            # nginx passes the events on before it sees the end
+            sleep 0.5
+            how == 'closes' ? x.close : x.closed_by_nginx?
+          end
+          body, curl = Open3.capture2('curl', '-s', '-k', version == '2' ? '--http2' : '--http1.1', '--max-time',
+                                      LIMIT.to_s, '--resolve', "localhost:#{TLS_PORT}:127.0.0.1", '-H', "X-Case: #{id}",
+                                      '-H', "X-Ops: #{ops_header({})}", "https://localhost:#{TLS_PORT}#{path}")
+          upstream_value(done)
+          first_problem(expect('body', stream.b, body.b), expect('the exit status of curl', status, curl.exitstatus))
+        end
+      end
+    end
+  end
+end
+
 def run_http23
   stream = deltas(1..4).join
   HttpVersions::VERSIONS.each do |version|
@@ -1683,9 +1725,12 @@ def run_http23
                       key == 'finish' ? expect('the upstream saw its connection closed', true, closed) : nil)
       end
     end
-    # The output of a handler that the filter refuses: no response, and the
-    # connection of HTTP/1.1 is closed or the stream is reset.
+    # A failure in mid-stream: the client sees that the response is not
+    # complete. The connection of HTTP/1.1 is closed, the stream of HTTP/2 or
+    # HTTP/3 is reset.
     message = { '1.1' => /curl: \((?:18|52|56)\)/, '2' => /curl: \(92\)/, '3' => /reset/ }[version]
+    # The output of a handler that a filter cannot check: the client gets 502,
+    # before the header of the response, over every version.
     test("http#{version}_refused_handler") do
       id = next_id
       begin
@@ -1694,8 +1739,13 @@ def run_http23
       rescue StandardError => e
         res = e
       end
-      first_problem(res.is_a?(Exception) && message.match?(res.message) ? nil : "the client got #{res.inspect}",
-                    expect('$mruby_event_end', 'error', log_line(id).end))
+      got = if res.is_a?(Exception)
+              "the client got #{res.message}"
+            else
+              first_problem(expect('status', 502, res.code),
+                            res.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{res.body.inspect}")
+            end
+      first_problem(got, expect('$mruby_event_end', 'error', log_line(id).end))
     end
     # A failure: the client sees that the response is not complete.
     test("http#{version}_error") do
@@ -1723,7 +1773,7 @@ def run_http23
 end
 
 begin
-  modes = %w[splits fuzz methods finish errors slow memory cache others http23]
+  modes = %w[splits fuzz methods finish errors slow memory cache others cut http23]
   raise "no mode #{ARGV[0].inspect}" unless modes.include?(ARGV[0])
 
   send("run_#{ARGV[0]}")

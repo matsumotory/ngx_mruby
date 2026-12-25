@@ -156,8 +156,10 @@ http {
         location = /_jwks {
             internal;
             proxy_pass https://auth.example.com/jwks.json;
+            proxy_set_header Host $proxy_host;
             proxy_ignore_client_abort on;
             proxy_ssl_server_name on;
+            proxy_ssl_name $proxy_host;
             proxy_ssl_verify on;
             proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
             proxy_connect_timeout 2s;
@@ -166,11 +168,11 @@ http {
             subrequest_output_buffer_size 64k;
             proxy_cache signature_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_cache_key $proxy_host$uri;
+            proxy_cache_key "$proxy_host$uri https://auth.example.com/jwks.json";
             proxy_cache_use_stale off;
             proxy_buffering on;
             aio off;
-            proxy_ignore_headers X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
+            proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
         }
 
         location /mcp {
@@ -251,7 +253,7 @@ $c = Nginx::Signature::Keys.new(text)         # the same formats in a String
 - `keys.kids` gives the ids, `keys.size` the number.
 
 `RemoteKeys.new(location, dict, max_age: 600, retry_after: 30,
-stale: 86400, wait: 2000)`:
+stale: 86400, wait: 2000, max_waiting: 64)`:
 
 | Argument | What it does |
 |---|---|
@@ -261,6 +263,7 @@ stale: 86400, wait: 2000)`:
 | `retry_after:` | The time after a fetch, good or not, in which there is no other (4.4). |
 | `stale:` | Seconds after `max_age` for which the set stays in use while no new one can be fetched. |
 | `wait:` | Milliseconds that a request that has no key for its token waits while another request fetches the set. |
+| `max_waiting:` | How many requests wait for one fetch. The next ones go on at once with what is there. |
 
 `RemoteKeys#verify(algorithm, signature, data, kid = nil)` is that of `Keys`
 (3.3), and is what `JWT` calls.
@@ -627,6 +630,8 @@ version of the set as well. Each worker holds the parsed keys with their time.
    `Nginx::Async.sleep`, up to `wait`, for the new set. It only reads the entry
    of the fetch, and goes on when the fetch has ended or the entry has expired;
    it never fetches itself. Without a set after that, it raises `Unavailable`.
+   When `max_waiting` requests have waited for this fetch, the next one does not
+   wait.
 
 An unknown `kid` therefore costs one fetch per `retry_after` for all workers,
 whatever a client sends as `kid`, and no verification.

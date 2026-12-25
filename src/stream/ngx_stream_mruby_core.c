@@ -63,8 +63,14 @@ static mrb_value ngx_stream_mrb_add_listener(mrb_state *mrb, mrb_value self)
   // a missing :address is nil; it and any other value that is not a String
   // raise TypeError, and nginx stops reading the configuration
   address = mrb_ensure_string_type(mrb, address);
-  addr.data = (u_char *)RSTRING_PTR(address);
+  // nginx keeps the name of a unix: address as a part of the text that it
+  // parses, as long as the configuration, so the text is copied
   addr.len = RSTRING_LEN(address);
+  addr.data = ngx_pnalloc(cf->pool, addr.len);
+  if (addr.data == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_stream_mrb_add_listener ngx_pnalloc failed");
+  }
+  ngx_memcpy(addr.data, RSTRING_PTR(address), addr.len);
 
   ngx_memzero(&u, sizeof(ngx_url_t));
 

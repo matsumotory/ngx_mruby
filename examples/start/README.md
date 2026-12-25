@@ -107,8 +107,8 @@ $ curl -K client.conf -d '{"model": "mock-model-a"}'
 ## Check rejected requests
 
 A missing or unknown client key gets 401. An unmapped model gets 403.
-Malformed JSON gets 400. These requests stop at the proxy instead of reaching
-a mock API.
+Malformed JSON gets 400, and so does a body that has the model twice or also in
+another case. These requests stop at the proxy instead of reaching a mock API.
 
 ```console
 $ curl -sS localhost:8080/v1/responses -d '{}' -o /dev/null -w '%{http_code}\n'
@@ -116,6 +116,8 @@ $ curl -sS localhost:8080/v1/responses -d '{}' -o /dev/null -w '%{http_code}\n'
 $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{"model": "unknown"}'
 403
 $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
+400
+$ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{"model": "mock-model-a", "Model": "unknown"}'
 400
 ```
 
@@ -245,17 +247,19 @@ else
     "mock-model-b" => ["local_api_b", "Bearer local-upstream-b"]
   }
   begin
-    body = JSON.parse(r.body)
-    route = body.kind_of?(Hash) ? routes[body["model"]] : nil
+    # An API could read another model from a body that also has a "Model", so
+    # reject_case_variants refuses it, as a body that has "model" twice.
+    model = r.body_json("model", reject_case_variants: true)
+    route = routes[model]
     if route
-      v.selected_model = body["model"]
+      v.selected_model = model
       v.selected_backend = route[0]
       v.upstream_credential = route[1]
       Nginx.return Nginx::DECLINED
     else
       Nginx.return Nginx::HTTP_FORBIDDEN
     end
-  rescue JSON::ParserError, ArgumentError
+  rescue Nginx::JSONError
     Nginx.return Nginx::HTTP_BAD_REQUEST
   end
 end

@@ -20,7 +20,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [接続元に応じてアクセスを拒否する](guides/access-control.md)
 - [APIキーごとにリクエスト数を制限する](guides/rate-limit.md)
-- [署名付きのリクエストでエージェントを見分ける](guides/signed-agents.md)：リクエストに署名するクローラーやエージェントごとの制限（開発中）
+- [署名付きのリクエストでエージェントを見分ける](guides/signed-agents.md)：リクエストに署名するクローラーやエージェントごとの制限（v3.0.0-rc.5以降）
 - [TCPの接続元を確認する](guides/tcp.md)
 - [サーバー名でTLS証明書を選ぶ](guides/certificate-lookup.md)
 
@@ -45,8 +45,8 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、呼び出し回数の上限、`tools/list`のキャッシュ、ログ（v3.0.0-rc.4以降）
 - [MCPのツールをテナントごとに認可する](guides/mcp-tool-authorization.md)：MCPサーバーの前での、プロファイルごとのツールの判断、テナントの照合、`tools/list`のピン留め（v3.0.0-rc.4以降）
-- [MCPのクライアントごとにツールを出し分ける](guides/mcp-tool-profiles.md)：ルートかアクセストークンで決めるプロファイルごとの、1つのMCPのサービスのツールの一覧と呼び出し（開発中）
-- [nginxでアクセストークンを検証する](guides/verify-tokens.md)：accessハンドラでの、発行元の公開鍵を使ったJWTの署名、発行元、audienceの検証（開発中）
+- [MCPのクライアントごとにツールを出し分ける](guides/mcp-tool-profiles.md)：ルートかアクセストークンで決めるプロファイルごとの、1つのMCPのサービスのツールの一覧と呼び出し（v3.0.0-rc.5以降）
+- [nginxでアクセストークンを検証する](guides/verify-tokens.md)：accessハンドラでの、発行元の公開鍵を使ったJWTの署名、発行元、audienceの検証（v3.0.0-rc.5以降）
 
 <a id="apiやビルド設定を調べる"></a>
 

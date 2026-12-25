@@ -44,6 +44,11 @@ fi
 AC_SUBST(NGX_OPENSSL_SRC)
 AC_SUBST(MRUBY_BUILD_DEPEND_TARGETS)
 
+NGX_OPENSSL_RPATH=
+AC_ARG_WITH(openssl_rpath, AC_HELP_STRING([--with-openssl-rpath=DIR],
+    [directory in which a dynamic build of --with-openssl-src looks for shared libraries first]),
+    [NGX_OPENSSL_RPATH="$with_openssl_rpath"])
+
 BUILD_DIR=build
 AC_ARG_WITH(build_dir, AC_HELP_STRING([--with-build-dir=DIR],
     [set build directory path]),
@@ -96,11 +101,20 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   # SecureRandom use libcrypto) with NGX_MRUBY_CFLAGS and NGX_MRUBY_LDFLAGS
   # only: give them the headers and the libraries of this OpenSSL, which
   # the target openssl of Makefile.in installs before mruby is built, not
-  # those of the system.
+  # those of the system. The rpath is for the commands of mruby that the build
+  # runs; Makefile.in leaves it out of the flags for nginx.
   NGX_MRUBY_CFLAGS="${NGX_MRUBY_CFLAGS} -I$NGX_OPENSSL_INSTALL_DIR/include"
   NGX_MRUBY_LDFLAGS="${NGX_MRUBY_LDFLAGS} -L$NGX_OPENSSL_INSTALL_DIR/lib -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
   if test "x$enable_dynamic_module" = xyes ; then
-      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib\ -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
+      # nginx is installed elsewhere and does not need the source tree: it looks
+      # for libraries where the system does, and first in the directory that
+      # --with-openssl-rpath names.
+      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib"
+      if test "X$NGX_OPENSSL_RPATH" != X ; then
+        NGX_LDFLAGS="$NGX_LDFLAGS\ -Wl,-rpath,$NGX_OPENSSL_RPATH"
+      else
+        $as_echo "nginx and the dynamic module will look for the shared libraries of OpenSSL where the system does; --with-openssl-rpath=DIR adds a directory" >&2
+      fi
   else
       NGX_LIBS="$NGX_OPENSSL_INSTALL_DIR/lib/libssl.a $NGX_OPENSSL_INSTALL_DIR/lib/libcrypto.a"
   fi
@@ -159,6 +173,18 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   fi
 fi
 
+if test "X$NGX_OPENSSL_RPATH" != X ; then
+  if test "X$NGX_OPENSSL_SRC" = X || test "x$enable_dynamic_module" != xyes ; then
+    AC_MSG_ERROR([--with-openssl-rpath needs --with-openssl-src and --enable-dynamic-module.])
+  fi
+  # The directory must not depend on the one in which nginx is started.
+  case $NGX_OPENSSL_RPATH in
+  *:*) AC_MSG_ERROR([--with-openssl-rpath needs one directory.]) ;;
+  /*) ;;
+  *) AC_MSG_ERROR([--with-openssl-rpath needs an absolute path.]) ;;
+  esac
+fi
+
 AC_SUBST(NGX_OPENSSL_INSTALL_DIR)
 AC_SUBST(OPENSSL_VERSION)
 AC_SUBST(OPENSSL_MAKE_TARGET)
@@ -167,21 +193,59 @@ AC_SUBST(NGX_CFLAGS)
 AC_SUBST(NGX_LDFLAGS)
 AC_SUBST(NGX_LIBS)
 
-NGX_OPENSSL_OPT=
-AC_ARG_WITH(openssl_opt, AC_HELP_STRING([--with-openssl-opt=OPTIONS],
-    [set additional build options for OpenSSL]),
-    [NGX_OPENSSL_OPT="$with_openssl_opt"])
-AC_SUBST(NGX_OPENSSL_OPT)
-
 NGX_CONFIG_OPT=
 AC_ARG_WITH(ngx_config_opt, AC_HELP_STRING([--with-ngx-config-opt=OPT],
     [nginx configure option [[ngx_config_opt]]]),
     [NGX_CONFIG_OPT="$with_ngx_config_opt"])
+
+# nginx_openssl_opt prints the value of the last --with-openssl-opt in the options
+# of nginx, in single quotes for the shell, and nothing when there is none.
+nginx_openssl_opt () {
+  eval "set x $NGX_CONFIG_OPT"
+  nginx_opt=
+  for nginx_arg do
+    case $nginx_arg in
+    --with-openssl-opt=*) nginx_opt=${nginx_arg#*=} ;;
+    esac
+  done
+  test "X$nginx_opt" = X || $as_echo "$nginx_opt" | sed "s/'/'\\\\''/g; s/.*/'&'/"
+}
+
+NGX_OPENSSL_OPT=
+AC_ARG_WITH(openssl_opt, AC_HELP_STRING([--with-openssl-opt=OPTIONS],
+    [set additional build options for OpenSSL]),
+    [NGX_OPENSSL_OPT="$with_openssl_opt"])
+openssl_opt_of_nginx=
+if test "X$NGX_OPENSSL_SRC" != X && grep autoload-config $NGX_OPENSSL_SRC/Configure > /dev/null 2>&1 ; then
+  # OpenSSL looks for two things in the directory that it was built for, which
+  # would be in the source tree: its configuration file (openssl.cnf), and the
+  # default CA certificates. An nginx with SSL modules that builds OpenSSL turns
+  # the file off, but one without them leaves the first use to the gems of mruby.
+  # So build it so that it does not read the file by itself, and with the
+  # directory of the system for the certificates.
+  #
+  # nginx with SSL modules builds this OpenSSL again. It takes the last
+  # --with-openssl-opt, which is the one below: keep that of its own options
+  # in it, unless --with-openssl-opt of this configure replaces it.
+  test "X$NGX_OPENSSL_OPT" != X || openssl_opt_of_nginx=`nginx_openssl_opt`
+  NGX_OPENSSL_OPT="no-autoload-config --openssldir=/etc/ssl $NGX_OPENSSL_OPT"
+fi
+AC_SUBST(NGX_OPENSSL_OPT)
+if test "X$NGX_OPENSSL_SRC" != X ; then
+  # A checkout keeps the OpenSSL and the nginx that it has built. Makefile.in
+  # makes both again when this file is newer: write it only when the options
+  # change, or when the checkout was built by a version that did not write it.
+  openssl_options="$NGX_OPENSSL_INSTALL_DIR $OPENSSL_VERSION $OPENSSL_MAKE_TARGET $OPENSSL_CONFIG_ENABLE_TLSEXT $NGX_OPENSSL_OPT rpath=$NGX_OPENSSL_RPATH nginx=`nginx_openssl_opt`"
+  if test "`cat .openssl_options 2>/dev/null`" != "$openssl_options" ; then
+    $as_echo "$openssl_options" > .openssl_options
+  fi
+fi
+
 if test "X$NGX_OPENSSL_SRC" != X ; then
     NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl=$NGX_OPENSSL_SRC"
 fi
 if test "X$NGX_OPENSSL_OPT" != X ; then
-    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=$NGX_OPENSSL_OPT"
+    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=\"$NGX_OPENSSL_OPT\"$openssl_opt_of_nginx"
 fi
 AC_SUBST(NGX_CONFIG_OPT)
 

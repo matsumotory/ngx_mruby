@@ -1,17 +1,17 @@
 name: mruby-master
 
-# The nightly build and run of the test suite of next with the head of the
+# The build and run of the test suite of next with the head of the
 # master branch of mruby/mruby in place of the bundled mruby/ ("The suite
 # against mruby master" in docs/test/README.md on next). It reports how the
 # next update of mruby/ will go: no pull request runs it, and the required
 # check ci-ok (test.yml) does not need it. The whole run is the script
 # test/mruby-master/run.sh of next, which also runs in a Linux container.
 #
-# GitHub runs a schedule only from the workflow file on the default branch
-# (master), and "Run workflow" needs the file there as well. The job checks
-# out next, whichever branch the run comes from, as proposals.yml does: the
-# script and the suite are those of next. The file is the same on master and
-# on next, and a change of the job is made in both.
+# It runs only on "Run workflow", which needs the file on the default branch
+# (master) as well. The job checks out next, whichever branch the run comes
+# from, as proposals.yml does: the script and the suite are those of next. The
+# file is the same on master and on next, and a change of the job is made in
+# both.
 #
 # The tests that fail because mruby master behaves differently, listed in
 # test/mruby-master/known.txt of next, do not fail the job.
@@ -22,10 +22,6 @@ name: mruby-master
 # A failure is a finding about the next update of mruby/, not about a pull
 # request.
 on:
-  schedule:
-    # Every day at 20:23 UTC (05:23 JST), an hour after
-    # nginx-tests-nightly.yml (19:23 UTC).
-    - cron: '23 20 * * *'
   workflow_dispatch:
 
 # One run at a time; a second one waits.
@@ -41,7 +37,7 @@ defaults:
 
 jobs:
   mruby-master:
-    # Forks have their own schedule to keep, if any.
+    # Not in a fork.
     if: github.repository == 'matsumotory/ngx_mruby'
     # The OpenSSL of the distribution, as in the docker forms of
     # docs/test/README.md: one thing differs from those runs, mruby.

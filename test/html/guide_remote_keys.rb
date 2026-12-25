@@ -2,7 +2,8 @@
 # (test/conf/conf.d/116-guide-remote-keys.conf).
 r = Nginx::Request.new
 begin
-  r.store["claims"] = ISSUER_TOKENS.verify(Nginx::Signature::JWT.bearer(r.headers_in["Authorization"]))
+  tokens = ISSUER_TOKENS.fetch(Nginx::Var.new.api)
+  r.store["claims"] = tokens.verify(Nginx::Signature::JWT.bearer(r.headers_in["Authorization"]))
 rescue Nginx::Signature::Unavailable
   # There are no keys, so nothing is known about the token. The error log has
   # the reason.

@@ -26,7 +26,9 @@ bw: nginxの<wbr>writeフィルタが<wbr>ボディを<wbr>送る
 - ヘッダフィルタは、`Nginx::Request`と`Nginx::Headers_out`でステータスとヘッダを読み、書き換えます。ヘッダフィルタはボディを読む前に動くので、そこでは`Nginx::Filter#body`が`RuntimeError`を出します。リクエストを変えるメソッドと`Nginx.rputs`も、ヘッダフィルタでは`RuntimeError`を出します。
 - ボディフィルタの処理には、レスポンスの長さが要ります。`Content-Length`のあるレスポンスでは、ngx_mrubyはボディ全体を1つのバッファに集め、そのボディを`Nginx::Filter#body`に入れてスクリプトを1回実行します。そして、ngx_mrubyは、スクリプトが`Nginx::Filter#body=`に入れたものを送ります。upstreamのチャンク形式のレスポンスのような、`Content-Length`の無いレスポンスは、読まれずにフィルタを通ります。ngx_mrubyは、そのことを`notice`のレベルでログに書きます。
 - v3.0.0からは、フィルタは、ディレクティブを書いたレベルと、その下のレベルで動きます。`http`のブロックか`server`のブロックに書いたフィルタは、その下のlocationで動きます。locationに書いたフィルタは、入れ子のlocationとその`if`のブロックで動きます。ある種類のフィルタを自分で書いたレベルでは、上のフィルタの代わりに自分のフィルタが動きます。ヘッダフィルタとボディフィルタは、種類ごとに別々に上のレベルから引き継がれます。
-- locationにボディフィルタがあると、ngx_mrubyは、ボディフィルタが動き終わるまでヘッダを送らずに待ちます。こうして、`Content-Length`を新しいボディの長さにします。
+- locationにボディフィルタがあると、ngx_mrubyは、ボディフィルタが動き終わるまでヘッダを送らずに待ちます。こうして、`Content-Length`を新しいボディの長さにします。フィルタに渡すボディの無いレスポンスは、待たずに送ります。upstreamの101、`CONNECT`への200、nginxの`dav`モジュールがPUTに返すレスポンスです。
+- nginxの`slice`モジュールは、レスポンスの2つ目からの部分をサブリクエストで受け取ります。ボディフィルタは、すべての部分がそろうまで待ち、ボディ全体に対して1回動きます。
+- どちらのフィルタでも、コードが`rescue`しない例外で終わると、クライアントには500が届き、レスポンスはヘッダもボディも届きません(v3.0.0から)。500のページは、`error_page`で返せます。例外を`rescue`するフィルタは、レスポンスをそのまま先へ送れます。詳しくは[ディレクティブのリファレンス](../../directives/README.md#a-filter-that-raises)にあります。
 - どちらのフィルタでも待てません。フィルタの中では、`Nginx::Async.sleep`と`Nginx::Async::HTTP.sub_request`は`RuntimeError`を起こし、`Nginx.rputs`と`Nginx.echo`は使えません。
 - イベントフィルタは、両方のチェーンで、ngx_mrubyのヘッダフィルタとボディフィルタより先に動きます。そのため、`mruby_output_body_filter`がボディを1つのバッファに集める前に、コンテンツハンドラかupstreamが渡したとおりのバイトを読みます。イベントフィルタは、受け取ったバッファを、同じ呼び出しの中で変えずに次のフィルタに渡します。その後で、`events=`に挙げたイベントごとにRubyを1回実行します。`change`を付けると(v3.0.0-rc.5から)、Rubyを実行するまでイベントを止めておき、コードが決めた内容を次のフィルタに渡します([ストリーミングにガードレールを付ける](../guides/event-guardrail.md))。`Content-Length`のあるレスポンスをボディフィルタが読む場合も、そのバイトは先にイベントフィルタが読みます。`Content-Length`の無いストリームは、イベントフィルタが読んだ後、ボディフィルタでは読まれずに、そのまま次のフィルタへ渡ります。構文は、[ディレクティブのリファレンス](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)にあります。
 

@@ -235,8 +235,8 @@ class Nginx
 
       # location: the location of the server whose response is the set. dict:
       # the name of an mruby_shared_dict. max_age, retry_after and stale are
-      # seconds, wait milliseconds.
-      def initialize(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000)
+      # seconds, wait milliseconds, max_waiting a number of requests.
+      def initialize(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000, max_waiting: 64)
         unless Nginx.const_defined?(:SharedDict)
           raise RuntimeError, 'Nginx::Signature::RemoteKeys is not available in the stream module'
         end
@@ -246,6 +246,7 @@ class Nginx
         @retry_after = integer(retry_after, 1, 'retry_after:')
         @stale = integer(stale, 0, 'stale:')
         @wait = integer(wait, 0, 'wait:')
+        @max_waiting = integer(max_waiting, 0, 'max_waiting:')
         @location = location.dup.freeze
         @dict = Nginx::SharedDict[dict]
         @text_entry = "signature #{location} text".freeze
@@ -323,17 +324,22 @@ class Nginx
 
       # Fetches the set, unless a fetch ended less than retry_after ago or
       # another request fetches it now; waits for that one up to wait
-      # milliseconds. Returns #current.
+      # milliseconds, unless max_waiting requests do so or have done so already.
+      # Returns #current.
       #
-      # Each call adds 1 to the entry of the fetch, once. The one that makes it,
-      # and so gets 1, fetches. More than 1 means that the fetch has not ended,
-      # and less than 1 that it has, because #fetch then sets it to ENDED for
-      # retry_after. The entry expires by itself after a fetch that never ends.
+      # A call that may wait adds 1 to the entry of the fetch, once, and so does
+      # one that finds no entry. The one that makes it, and so gets 1, fetches.
+      # More than 1 means that the fetch has not ended, and is the number of the
+      # requests that wait for it and 1. Less than 1 means that it has ended,
+      # because #fetch then sets it to ENDED for retry_after. The entry expires by
+      # itself after a fetch that never ends.
       def refresh(wait)
+        return current if wait == 0 && @dict.get(@fetch_entry)
+
         turn = @dict.incr(@fetch_entry, 1, FETCH_LIMIT)
         if turn == 1
           fetch
-        elsif turn > 1
+        elsif turn > 1 && turn <= @max_waiting + 1
           wait_for_fetch(wait)
         end
         current
@@ -389,9 +395,21 @@ class Nginx
           Nginx.log Nginx::LOG_WARN, "Nginx::Signature::RemoteKeys: the response from #{@location} came after the one of a later fetch and is not used"
           return
         end
-        reason ||= res.status == 200 ? keep(res.body, began) : "the status is #{res.status}"
+        reason ||= unusable(res) || keep(res.body, began)
         failed(reason) if reason
         @dict.set(@fetch_entry, ENDED, @retry_after)
+      end
+
+      # Why the body of a response is no set, or nil. The response of another
+      # location, to which nginx went for an X-Accel-Redirect, a try_files or a
+      # rewrite, is not one of the issuer.
+      def unusable(res)
+        if res.__moved?
+          "the response came from another location. #{@location} needs proxy_ignore_headers X-Accel-Redirect, " \
+            'and no try_files or rewrite to another location'
+        elsif res.status != 200
+          "the status is #{res.status}"
+        end
       end
 
       # Whether the set is no longer the one of before, but one whose fetch

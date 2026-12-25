@@ -55,6 +55,24 @@ when "client"
     r.headers_in["X-Added"],
   ]
 
+when "host"
+  # a call whose location is that of a request with this Host, or without one
+  hosts = [nil, "service.example", "Service.Example:8443", "[2001:DB8::1]:8443"]
+  result = [
+    *hosts.map { |host| answer.call(http.sub_request("/host", headers: { "Host" => host })) },
+    answer.call(http.sub_request("/host", method: "POST", body: "a body")),
+    answer.call(http.sub_request("/host")),
+    r.hostname,
+  ]
+
+when "length"
+  Nginx::Var.new.sub_request_options_length
+  result = [
+    answer.call(http.sub_request("/length/body", method: "POST", body: "a body")),
+    answer.call(http.sub_request("/length/empty", method: "POST")),
+    answer.call(http.sub_request("/length/none", method: "GET")),
+  ]
+
 when "local"
   result = http.sub_request("/local", method: "POST", body: "a body", headers: { "X-Purpose" => "local" }).body
 
@@ -107,8 +125,12 @@ when "errors"
     "values" => ["secret\r\nX-Injected: b", "secret\n", "secret\r", "secret\0", "secret\x7f", "\x01secret", "secret\x1f", ["fine", "secret\n"]].map do |value|
       error.call("/service/errors", nil, { headers: { "Authorization" => value } })
     end,
-    "framing" => [{ "Content-Length" => "3" }, { "content-length" => nil }, { "TRANSFER-ENCODING" => "chunked" }, { :"Transfer-Encoding" => [] }].map do |headers|
+    "framing" => [{ "Content-Length" => "3" }, { "content-length" => nil }, { "TRANSFER-ENCODING" => "chunked" }, { :"Transfer-Encoding" => [] },
+                { "CONTENT_LENGTH" => "3" }, { "transfer_encoding" => "chunked" }].map do |headers|
       error.call("/service/errors", nil, { headers: headers })
+    end,
+    "hosts" => ["", "a b", "a/b", "../a", "a..b", "a:65536", "a:b", ["a", "b"]].map do |value|
+      error.call("/service/errors", nil, { headers: { "Host" => value } })
     end,
     "methods" => ["get", "", "CONNECT", "TRACE", "FOO", "FOO BAR", "GET\r\n", "GET\0"].map do |method|
       error.call("/service/errors", nil, { method: method })

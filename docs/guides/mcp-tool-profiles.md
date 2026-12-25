@@ -1,14 +1,14 @@
 # Show each MCP client its own tools
 
-New in v3.0.0, on `next`; no pre-release has it yet. The provider of an MCP
-service often has clients that need different tools of the same data: one
-application only searches and fetches documents, an agent works with their
-collections and versions, and the service has tools for its operators as
-well. A client that gets the whole list gives its model definitions that it
-does not use, and can call a tool that was not meant for it. A tool profile
-is a named set of the tools of one service. The gateway lists the tools of the
-client's profile only, and refuses a call of any other tool. The service
-stays one service and does not know the profiles.
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.5. The
+provider of an MCP service often has clients that need different tools of the
+same data: one application only searches and fetches documents, an agent works
+with their collections and versions, and the service has tools for its
+operators as well. A client that gets the whole list gives its model
+definitions that it does not use, and can call a tool that was not meant for
+it. A tool profile is a named set of the tools of one service. The gateway
+lists the tools of the client's profile only, and refuses a call of any other
+tool. The service stays one service and does not know the profiles.
 
 ## What v2 cannot do
 

@@ -22,8 +22,9 @@
 //   read and compiled again on each run, unless the location has
 //   mruby_cache on (ngx_mrb_code_reload). The stream module compiles each
 //   code once.
-// - proc is the compiled code. ctx is the compiler context of the last
-//   compile, until NGX_MRUBY_CODE_MRBC_CONTEXT_FREE frees it.
+// - proc is the compiled code. ctx is the compiler context of
+//   ngx_mrb_code_compile, until NGX_MRUBY_CODE_MRBC_CONTEXT_FREE frees it;
+//   ngx_mrb_code_reload keeps none.
 // - slot is the slot of proc in the GC root holder of the mrb_state that
 //   compiled it (ngx_http_mruby_gc_roots.h), or NGX_MRB_GC_ROOTS_NONE.
 //   ngx_mrb_code_compile takes the slot, and the proc stays in it until
@@ -87,14 +88,18 @@ ngx_int_t ngx_mrb_code_compile(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *c
 /*
 // Reads the file of code again and compiles it, for a run of a code without
 // cache (the http module). The new proc replaces the previous one in the slot
-// of the code; a fiber that still runs the previous proc keeps it alive. A
+// of the code; a fiber that still runs the previous proc keeps it alive. The
+// compiler context is freed before the call returns. A
 // code without a slot (that of mruby_add_handler, made for one request)
 // leaves its proc in the GC arena of the caller, which keeps it while the
 // code runs. The file is read with fopen, which blocks the worker (see
 // "Design principles" in AGENTS.md). Returns NGX_ERROR when the file cannot
 // be opened or the code does not compile, and the code keeps its previous
 // proc; and when the new proc cannot be stored, which only a missing holder
-// causes (a bug, logged at the alert level by ngx_mrb_gc_roots_add).
+// causes (a bug, logged at the alert level by ngx_mrb_gc_roots_add). After
+// a file that mruby cannot read or compile, mrb->exc holds the exception: the
+// caller logs it if it wants to, and clears it, because the handlers that run
+// next share the mrb_state.
 */
 ngx_int_t ngx_mrb_code_reload(mrb_state *mrb, ngx_mrb_code_t *code);
 

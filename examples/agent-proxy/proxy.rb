@@ -53,7 +53,7 @@ module AgentProxy
       return reject(r, 405, 'the method must be POST')
     end
     model = begin
-      r.body_json('model')
+      r.body_json('model', reject_case_variants: true)
     rescue Nginx::JSONError
       return reject(r, 400, 'the request body is not valid JSON with one model')
     end
@@ -119,7 +119,8 @@ module AgentProxy
   # the longer lifetime in :cache_write_long) and those read from it
   # (:cache_read). A value of a later event replaces that of an earlier
   # one; message_delta has the output tokens so far. A field that the
-  # event does not have is left as it is.
+  # event does not have is left as it is. :complete says that the event with
+  # the output tokens has passed.
   def read_usage(r)
     e = Nginx::Filter::Event.new
     case e.name
@@ -132,13 +133,16 @@ module AgentProxy
       split = usage['cache_creation']
       store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
     when 'message_delta'
+      store = r.store
+      store[:complete] = true
       usage = e.json('usage')
-      keep_messages(r.store, usage) if usage
+      keep_messages(store, usage) if usage
     else
+      store = r.store
+      store[:complete] = true
       usage = e.json('response', 'usage')
       return unless usage
 
-      store = r.store
       store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
       store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
       details = usage['input_tokens_details']
@@ -160,6 +164,21 @@ module AgentProxy
     store[:cache_read] = usage['cache_read_input_tokens'] if usage['cache_read_input_tokens']
   end
 
+  # The usage of a stream that ended before the event with its output tokens,
+  # as the client closed the connection or the provider failed. The provider
+  # counts what it wrote until then, so the key is charged an estimate: one
+  # output token for each event that passed ($mruby_event_count), and, when no
+  # event had the input tokens, one for each four bytes of the request body. An
+  # answer without a stream has no events, and is not charged.
+  def estimate(store)
+    v = Nginx::Var.new
+    events = v.mruby_event_count.to_i
+    return if events.zero?
+
+    store[:input_tokens] ||= (v.content_length.to_i + 3) / 4
+    store[:output_tokens] = events if store[:output_tokens].to_i < events
+  end
+
   # The log handler, which runs before access_log: charges the usage that
   # read_usage kept to the counters of the key, and assigns the tokens and
   # the price to the variables of the log line. admit and route assigned the
@@ -175,7 +194,10 @@ module AgentProxy
   # line and of the token budget are all input tokens, cache reads included.
   def charge(r)
     store = r.store
-    return unless store[:model] && (store[:input_tokens] || store[:output_tokens])
+    return unless store[:model]
+
+    estimate(store) unless store[:complete]
+    return unless store[:input_tokens] || store[:output_tokens]
 
     spec = MODELS[store[:model]]
     price = spec['prices']

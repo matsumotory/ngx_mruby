@@ -70,6 +70,11 @@ while nginx sends a response, whichever phase made it: a content handler,
 an upstream, or a `return` or an error of an earlier phase. The log phase
 comes after the response is sent. In nginx's filter chains, ngx_mruby's filters run
 after nginx's not-modified header filter and its range and copy body
-filters, and before the filters of nginx's other modules. `mruby_post_read_handler` is accepted in
+filters, and before the filters of nginx's other modules. nginx's
+[realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
+works in the post-read phase before `mruby_post_read_handler` (since v3.0.0),
+so with `set_real_ip_from` in the `server` block, the handler sees the address
+of the client and not that of the load balancer.
+`mruby_post_read_handler` is accepted in
 the `http` and `server` blocks, and `mruby_ssl_handshake_handler` in a
 `server` block; the other handlers are also accepted in a `location`.

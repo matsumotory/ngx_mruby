@@ -89,30 +89,25 @@ end
   end
 end
 
-# After an exception in an output header filter the response has the status
-# 500 and the body of the origin. The output of the filter is dropped, so
-# Content-Length is the length of the origin's body.
-t.assert('sync exception', 'an exception after Nginx.rputs in an output header filter leaves the length of the response right') do
-  status, line, fields, body = sync_exception_response('/header_filter_rputs_then_raise')
-  t.assert_equal 'EOF', status
-  t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
-  t.assert_equal 'origin', body
-  t.assert_equal '6', fields['content-length']
-end
-
-# The content handler writes "origin" with Nginx.rputs; the header filter
-# raises after Nginx.rputs or without output. The response has the status
-# 500, as above, and the output of the content handler with its length.
+# After an exception in an output header filter, nginx answers 500 in place of
+# the response of the origin, whose body is "origin", from "return" or from
+# the Nginx.rputs of a content handler. Neither that body nor the output of
+# the filter is in the response, and Content-Length is that of nginx's page.
 [
-  ['/content_then_header_filter_rputs_then_raise', 'an exception after Nginx.rputs'],
-  ['/content_then_header_filter_raise', 'an exception without output'],
+  ['/header_filter_rputs_then_raise', 'an exception after Nginx.rputs in an output header filter'],
+  ['/content_then_header_filter_rputs_then_raise',
+   'an exception after Nginx.rputs in an output header filter after a content handler'],
+  ['/content_then_header_filter_raise',
+   'an exception without output in an output header filter after a content handler'],
 ].each do |path, what|
-  t.assert('sync exception', "#{what} in an output header filter keeps the output of the content handler and its length") do
+  t.assert('sync exception', "#{what} answers 500 without the response of the origin") do
     status, line, fields, body = sync_exception_response(path)
     t.assert_equal 'EOF', status
     t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
-    t.assert_equal 'origin', body
-    t.assert_equal '6', fields['content-length']
+    t.assert_include body, '<title>500 Internal Server Error</title>'
+    t.assert_not_include body, 'partial'
+    t.assert_not_include body, 'origin'
+    t.assert_equal body.bytesize.to_s, fields['content-length']
   end
 end
 
