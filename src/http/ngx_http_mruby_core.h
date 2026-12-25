@@ -25,7 +25,8 @@
 // buffer at once
 #define NGX_HTTP_MRUBY_BODY_BUFFER 65536
 
-// Set in r->buffered while a local Nginx.redirect of an output filter waits
+// Set in r->buffered while a local Nginx.redirect of an output filter, or a
+// response that takes the place of the one that the body filter ran on, waits
 // for the end of the response that the filter ran on. The bits below it are
 // those of nginx's ssi, sub and copy filters; r->buffered has four bits.
 #define NGX_HTTP_MRUBY_REDIRECT_BUFFERED 0x08
@@ -46,6 +47,10 @@ typedef struct ngx_mrb_filter_redirect_t {
   ngx_flag_t header_only;
   ngx_http_post_subrequest_t *post_subrequest;
   ngx_event_t event;
+  // Not 0: no redirect, but the status that a filter of nginx answers the
+  // header of the body filter with, such as the 415 of the image filter. nginx
+  // makes the response for it (ngx_mrb_filter_answer_status).
+  ngx_int_t answer;
 } ngx_mrb_filter_redirect_t;
 
 typedef struct ngx_mrb_rputs_chain_list_t {
@@ -128,6 +133,9 @@ typedef struct ngx_http_mruby_ctx_t {
   // nginx came, which must not end the response a second time
   // (ngx_http_mruby_read_body_done)
   unsigned last_buf_due : 1;
+  // set for the response that nginx makes for ngx_mrb_filter_redirect_t's
+  // answer: a second status for that one ends the request
+  unsigned answered : 1;
   // the redirect that the code of an output filter asked for
   ngx_mrb_filter_redirect_t *filter_redirect;
   unsigned request_body_more : 1;

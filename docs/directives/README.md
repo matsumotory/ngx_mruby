@@ -456,6 +456,8 @@ Up to 2.8.2, the filter ran for each part on its own, and a response of more tha
 A body filter runs when it has the whole body, and the header of the response waits for it.
 When the upstream ends the response before its `Content-Length`, the filter does not run, and nginx closes the connection of the client without a response. Since 2.8.3 it does so at once; up to 2.8.2 the client waited for `send_timeout`. With `fastcgi_pass`, up to 2.8.2 the filter could also run on the part of the body that had arrived, with NUL bytes after it up to the `Content-Length`, and the client got the result as a whole response (see [the 2.8.3 release notes](../releases/v2.8.3.md)).
 
+A filter of nginx can answer with a status instead of sending the header, as `image_filter` does with 415 for an image larger than `image_filter_buffer`. The client then gets the response for that status, which `error_page` can replace, and the output filters of the location run once more, on that response (since 2.8.4); up to 2.8.3, nginx closed the connection without a response in a location with a body filter.
+
 A response whose length nginx does not know when it sends the header, such as a chunked response of an upstream or one that ends when the upstream closes the connection, reaches the client without running the body filter, and `error.log` gets `body filter don't support chunked response` at the `notice` level.
 Do not rely on a body filter to hide a value in such a response.
 

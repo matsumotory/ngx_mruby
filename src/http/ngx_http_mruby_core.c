@@ -504,12 +504,14 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
   return rc;
 }
 
+static ngx_int_t ngx_mrb_filter_answer_status(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t status);
+
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
 {
   ngx_buf_t *b;
   ngx_int_t rc;
   ngx_chain_t out;
-  ngx_flag_t no_body;
+  ngx_flag_t no_body, header_only = r->header_only;
 
   b = ngx_pcalloc(r->pool, sizeof(ngx_buf_t));
   if (b == NULL) {
@@ -569,6 +571,13 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
                 __func__, __LINE__, ctx->body_length);
 
   rc = ngx_http_next_header_filter(r);
+
+  // A filter of nginx answers with a status instead of sending the header, as
+  // the image filter does for an image larger than image_filter_buffer.
+  if (rc >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent && !ctx->answered) {
+    r->header_only = header_only;
+    return ngx_mrb_filter_answer_status(r, ctx, rc);
+  }
 
   if (rc == NGX_ERROR || rc > NGX_OK) {
     return NGX_ERROR;
@@ -886,14 +895,16 @@ static void ngx_mrb_filter_redirect_cleanup(void *data)
   }
 }
 
-// Makes the redirect once nginx has ended the response that the filter ran
-// on.
+// Makes the redirect, or the response for the status of
+// ngx_mrb_filter_answer_status, once nginx has ended the response that the
+// filter ran on.
 static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
 {
   ngx_mrb_filter_redirect_t *redirect = ev->data;
   ngx_http_request_t *r = redirect->r;
   ngx_connection_t *c = r->connection;
   ngx_http_log_ctx_t *log_ctx = c->log->data;
+  ngx_http_mruby_ctx_t *ctx, *next;
 
   // An upstream can go on after the body of its response: a FastCGI server
   // ends the request with a record of its own. nginx then ends the body once
@@ -939,6 +950,24 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
   if (redirect->status == NGX_HTTP_NO_CONTENT || redirect->status == NGX_HTTP_PARTIAL_CONTENT ||
       redirect->status == NGX_HTTP_NOT_MODIFIED) {
     r->headers_out.status_line.len = 0;
+  }
+
+  if (redirect->answer != 0) {
+    r->headers_out.status_line.len = 0;
+    // The output filters of the location run on the response of nginx as on any
+    // other one, with a new context.
+    ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+    next = ngx_pcalloc(r->pool, sizeof(ngx_http_mruby_ctx_t));
+    if (next != NULL) {
+      next->answered = 1;
+      if (ctx != NULL) {
+        ngx_mrb_match_state_move(&ctx->match_state, &next->match_state, r, r->uri_changes);
+      }
+    }
+    ngx_http_set_ctx(r, next, ngx_http_mruby_module);
+    ngx_http_finalize_request(r, next != NULL ? redirect->answer : NGX_ERROR);
+    ngx_http_run_posted_requests(c);
+    return;
   }
 
   ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
@@ -1046,12 +1075,54 @@ ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *
   return NGX_OK;
 }
 
+static ngx_mrb_filter_redirect_t *ngx_mrb_filter_redirect_create(ngx_http_request_t *r)
+{
+  ngx_mrb_filter_redirect_t *redirect = ngx_pcalloc(r->pool, sizeof(ngx_mrb_filter_redirect_t));
+  ngx_pool_cleanup_t *cln = ngx_pool_cleanup_add(r->pool, 0);
+
+  if (redirect == NULL || cln == NULL) {
+    return NULL;
+  }
+  cln->handler = ngx_mrb_filter_redirect_cleanup;
+  cln->data = redirect;
+
+  redirect->r = r;
+  redirect->event.handler = ngx_mrb_filter_redirect_event;
+  redirect->event.data = redirect;
+  redirect->event.log = r->connection->log;
+
+  return redirect;
+}
+
+/*
+ * Answers with the status that a filter of nginx returned for the header that
+ * the body filter sent on, in place of the response that the body filter ran
+ * on. In a location without a body filter, the caller of ngx_http_send_header
+ * gets that status, ends the request with it, and nginx makes the response,
+ * which error_page can replace. The callers of the body filter take a status
+ * for no error and go on, so nginx gets it once they have returned, as the
+ * redirect of an output filter does. The context of the filter that returned
+ * the status stays: with it, the image filter lets the response for the status
+ * pass.
+ */
+static ngx_int_t ngx_mrb_filter_answer_status(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t status)
+{
+  ngx_mrb_filter_redirect_t *redirect = ngx_mrb_filter_redirect_create(r);
+
+  if (redirect == NULL) {
+    return NGX_ERROR;
+  }
+  redirect->answer = status;
+  ctx->filter_redirect = redirect;
+
+  return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
+}
+
 // Nginx.redirect with a path in an output filter. The first call of the code
 // counts.
 static void ngx_mrb_filter_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_str_t *uri)
 {
   ngx_mrb_filter_redirect_t *redirect;
-  ngx_pool_cleanup_t *cln;
 
   if (ctx->filter_redirect != NULL) {
     return;
@@ -1065,15 +1136,10 @@ static void ngx_mrb_filter_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_h
     return;
   }
 
-  redirect = ngx_pcalloc(r->pool, sizeof(ngx_mrb_filter_redirect_t));
-  cln = ngx_pool_cleanup_add(r->pool, 0);
-  if (redirect == NULL || cln == NULL) {
+  redirect = ngx_mrb_filter_redirect_create(r);
+  if (redirect == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  cln->handler = ngx_mrb_filter_redirect_cleanup;
-  cln->data = redirect;
-
-  redirect->r = r;
   redirect->uri = *uri;
   redirect->args = r->args;
   redirect->status = r->headers_out.status;
@@ -1083,9 +1149,6 @@ static void ngx_mrb_filter_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_h
   if (redirect->status_line.len != 0 && r->upstream != NULL) {
     redirect->status = r->upstream->headers_in.status_n;
   }
-  redirect->event.handler = ngx_mrb_filter_redirect_event;
-  redirect->event.data = redirect;
-  redirect->event.log = r->connection->log;
 
   ctx->filter_redirect = redirect;
 }
