@@ -2,17 +2,19 @@
 # Runs an nginx of its own (test/t/cases/_private_nginx.rb) whose handlers wait
 # in Nginx::Async::HTTP.sub_request and let the request go on to an upstream. The
 # client closes the connection when the upstream has the request, and the upstream
-# answers 200 ms later. It runs with CRuby, like the other helpers in this
-# directory, for test/t/cases/async_client_leaves.rb.
+# answers 200 ms later. For handlers that write the response themselves, the client
+# reads the start of it and closes its sending side. It runs with CRuby, like the other
+# helpers in this directory, for test/t/cases/async_client_leaves.rb.
 #
 # Usage: ruby test/t/cases/_async_client_leaves.rb
 #
 # Ports: 18370 for nginx and 18371 for the upstream.
 #
-# The script prints one line "KEY=VALUE" for each request, KEY from LOCATIONS below,
-# and the lines that private_nginx describes. VALUE has $status in the access log, and
-# what the upstream saw: "answered", or "closed" when nginx had closed the connection
-# before the answer.
+# The script prints one line "KEY=VALUE" for each request, KEY from LOCATIONS and
+# RESPONSES below, and the lines that private_nginx describes. VALUE has $status in the
+# access log, or "no line" when nginx still has the request after WAIT seconds, and, for
+# LOCATIONS, what the upstream saw: "answered", or "closed" when nginx had closed the
+# connection before the answer.
 
 require 'timeout'
 require_relative '_private_nginx'
@@ -62,6 +64,15 @@ LOCATIONS = {
   'aborts' => "mruby_rewrite_handler_code '#{WAITS}'; #{UPSTREAM}"
 }.freeze
 
+# More than the buffers of the sockets hold. nginx sends the rest when the client reads on,
+# for send_timeout (60 seconds) at most.
+OUTPUT = 'Nginx.rputs "x" * 9000000'.freeze
+RESPONSES = {
+  'content_output' => "mruby_content_handler_code '#{OUTPUT}';",
+  'content_waits_output' => "mruby_content_handler_code '#{SUB_REQUEST}; #{OUTPUT}';",
+  'rewrite_waits_output' => "mruby_rewrite_handler_code '#{SUB_REQUEST}; #{OUTPUT}';"
+}.freeze
+
 # The request in HTTP/2, after the preface of the connection and an empty SETTINGS
 # frame: 2 is the index of the name :method, 4 of :path and 1 of :authority, and 0x86 is
 # ":scheme: http".
@@ -93,7 +104,7 @@ private_nginx('async_client_leaves', <<~CONF) do |nginx, result|
           location = /after { mruby_rewrite_handler_code '#{WAITS}'; #{UPSTREAM} }
           location @upstream { rewrite ^ / break; proxy_ignore_client_abort on; proxy_pass http://127.0.0.1:18371; }
 
-  #{LOCATIONS.map { |name, text| "        location = /#{name} { #{text} }" }.join("\n")}
+  #{LOCATIONS.merge(RESPONSES).map { |name, text| "        location = /#{name} { #{text} }" }.join("\n")}
       }
       server {
           listen 127.0.0.1:18370;
@@ -119,4 +130,13 @@ CONF
   leave.call('server_rewrite', '/server_rewrite', "GET /server_rewrite HTTP/1.1\r\nHost: server\r\n\r\n")
   leave.call('http2_rewrite', '/rewrite?2', http2('/rewrite?2'))
   leave.call('http2_post_action', '/post_action?2', http2('/post_action?2'))
+  RESPONSES.each_key do |name|
+    sock = nginx.tcp(18370)
+    sock.setsockopt(:SOCKET, :RCVBUF, 4096)
+    sock.write("GET /#{name} HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    Timeout.timeout(WAIT) { sock.readpartial(1) }
+    sock.close_write
+    result[name] = access_log(nginx, "/#{name}")
+    sock.close
+  end
 end

@@ -1,7 +1,8 @@
 # A handler that waits in Nginx::Async::HTTP.sub_request and lets the request go
 # on, and a client that closes the connection while nginx waits for the upstream:
 # nginx goes on to the end of the response of the upstream where the configuration
-# says so, as without the handler.
+# says so, as without the handler. It still ends the request when the client closes the
+# connection while nginx sends the response that a handler has written.
 # The nginx is that of test/t/cases/_async_client_leaves.rb (ports 18370 and
 # 18371).
 
@@ -35,6 +36,16 @@ end
 
 t.assert('async client leaves - the request ends', 'a rewrite handler') do
   t.assert_equal '499 closed', r['aborts']
+end
+
+{
+  'content_output' => 'the output of a content handler',
+  'content_waits_output' => 'the output of a content handler that has waited',
+  'rewrite_waits_output' => 'the output of a rewrite handler that has waited'
+}.each do |key, name|
+  t.assert('async client leaves - the request ends before nginx has sent the response', name) do
+    t.assert_equal '200', r[key]
+  end
 end
 
 t.assert('async client leaves', 'nginx stays until it is stopped') do
