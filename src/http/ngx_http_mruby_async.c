@@ -937,7 +937,8 @@ static ngx_int_t ngx_mrb_async_detached_result(ngx_http_request_t *r, ngx_mrb_rp
   if (ngx_mrb_async_status_answers(status)) {
     return status;
   }
-  if (status < NGX_HTTP_CONTINUE) {
+  // In the location of a post_action, the status is that of the response, which the client has.
+  if (status < NGX_HTTP_CONTINUE || (r == r->main && r->post_action)) {
     return NGX_DECLINED;
   }
 
