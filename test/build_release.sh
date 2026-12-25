@@ -125,9 +125,10 @@ fi
 # the gem clones), the gem lock file and nginx's objs/ are removed, which
 # makes the next steps build both from scratch, as on a fresh checkout. The
 # downloaded nginx source is kept. Removing the clones also matters when only
-# the lock changed: rake checks an existing clone out at the commit of the
-# lock but does not fetch, so a clone made at an older commit, or a shallow
-# one made without a lock, may not have the new commit.
+# the lock changed: mruby checks an existing clone out at the commit of the
+# lock but does not fetch (mrbgems/v2-build.rb does since v2.8.4), so a clone
+# made at an older commit, or a shallow one made without a lock, may not have
+# the new commit.
 mruby_tree=
 if top=$(git -C "$SRC" rev-parse --show-toplevel 2>/dev/null) &&
     [ "$(cd "$top" && pwd -P)" = "$(pwd -P)" ]; then

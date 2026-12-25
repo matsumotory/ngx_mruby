@@ -171,7 +171,8 @@ in the repository](#files-that-do-not-belong-in-the-repository)), the
 suite with the static and the dynamic module, the suite under the
 sanitizers and under valgrind, the callgrind comparison with the check
 of the mock LLM, the report of the heads of the GitHub gems when the
-change touches `build_config.rb`, `test/gem_heads.sh` or
+change touches `build_config.rb`, `mrbgems/v2-build.rb`, a `README.md` or
+an `mrbgem.rake` of `mrbgems/`, `test/gem_heads.sh` or
 `.github/workflows/gem-heads.yml` ([Heads of the GitHub
 gems](#heads-of-the-github-gems)), the checks of the 2.x pages,
 zizmor and the check of the text that the pull request publishes
@@ -237,15 +238,15 @@ check](#required-status-check)); `codeql` runs only in CI
 ([CodeQL](#codeql)), and so does the auto-ssl case of the `build` cells
 for a change outside its paths. `gem-heads` (`.github/workflows/gem-heads.yml`)
 decides by its own path filter, not by `test/ci/changes.sh`: it runs on a
-ready pull request that changes `build_config.rb`, `test/gem_heads.sh` or
-the workflow, and its local counterpart is `bash test/gem_heads.sh
-build_config.rb "" .claude/tmp/gem-heads.tsv` ([Heads of the GitHub
-gems](#heads-of-the-github-gems)), which the author runs for such a
-change.
+ready pull request that changes `build_config.rb`, `mrbgems/v2-build.rb`,
+a `README.md` or an `mrbgem.rake` of `mrbgems/`, `test/gem_heads.sh` or
+the workflow, and its local counterpart is `bash test/gem_heads.sh`
+([Heads of the GitHub gems](#heads-of-the-github-gems)), which the author
+runs for such a change.
 
 | Category | Paths | What a ready pull request to `master` runs |
 |---|---|---|
-| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below) and `perf`. `codeql` for `src/` and `mrbgems/`; `gem-heads` for `build_config.rb` |
+| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below) and `perf`. `codeql` for `src/` and `mrbgems/`; `gem-heads` for `build_config.rb`, and for `v2-build.rb` and the `README.md` and `mrbgem.rake` files of `mrbgems/` |
 | `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `perf` compares when `perf` is `true`. `gem-heads` for `test/gem_heads.sh` |
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job: the author checks the 2.x pages locally ([The 2.x pages of the site](#the-2x-pages-of-the-site)) |
 | `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, `test.yml` included); `codeql` for `.github/workflows/` and `.github/codeql/`; `gem-heads` for `.github/workflows/gem-heads.yml` |
@@ -372,9 +373,7 @@ merge: when the base has moved since that run, CI runs again only when both
 the pull request and the base's new commits change `code` or `tests`. The
 rulesets require `ci-ok` and one approval, but not that the
 branch is up to date with its base. To build and test the tip of a branch
-by itself, use "Run workflow" (`gh workflow run test.yml --ref master`), as
-after a move of the head of a GitHub gem ([Heads of the GitHub
-gems](#heads-of-the-github-gems)); the nightly run under valgrind is such
+by itself, use "Run workflow" (`gh workflow run test.yml --ref master`); the nightly run under valgrind is such
 a run on `master` and `next` ([valgrind in CI](#valgrind-in-ci)). The other
 workflows decide on their own when they run: `site-dispatch` starts the
 build and deploy of the site on `next` after every push to `master`,
@@ -750,59 +749,47 @@ languages, Ruby among them, and to C and C++ analyzed without a build
 
 ### Heads of the GitHub gems
 
+The default build takes nothing from the head of a branch on GitHub.
+`mrbgems/v2-build.rb` has the commits of the gems of matsumotory, and builds the
+copies under `mrbgems/` in place of the gems of other owners. mruby/mgem-list, in
+which mruby looks up a dependency that names no repository, is not cloned,
+because every dependency of the default build is in the list, a copy or a core
+gem. So a commit in the repository of a gem changes no build, CI and the
+released tags from v2.8.4 on included. The report names the commits that a pull
+request could bring in.
+
 `.github/workflows/gem-heads.yml` runs `test/gem_heads.sh` every Monday, on
 "Run workflow", and on ready pull requests that change `build_config.rb`,
-the script or the workflow. For each GitHub repository that a
-build clones, it reports the head of the branch that the build takes,
-whether the default branch is another branch, whether the repository was
-renamed or archived, and whether the head moved since the previous report.
-The repositories are:
+`mrbgems/v2-build.rb`, a `README.md` or an `mrbgem.rake` of `mrbgems/`, the
+script or the workflow. For each gem of the list, and for each copy whose
+`README.md` names a repository and a commit, it compares the commit with the
+default branch of the repository, and says whether the repository was renamed or
+archived:
 
-- the gem of each `conf.gem github:` line of `build_config.rb`, at the line's
-  `branch:`, or at `master`, mruby's default when the line has none. mruby's
-  build takes the directory of `mrbgems/` with the same name in the place of
-  some of them (`mrbgems/v2-build.rb`), which the report notes;
-- the gems that these gems, and those of `mrbgems/`, depend on, such as
-  `mruby-pointer` of `mruby-redis` and `mruby-stringio` of `rack-based-api`,
-  and `mruby/mgem-list`, which has the repository of a dependency that names
-  none;
-- a library that one of these gems clones without naming a commit. None does
-  so today: `mruby-vedis` has the source of vedis in it, and `mruby-redis`
-  checks the commit of hiredis.
+- a gem whose branch has later commits is a candidate: a warning annotation and
+  a row in the job summary, with a link that compares the two. The job still
+  passes;
+- a gem or a commit that cannot be read fails the job. So does a gem that
+  `build_config.rb` or an `mrbgem.rake` names and that is not in the list, not
+  under `mrbgems/` and not a core gem of mruby, because the build would take it
+  from the head of a branch, and a library that a gem clones without a tag.
+  `mruby-vedis` has the source of vedis in it, and `mruby-redis` checks the
+  commit of hiredis.
 
-The script reads each `mrbgem.rake` as text, and does not run it.
-
-The previous report is the artifact `gem-heads` of the newest successful
-scheduled or manual run of the workflow on `master`; artifacts are kept for
-90 days. `master` commits no `build_config.rb.lock`, so this report is the
-only record of the heads that earlier builds took. A run with no previous
-report reports every gem as `new`. A moved head is a warning annotation and
-a row in the job summary, with a link that compares the two commits; the job
-still passes. A gem whose repository or branch cannot be read fails the job,
-and so does a failure to list the earlier runs. A previous report that cannot
-be downloaded is a warning, and every gem is then reported as `new`.
-
-To run the script on a checkout (it needs `gh` with a token):
+The script reads each `mrbgem.rake` as text, and does not run it. To run it on a
+checkout (it needs `gh` with a token):
 
 ```console
-$ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
+$ bash test/gem_heads.sh
 ```
 
-When a run reports a move, a session does the following.
-
-- Read the commits behind the comparison link. Every build of `master`, CI
-  included, and every source build of a released 2.x tag already takes the
-  new head; CI does not run for a move by itself, so run the `test` workflow
-  on `master` (`gh workflow run test.yml --ref master`) and read its result.
-- When the new head breaks the build or the suite, or changes what a 2.x
-  configuration, script or build observes, report it to the owner with the
-  run, and propose a pull request to `master`: a fix, or a `checksum_hash:`
-  that pins the gem to the last good commit, with its release notes entry
-  (see `docs/releases/README.md`). For the owner's gems
-  (`matsumotory/mruby-*`), "Other repositories" in `AGENTS.md` applies.
-- On `next`, `build_config.rb.lock` pins each gem, so the move reaches `next`
-  only through a pull request that moves the pin; the `perf` job measures
-  that pull request like any change of the lock.
+For a candidate, read the commits behind the link, and decide whether the 2.x
+line takes them ("Branches and pull requests" and "Other repositories" in
+`AGENTS.md`). A pull request to `master` then moves the commit or the copy
+([Moving a gem of the default
+build](../DEVELOPMENT.md#moving-a-gem-of-the-default-build)). `next` has the
+commits of its gems in `build_config.rb.lock`, which a pull request to `next`
+moves. A candidate that the line does not take stays in the report.
 
 ## Proposals
 
@@ -1252,6 +1239,27 @@ $ docker run --rm -v "$PWD:/src:ro" ubuntu:22.04 sh -c 'apt-get -qq update && DE
 No CI job runs it. The author of a change of `configure.in` runs it before the
 pull request is marked ready.
 
+## Testing the versions of the gems
+
+`test/gem_commits_test.sh` checks which version of each gem
+`mrbgems/v2-build.rb` gives to a build: the commits of its list and the copies
+under `mrbgems/` for each way to name a gem, what a `build_config.rb` can choose
+itself (a fork, `checksum_hash:`, `branch:`), and a build on top of an earlier
+one, with its `build_config.rb.lock` and its clones at depth 1, also without
+network and with clones that belong to another user. Small git repositories in
+a directory of its own stand for those of GitHub. It runs the rakefile of mruby
+until every gem is in place, and compiles nothing. It takes 20 seconds in a container on Linux, and needs git 2.32 or
+later, Ruby with `rake` and a C compiler:
+
+```console
+$ sh test/gem_commits_test.sh
+```
+
+No CI job runs it, because it does not depend on the machine: the author of a
+change of `mrbgems/v2-build.rb` or of an update of `mruby/`, whose
+`lib/mruby/build/load_gems.rb` it extends, runs it before the pull request is
+marked ready. The cells of CI build the same gems from GitHub.
+
 ## Testing the auto-ssl mrbgem
 
 `test/t/cases/auto_ssl.rb` tests `Nginx::SSL::ACME::Dehydrated` and
@@ -1556,14 +1564,15 @@ and `OPENSSL_SRC_VERSION`. The nginx source is downloaded to
 `BUILD_DIR/tree/build/`; when nginx.org is unreachable, put it there as
 described in `AGENTS.md`.
 
-The third-party gems are built at the commits of a gem lock: the one that
+The gems of the default build are those of `SOURCE_DIR`: its copies under
+`mrbgems/`, and the commits of its `mrbgems/v2-build.rb`. For another gem, and
+in a checkout whose `v2-build.rb` has no commits (v2.8.3 and earlier), a gem lock
+names the commit: the one that
 `RELEASE_GEM_LOCK` names when it is set and not empty, else the
-`build_config.rb.lock` in `SOURCE_DIR`. `master` commits no lock (its
-`.gitignore` lists the file), so a fresh checkout of `master` has none and
-gets the head of each gem's branch on its first build; a checkout in which
-`sh test.sh` has run has the lock that rake wrote there, with the commits of
-that build. rake writes the commits it built to
-`BUILD_DIR/tree/build_config.rb.lock`.
+`build_config.rb.lock` in `SOURCE_DIR`, which `master` does not commit (its
+`.gitignore` lists the file) and `sh test.sh` leaves there. Without a lock, the
+build takes the head of the branch of such a gem. rake writes the commits it
+built to `BUILD_DIR/tree/build_config.rb.lock`.
 
 Later runs update the copy and rebuild only what changed:
 
@@ -1586,17 +1595,18 @@ run again. The script therefore records these inputs in
 `BUILD_DIR/build_stamp`: the mruby tree (its git tree id when `SOURCE_DIR` is
 the top of a git work tree, else a checksum of its files without
 `mruby/build` and `mruby/bin`, the output of the `test.sh` build), the file
-names under `mrbgems/`, checksums of `build_config.rb`, `config.in`,
+names under `mrbgems/`, checksums of `mrbgems/v2-build.rb`, `build_config.rb`, `config.in`,
 `configure`, `Makefile.in`, `build.sh`, `nginx_version` and
 `fetch_source.sh`, `NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`),
 `NGX_MRUBY_AUTO_SSL` (see above), the nginx configure options and the gem lock of the build. When the stamp
 differs from that of the last build, mruby and nginx are built from scratch,
 with new clones of the gems; the downloaded nginx source is kept. The new
-clones matter when only the lock changed: rake checks an existing clone out
-at the commit of the lock without fetching, and an older clone may not have
-that commit. After a change that the stamp does not cover, for example an
-uncommitted change under `mruby/` (the git tree id is that of the commit),
-reset the build by hand with `rm -rf build_perf`.
+clones matter when only the lock changed: mruby checks an existing clone out
+at the commit of the lock without fetching (`mrbgems/v2-build.rb` fetches it
+since v2.8.4), and an older clone may not have that commit. After a change that
+the stamp does not cover, for example an uncommitted change under `mruby/` (the
+git tree id is that of the commit), reset the build by hand with
+`rm -rf build_perf`.
 
 ## Performance comparison with callgrind
 
@@ -1890,11 +1900,9 @@ In the aarch64 container, the measurement of the default scenarios took
 about 4 minutes per build, `sleep` 45 seconds of it; the `perf` job took
 13 minutes, both builds included.
 
-On `master` the absolute numbers of a scenario can differ between runs on
-different days: `master` commits no gem lock, so each run builds the gems
-at the heads of their branches at that time (both builds of one run at the
-same commits). The change between base and head of one run is what the
-thresholds compare.
+The change between base and head of one run is what the thresholds compare. Up
+to v2.8.3, the absolute numbers of a scenario also depended on the day of the
+run, because a build took the gems at the heads of their branches.
 
 ### Known differences
 
@@ -1993,15 +2001,13 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 ```
 
 `compare.sh BASE_DIR [HEAD_DIR]` builds `BASE_DIR` into `build_perf/base` and
-`HEAD_DIR` (default: this checkout) into `build_perf/head`. Both builds take
-the third-party gems at the same commits: a checkout without a gem lock
-takes the lock of the other side (the base the head's, the head the one
-that the base build wrote). On `master`, which commits no lock, the base
-(made with `git archive`) has none, so it takes the lock that `sh test.sh`
-left in this checkout, and when this checkout has none either (a fresh
-clone, as in CI), the base is built at the head of each gem's branch and
-the head takes the lock that the base build wrote. The report says how many
-gems are at different commits and lists them. The measurement (`test/perf/`,
+`HEAD_DIR` (default: this checkout) into `build_perf/head`. Each build takes
+the third-party gems at the commits of its own `mrbgems/v2-build.rb`, so a pull
+request that moves a commit is measured with it. A base from before that file
+had commits (v2.8.3 and earlier) gets a gem lock with the commits of the head,
+and of the head's copies under `mrbgems/` that the base does not have
+(`build_perf/gems.lock`), so that both builds have the same gems. The report says
+how many gems are at different commits and lists them. The measurement (`test/perf/`,
 the scenarios in `test/soak/`) comes from this checkout for both builds, so
 a base from before the comparison was added (a tag, for example) is
 measured as well. The first run builds two trees (a few minutes each); the
@@ -2044,8 +2050,9 @@ the tests skips the job, with the label too. The inputs of the binary are what
 `test/build_release.sh` copies: `src/`, `mrbgems/`, `mruby/`, `dependence/`
 (ngx_devel_kit, which `Makefile.in` adds to nginx), and the top-level build
 files `build_config.rb`, `configure`, `config.in`, `Makefile.in`,
-`build.sh` and `nginx_version`; `master` commits no gem lock, so on
-`master` the lock is not an input (on `next`, `build_config.rb.lock` is).
+`build.sh` and `nginx_version`; `master` commits no gem lock and has the
+commits of its gems in `mrbgems/v2-build.rb`, so on `master` the lock is not an
+input (on `next`, `build_config.rb.lock` is).
 The measurement is `test/perf/`, `test/build_release.sh` and the scenario
 files of `test/soak/` (`nginx.conf`, `nginx.agent.conf`, `scenarios.rb`,
 `http_client.rb`, `mock_llm.rb`, `handlers/`), as `test/ci/changes.sh` lists

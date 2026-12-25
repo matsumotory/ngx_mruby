@@ -70,7 +70,8 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
   those that "In CI" in `docs/test/README.md` lists: `src/`, `mrbgems/`,
   `mruby/`, `dependence/`, `build_config.rb`, `configure`, `config.in`,
   `Makefile.in`, `build.sh`, `nginx_version`, and on `next` the gem lock
-  `build_config.rb.lock` (`master` commits no lock). The author runs the
+  `build_config.rb.lock` (`master` commits no lock: the commits of its gems
+  are in `mrbgems/v2-build.rb`). The author runs the
   comparison locally before the PR is marked ready (`sh
   test/perf/compare.sh` with a checkout of the base, in a Linux container
   on macOS: "Running it" under "Performance comparison with callgrind" in
@@ -239,6 +240,7 @@ release notes as a behavior change.
   the added files (`sh test/check_added_files.sh`, the `files` job), the
   report of the heads of the GitHub gems (`bash test/gem_heads.sh`, the
   `gem-heads` workflow) when the change touches `build_config.rb`,
+  `mrbgems/v2-build.rb`, a `README.md` or an `mrbgem.rake` of `mrbgems/`,
   `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`, the checks of
   the 2.x pages of the site, the static analysis of the workflows and the
   check of the text that the PR publishes (`python3
@@ -488,21 +490,25 @@ uses in place of the upstream repository, through a pull request here;
 the copy's `README.md` says where it comes from and what this repository
 changed. Whether such an upstream is maintained is not known, and the
 copy lets ngx_mruby fix a defect when it decides to and in the release
-that it chooses. mruby itself (mruby/mruby) gets a pull request only for
-the fix of a serious defect, and the session asks the owner, for each
-fix, whether to offer it; until a release of mruby has the fix, it stays
-in `mruby/` as the exceptions under "Do not" allow.
+that it chooses. The default build of `master` has every such gem as a
+copy, so that a version builds the same gems on every day. mruby itself
+(mruby/mruby) gets a pull request only for the fix of a serious defect, and
+the session asks the owner, for each fix, whether to offer it; until a
+release of mruby has the fix, it stays in `mruby/` as the exceptions under
+"Do not" allow.
 
 The rest of this subsection is the procedure for changes of the owner's
 gems. It names the branches as they are until v3 is promoted, as the
 branch table does; step 4 of "Promoting v3 to master" in
-`docs/DEVELOPMENT.md` rewrites both. `master` commits no gem lock (its
-`.gitignore` lists `build_config.rb.lock`), and mruby clones a `github:`
-gem at the head of its `master` branch when no lock pins it. A merge into
-a gem's `master` branch therefore reaches every later build of `master`,
-CI included, and every source build of a released 2.x tag, without a PR
-here. The 2.x policy and the release notes rule above apply to such a
-merge as to a PR here.
+`docs/DEVELOPMENT.md` rewrites both. Each branch has the commits of the gems
+that its default build clones: `master` in the list of
+`mrbgems/v2-build.rb`, `next` in `build_config.rb.lock`. So a merge into a
+gem's `master` branch reaches a build of either branch only with a PR here
+that moves the commit, and reaches users with the release that has this PR. A
+released tag keeps its commits, from v2.8.4 on: a source build of a tag up to
+v2.8.3 still takes the head of the gem's `master` branch on the day of the
+build. The 2.x policy therefore applies to a merge into that branch as to a PR
+here.
 
 - Each change is a PR on the gem's repository, from a branch of that
   repository to its default branch. An agent that did not write it reviews
@@ -512,9 +518,11 @@ merge as to a PR here.
   checkout of `master` and on one of `next`, each with the gem at the head
   commit of the gem's PR, and quotes both results on the gem's PR, with the
   command, the nginx version and the commits of ngx_mruby and of the gem. To
-  build a gem at a commit, add `checksum_hash: '<commit>'` to each
-  `conf.gem github: 'matsumotory/<gem>'` line of `build_config.rb` (a local
-  edit, not committed) and remove `mruby/build` first. On `next`, the build
+  build a gem at a commit, write the commit into the list of
+  `mrbgems/v2-build.rb` on `master`, and on `next` add
+  `checksum_hash: '<commit>'` to each `conf.gem github: 'matsumotory/<gem>'`
+  line of `build_config.rb` (local edits, not committed), and remove
+  `mruby/build` first. On `next`, the build
   also rewrites the committed `build_config.rb.lock`: restore both files
   afterwards with `git checkout -- build_config.rb build_config.rb.lock`. A
   gem that the default build leaves out has no such line (its line is
@@ -525,27 +533,26 @@ merge as to a PR here.
   them. Most of these gems have no CI of their own, and mruby-userdata has
   no tests, so ngx_mruby's suite is the evidence that counts.
 - The change keeps the behavior that a configuration, script or build of
-  2.x observes, unless it fixes a defect. For a fix that changes such
-  behavior, a PR to `master` adds the entry under "Behavior changes: read
-  before upgrading" (see `docs/releases/README.md`), naming the gem's PR,
-  and is merged before the gem's PR. A change that is not a defect fix,
+  2.x observes, unless it fixes a defect. A change that is not a defect fix,
   such as a new method, an API change or a cleanup, is not merged into the
-  gem's `master` branch, which 2.x builds take: the 2.x policy sends such
-  changes to `next`, so the session asks the owner. Other fixes and build
-  changes that the release notes list get their entry through a PR to
-  `master` as well, so that "Before the tag" in `docs/releases/README.md`
-  finds them.
+  gem's `master` branch, from which `master` here takes its commits: the 2.x
+  policy sends such changes to `next`, so the session asks the owner.
 - The gem's PR is merged, with a merge commit, when all of these hold: the review is recorded on the gem's PR and no "must fix"
   item is open; both suite results are for the PR's current head commit,
-  which is up to date with the gem's default branch, and pass; every entry
-  that the release notes need for the change (a behavior change, a fix or a
-  build change) is merged through a PR to `master`; nothing in the gem's
-  PR discloses an unpublished vulnerability or a secret; and the PR has no
+  which is up to date with the gem's default branch, and pass; nothing in the
+  gem's PR discloses an unpublished vulnerability or a secret; and the PR has no
   conflicts. If any of these cannot be met, the session asks the owner
   instead of merging.
-- Afterwards, a PR to `next` moves the gem's pin in `build_config.rb.lock`
-  to the merge commit on the gem's default branch. The `perf` job measures
-  it like any change of the lock.
+- Afterwards, a PR to `master` moves the gem's commit in
+  `mrbgems/v2-build.rb`, and a PR to `next` moves its pin in
+  `build_config.rb.lock`, each to the merge commit on the gem's default
+  branch. The PR to `master` has the entries of the release notes for what the
+  gem changes, as a PR that changes `src/` has them: a behavior change under
+  "Behavior changes: read before upgrading", other fixes and build changes in
+  their sections (`docs/releases/README.md`), each with a link to the gem's
+  PR. The change reaches users with this PR, not with the merge in the gem.
+  The `perf` job measures both. "Moving a gem of the default build" in
+  `docs/DEVELOPMENT.md` has the steps on `master`.
 - A possible vulnerability in a gem goes to the security process of
   `SECURITY.md`, as "Security" below says, not into a PR on the gem. For
   other defects, do not rewrite a patch from private material into a gem:
@@ -736,10 +743,14 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   test/ci/changes_test.sh` for `test/ci/`, the checks of the 2.x pages
   for `docs/` ("The 2.x pages of the site" in `docs/test/README.md`),
   zizmor for `.github/` ("Static analysis of the workflows" there), and
-  `bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv`
+  `bash test/gem_heads.sh`
   (with `gh` and a token; "Heads of the GitHub gems" in
   `docs/test/README.md`) when the change touches `build_config.rb`,
-  `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`. The oldest
+  `mrbgems/v2-build.rb`, a `README.md` or an `mrbgem.rake` of `mrbgems/`,
+  `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`, and `sh
+  test/gem_commits_test.sh` ("Testing the versions of the gems" there), which
+  no CI job runs, when it touches `mrbgems/v2-build.rb` or updates `mruby/`.
+  The oldest
   nginx of the build matrix is the oldest version of the list
   `NGINX_VERSION` of `full_matrix` in `.github/workflows/test.yml` (now
   1.26.3). The four cells of a PR do not include it; only the nightly run
@@ -775,8 +786,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   every applicable workflow, including workflows other than `test.yml`.
   Record the corresponding local commands and results in the PR, and explain
   any checks that require the remote environment.
-- The first full run takes a few minutes (it clones mrbgems from GitHub and builds
-  mruby and nginx). After that, use `ONLY_BUILD_NGX_MRUBY=1`.
+- The first full run takes a few minutes (it clones mrbgems from GitHub at the
+  commits of `mrbgems/v2-build.rb` and builds mruby and nginx). After that, use
+  `ONLY_BUILD_NGX_MRUBY=1`.
 - `ONLY_BUILD_NGX_MRUBY=1` reuses the last configure. After changing
   `BUILD_DYNAMIC_MODULE`, configure options or `nginx_version`, nginx has to be
   configured again: "Testing" in `docs/test/README.md` says when a full run does

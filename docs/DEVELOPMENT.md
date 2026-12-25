@@ -254,6 +254,31 @@ to the cases.
 
 After the update, remove `mruby/build` and build with `sh test.sh`.
 
+## Moving a gem of the default build
+
+The list in [mrbgems/v2-build.rb](../mrbgems/v2-build.rb) has the commit of
+each gem of matsumotory that the default build clones. The gems of other owners
+are copies under `mrbgems/`, whose `README.md` names the repository, the commit
+and what the copy changes. The weekly report
+([Heads of the GitHub gems](test/README.md#heads-of-the-github-gems)) names the
+gems whose repository has later commits. A change of a gem reaches a build only
+with a pull request that takes these steps:
+
+1. Read the commits between the two versions. The 2.x line takes fixes that keep
+   what configurations, scripts and builds rely on ("Branches and pull requests"
+   in [AGENTS.md](../AGENTS.md)).
+2. For a gem of the list, write the full commit into `mrbgems/v2-build.rb`. For
+   a copy, take over the files of the new commit, keep the changes of this
+   repository, and write the commit into its `README.md`.
+3. Run `sh test/gem_commits_test.sh` and `bash test/gem_heads.sh`. Remove
+   `mruby/build`, and run the suite and the other checks of a change of
+   `mrbgems/`.
+4. Add what the gem changes to the release notes of the next version
+   ([docs/releases](releases/README.md)), in the same pull request.
+
+A new gem in `build_config.rb`, or a new dependency of one, needs a commit in
+the list or a copy as well: `test/gem_heads.sh` fails without it.
+
 ## Updating ngx_devel_kit
 
 If you want to update [in-tree ngx_devel_kit](../dependence/ngx_devel_kit) to latest version, you can use [update-devkit-subtree](../update-devkit-subtree) script. It adds the ngx_devel_kit upstream repo as dep-ngx_devel_kit and pull all changes to the current branch.
