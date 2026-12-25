@@ -125,6 +125,12 @@ can live in files of its own:
   own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
+- `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
+  test nginx. Its directive `test_status_filter STATUS [always];` (context
+  `location`) is a header filter that runs after the one of ngx_mruby and
+  answers with the status instead of sending the header, as the `image_filter`
+  of nginx does with 415, which needs libgd
+  (`test/t/cases/body_filter_status.rb`). No other build has it.
 
 `test.sh` copies the fragments, from its copy of the suite ("Ports" below),
 into the built nginx's `conf/conf.d/` with the same substitutions as
@@ -959,8 +965,8 @@ sh test.sh
 `--with-http_realip_module`, `--with-http_v2_module`,
 `--with-http_v3_module`, `--with-http_slice_module`,
 `--with-http_dav_module`, `--with-http_addition_module`,
-`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream` and
-`--with-stream_ssl_preread_module`
+`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream`,
+`--with-stream_ssl_preread_module` and the module of `test/nginx_module/`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`, and
 [HTTP/2 and HTTP/3](#http2-and-http3) for the OpenSSL that the http3 module
 needs), so the test
