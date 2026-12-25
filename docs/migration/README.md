@@ -157,23 +157,18 @@ ngx_mruby, not a complete list. mruby's own lists of user-visible changes are
   ```sh
   grep -rnE 'NGX_MRUBY_AUTO_SSL|auto-ssl|Nginx::SSL::ACME' /path/to/build/scripts /path/to/nginx/conf
   ```
-- With a `build_config.rb` of your own, remove the entry of mruby-json from your
-  `build_config.rb.lock`, remove `mruby/build` before the next build, and write
-  this line in place of `conf.gem github: 'mattn/mruby-json'`
-  ([The default build takes mruby-json from `mrbgems/mruby-json`](../releases/v3.0.0.md#the-default-build-takes-mruby-json-from-mrbgemsmruby-json)):
-
-  ```ruby
-  conf.gem './mrbgems/mruby-json'
-  ```
+- When you change the line of mruby-json in a `build_config.rb` of your own,
+  remove its entry from your `build_config.rb.lock` as well, and remove
+  `mruby/build` before the next build
+  ([The default build takes mruby-json from `mrbgems/mruby-json`](../releases/v3.0.0.md#the-default-build-takes-mruby-json-from-mrbgemsmruby-json)).
 - The build takes the onigmo of `mrbgems/mruby-onig-regexp` for the regular
   expressions, also on a machine that has an Onigmo or an Oniguruma for
   development
   ([The build always takes the onigmo of `mrbgems/mruby-onig-regexp`](../releases/v3.0.0.md#the-build-always-takes-the-onigmo-of-mrbgemsmruby-onig-regexp)).
   This onigmo has the regexp security fixes
   ([The bundled onigmo of mruby-onig-regexp is updated for the regexp security fixes (CVE-2026-110264, CVE-2026-89078)](../releases/v3.0.0.md#the-bundled-onigmo-of-mruby-onig-regexp-is-updated-for-the-regexp-security-fixes-cve-2026-110264-cve-2026-89078-1014)).
-  Nothing to change with the default `build_config.rb`. One of your own with
-  `conf.gem github: 'mattn/mruby-onig-regexp'` gets the gem from GitHub: write
-  the line of the table above, unless the build has to use the library of the
+  The line of v2 gets the gem from GitHub, where v2.8.3 builds the copy in
+  `mrbgems/`. Keep it only in a build that has to use the library of the
   machine:
 
   ```ruby
@@ -341,7 +336,7 @@ repository. Builds with `build.sh` do not change.
   `Content-Length`, such as a listing of `autoindex` or a response of an
   upstream without a length, nginx no longer closes the connection: it
   keeps an otherwise reusable connection for the next request. The header that the client receives is
-  the same. To close a connection deliberately, configure nginx's
+  the same. v2.7.12 does the same. To close a connection deliberately, configure nginx's
   keep-alive policy (`keepalive_timeout`, `keepalive_requests`).
 - [A 204 or 304 response through an mruby output filter keeps its connection available](../releases/v3.0.0.md#a-204-or-304-response-through-an-mruby-output-filter-keeps-its-connection-available-849):
   nothing to change. After the header of a 204 or 304 response that
@@ -350,7 +345,7 @@ repository. Builds with `build.sh` do not change.
   static file, or the 204 of `return 204;`, nginx no longer closes the
   connection. The
   status and the header that the client receives are the same, and no body
-  follows the header. To close a connection deliberately, configure
+  follows the header. v2.7.12 does the same. To close a connection deliberately, configure
   nginx's keep-alive policy (`keepalive_timeout`, `keepalive_requests`).
 - [A location with an output body filter answers a `Range` request with the whole body that the filter makes](../releases/v3.0.0.md#a-location-with-an-output-body-filter-answers-a-range-request-with-the-whole-body-that-the-filter-makes):
   look for locations with `mruby_output_body_filter` or
@@ -523,7 +518,7 @@ A second search finds the calls whose effect on the request to an upstream or
 on the response changes without an exception or a line in `error.log`:
 
 ```sh
-grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|headers_(in|out)|Nginx\.(return|redirect|send_header|status_code|rputs|echo)|(^|[^a-z_.])run[ (]' /path/to/scripts
+grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Nginx\.(return|redirect|send_header|status_code|rputs|echo)|(^|[^a-z_.])run[ (]' /path/to/scripts
 ```
 
 Search the inline code of the `*_code` directives in the `nginx.conf`
@@ -797,7 +792,9 @@ not enough, and show the change.
   without a match or a child process of their own, such as a content handler
   that reads the `$1` of an `mruby_set` handler. Pass the text with
   [`Nginx::Request#store`](../class_and_method/README.md#nginxrequeststore---hash)
-  or an nginx variable.
+  or an nginx variable. Since v2.8.0, a handler of v2 does not get the values of
+  another request either, but it still gets those of the earlier handlers of its
+  own request.
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):
   the search above finds `SystemStackError`. Only a script that rescues it
   around such a comparison needs a change. v2.8.3 does the same.
@@ -1027,7 +1024,7 @@ not enough, and show the change.
   whose entries are lost when nginx stops:
 
   ```nginx
-  mruby_shared_dict stats 1m;    # in the http block; no code in mruby_init_code
+  mruby_shared_dict stats 1m;    # in the http block
 
   # v2: c = Cache.new(:namespace => "stats"); s = Nginx::Var.new.status; c[s] = (c[s].to_i + 1).to_s
   mruby_log_handler_code 'Nginx::SharedDict["stats"].incr Nginx::Var.new.status.to_s';
@@ -1302,12 +1299,12 @@ not enough, and show the change.
   nothing to change for most scripts. An access or post_read handler that
   calls `sub_request` runs once for the request on v3.0.0; work that
   counted on the code running again after the subrequest goes after the
-  call, where its response is available.
+  call, where its response is available. v2.8.3 runs the code once as well.
 
 - [A UDP stream session runs its code once: datagrams that arrive while the code waits do not start it again](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727):
   look for `Nginx::Stream::Async.sleep` in the code of `listen ... udp`
   servers. On v3.0.0 the code runs once for the session; datagrams that
-  arrive during the sleep do not start it again.
+  arrive during the sleep do not start it again. v2.7.5 does the same.
 - [A stream session that waits when `worker_shutdown_timeout` expires ends then](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727):
   nothing to change; with `worker_shutdown_timeout`, a stream session whose
   code still sleeps when the timeout expires ends without the code after
@@ -1333,7 +1330,7 @@ not enough, and show the change.
 - [`Nginx.rputs`, `Nginx.echo`, `Nginx.redirect` and `Nginx::Filter#body=` raise `TypeError` when `to_s` of the argument does not return a String](../releases/v3.0.0.md#nginxrputs-nginxecho-nginxredirect-and-nginxfilterbody-raise-typeerror-when-to_s-of-the-argument-does-not-return-a-string-776):
   look for calls of these methods and of `Nginx::Filter#output` with an
   argument that is not a String, and pass a String, `nil` or a value whose
-  `to_s` returns a String instead.
+  `to_s` returns a String instead. v2.7.6 does the same.
 - [`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set` handler](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735):
   look for `Nginx::Async::HTTP.sub_request` in `mruby_set` and
   `mruby_set_code`. On v3.0.0 every request that runs the call gets 500.
@@ -1373,7 +1370,10 @@ not enough, and show the change.
   within `proxy_read_timeout`, or one that nginx answers with `return
   404;`, v3.0.0 gives the status that nginx finished the subrequest with
   (500 when it has none from 100 up), an empty body and the subrequest's
-  own headers. v2.7.18 does the same.
+  own headers. v2.7.18 does the same, except for 444: a location of a
+  subrequest that ends with `return 444;` or `Nginx.return Nginx::HTTP_CLOSE`
+  gives the handler the status 444 on v2.8.3, and on v3.0.0 nginx closes the
+  connection of the client. Return another status there, such as 403.
 - [`Nginx::Async::HTTP.sub_request` sends a GET without a body and without `Content-Length`](../releases/v3.0.0.md#nginxasynchttpsub_request-sends-a-get-without-a-body-and-without-content-length):
   nothing to do, unless the service behind the location of a subrequest
   reads the client's body or its `Content-Length` from the subrequest. It no
@@ -1437,17 +1437,24 @@ not enough, and show the change.
   it in a script that runs on both lines. A handler that declined after
   the subrequest only to avoid the raise can write the response itself.
 - [A wait after a wait whose `Fiber.yield` raised lasts until it is over](../releases/v3.0.0.md#a-wait-after-a-wait-whose-fiberyield-raised-lasts-until-it-is-over):
-  nothing to change. Call `Nginx::Async.sleep` and
+  nothing to change in most scripts. Call `Nginx::Async.sleep` and
   `Nginx::Async::HTTP.sub_request` outside of a block that a method written in
   C calls, such as that of `Array#rindex`: the wait raises `FiberError` there.
-  v2.8.3 does the same.
+  v2.8.3 does the same, but on v2 the blocks of `sort` and `sort!` can wait,
+  and on v3.0.0 they cannot. Wait in the block of `sort_by` instead:
+
+  ```ruby
+  # load(name) calls Nginx::Async.sleep and returns a number
+  names.sort { |a, b| load(a) <=> load(b) }   # v2: the sorted names   v3.0.0: FiberError, the client gets 500
+  names.sort_by { |name| load(name) }         # the sorted names on both
+  ```
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.
 - [`Nginx.redirect` with a local URI raises a `RuntimeError` in a log handler](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770):
   look for `Nginx.redirect` with a path in the code of `mruby_log_handler`
   and `mruby_log_handler_code`, and move the call to a rewrite, access or
-  content handler.
+  content handler. v2.8.3 does the same.
 - [Output is sent with the status that the handler set, and `error_page` does not apply to it](../releases/v3.0.0.md#output-is-sent-with-the-status-that-the-handler-set-and-error_page-does-not-apply-to-it-779-783):
   look for `Nginx.return`, `Nginx.send_header` and `Nginx.status_code=`
   before and after `Nginx.rputs` or `Nginx.echo` in the handlers, and for
@@ -1929,7 +1936,7 @@ first two leave out `.` and `..` (see [New features](../releases/v3.0.0.md#new-f
   ```
 
   To see the message of such an exception in `error.log`, make its
-  `inspect` return a String.
+  `inspect` return a String. v2.7.7 does the same.
 - [The message of `NoMethodError` names the class of the receiver](../releases/v3.0.0.md#the-message-of-nomethoderror-names-the-class-of-the-receiver-561):
   a pattern that ends at `undefined method 'foo'` no longer matches, because
   the message goes on with ` for <class>`.
@@ -1969,8 +1976,8 @@ first two leave out `.` and `..` (see [New features](../releases/v3.0.0.md#new-f
 
 - [Some lines of `error.log` name another C function](../releases/v3.0.0.md#some-lines-of-errorlog-name-another-c-function):
   look for patterns on `ngx_http_mruby_content_handler`,
-  `ngx_mrb_var_set_vector` and other names of C functions, and on the number
-  after them. Match the text that follows instead:
+  `ngx_mrb_var_set_vector`, `ngx_mrb_var_set_func` and other names of C
+  functions, and on the number after them. Match the text that follows instead:
 
   ```
   v2:     ... ngx_http_mruby_content_handler:2434 request_file(/srv/www/x.rb) not found
@@ -2100,5 +2107,5 @@ These were checked the same way and did not change, so they need no check:
 `String#size` and `#length` count bytes (the mruby-encoding gem is not in
 the default build; see [Core gems](../install/README.md#core-gems)); the
 `ArgumentError` for a wrong number of arguments; `Exception#message`;
-`Struct#inspect`; Integer division and modulo; `Kernel#sleep`
-and `#usleep` (from mruby-sleep).
+`Struct#inspect`; Integer division and modulo; `Kernel#sleep` with a
+number from 0 up, and `#usleep`.
