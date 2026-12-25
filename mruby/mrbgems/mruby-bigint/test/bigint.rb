@@ -581,3 +581,106 @@ assert('Bigint result that fits a fixnum leaves no Bigint for ObjectSpace') do
   end
   assert_equal [], seen
 end
+
+assert('Bigint string parsing and formatting across power-of-2 and arbitrary bases') do
+  # Round-trip all bases 2..36 across limb boundaries and signs
+  values = [
+    (1 << 64) + 1,
+    (1 << 96) - 1,
+    (1 << 127) + 12345678901234567890,
+    (1 << 300) + (1 << 150) + 0xdeadbeef,
+    (1 << 2000) + (3 ** 500) + 7,
+    -((1 << 300) + 987654321),
+    -((1 << 2000) + 12345),
+  ]
+
+  values.each do |v|
+    (2..36).each do |base|
+      s = v.to_s(base)
+      assert_equal v, s.to_i(base), "roundtrip base #{base}"
+      assert_equal v, s.upcase.to_i(base), "upcase roundtrip base #{base}"
+      # Leading zeros and underscores
+      prefixed = v < 0 ? "-0000_0000_" + s[1..-1] : "0000_0000_" + s
+      assert_equal v, prefixed.to_i(base), "leading zeros base #{base}"
+    end
+  end
+
+  # Base 8 and 32 limb-boundary bit-packing edge cases (non-divisor of 16 and 32)
+  [2, 4, 8, 16, 32].each do |base|
+    [1, 15, 16, 17, 30, 31, 32, 33, 63, 64, 65, 95, 96, 97, 512, 1024].each do |bits|
+      x = (1 << bits) - 1
+      y = (1 << bits)
+      z = (1 << bits) + 1
+      [x, y, z, -x, -y, -z].each do |n|
+        # Integer#to_s(2) of mruby 4.1.1 gives "" for this one
+        next if base == 2 && n == -(1 << 63)
+        assert_equal n, n.to_s(base).to_i(base), "pow2 base=#{base} bits=#{bits}"
+      end
+    end
+    assert_equal 0, ("0" * 100).to_i(base)
+    assert_equal 0, ("-0_0_0_0" * 20).to_i(base)
+  end
+
+  # Large hex / bin / base-36 strings exceeding stack pool (> 16384 bits)
+  huge_hex = "a5" * 2500
+  huge_v = huge_hex.to_i(16)
+  assert_equal huge_hex, huge_v.to_s(16)
+  assert_equal huge_v, huge_v.to_s(2).to_i(2)
+  assert_equal huge_v, huge_v.to_s(8).to_i(8)
+  assert_equal huge_v, huge_v.to_s(32).to_i(32)
+  assert_equal huge_v, huge_v.to_s(36).to_i(36)
+  assert_equal huge_v, huge_v.to_s(10).to_i(10)
+
+  # Underscores inside large power-of-2 and non-pow2 strings
+  assert_equal((1 << 128) - 1, ("ffff_ffff_" * 3 + "ffff_ffff").to_i(16))
+  assert_equal 36**20 - 1, ("zzzz_zzzz_zzzz_zzzz_zzzz").to_i(36)
+
+  # Invalid characters stop parsing in String#to_i
+  assert_equal((1 << 100) - 1, (((1 << 100) - 1).to_s(16) + "g123").to_i(16))
+  assert_equal((1 << 100) - 1, (((1 << 100) - 1).to_s(8) + "89").to_i(8))
+  assert_equal((1 << 100) - 1, (((1 << 100) - 1).to_s(2) + "2").to_i(2))
+  assert_equal((1 << 100) - 1, (((1 << 100) - 1).to_s(36) + "!@#").to_i(36))
+  assert_equal 0, ("0" * 80 + "z").to_i(16)
+  assert_equal 0, ("0" * 80 + "8").to_i(8)
+  assert_equal 0, ("0" * 80 + "2").to_i(2)
+  assert_equal 0, ("0" * 80 + "!").to_i(36)
+  assert_equal 0, "zzzz".to_i(16)
+  assert_equal 0, "8888".to_i(8)
+  assert_equal 0, "2222".to_i(2)
+  assert_equal 0, "!!!!".to_i(36)
+end
+
+assert('Bigint base-10 D&C parsing and to_s round-trips') do
+  # Exact threshold boundaries and large round-trips (1k, 10k, 50k digits)
+  [256, 260, 576, 585, 1000, 10000, 50000].each do |len|
+    s = ("1234567890" * ((len + 9) / 10))[0, len]
+    n = s.to_i
+    assert_equal s, n.to_s
+    neg = "-#{s}"
+    assert_equal neg, neg.to_i.to_s
+    assert_equal(-n, neg.to_i)
+  end
+
+  # Exact power-of-10 identities (zero low chunks and all-9s)
+  assert_equal 10 ** 1000, ("1" + "0" * 1000).to_i
+  assert_equal 10 ** 5000, ("1" + "0" * 5000).to_i
+  assert_equal 10 ** 5000 - 1, ("9" * 5000).to_i
+  assert_equal(-(10 ** 5000), ("-1" + "0" * 5000).to_i)
+  assert_equal 10 ** 5000 + 1, ("1" + "0" * 4999 + "1").to_i
+  assert_equal "1" + "0" * 5000, (10 ** 5000).to_s
+  assert_equal "9" * 5000, (10 ** 5000 - 1).to_s
+
+  # Leading zeros (all zeros, and many leading zeros before small or large number)
+  assert_equal 0, ("0" * 5000).to_i
+  assert_equal 0, ("-" + "0" * 5000).to_i
+  assert_equal 12345, ("0" * 2000 + "12345").to_i
+  assert_equal(-12345, ("-" + "0" * 2000 + "12345").to_i)
+  big_s = "987654321" * 200
+  assert_equal big_s, ("0" * 2000 + big_s).to_i.to_s
+
+  # Underscores across chunk boundaries
+  u_str = ("123_456_789_" * 150) + "123"
+  plain_str = ("123456789" * 150) + "123"
+  assert_equal plain_str, u_str.to_i.to_s
+  assert_equal "-#{plain_str}", "-#{u_str}".to_i.to_s
+end

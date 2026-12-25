@@ -80,7 +80,7 @@ http {
     server {
         listen       7777;
         location / {
-          echo "port 7777 contents";
+          return 200 "port 7777 contents";
         }
     }
 
@@ -97,7 +97,7 @@ http {
             mruby_set_code $res_maint '
               JSON::stringify({"result"=>"ERR", "time"=>Time.now.to_i})
           ';
-            echo $res_maint;
+            return 200 $res_maint;
           }
           if ($maint != "TRUE") {
              proxy_pass   http://127.0.0.1:7777;

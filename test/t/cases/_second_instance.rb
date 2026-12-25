@@ -13,8 +13,17 @@
 # The mode http_frozen_regexp runs a handler that freezes Regexp, after which
 # no handler of the process can match again, and the mode http_removed_regexp
 # one that removes the constants of that class (test/t/cases/match_state.rb).
+# The configuration of the mode http_request_body refers to $request_body and
+# $request_body_file, so nginx keeps the values of these variables in the
+# request once something has read them. A reference counts for the whole http
+# block, so in the nginx of test.sh it would change the other cases that read
+# a request body (test/t/cases/request_body_variable.rb).
 #
-# Usage: ruby test/t/cases/_second_instance.rb http|http_frozen_regexp|http_removed_regexp|stream|stream_add_listener|stream_master
+# The modes http_random and http_seeded_random run a master process and two
+# workers, whose init_worker hooks of http and of stream log numbers of
+# Kernel#rand (test/t/cases/random_workers.rb).
+#
+# Usage: ruby test/t/cases/_second_instance.rb http|http_random|http_seeded_random|http_frozen_regexp|http_removed_regexp|http_request_body|stream|stream_add_listener|stream_master
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The second nginx
 # runs in the foreground, uses the prefix
@@ -35,6 +44,25 @@
 #           order, joined with "|"
 #   removed, string, fresh, match  http_removed_regexp only: the same of GET
 #           /remove, of GET /string, of GET /fresh and of GET /match
+#   set, rewrite, copy, file, sub_request, auth_request
+#           http_request_body only: the status line and the body of a POST to
+#           /set, to /rewrite of the server that reads the body too early, to
+#           /copy, to /file, to /sub_request and to /auth_request, sent with
+#           Content-Length in one write, with Content-Length and the body
+#           after the headers, and chunked, in that order, joined with "|"
+#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy, rewrite_redirect,
+#   rewrite_filter
+#           http_request_body only: the same of /copy_proxy, of /proxy, of
+#           /proxy_on, of /mirrored and of /rewrite_proxy, /rewrite_redirect
+#           and /rewrite_filter of the server that reads the body too early
+#   seen    http_request_body only: what the log handlers of /copy_proxy and
+#           /proxy and the header filter of /proxy read, as they wrote it to
+#           error.log, joined with "|"
+#   access_log  http_request_body only: the lines of its access log, joined
+#           with "|"
+#   http, stream  http_random and http_seeded_random only: the numbers that
+#           the hooks of each worker logged, a worker after the other, joined
+#           with "|"
 #   trace   stream only: the trace that the session code wrote to error.log
 #   add_listener  stream_add_listener only: what Nginx::Stream.add_listener
 #           did when the session code called it, as the code wrote it to
@@ -64,8 +92,12 @@ require 'socket'
 require 'fileutils'
 
 LIMIT = 30 # seconds for the start, for each exchange and for the stop
-PORTS = { 'http' => 18116, 'http_frozen_regexp' => 18116, 'http_removed_regexp' => 18116, 'stream' => 12357,
-          'stream_add_listener' => 12357, 'stream_master' => 12385 }.freeze
+PORTS = { 'http' => 18116, 'http_random' => 18116, 'http_seeded_random' => 18116,
+          'http_frozen_regexp' => 18116, 'http_removed_regexp' => 18116, 'http_request_body' => 18116,
+          'stream' => 12357, 'stream_add_listener' => 12357, 'stream_master' => 12385 }.freeze
+
+RANDOM_MODES = %w[http_random http_seeded_random].freeze
+MASTER_MODES = ['stream_master', *RANDOM_MODES].freeze
 
 HTTP_CONF = <<'CONF'
 http {
@@ -169,6 +201,188 @@ http {
             ';
         }
     }
+}
+CONF
+
+# Something reads $request_body before nginx has read the whole body: an
+# mruby_set handler (/set), a server rewrite handler of a server that does not
+# read the body (/rewrite), the set directive of nginx (/copy). Then handlers
+# that wait for the body write what they read. In /file, nginx writes the body
+# to a file, and the variable is $request_body_file. In /sub_request and
+# in /auth_request, a subrequest, which has no body, reads the variable after
+# nginx has read the body: one that the access handler waits for, and one of
+# nginx's auth_request.
+# In /copy_proxy, /proxy, /proxy_on, /mirrored and /rewrite_proxy, no handler
+# waits for the body: proxy_pass or mirror of nginx reads it.
+# In /rewrite_redirect and /rewrite_filter, an access handler and a header
+# filter read the variable, and Nginx.redirect leads to /rewrite.
+HTTP_REQUEST_BODY_CONF = <<'CONF'
+http {
+    log_format request_body '$uri [$request_body]';
+    map $request_body_file $request_body_file_refers {
+        default "";
+    }
+    access_log access.log request_body;
+
+    server {
+        listen 127.0.0.1:__PORT__;
+        server_name localhost;
+        set $access_body "";
+
+        location = /set {
+            mruby_enable_read_request_body on;
+            mruby_set_code $seen 'Nginx::Request.new.body.inspect';
+            mruby_access_handler_code 'Nginx::Var.new.access_body = Nginx::Request.new.body.inspect';
+            mruby_content_handler_code '
+                r = Nginx::Request.new
+                Nginx.rputs [r.var.access_body, r.body.inspect, r.var.request_body.inspect, r.post_args.inspect].join(" ")
+            ';
+        }
+
+        location = /copy {
+            set $copy $request_body;
+            mruby_enable_read_request_body on;
+            mruby_access_handler_code 'Nginx::Var.new.access_body = Nginx::Request.new.body.inspect';
+            mruby_content_handler_code 'Nginx.rputs [Nginx::Var.new.access_body, Nginx::Request.new.body.inspect].join(" ")';
+        }
+
+        location = /file {
+            client_body_in_file_only clean;
+            mruby_enable_read_request_body on;
+            mruby_set_code $seen_file 'Nginx::Var.new.request_body_file.inspect';
+            mruby_access_handler_code 'Nginx::Var.new.access_body = Nginx::Var.new.request_body_file.nil?.inspect';
+            mruby_content_handler_code '
+                v = Nginx::Var.new
+                Nginx.rputs [v.access_body, v.request_body.inspect, v.request_body_file.to_s.include?("client_body_temp")].join(" ")
+            ';
+        }
+
+        location = /sub_request {
+            mruby_enable_read_request_body on;
+            mruby_access_handler_code '
+                Nginx::Async::HTTP.sub_request "/reads_request_body"
+                sub = Nginx::Async::HTTP.last_response.body
+                Nginx::Var.new.access_body = "#{sub} #{Nginx::Request.new.body.inspect}"
+                Nginx.return Nginx::DECLINED
+            ';
+            mruby_content_handler_code 'Nginx.rputs [Nginx::Var.new.access_body, Nginx::Request.new.body.inspect].join(" ")';
+        }
+
+        location = /auth_request {
+            mruby_enable_read_request_body on;
+            mruby_rewrite_handler_code 'Nginx.return Nginx::DECLINED';
+            auth_request /auth;
+            mruby_content_handler_code 'Nginx.rputs Nginx::Request.new.body.inspect';
+        }
+
+        location = /auth {
+            internal;
+            set $auth_body "[$request_body]";
+            return 204;
+        }
+
+        location = /reads_request_body {
+            return 200 "[$request_body]";
+        }
+
+        location = /copy_proxy {
+            access_log off;
+            set $copy_proxy $request_body;
+            mruby_log_handler_code 'Nginx.log Nginx::LOG_ERR, "seen in the log handler: #{Nginx::Request.new.body.inspect}"';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /proxy {
+            mruby_set_code $seen_proxy '[Nginx::Request.new.body, Nginx::Var.new.request_body_file].inspect';
+            mruby_output_header_filter_code 'Nginx.log Nginx::LOG_ERR, "seen in the filter: #{Nginx::Request.new.body.inspect}"';
+            mruby_log_handler_code 'Nginx.log Nginx::LOG_ERR, "seen in the log handler: #{Nginx::Request.new.body.inspect}"';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /proxy_on {
+            mruby_enable_read_request_body on;
+            mruby_set_code $seen_proxy_on 'Nginx::Request.new.body.inspect';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /mirrored {
+            mruby_set_code $seen_mirrored 'Nginx::Request.new.body.inspect';
+            mirror /mirror;
+            mruby_content_handler_code 'Nginx.rputs Nginx::Request.new.body.inspect';
+        }
+
+        location = /mirror {
+            internal;
+            return 204;
+        }
+
+        location = /upstream {
+            access_log off;
+            return 200 "answer of the upstream";
+        }
+    }
+
+    server {
+        listen 127.0.0.1:__PORT__;
+        server_name rewrite.test;
+        set $access_body "";
+        mruby_server_rewrite_handler_code '
+            r = Nginx::Request.new
+            r.body if r.method == "POST"
+            Nginx.return Nginx::DECLINED
+        ';
+
+        location = /rewrite {
+            mruby_enable_read_request_body on;
+            mruby_access_handler_code 'Nginx::Var.new.access_body = Nginx::Request.new.body.inspect';
+            mruby_content_handler_code 'Nginx.rputs [Nginx::Var.new.access_body, Nginx::Request.new.body.inspect].join(" ")';
+        }
+
+        location = /rewrite_proxy {
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        # These two read the variable, and the location of the redirect reads
+        # the body.
+        location = /rewrite_redirect {
+            mruby_access_handler_code 'Nginx::Request.new.body; Nginx.redirect "/rewrite"';
+        }
+
+        # nginx discards a body that nothing has read when the response starts,
+        # and the filter runs after that.
+        location = /rewrite_filter {
+            mruby_enable_read_request_body on;
+            mruby_content_handler_code 'Nginx.rputs "not sent"';
+            mruby_output_header_filter_code 'Nginx::Request.new.body; Nginx.redirect "/rewrite"';
+        }
+    }
+}
+CONF
+
+# The numbers of Kernel#rand, Array#shuffle and #sample at the start of each
+# worker, from the mrb_state of http and from that of stream. __SEED__ is the
+# code of the init hooks, which run before nginx forks the workers.
+RANDOM_CONF = <<'CONF'
+http {
+    access_log off;
+
+    mruby_init_code 'rand; __SEED__';
+    mruby_init_worker_code '
+        numbers = Array.new(4) { rand(1_000_000_000) } + (1..9).to_a.shuffle + [(1..1000).to_a.sample]
+        Nginx.errlogger Nginx::LOG_NOTICE, "http random: #{numbers.join(" ")};"
+    ';
+
+    server {
+        listen 127.0.0.1:__PORT__;
+    }
+}
+
+stream {
+    mruby_stream_init_code 'rand; __SEED__';
+    mruby_stream_init_worker_code '
+        numbers = Array.new(4) { rand(1_000_000_000) } + (1..9).to_a.shuffle + [(1..1000).to_a.sample]
+        Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "stream random: #{numbers.join(" ")};"
+    ';
 }
 CONF
 
@@ -294,13 +508,16 @@ def configuration(mode, install, prefix)
   port = PORTS.fetch(mode).to_s
   so = File.join(install, 'modules', 'ngx_http_mruby_module.so')
   body = { 'http' => HTTP_CONF, 'http_frozen_regexp' => HTTP_FROZEN_REGEXP_CONF,
-           'http_removed_regexp' => HTTP_REMOVED_REGEXP_CONF, 'stream' => STREAM_CONF,
+           'http_removed_regexp' => HTTP_REMOVED_REGEXP_CONF, 'http_request_body' => HTTP_REQUEST_BODY_CONF,
+           'stream' => STREAM_CONF,
+           'http_random' => RANDOM_CONF.gsub('__SEED__', ''),
+           'http_seeded_random' => RANDOM_CONF.gsub('__SEED__', 'srand 42'),
            'stream_master' => STREAM_MASTER_CONF }.fetch(mode, STREAM_ADD_LISTENER_CONF)
   [
     File.exist?(so) ? "load_module #{so};" : '',
     'daemon off;',
-    mode == 'stream_master' ? 'master_process on;' : 'master_process off;',
-    'worker_processes 1;',
+    MASTER_MODES.include?(mode) ? 'master_process on;' : 'master_process off;',
+    "worker_processes #{RANDOM_MODES.include?(mode) ? 2 : 1};",
     "pid #{prefix}nginx.pid;",
     "error_log #{prefix}error.log notice;",
     'events { worker_connections 64; }',
@@ -338,6 +555,17 @@ end
 def exchange(port, payload)
   Socket.tcp('127.0.0.1', port, connect_timeout: LIMIT) do |sock|
     sock.write(payload) unless payload.empty?
+    read_until_close(sock)
+  end
+end
+
+# Writes the parts, each 0.3 seconds after the one before.
+def exchange_parts(port, parts)
+  Socket.tcp('127.0.0.1', port, connect_timeout: LIMIT) do |sock|
+    parts.each_with_index do |part, i|
+      sleep 0.3 if i > 0
+      sock.write(part)
+    end
     read_until_close(sock)
   end
 end
@@ -397,10 +625,13 @@ class SecondInstance
 
   def observe
     return observe_master if @mode == 'stream_master'
+    return observe_random if RANDOM_MODES.include?(@mode)
     return observe_paths('frozen' => '/freeze', 'fresh' => '/fresh', 'match' => '/match') if @mode == 'http_frozen_regexp'
     if @mode == 'http_removed_regexp'
       return observe_paths('removed' => '/remove', 'string' => '/string', 'fresh' => '/fresh', 'match' => '/match')
     end
+
+    return observe_request_body if @mode == 'http_request_body'
 
     if @mode == 'http'
       raw = exchange(@port, "GET /init_order HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
@@ -416,6 +647,52 @@ class SecondInstance
     paths.each do |key, path|
       head, body = exchange(@port, "GET #{path} HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").split("\r\n\r\n", 2)
       @result[key] = [head.to_s.split("\r\n")[0].to_s, body.to_s].join('|')
+    end
+  end
+
+  # http_request_body: three requests for each path
+  def observe_request_body
+    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect rewrite_filter]
+    paths.each do |path|
+      host = path.start_with?('rewrite') ? 'rewrite.test' : 'localhost'
+      head = "POST /#{path} HTTP/1.1\r\nHost: #{host}\r\nConnection: close\r\n"
+      length = "#{head}Content-Length: 7\r\n\r\n"
+      @result[path] = [[length + 'a=1&b=2'], [length, 'a=1&b=2'],
+                       [head + "Transfer-Encoding: chunked\r\n\r\n", "7\r\na=1&b=2\r\n", "0\r\n\r\n"]].map do |parts|
+        answer(exchange_parts(@port, parts))
+      end.join('|')
+    end
+    # nginx writes the line of a request after it has sent the response, and
+    # a single process ends at SIGQUIT without waiting for its requests
+    log = File.join(@prefix, 'access.log')
+    deadline = now + LIMIT
+    sleep 0.05 until File.read(log).count("\n") >= 3 * (paths.size - 1) || now > deadline
+  end
+
+  def answer(raw)
+    head, body = raw.split("\r\n\r\n", 2)
+    status = head.to_s.split("\r\n")[0].to_s
+    body = body.to_s
+    # a chunked response of one chunk
+    body = body.split("\r\n")[1].to_s if head.to_s =~ /^transfer-encoding: chunked/i
+    "#{status} #{body.gsub("\n", ' ')}"
+  end
+
+  # http_random and http_seeded_random: what the hooks of both workers logged.
+  # error.log also holds the source of the hooks, so the pattern accepts only
+  # numbers.
+  def observe_random
+    log = File.join(@prefix, 'error.log')
+    deadline = now + LIMIT
+    %w[http stream].each do |module_name|
+      lines = []
+      until lines.size >= 2
+        raise "the workers did not log their numbers within #{LIMIT} seconds" if now > deadline
+
+        sleep 0.05
+        lines = File.read(log).scan(/#{module_name} random: ([0-9 ]+);/).flatten
+      end
+      @result[module_name] = lines.join('|')
     end
   end
 
@@ -507,6 +784,14 @@ class SecondInstance
         @result['sanitizer'] = "#{name}: #{line.strip}"
       end
     end
+    access_log = File.join(@prefix, 'access.log')
+    if @mode == 'http_request_body' && File.exist?(access_log)
+      @result['access_log'] = File.read(access_log).split("\n").join('|')
+      # error.log also holds the code of the handlers, so the pattern accepts
+      # only what an inspect of the body gives
+      seen = File.read(File.join(@prefix, 'error.log')).scan(/seen in the (filter|log handler): (nil|"[a-z0-9=&]*")/)
+      @result['seen'] = seen.map { |handler, body| "#{handler} #{body}" }.join('|')
+    end
     log = File.join(@prefix, 'error.log')
     return unless @mode.start_with?('stream') && File.exist?(log)
 
@@ -527,6 +812,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply frozen removed string fresh match trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply http stream frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect rewrite_filter seen access_log trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end

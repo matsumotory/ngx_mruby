@@ -170,6 +170,21 @@ module MRuby
         end
 
         repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
+        if src[:mgem] == 'mruby-digest' || repo[%r{(?:\A|[/:])iij/mruby-digest\z}]
+          # mrbgems/mruby-digest vendors the gem with the fixes that its
+          # README.md lists. A fork of another owner is built as it is named.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-digest') }, &block)
+        end
+        if src[:mgem] == 'mruby-acme-client' || repo[%r{(?:\A|[/:])pyama86/mruby-acme-client\z}]
+          # mrbgems/auto-ssl depends on it. mrbgems/mruby-acme-client vendors
+          # the gem with the fixes that its README.md lists.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-acme-client') }, &block)
+        end
+        if src[:mgem] == 'mruby-tempfile' || repo[%r{(?:\A|[/:])iij/mruby-tempfile\z}]
+          # mruby-acme-client depends on it. mrbgems/mruby-tempfile vendors the
+          # gem with the fixes that its README.md lists.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-tempfile') }, &block)
+        end
         if src[:mgem] == 'mruby-http' || repo.end_with?('/mruby-http')
           # mattn/mruby-http bundles an http_parser that labels itself 2.9.4
           # but does not have the fix for CVE-2020-8287: a second
@@ -187,6 +202,11 @@ module MRuby
           spec = super({ gemdir: File.join(mrbgems_dir, 'mruby-onig-regexp') }, &block)
           super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
           return spec
+        end
+        if src[:mgem] == 'mruby-json' || repo[%r{(?:\A|[/:])mattn/mruby-json\z}]
+          # mrbgems/mruby-json vendors the gem with the fixes that its
+          # README.md lists. A fork of another owner is built as it is named.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-json') }, &block)
         end
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)

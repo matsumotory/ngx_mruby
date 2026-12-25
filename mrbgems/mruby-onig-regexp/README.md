@@ -10,9 +10,11 @@ the upstream fixes for the regexp security defects (see the release notes).
 `onig-regexp-compat` after it, as the GitHub build did.
 
 `mrbgem.rake`, `mrblib/onig_regexp.rb`, `src/mruby_onig_regexp.c` and
-`test/mruby_onig_regexp.rb` are mattn's files, unchanged. `mrbgem.rake`
-extracts `onigmo-6.2.0.tar.gz` and builds it with its pre-generated
-`configure` (no autotools are run, because the tarball ships no `autogen.sh`).
+`test/mruby_onig_regexp.rb` are mattn's files with changes of this repository:
+`git log -- mrbgems/mruby-onig-regexp` shows them. `mrbgem.rake`
+extracts `onigmo-6.2.0.tar.gz`, applies the `.patch` files of this directory to
+it, and builds it with its pre-generated `configure` (no autotools are run,
+because the tarball ships no `autogen.sh`).
 
 `onigmo-6.2.0.tar.gz` is **not** the onigmo 6.2.0 release. It is the onigmo of
 [mrbgems/Onigmo](https://github.com/mrbgems/Onigmo) at commit
@@ -34,6 +36,21 @@ way as the release did:
 The extracted directory is named `onigmo-6.2.0`, the name `mrbgem.rake`
 expects. The internal version string of the fork's sources is unchanged; only
 the tarball and its top directory keep the `6.2.0` name.
+
+## All the searches
+
+A match ends at the end of the String at the latest, also in a String that ends
+inside of a character. An expression with `/i` compares all the bytes of a
+character. `test/t/cases/regexp_bounds.rb` of ngx_mruby tests both.
+
+## A limit for the steps of a search
+
+`onig_search_with_step_limit()` counts the steps of a search and ends it with
+`ONIGERR_SEARCH_STEP_LIMIT_OVER` when they exceed the number that it was given.
+`OnigRegexp.step_limit` has the limit: 100,000,000 steps by default, with 100
+more for each byte of the String, for the searches of one method call together.
+
+## License
 
 The gem keeps the MIT license of mattn/mruby-onig-regexp (see `mrbgem.rake`);
 onigmo keeps its own license (`COPYING` inside the tarball).

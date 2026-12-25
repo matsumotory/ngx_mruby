@@ -36,8 +36,9 @@ can live in files of its own:
 
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own
-  (18080 to 18299; 18116 is taken by the second nginx that
-  `test/t/cases/_second_instance.rb` starts, and 18202 to 18204 by the nginx of
+  (18080 to 18399; 18116 is taken by the second nginx that
+  `test/t/cases/_second_instance.rb` starts, 18369 by the nginx with a master
+  process that `test/t/cases/_workers.rb` starts, and 18202 to 18204 by the nginx of
   `test/t/cases/_upstream_notify.rb`, and 18205 and 18206 by the nginx and the
   mock upstream of `test/t/cases/_upstream_earlyresp.rb`, and 18245 to 18247 and
   18249 to 18250 by the TLS origins that `test/t/cases/_cert_verify.rb` starts
@@ -65,11 +66,14 @@ can live in files of its own:
 - `test/t/cases/<name>.rb`: a test file run after `test/t/ngx_mruby.rb`,
   with `test/t/cases/_prelude.rb` prepended. The prelude defines `base`,
   `base_ssl`, `http_host`, `html_path`, `nginx_t` (runs `nginx -t` on a
-  generated configuration), `tcp_client` and `second_instance`. It starts
+  generated configuration), `tcp_client`, `second_instance` and
+  `workers_nginx` (runs nginx with a master process and a worker, for what a
+  reload does; `test/t/cases/_workers.rb` describes its modes, whose
+  configurations are in `test/conf/workers/`). It starts
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below). `_source_download.sh` is the shell script with
@@ -391,10 +395,9 @@ whose official nginx base image changed, and nothing for 2.x ("Image rebuilds" i
 `proposals` runs every Monday at 00:53 UTC and on "Run workflow" for the
 same reason: it checks out `next` and reports the proposals of
 `docs/proposals/` there ([Proposals](#proposals)).
-`mruby-master` runs every day at 20:23 UTC (05:23 JST) and on "Run
-workflow", in the same way: it checks out `next` and builds and tests it
-with the head of the `master` branch of mruby/mruby in place of the
-bundled mruby ("The suite against mruby master" in `docs/test/README.md`
+`mruby-master` runs only on "Run workflow": it checks out `next` and builds
+and tests it with the head of the `master` branch of mruby/mruby in place of
+the bundled mruby ("The suite against mruby master" in `docs/test/README.md`
 on `next`). It runs nothing of `master`, and no pull request runs it.
 
 `ci-ok` passes a skipped `build`, `perf` or `files` job only when `changes`
@@ -428,7 +431,7 @@ fail below another `.claude/`), a build directory at the top (`build/`,
 `build_dynamic/`, `build_soak/`, `build_perf/`) or `mruby/build/`, a file
 that `./configure` or the Makefile writes at the top (`Makefile`, `config`,
 `config.status`, `autom4te.cache/`, `mrbgems_config`, `.mruby_version`, the
-`.openssl_*_done` files), `.vagrant/`, a tag file of GNU Global or ctags, a
+`.openssl_*_done` files, `.openssl_options`), `.vagrant/`, a tag file of GNU Global or ctags, a
 `.log` file, `.env` or `.env.*`, private key material, an editor or OS
 leftover, `node_modules/`, `__pycache__/` or a `.pyc` file, or a core dump. A
 file of the first list also fails when it is empty (0 bytes), unless its name
@@ -763,9 +766,9 @@ The repositories are:
   `mruby-pointer` of `mruby-redis` and `mruby-stringio` of `rack-based-api`,
   and `mruby/mgem-list`, which has the repository of a dependency that names
   none;
-- `symisc/vedis`, the library that `mruby-vedis` clones without naming a
-  commit. hiredis is not in the report, because `mruby-redis` checks its
-  commit.
+- a library that one of these gems clones without naming a commit. None does
+  so today: `mruby-vedis` has the source of vedis in it, and `mruby-redis`
+  checks the commit of hiredis.
 
 The script reads each `mrbgem.rake` as text, and does not run it.
 
@@ -834,7 +837,12 @@ sh test.sh
 [docs/DEVELOPMENT.md](../DEVELOPMENT.md#adding-newer-version-nginx-support)).
 
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
-`--with-http_ssl_module`, `--with-http_auth_request_module` and `--with-stream`
+`--with-http_ssl_module`, `--with-http_auth_request_module`,
+`--with-http_realip_module`, `--with-http_v2_module`,
+`--with-http_slice_module`, `--with-http_dav_module`,
+`--with-http_addition_module`, `--with-http_sub_module`,
+`--with-http_gunzip_module`, `--with-stream` and
+`--with-stream_ssl_preread_module`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`), so the test
 configuration can use the directives of these modules. CI runs the same
 `test.sh` on a fresh checkout. A local build directory keeps the options that
@@ -857,6 +865,16 @@ when its symbols change. Other headers are not dependencies (`touch` the
 nginx was configured before `config.in` added the dependency does not have
 it in `objs/Makefile`: remove that file as above and run `test.sh` once
 without `ONLY_BUILD_NGX_MRUBY`.
+
+The headers under `mruby/include/` are not dependencies of the objects of
+ngx_mruby either, and objects that were compiled with another `struct
+mrb_state` make nginx end with a segmentation fault when it starts. When the
+last commit that changed `mruby/` is not the one of the build before, the
+Makefile removes `mruby/build`; mruby then writes `mruby/presym/id.h` again,
+and the objects are compiled again. It does so only in a checkout whose
+`.git` is a directory. In a git worktree, where `.git` is a file, in a source
+tree without `.git`, and after an edit of these headers that is not
+committed, run `rm -rf mruby/build` before the build.
 
 To run nginx under valgrind, set the environment variable `NGINX_RUNNER`:
 
@@ -1192,9 +1210,29 @@ file descriptors of the worker between samples).
 its stack and the reason in a comment: today the environment array of
 `ngx_set_environment()` (8 bytes, definitely lost in every cell), which
 nginx leaves allocated at exit on purpose (`ngx_cleanup_environment()` in
-`nginx.c`). An entry is added only with the stack of the report and the
+`nginx.c`), and the arrays of the connections and events that
+`ngx_event_process_init()` allocates in a worker process (the nginx of
+`test/t/cases/_workers.rb`), which nginx never frees. An entry is added only with the stack of the report and the
 reason why the block is not ngx_mruby's; a leak with a frame of ngx_mruby,
 mruby or a gem is not suppressed.
+
+## Testing the OpenSSL options of configure
+
+`test/configure_openssl_src_test.sh` runs `./configure` with
+`--with-openssl-src`, `--with-openssl-rpath` and `--with-openssl-opt` in a
+directory of its own, on source trees that hold only the version of OpenSSL. It
+checks the directory that a dynamic build gives to nginx for shared libraries,
+the trees for which `configure` stops, and the options for the build of OpenSSL.
+It builds nothing, and takes about a minute. The cases with a tree of root need
+root, so run it as root in a container as well:
+
+```console
+$ sh test/configure_openssl_src_test.sh
+$ docker run --rm -v "$PWD:/src:ro" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y gcc libc6-dev make >/dev/null && sh /src/test/configure_openssl_src_test.sh'
+```
+
+No CI job runs it. The author of a change of `configure.in` runs it before the
+pull request is marked ready.
 
 ## Testing the auto-ssl mrbgem
 
@@ -1271,8 +1309,10 @@ test.
 `Nginx::SSL::ACME::Client#register` and `#auto_cert_deploy` are not tested.
 They speak ACME v1 (`new-reg`, `new-authz`, `new-cert`), which Let's Encrypt
 turned off in 2021 and which Pebble does not implement, so no ACME server
-that the tests could use answers them. The other methods of the Client are
-tested without an ACME server.
+that the tests could use answers them. `test/t/cases/openssl_classes.rb` checks
+the certificate request of `#auto_cert_deploy`, with Ruby objects in place of
+Redis and the ACME server. The other methods of the Client are tested without
+an ACME server.
 
 ## Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer
 
@@ -1346,7 +1386,12 @@ sends its stderr to `error.log` once the configuration is loaded, so reports
 from code that runs while nginx parses the configuration (directive handlers,
 script compilation, `mruby_init_code`) appear on the terminal instead; read
 both. `test/ubsan.supp` lists the reports that come from nginx itself, each
-with the reason. `test/lsan.supp` does the same for LeakSanitizer: nginx
+with the reason. Among them are the `alignment` reports of nginx's HTTP/2
+module (`src/http/v2/`), whose requests `test/t/cases/rack_env.rb` sends: on
+x86, nginx reads and writes the numbers of a frame with one load or store at
+any offset, and on arm64 byte by byte, so a local run in a container on
+linux/arm64 does not show a report that the x86-64 cell of CI shows; a run
+with `--platform linux/amd64` does. `test/lsan.supp` does the same for LeakSanitizer: nginx
 never frees `cycle->connections` and the two event arrays it allocates in
 `ngx_event_process_init`, and whether LeakSanitizer reports them at exit
 depends on whether anything outside them still points at them, so without
@@ -1620,8 +1665,9 @@ other function is not subtracted, and the line of the scenario prints it as
 
 `OP_GETCONST` of mruby's VM calls `mrb_vm_const_get` only when its constant
 cache misses. The cache has 64 entries (`MRB_CONST_CACHE_SIZE`), chosen by a
-hash of the address of the irep and the symbol, so a lookup misses for two
-reasons:
+hash of the address of the irep and the position of the symbol in it, and an
+entry holds the constant for one class of the method that reads it. A lookup
+of code that runs in methods of one class misses for two reasons:
 
 - Two lookups of a request take the same entry, and then both miss on every
   request. Whether they do depends on where the ireps were allocated, which can
@@ -1629,8 +1675,8 @@ reasons:
   671 Ir per unit more in one run than in another on the same commits.
 - The whole cache was cleared, and every lookup after it misses once.
   `mrb_const_set`, `mrb_const_remove`, `mrb_define_const_id`,
-  `mrb_include_module` and `mrb_prepend_module` clear it, so a constant set in
-  Ruby, `include`, `prepend` and `extend` do as well; `Rack.run` of
+  `mrb_include_module` and `mrb_prepend_module` clear it, so a constant set or
+  removed in Ruby, `include`, `prepend` and `extend` do as well; `Rack.run` of
   `mrbgems/rack-based-api` calls `Kernel.const_set` on every request. Such
   misses are the cost of the code that clears.
 

@@ -283,6 +283,8 @@ HT_ASSERT_SAFE_READ(ea_capa);
 static uint32_t ib_upper_bound_for(uint32_t capa);
 static uint32_t ib_bit_to_capa(uint32_t bit);
 static hash_entry *ib_it_entry(index_buckets_iter *it);
+static inline mrb_bool entry_deleted_p(const hash_entry *entry);
+static hash_entry *entry_skip_deleted_bounded(hash_entry *e, const hash_entry *end);
 static void ht_init(
   mrb_state *mrb, struct RHash *h, uint32_t size,
   hash_entry *ea, uint32_t ea_capa, hash_table *ht, uint32_t ib_bit);
@@ -358,19 +360,340 @@ float_hash_code(mrb_float f)
 }
 #endif
 
+#define SIP_ROTL(x, b) (((x) << (b)) | ((x) >> (64 - (b))))
+#define SIP_ROUND(v0, v1, v2, v3) do {                                        \
+  v0 += v1; v1 = SIP_ROTL(v1, 13); v1 ^= v0; v0 = SIP_ROTL(v0, 32);           \
+  v2 += v3; v3 = SIP_ROTL(v3, 16); v3 ^= v2;                                  \
+  v0 += v3; v3 = SIP_ROTL(v3, 21); v3 ^= v0;                                  \
+  v2 += v1; v1 = SIP_ROTL(v1, 17); v1 ^= v2; v2 = SIP_ROTL(v2, 32);           \
+} while (0)
+
+/*
+ * The hash code of a String key: SipHash-1-3 of its bytes under the key of the
+ * mrb_state (`hash_key`), which mrb_open_core() draws at random. The time that
+ * a table takes does not depend on what its String keys are.
+ *
+ * The codes stay inside the tables: String#hash (mrb_str_hash()) is the FNV-1a
+ * without a key that it was. A random number mixed into its value, or a random
+ * start value for it, would not be enough here.
+ */
+static inline uint32_t
+bytes_key_code(mrb_state *mrb, const uint8_t *p, size_t len)
+{
+  uint64_t k0 = mrb->hash_key[0], k1 = mrb->hash_key[1];
+  uint64_t v0 = k0 ^ UINT64_C(0x736f6d6570736575);
+  uint64_t v1 = k1 ^ UINT64_C(0x646f72616e646f6d);
+  uint64_t v2 = k0 ^ UINT64_C(0x6c7967656e657261);
+  uint64_t v3 = k1 ^ UINT64_C(0x7465646279746573);
+  uint64_t last = (uint64_t)len << 56, m;
+
+  for (; len >= 8; p += 8, len -= 8) {
+    /* in the byte order of the machine: the code never leaves the process */
+    memcpy(&m, p, 8);
+    v3 ^= m;
+    SIP_ROUND(v0, v1, v2, v3);
+    v0 ^= m;
+  }
+  while (len > 0) {
+    len--;
+    last |= (uint64_t)p[len] << (len * 8);
+  }
+  v3 ^= last;
+  SIP_ROUND(v0, v1, v2, v3);
+  v0 ^= last;
+  v2 ^= 0xff;
+  SIP_ROUND(v0, v1, v2, v3);
+  SIP_ROUND(v0, v1, v2, v3);
+  SIP_ROUND(v0, v1, v2, v3);
+  v0 ^= v1 ^ v2 ^ v3;
+  return U32(v0 ^ (v0 >> 32));
+}
+
+static uint32_t
+str_key_code(mrb_state *mrb, mrb_value key)
+{
+  const struct RString *s = mrb_str_ptr(key);
+  return bytes_key_code(mrb, (const uint8_t*)RSTR_PTR(s), (size_t)RSTR_LEN(s));
+}
+
+/* The same code for the name of a symbol, which places it in the table of
+   symbol.c. */
 uint32_t
-mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
+mrb_name_hash_code(mrb_state *mrb, const char *name, size_t len)
+{
+  return bytes_key_code(mrb, (const uint8_t*)name, len);
+}
+
+/*
+ * The state of the same function for a key that is made of other values: an
+ * Array, a Struct or a Hash.
+ *
+ * Their `hash` is Enumerable#hash, which makes one value of the `hash` values
+ * of the elements. The place of such a key comes from the elements themselves
+ * instead, so that the time that a table takes does not depend on what the
+ * Strings in its keys are. A key, or an element, that has a
+ * `hash` method of a script is still asked for its value, and what `hash`
+ * gives to a script is what it was.
+ *
+ * Two keys with one `hash` value that are `eql?` to each other have one code,
+ * with one exception: an element with a `hash` method of a script, in the
+ * place where the other key has a String, a number or another value that is
+ * read here. The method can give the value that `hash` of the String gives, but
+ * the code of the String does not follow from that value, and it must not.
+ */
+struct key_sip {
+  uint64_t v0, v1, v2, v3;
+};
+
+/* A key that is being read, and the keys around it. */
+struct key_path {
+  const struct RBasic *obj;
+  const struct key_path *up;
+  int depth;
+};
+
+/* Enumerable#hash of a nested key ends with SystemStackError as well, at a
+   depth below this one: it takes three calls for each level, of the 512 that
+   MRB_CALL_LEVEL_MAX allows. */
+#define KEY_DEPTH_MAX 256
+
+static void
+key_sip_init(mrb_state *mrb, struct key_sip *s)
+{
+  s->v0 = mrb->hash_key[0] ^ UINT64_C(0x736f6d6570736575);
+  s->v1 = mrb->hash_key[1] ^ UINT64_C(0x646f72616e646f6d);
+  s->v2 = mrb->hash_key[0] ^ UINT64_C(0x6c7967656e657261);
+  s->v3 = mrb->hash_key[1] ^ UINT64_C(0x7465646279746573);
+}
+
+static void
+key_sip_add(struct key_sip *s, uint64_t m)
+{
+  s->v3 ^= m;
+  SIP_ROUND(s->v0, s->v1, s->v2, s->v3);
+  s->v0 ^= m;
+}
+
+/* The kind of the value whose words come next, and how many there are.
+   MRB_TT_OBJECT stands for any value that gave its `hash`. */
+static void
+key_sip_add_head(struct key_sip *s, enum mrb_vtype tt, uint64_t len)
+{
+  key_sip_add(s, ((uint64_t)tt << 56) ^ len);
+}
+
+static uint64_t
+key_sip_end(struct key_sip *s)
+{
+  s->v2 ^= 0xff;
+  SIP_ROUND(s->v0, s->v1, s->v2, s->v3);
+  SIP_ROUND(s->v0, s->v1, s->v2, s->v3);
+  SIP_ROUND(s->v0, s->v1, s->v2, s->v3);
+  return s->v0 ^ s->v1 ^ s->v2 ^ s->v3;
+}
+
+/* The irep of the method `mid` that the instances of c have, when it is one of
+   those that are compiled into the binary, as the methods of mrblib are, and
+   NULL when a script defined the method or it is a C function. */
+static const mrb_irep*
+builtin_method_irep(mrb_state *mrb, struct RClass *c, mrb_sym mid)
+{
+  mrb_method_t m = mrb_method_search_vm(mrb, &c, mid);
+
+  if (MRB_METHOD_UNDEF_P(m) || MRB_METHOD_CFUNC_P(m)) return NULL;
+  const struct RProc *p = MRB_METHOD_PROC(m);
+  if (MRB_PROC_ALIAS_P(p)) return NULL;
+  return (p->body.irep->flags & MRB_IREP_NO_FREE) ? p->body.irep : NULL;
+}
+
+/* Remember Enumerable#hash of mrblib. Its irep is never freed and keeps its
+   address, so that the comparison in enum_hash_p() finds this method only. */
+void
+mrb_init_enum_hash(mrb_state *mrb)
+{
+  mrb->enum_hash = builtin_method_irep(mrb, mrb_module_get_id(mrb, MRB_SYM(Enumerable)), MRB_SYM(hash));
+}
+
+/* Whether `hash` of the Array, Struct or Hash v is Enumerable#hash and goes
+   over the elements as they are. */
+static mrb_bool
+enum_hash_p(mrb_state *mrb, mrb_value v)
+{
+  struct RClass *c = mrb_class(mrb, v);
+
+  return mrb->enum_hash && builtin_method_irep(mrb, c, MRB_SYM(hash)) == mrb->enum_hash &&
+         builtin_method_irep(mrb, c, MRB_SYM(each)) != NULL;
+}
+
+/* Whether `hash` of v is a C function, which no script can define. */
+static mrb_bool
+cfunc_hash_p(mrb_state *mrb, mrb_value v)
+{
+  struct RClass *c = mrb_class(mrb, v);
+  mrb_method_t m = mrb_method_search_vm(mrb, &c, MRB_SYM(hash));
+
+  return !MRB_METHOD_UNDEF_P(m) && MRB_METHOD_CFUNC_P(m);
+}
+
+static void key_sip_add_elements(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct key_path *up);
+
+static void
+key_sip_add_value(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct key_path *up)
+{
+  enum mrb_vtype tt = mrb_type(v);
+
+  switch (tt) {
+  case MRB_TT_STRING:
+    if (mrb_func_basic_p(mrb, v, MRB_SYM(hash), mrb_str_hash_m)) {
+      const char *p = RSTRING_PTR(v);
+      size_t len = (size_t)RSTRING_LEN(v);
+
+      key_sip_add_head(s, tt, len);
+      while (len > 0) {
+        size_t n = len < 8 ? len : 8;
+        uint64_t m = 0;
+        memcpy(&m, p, n);
+        key_sip_add(s, m);
+        p += n;
+        len -= n;
+      }
+      return;
+    }
+    break;
+  case MRB_TT_ARRAY:
+  case MRB_TT_STRUCT:
+  case MRB_TT_HASH:
+    if (enum_hash_p(mrb, v)) {
+      key_sip_add_elements(mrb, s, v, up);
+      return;
+    }
+    break;
+  case MRB_TT_TRUE:
+  case MRB_TT_FALSE:
+  case MRB_TT_SYMBOL:
+  case MRB_TT_INTEGER:
+#ifndef MRB_NO_FLOAT
+  case MRB_TT_FLOAT:
+#endif
+    if (cfunc_hash_p(mrb, v)) {
+      uint64_t m = 0;
+      if (tt == MRB_TT_INTEGER) m = (uint64_t)mrb_integer(v);
+      else if (tt == MRB_TT_SYMBOL) m = mrb_symbol(v);
+      else if (tt == MRB_TT_FALSE) m = mrb_nil_p(v);
+#ifndef MRB_NO_FLOAT
+      else if (tt == MRB_TT_FLOAT) {
+        mrb_float f = mrb_float(v);
+        if (f == 0.0) f = 0.0;  /* normalize -0.0 to 0.0 */
+        memcpy(&m, &f, sizeof(f));
+      }
+#endif
+      key_sip_add_head(s, tt, 0);
+      key_sip_add(s, m);
+      return;
+    }
+    break;
+  default:
+    break;
+  }
+
+  /* What the `hash` method of any other value gives, as Enumerable#hash takes
+     it. The kind of the value is left out: objects of two kinds can be equal. */
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_value hash = mrb_funcall_argv(mrb, v, MRB_SYM(hash), 0, NULL);
+  key_sip_add_head(s, MRB_TT_OBJECT, 1);
+  key_sip_add(s, (uint64_t)mrb_as_int(mrb, hash));
+  mrb_gc_arena_restore(mrb, ai);
+}
+
+static void
+key_sip_add_elements(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct key_path *up)
+{
+  struct key_path path = {mrb_basic_ptr(v), up, up ? up->depth + 1 : 0};
+  enum mrb_vtype tt = mrb_type(v);
+  int ai = mrb_gc_arena_save(mrb);
+
+  /* Enumerable#hash gives one value for a Struct and an Array of its members,
+     and a Struct can have an `eql?` that says that they are equal. */
+  if (tt == MRB_TT_STRUCT) tt = MRB_TT_ARRAY;
+  for (; up; up = up->up) {
+    if (up->obj == path.obj) {
+      /* the key holds itself; Enumerable#hash takes 0 there */
+      key_sip_add_head(s, tt, UINT32_MAX);
+      return;
+    }
+  }
+  if (path.depth > KEY_DEPTH_MAX) mrb_exc_raise(mrb, mrb_obj_value(mrb->stack_err));
+
+  /* The `hash` of an element can run Ruby code that changes the key: keep what
+     is read alive, and read the place of the elements again for each. */
+  mrb_gc_protect(mrb, v);
+  if (tt == MRB_TT_HASH) {
+    struct RHash *h = mrb_hash_ptr(v);
+    uint32_t left = h_size(h);
+    uint64_t sum = 0;
+    int i = 0;
+
+    key_sip_add_head(s, tt, left);
+    /* Not H_CHECK_MODIFIED: Enumerable#hash accepts an element whose `hash`
+       changes the Hash. The entries, and how many there is room for, are read
+       again for each one instead; each of these slots is an entry or is marked
+       as deleted. Entries that are added on the way are left out. */
+    for (uint32_t pos = 0; left > 0 && pos < (h_ar_p(h) ? ar_ea_capa(h) : ht_ea_capa(h)); pos++) {
+      const hash_entry *entry = (h_ar_p(h) ? ar_ea(h) : ht_ea(h)) + pos;
+      if (entry_deleted_p(entry)) continue;
+      mrb_value pair[2] = {entry->key, entry->val};
+      struct key_sip p;
+
+      left--;
+      mrb_gc_protect(mrb, pair[0]);
+      mrb_gc_protect(mrb, pair[1]);
+      key_sip_init(mrb, &p);
+      key_sip_add_value(mrb, &p, pair[0], &path);
+      key_sip_add_value(mrb, &p, pair[1], &path);
+      /* Hash#eql? does not look at the order of the entries, and
+         Enumerable#hash gives one value for some of the orders: those that
+         move an entry by a multiple of 16. They have one code here too. */
+      uint64_t code = key_sip_end(&p);
+      sum ^= i ? SIP_ROTL(code, i) : code;
+      i = (i + 1) % 16;
+      mrb_gc_arena_restore(mrb, ai);
+      mrb_gc_protect(mrb, v);
+    }
+    key_sip_add(s, sum);
+  }
+  else {
+    /* the members of a Struct are kept as the elements of an Array are */
+    key_sip_add_head(s, tt, (uint64_t)RARRAY_LEN(v));
+    for (mrb_int i = 0; i < RARRAY_LEN(v); i++) {
+      key_sip_add_value(mrb, s, RARRAY_PTR(v)[i], &path);
+    }
+  }
+  mrb_gc_arena_restore(mrb, ai);
+}
+
+/* The hash code of any key but a String. With `placep`, it is the one that
+   places the key in a table (see mrb_obj_hash_code()). */
+static inline uint32_t
+other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
 {
   enum mrb_vtype tt = mrb_type(key);
   uint32_t hash_code;
   mrb_value hash_code_obj;
   switch (tt) {
-  case MRB_TT_STRING:
-    hash_code = mrb_str_hash(mrb, key);
-    break;
+  case MRB_TT_SYMBOL:
+    /* Under word boxing on 64 bits, U32(mrb_fixnum(key)) takes two values for
+       all the symbols there are. The place comes from the symbol. */
+    if (placep) {
+      struct key_sip s;
+      key_sip_init(mrb, &s);
+      key_sip_add(&s, mrb_symbol(key));
+      uint64_t code = key_sip_end(&s);
+      hash_code = U32(code ^ (code >> 32));
+      break;
+    }
+    /* fall through */
   case MRB_TT_TRUE:
   case MRB_TT_FALSE:
-  case MRB_TT_SYMBOL:
     hash_code = U32(mrb_fixnum(key));
     break;
   case MRB_TT_INTEGER:
@@ -392,15 +715,53 @@ mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
     hash_code = float_hash_code(mrb_float(key));
     break;
 #endif
+  case MRB_TT_ARRAY:
+  case MRB_TT_STRUCT:
+  case MRB_TT_HASH:
+    /* The elements themselves give the place, and not Enumerable#hash. */
+    if (placep && enum_hash_p(mrb, key)) {
+      struct key_sip s;
+      key_sip_init(mrb, &s);
+      key_sip_add_elements(mrb, &s, key, NULL);
+      uint64_t code = key_sip_end(&s);
+      hash_code = U32(tt) ^ U32(code ^ (code >> 32));
+      break;
+    }
+    /* fall through */
   default:
     hash_code_obj = mrb_funcall_argv(mrb, key, MRB_SYM(hash), 0, NULL);
     hash_code = U32(tt) ^ U32(mrb_integer(hash_code_obj));
     break;
   }
+  return hash_code;
+}
+
+static uint32_t
+mix_hash_code(uint32_t hash_code)
+{
   hash_code ^= hash_code >> 16;
   hash_code *= 0x45d9f3b;
   hash_code ^= hash_code >> 16;
   return hash_code;
+}
+
+/* The hash code that places a key in a table. It differs from one mrb_state to
+   the next, so it must not reach a script: mrb_obj_hash_value() is for that. */
+uint32_t
+mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
+{
+  if (mrb_string_p(key)) return str_key_code(mrb, key);
+  return mix_hash_code(other_key_code(mrb, key, TRUE));
+}
+
+/* The hash code of an element that a `hash` method builds its answer from, and
+   that a small Set places its elements by. It is the same in every mrb_state,
+   as String#hash is. */
+uint32_t
+mrb_obj_hash_value(mrb_state *mrb, mrb_value key)
+{
+  if (mrb_string_p(key)) return mix_hash_code(mrb_str_hash(mrb, key));
+  return mix_hash_code(other_key_code(mrb, key, FALSE));
 }
 
 static uint32_t

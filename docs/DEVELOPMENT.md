@@ -132,10 +132,9 @@ TODO: retirement policy
 If you want to update [in-tree mruby](../mruby) to latest version, you can use [update-mruby-subtree](../update-mruby-subtree) script. It adds the mruby upstream repo as dep-mruby and pull all changes to the current branch.
 
 Before an update, read the list of fixes applied to `mruby/` under "Do not"
-in [AGENTS.md](../AGENTS.md), the upstream commits and the fixes that
-upstream mruby does not have yet: the update replaces the tree, so check
-that the new release has each of them, apply again those that it does not
-have, and update the list.
+in [AGENTS.md](../AGENTS.md), the upstream commits and the changes of this
+repository: the update replaces the tree, so check that the new release has
+each of them, apply again those that it does not have, and update the list.
 
 ```sh
 git checkout -b BRANCH

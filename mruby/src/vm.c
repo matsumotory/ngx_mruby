@@ -3376,22 +3376,33 @@ RETRY_TRY_BLOCK:
 
     CASE(OP_GETCONST, BB) {
 #ifndef MRB_NO_CONST_CACHE
-      mrb_sym sym = irep->syms[b];
-      uint32_t h = mrb_int_hash_func(mrb, ((intptr_t)irep) ^ sym) & (MRB_CONST_CACHE_SIZE-1);
-      struct mrb_const_cache_entry *cc = &mrb->const_cache[h];
-      if (cc->irep == irep && cc->sym == sym) {
+      /* One body can belong to procs of several classes (a `def` in a block
+         given to class_eval, a block in a method of a module), and the lookup
+         starts at the class of the proc, so the class is part of the key. The
+         operand stands for the symbol: it names the same one for the life of
+         the irep. */
+      struct RClass *cref = MRB_PROC_TARGET_CLASS(ci->proc);
+      uint32_t h = (uint32_t)((uintptr_t)irep >> 4) + b;
+      struct mrb_const_cache_entry *cc = &mrb->const_cache[h & (MRB_CONST_CACHE_SIZE-1)];
+      if (cc->irep == irep && cc->idx == b && cc->cref == cref) {
         regs[a] = cc->value;
         NEXT;
       }
 #endif
       {
-        mrb_value v = mrb_vm_const_get(mrb, irep->syms[b]);
+        mrb_bool cache = TRUE;
+        mrb_value v = mrb_vm_const_get(mrb, irep->syms[b], &cache);
         ci = mrb->c->ci;
         regs[a] = v;
 #ifndef MRB_NO_CONST_CACHE
-        cc->irep = irep;
-        cc->sym = sym;
-        cc->value = v;
+        /* what const_missing gives is not cached, so that each read calls it;
+           nothing but the cache would hold the value */
+        if (cache) {
+          cc->irep = irep;
+          cc->cref = cref;
+          cc->idx = b;
+          cc->value = v;
+        }
 #endif
       }
       NEXT;
@@ -4035,12 +4046,12 @@ RETRY_TRY_BLOCK:
         ci = mrb->c->ci;
       }
 
-      if (mrb->c->vmexec && !ci->u.keep_context) {
-        mrb_gc_arena_restore(mrb, ai);
-        mrb->c->vmexec = FALSE;
-        mrb->jmp = prev_jmp;
-        return v;
-      }
+      /* The union of a Ruby frame holds its target class, which is NULL
+         for a block run by `instance_exec` or `instance_eval` on an
+         Integer, a Float or a Symbol; it is not `keep_context`, which
+         only the frame of a C function that switched fibers sets (read
+         at the cfunc epilogue of OP_SEND). A context driven from C
+         (c->vmexec) leaves this VM at its base frame, above. */
       acc = ci->cci;
       if (acc == CINFO_SKIP || acc == CINFO_DIRECT) {
         /* back to the C caller, whose handler takes a raise from cipop()

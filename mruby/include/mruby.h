@@ -185,7 +185,7 @@ typedef struct {
   union {
     struct REnv *env;
     struct RClass *target_class;
-    const void *keep_context;   /* if NULL, it means that the fiber has switched; for internal use */
+    const void *keep_context;   /* NULL, read where a C function returns, means it switched the context; for internal use */
   } u;
 } mrb_callinfo;
 
@@ -298,9 +298,14 @@ mrb_static_assert_powerof2(MRB_CONST_CACHE_SIZE);
 #endif
 
 #ifndef MRB_NO_CONST_CACHE
+/* What OP_GETCONST found: the constant that the operand `idx` of `irep` names,
+   read by a proc whose target class is `cref`. An entry with a NULL `irep` is
+   empty. The entry roots neither the class nor the value; the GC empties the
+   entries whose class or value it is about to free. */
 struct mrb_const_cache_entry {
   const struct mrb_irep *irep;
-  mrb_sym sym;
+  struct RClass *cref;
+  uint32_t idx;
   mrb_value value;
 };
 #endif
@@ -453,6 +458,11 @@ struct mrb_state {
      the end of the struct so that adding them moves no existing field. */
   struct RClass *idx_class[MRB_IDX_OP_SLOT_COUNT];
   mrb_method_t idx_builtin[MRB_IDX_OP_SLOT_COUNT];
+
+  /* The key of the hash function that places the String keys of a Hash (see
+     str_key_code() in hash.c), drawn by mrb_open_core() for each state. */
+  uint64_t hash_key[2];
+  const struct mrb_irep *enum_hash;       /* Enumerable#hash of mrblib (see enum_hash_p() in hash.c) */
 
 #ifdef MRB_USE_TASK_SCHEDULER
   mrb_task_state task;                    /* Task scheduler state */

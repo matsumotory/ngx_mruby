@@ -3210,44 +3210,53 @@ mpz_sizeinbase(mpz_t *x, mrb_int base)
   return bits/(j-1)+1;
 }
 
-/* x = y * n (only called from mpz_init_set_str) */
-/*   assumes x and n are positive or zero        */
-/*   assumes n is small (fits in mp_limb)        */
+/* x = x * mult + add (only called from mpz_init_set_str) */
+/*   assumes x is non-negative and mult > 0               */
 static void
-mpz_mul_int(mpz_ctx_t *ctx, mpz_t *x, mrb_int n)
+mpz_mul_add_limb(mpz_ctx_t *ctx, mpz_t *x, mp_limb mult, mp_limb add)
 {
-  if (n == 0 || zero_p(x)) {
-    zero(x);
+  if (zero_p(x) || x->sz == 0) {
+    if (add != 0) {
+      mpz_realloc(ctx, x, 1);
+      x->p[0] = add;
+      x->sz = 1;
+      x->sn = 1;
+    }
     return;
   }
 
   size_t x_sz = x->sz;
-  size_t new_sz = x_sz + 1; // Maximum possible size after multiplication
-
-  // Reallocate x if necessary
-  mpz_realloc(ctx, x, new_sz);
-
-  mp_dbl_limb cc = 0;
-  mp_limb n_limb = (mp_limb)n;
+  mp_dbl_limb cc = add;
 
   for (size_t i = 0; i < x_sz; i++) {
-    // Multiply each limb and add carry
-    cc += (mp_dbl_limb)x->p[i] * n_limb;
-    x->p[i] = LOW(cc);
-    cc = HIGH(cc);
+    cc += (mp_dbl_limb)x->p[i] * mult;
+    x->p[i] = (mp_limb)cc;
+    cc >>= DIG_SIZE;
   }
 
   if (cc) {
-    // If there is a remaining carry, store it and update size
+    mpz_realloc(ctx, x, x_sz + 1);
     x->p[x_sz] = (mp_limb)cc;
     x->sz = x_sz + 1;
   }
-  else {
-    x->sz = x_sz;
-  }
 
   x->sn = 1;
-  trim(x);
+}
+
+/* Decode ASCII digit character for given base, or return -1 if invalid */
+static inline int
+char_to_digit(char c, mrb_int base)
+{
+  int k;
+  if (c >= '0' && c <= '9')
+    k = c - '0';
+  else if (c >= 'A' && c <= 'Z')
+    k = c - 'A' + 10;
+  else if (c >= 'a' && c <= 'z')
+    k = c - 'a' + 10;
+  else
+    return -1;
+  return (k < base) ? k : -1;
 }
 
 /* Forward declarations and constants for decimal base conversion */
@@ -3259,21 +3268,23 @@ mpz_mul_int(mpz_ctx_t *ctx, mpz_t *x, mrb_int n)
 #define DECIMAL_DIGITS_CONV 9
 #endif
 
+#define DC_SET_STR_THRESHOLD 128
+
 static size_t mpz_str_to_decimal(const char *s, mrb_int len, mp_limb *decimal_out, mrb_int *effective_len);
 static size_t mpz_decimal_to_binary(const mp_limb *decimal, size_t decimal_size, mp_limb *limbs_out);
+static void mpz_decimal_to_binary_dc(mpz_ctx_t *ctx, mpz_t *out, const mp_limb *decimal, size_t n);
 
 static int
 mpz_init_set_str(mpz_ctx_t *ctx, mpz_t *x, const char *s, mrb_int len, mrb_int base)
 {
   int retval = 0;
   short sn;
-  uint8_t k;
 
   mpz_init(ctx, x);
-  if (*s == '-') {
+  if (len > 0 && *s == '-') {
     sn = -1; s++; len--;
   }
-  else if (*s == '+') {
+  else if (len > 0 && *s == '+') {
     sn = 1; s++; len--;
   }
   else
@@ -3305,17 +3316,28 @@ mpz_init_set_str(mpz_ctx_t *ctx, mpz_t *x, const char *s, mrb_int len, mrb_int b
       mrb_int effective_len;
       size_t decimal_size = mpz_str_to_decimal(s, len, decimal, &effective_len);
 
+      /* Trim leading zero chunks (decimal[] is LSB-first) */
+      while (decimal_size > 0 && decimal[decimal_size - 1] == 0) {
+        decimal_size--;
+      }
+
       if (decimal_size > 0) {
-        /* Estimate binary limbs needed: roughly (effective_len * 10) / (32 * 3) limbs */
-        size_t limb_alloc = (size_t)((effective_len * 4 + 9) / 10) + 2;
-        /* Use realloc to reuse x->p buffer, avoiding extra malloc+free */
-        x->p = (mp_limb*)mrb_realloc(MPZ_MRB(ctx), x->p, limb_alloc * sizeof(mp_limb));
-        memset(x->p, 0, limb_alloc * sizeof(mp_limb));
+        if (decimal_size > DC_SET_STR_THRESHOLD) {
+          mpz_decimal_to_binary_dc(ctx, x, decimal, decimal_size);
+          x->sn = zero_p(x) ? 0 : sn;
+        }
+        else {
+          /* Each decimal chunk < DECIMAL_BASE_CONV < DIG_BASE, so decimal_size limbs suffice */
+          size_t limb_alloc = decimal_size;
+          /* Use realloc to reuse x->p buffer, avoiding extra malloc+free */
+          x->p = (mp_limb*)mrb_realloc(MPZ_MRB(ctx), x->p, limb_alloc * sizeof(mp_limb));
+          memset(x->p, 0, limb_alloc * sizeof(mp_limb));
 
-        size_t limb_size = mpz_decimal_to_binary(decimal, decimal_size, x->p);
+          size_t limb_size = mpz_decimal_to_binary(decimal, decimal_size, x->p);
 
-        x->sz = (mrb_int)limb_size;
-        x->sn = limb_size == 0 ? 0 : sn;
+          x->sz = limb_size;
+          x->sn = limb_size == 0 ? 0 : sn;
+        }
       }
 
       if (use_heap) {
@@ -3326,26 +3348,93 @@ mpz_init_set_str(mpz_ctx_t *ctx, mpz_t *x, const char *s, mrb_int len, mrb_int b
       }
     }
   }
-  else {
-    /* Use schoolbook algorithm for other bases */
+  else if ((base & (base - 1)) == 0) {
+    /* O(n) right-to-left bit packing for power-of-2 bases (2, 4, 8, 16, 32) */
+    unsigned int bits_per_digit = 0;
+    for (mrb_int b = base; b > 1; b >>= 1) {
+      bits_per_digit++;
+    }
+
+    /* Validate all characters upfront and count significant digits */
+    mrb_int first_nz = len;
+    size_t eff_digits = 0;
     for (mrb_int i = 0; i < len; i++) {
-      if (s[i]=='_') continue;
-      if (s[i] >= '0' && s[i] <= '9')
-        k = (uint8_t)s[i] - (uint8_t)'0';
-      else if (s[i] >= 'A' && s[i] <= 'Z')
-        k = (uint8_t)s[i] - (uint8_t)'A'+10;
-      else if (s[i] >= 'a' && s[i] <= 'z')
-        k = (uint8_t)s[i] - (uint8_t)'a'+10;
+      if (s[i] == '_') continue;
+      int k = char_to_digit(s[i], base);
+      if (k < 0) {
+        return -1;
+      }
+      if (first_nz == len) {
+        if (k != 0) {
+          first_nz = i;
+          eff_digits = 1;
+        }
+      }
       else {
-        retval = (-1);
-        break;
+        eff_digits++;
       }
-      if (k >= base) {
-        retval = (-1);
-        break;
+    }
+
+    if (eff_digits > 0) {
+      if (eff_digits > (SIZE_MAX - (DIG_SIZE - 1)) / bits_per_digit) {
+        mrb_state *mrb = MPZ_MRB(ctx);
+        mrb_raise(mrb, E_RUNTIME_ERROR, "bigint size too large");
       }
-      mpz_mul_int(ctx, x, base);
-      mpz_add_int(ctx, x, k);
+      size_t total_bits = eff_digits * bits_per_digit;
+      size_t nlimbs = (total_bits + DIG_SIZE - 1) / DIG_SIZE;
+      mpz_realloc(ctx, x, nlimbs);
+
+      size_t limb_idx = 0;
+      mp_dbl_limb acc = 0;
+      unsigned int acc_bits = 0;
+
+      for (mrb_int i = len; i > first_nz; i--) {
+        char c = s[i - 1];
+        if (c == '_') continue;
+        mp_limb digit = (mp_limb)char_to_digit(c, base);
+        acc |= (mp_dbl_limb)digit << acc_bits;
+        acc_bits += bits_per_digit;
+        if (acc_bits >= DIG_SIZE) {
+          x->p[limb_idx++] = (mp_limb)acc;
+          acc >>= DIG_SIZE;
+          acc_bits -= DIG_SIZE;
+        }
+      }
+      if (acc_bits > 0 && acc != 0) {
+        x->p[limb_idx++] = (mp_limb)acc;
+      }
+      x->sz = limb_idx;
+      x->sn = (limb_idx == 0) ? 0 : sn;
+      trim(x);
+    }
+  }
+  else {
+    /* Validate all characters upfront (matching base-10 and pow2 paths) */
+    for (mrb_int i = 0; i < len; i++) {
+      if (s[i] == '_') continue;
+      if (char_to_digit(s[i], base) < 0) {
+        return -1;
+      }
+    }
+
+    /* Batched conversion for other bases (3..36, non-10, non-pow2) */
+    mp_dbl_limb batch = 0;
+    mp_dbl_limb mult = 1;
+    mp_dbl_limb max_mult = (DIG_BASE - 1) / (mp_dbl_limb)base;
+
+    for (mrb_int i = 0; i < len; i++) {
+      if (s[i] == '_') continue;
+      int k = char_to_digit(s[i], base);
+      batch = batch * (mp_dbl_limb)base + (mp_dbl_limb)k;
+      mult *= (mp_dbl_limb)base;
+      if (mult > max_mult) {
+        mpz_mul_add_limb(ctx, x, (mp_limb)mult, (mp_limb)batch);
+        batch = 0;
+        mult = 1;
+      }
+    }
+    if (mult > 1) {
+      mpz_mul_add_limb(ctx, x, (mp_limb)mult, (mp_limb)batch);
     }
     x->sn = x->sz == 0 ? 0 : sn;
   }
@@ -3914,6 +4003,93 @@ mpz_decimal_to_binary(const mp_limb *decimal, size_t decimal_size, mp_limb *limb
   }
 
   return limb_size;
+}
+
+/*
+ * Recursive divide-and-conquer decimal-chunk to binary conversion.
+ * Splits at the largest power of 2 < n, converting lo and hi recursively
+ * and combining via lo + hi * pow10[k] where pow10[k] = DECIMAL_BASE_CONV^(2^k).
+ */
+static void
+mpz_decimal_to_binary_dc_recur(mpz_ctx_t *ctx, mpz_t *out,
+                               const mp_limb *decimal, size_t n,
+                               mpz_t *pow10)
+{
+  while (n > 0 && decimal[n - 1] == 0) {
+    n--;
+  }
+  if (n == 0) {
+    zero(out);
+    return;
+  }
+
+  if (n <= DC_SET_STR_THRESHOLD) {
+    mpz_realloc(ctx, out, n);
+    size_t sz = mpz_decimal_to_binary(decimal, n, out->p);
+    out->sz = sz;
+    out->sn = (sz > 0) ? 1 : 0;
+    return;
+  }
+
+  /* Find largest split = 2^k <= n / 2 for balanced operands and smaller pow10 */
+  size_t k = 0;
+  size_t split = 1;
+  size_t quarter = n / 4;
+  while (split <= quarter) {
+    split <<= 1;
+    k++;
+  }
+
+  mpz_t lo, hi;
+  mpz_init(ctx, &lo);
+  mpz_init(ctx, &hi);
+
+  mpz_decimal_to_binary_dc_recur(ctx, &lo, decimal, split, pow10);
+  mpz_decimal_to_binary_dc_recur(ctx, &hi, decimal + split, n - split, pow10);
+
+  if (zero_p(&hi)) {
+    mpz_move(ctx, out, &lo);
+  }
+  else {
+    mpz_mul(ctx, out, &hi, &pow10[k]);
+    if (!zero_p(&lo)) {
+      mpz_add(ctx, out, out, &lo);
+    }
+    mpz_clear(ctx, &lo);
+  }
+  mpz_clear(ctx, &hi);
+}
+
+static void
+mpz_decimal_to_binary_dc(mpz_ctx_t *ctx, mpz_t *out,
+                         const mp_limb *decimal, size_t n)
+{
+  size_t max_k = 0;
+  size_t split = 1;
+  size_t quarter = n / 4;
+  while (split <= quarter) {
+    split <<= 1;
+    max_k++;
+  }
+
+  /* Precompute pow10[k] = DECIMAL_BASE_CONV^(2^k) via repeated squaring. */
+  mpz_t pow10[MAX_POWERS];
+  mpz_init(ctx, &pow10[0]);
+  mpz_realloc(ctx, &pow10[0], 1);
+  pow10[0].p[0] = (mp_limb)DECIMAL_BASE_CONV;
+  pow10[0].sz = 1;
+  pow10[0].sn = 1;
+
+  for (size_t k = 1; k <= max_k; k++) {
+    mpz_init(ctx, &pow10[k]);
+    mpz_sqr(ctx, &pow10[k], &pow10[k - 1]);
+  }
+
+  mpz_decimal_to_binary_dc_recur(ctx, out, decimal, n, pow10);
+
+  for (size_t k = 0; k <= max_k; k++) {
+    mpz_clear(ctx, &pow10[k]);
+  }
 }
 
 /*

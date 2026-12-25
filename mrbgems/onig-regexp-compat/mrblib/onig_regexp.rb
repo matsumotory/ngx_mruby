@@ -3,14 +3,11 @@
 # mruby-onig-regexp does not have them, so each of these names would raise
 # NoMethodError after a match.
 #
-# They cut the text out of the matched String at the current positions of the
-# groups. String#gsub and #scan of mruby-onig-regexp search again and again
-# with one MatchData: its positions follow each match, but #to_a and #[] keep
-# the Strings of the first match. With the positions, the block of these
-# methods reads the groups of the match that it is called for, as in CRuby.
-# $+ is the last group of the expression, also when that group took no part
-# in the match, and the whole match when there is no group, as
-# mruby-onig-regexp sets it.
+# They cut the text out of the matched String at the positions of the groups,
+# so that each read gives a new String, as in CRuby: #to_a and #[] give the
+# Strings that the MatchData keeps. $+ is the last group of the expression,
+# also when that group took no part in the match, and the whole match when
+# there is no group, as mruby-onig-regexp sets it.
 class OnigMatchData
   def __group(n)
     return nil if n >= size

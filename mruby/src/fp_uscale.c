@@ -1453,6 +1453,13 @@ done:
 
 /* ======== mrb_read_float ======== */
 
+/* How many digits and zeros mrb_read_float() counts, and from which exponent on
+   it leaves out further digits of the exponent. MRB_STR_LENGTH_MAX of
+   ngx_mruby (10 MB) is below both, so an exponent that takes the digits of a
+   number back finds all of them counted. */
+#define READ_DIGITS_MAX 1000000000
+#define READ_EXP_MAX 100000000
+
 MRB_API mrb_bool
 mrb_read_float(const char *str, char **endp, double *fp)
 {
@@ -1471,7 +1478,7 @@ mrb_read_float(const char *str, char **endp, double *fp)
   else if (*p == '+') p++;
 
   /* skip leading zeros */
-  while (*p == '0') { p++; any_digits = 1; }
+  while (*p == '0') { a = ++p; any_digits = 1; }
 
   /* integer part */
   while (ISDIGIT(*p)) {
@@ -1479,10 +1486,10 @@ mrb_read_float(const char *str, char **endp, double *fp)
       d = d * 10 + (*p - '0');
       nd++;
     }
-    else if (trunc < 100000) {
-      /* Cap the extra-integer-digit counter. Past this many digits the
-         result is HUGE_VAL no matter the exponent (bounded by e < 10000
-         below), so counting further only risks signed overflow (#6958). */
+    else if (trunc < READ_DIGITS_MAX) {
+      /* Cap the extra-integer-digit counter, which only risks signed
+         overflow past this many digits (#6958). The exponent below stops at
+         READ_EXP_MAX * 10 - 1, so the two add up to less than INT_MAX. */
       trunc++;
     }
     any_digits = 1;
@@ -1493,7 +1500,8 @@ mrb_read_float(const char *str, char **endp, double *fp)
   if (*p == '.') {
     p++;
     if (nd == 0) {
-      while (*p == '0') { dp++; p++; any_digits = 1; }
+      /* capped for the same reason */
+      while (*p == '0') { if (dp < READ_DIGITS_MAX) dp++; p++; any_digits = 1; }
     }
     while (ISDIGIT(*p)) {
       if (nd < 19) {
@@ -1526,7 +1534,7 @@ mrb_read_float(const char *str, char **endp, double *fp)
 
     if (ISDIGIT(*p)) {
       while (ISDIGIT(*p)) {
-        if (e < 10000) e = e * 10 + (*p - '0');
+        if (e < READ_EXP_MAX) e = e * 10 + (*p - '0');
         p++;
       }
       final_p += e * exp_sign;

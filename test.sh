@@ -40,8 +40,15 @@ escape_spaces() {
 }
 # The tests use these modules of nginx besides the default ones:
 # http_auth_request lets a test run a phase handler of nginx that waits for a
-# subrequest after an mruby handler (test/t/cases/request_body_later.rb).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+# subrequest after an mruby handler (test/t/cases/request_body_later.rb),
+# http_realip changes the address of the client between two of them
+# (test/t/cases/client_address.rb), and with http_v2 a request can have a body
+# without a header that says so (test/t/cases/rack_env.rb).
+# http_slice, http_dav, http_addition, http_sub and http_gunzip make or change
+# responses that the output filters of ngx_mruby run on
+# (test/t/cases/response_framing.rb).
+NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
@@ -61,8 +68,10 @@ export NGINX_INSTALL_DIR # for test/t/ngx_mruby.rb
 # that versions are compared as a whole instead of minor and patch separately.
 NGINX_SRC_VERSION_NUM=$((NGINX_SRC_MAJOR * 1000000 + NGINX_SRC_MINOR * 1000 + NGINX_SRC_PATCH))
 
+# stream_ssl_preread lets a test choose a stream server by the name in the TLS
+# handshake (test/t/cases/stream_server_name.rb).
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1011005 ]; then
-    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream"
+    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --with-stream_ssl_preread_module"
 elif [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
     NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --without-stream_access_module"
 else
@@ -103,8 +112,22 @@ if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
   NGINX_SRC=`pwd`'/nginx_src'
   cd ..
 
+  # In a dynamic build, configure puts the source tree of --with-openssl-src into
+  # nginx only when nobody but root can write to it, and a checkout usually
+  # belongs to a user. The nginx of the tests is for that user alone, so it takes
+  # the shared libraries from the tree, wherever that is.
+  OPENSSL_RPATH_OPT=''
+  if [ -n "$BUILD_DYNAMIC_MODULE" ]; then
+      for opt in "$@"; do
+          case "$opt" in
+              --with-openssl-src=*) OPENSSL_RPATH_OPT="--with-openssl-rpath=${opt#--with-openssl-src=}/.openssl/lib" ;;
+              --with-openssl-rpath=*) OPENSSL_RPATH_OPT=''; break ;;
+          esac
+      done
+  fi
+
   echo "ngx_mruby configure ..."
-  ./configure ${CONFIG_OPT} --with-ngx-src-root=${NGINX_SRC} --with-ngx-config-opt="${NGINX_CONFIG_OPT}" $@
+  ./configure ${CONFIG_OPT} --with-ngx-src-root=${NGINX_SRC} --with-ngx-config-opt="${NGINX_CONFIG_OPT}" $@ ${OPENSSL_RPATH_OPT}
   echo "ngx_mruby configure ... Done"
 fi
 
@@ -205,6 +228,8 @@ rm -rf ${NGINX_INSTALL_DIR}/conf/conf.d
 mkdir -p ${NGINX_INSTALL_DIR}/conf/conf.d/stream
 for f in test/conf/conf.d/*.conf test/conf/conf.d/stream/*.conf; do
     [ -e "$f" ] || continue
+    # nginx has tunnel_pass since 1.31.0.
+    case "$f" in */131-response-framing-tunnel.conf) [ "$NGINX_SRC_VERSION_NUM" -ge 1031000 ] || continue ;; esac
     case "$f" in */stream/*) d=${NGINX_INSTALL_DIR}/conf/conf.d/stream ;; *) d=${NGINX_INSTALL_DIR}/conf/conf.d ;; esac
     sed -e "s|__NGXDOCROOT__|${NGINX_INSTALL_DIR}/html/|g" "$f" > "$d/$(basename "$f")"
 done
@@ -285,7 +310,7 @@ done
 # The ports to wait for are those of the listen directives of the http {}
 # configuration (see test/t/cases/_wait_for_listen.rb). They must be free
 # before nginx starts, so that the wait cannot take another process for it.
-ruby test/t/cases/_wait_for_listen.rb free ${NGINX_HEATTIME} test/conf/nginx.conf test/conf/conf.d/*.conf
+ruby test/t/cases/_wait_for_listen.rb free ${NGINX_HEATTIME} test/conf/nginx.conf ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf
 
 echo "====================================="
 echo ""
@@ -318,7 +343,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 echo ""
 echo ""
-ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid test/conf/nginx.conf test/conf/conf.d/*.conf
+ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid test/conf/nginx.conf ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf
 ./mruby/build/test/bin/mruby ./test/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log
 for f in test/t/cases/*.rb; do
     [ -e "$f" ] || continue

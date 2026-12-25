@@ -203,6 +203,7 @@ mrb_value ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_state *mrb, st
 static ngx_int_t ngx_stream_mrb_post_fiber(ngx_stream_mrb_reentrant_t *re, ngx_stream_mruby_ctx_t *ctx)
 {
   int ai;
+  ngx_int_t rc;
   ai = mrb_gc_arena_save(re->mrb);
 
   ngx_stream_mruby_internal_ctx_t *ictx = re->mrb->ud;
@@ -243,11 +244,20 @@ static ngx_int_t ngx_stream_mrb_post_fiber(ngx_stream_mrb_reentrant_t *re, ngx_s
   mrb_gc_arena_restore(re->mrb, ai);
   ictx->s = prev_s;
 
-  if (ictx->stream_status == NGX_DECLINED) {
+  /*
+   * The result of the code of this session, taken before the later phases
+   * run. They can run the code of another session, which sets
+   * ictx->stream_status: the directive pass starts a session of another
+   * server on the same connection. They can also end the connection, and re,
+   * ctx and the session are in its pool, so nothing reads them after the
+   * phases.
+   */
+  rc = ictx->stream_status;
+  if (rc == NGX_DECLINED) {
     re->s->phase_handler++;
     ngx_stream_core_run_phases(re->s);
   }
-  return ictx->stream_status;
+  return rc;
 }
 
 /*

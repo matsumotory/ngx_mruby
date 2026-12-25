@@ -7,12 +7,34 @@
 # memcpy() with a length of 0.
 nonnull-attribute:src/core/ngx_string.c
 
+# The source of nginx: a memcpy() of length 0
+# (test/t/cases/request_body_variable.rb).
+nonnull-attribute:ngx_http_variable_request_body
+
+# The source of nginx: a location with many set directives.
+pointer-overflow:src/http/ngx_http_script.c
+
+# The source of nginx: a server with the parameter resolve in a zone
+# (test/t/cases/upstream_resolve.rb).
+nonnull-attribute:ngx_http_upstream_zone_copy_peer
+nonnull-attribute:ngx_stream_upstream_zone_copy_peer
+
 # nginx core: on x86 (NGX_HAVE_NONALIGNED) ngx_http_parse_request_line()
 # compares the method with one uint32_t load (ngx_str3_cmp and friends). A
 # request line that starts at an odd offset of the buffer, as the one after
 # the 45 byte PROXY protocol header of the request_api case does, makes that
 # load misaligned. The CPU defines it, the C standard does not.
 alignment:src/http/ngx_http_parse.c
+
+# nginx core: on x86 (NGX_HAVE_NONALIGNED) the HTTP/2 module reads and writes
+# the 16- and 32-bit numbers of its frames with one load or store at any
+# offset of the buffer (ngx_http_v2_parse_uint32 and ngx_http_v2_write_uint32
+# in src/http/v2/ngx_http_v2.h), as for the request line above.
+# test/t/cases/rack_env.rb sends HTTP/2 requests. The CPU defines such an
+# access, the C standard does not, and on arm64, where the macros copy byte by
+# byte, there is no report. The pattern names the directory of this module of
+# nginx, which holds no file of ngx_mruby.
+alignment:src/http/v2/
 
 # Onigmo 6.2.0, which mattn/mruby-onig-regexp builds for Regexp: on x86
 # (UNALIGNED_WORD_ACCESS in its regint.h) the matcher reads the operands of a
@@ -21,3 +43,8 @@ alignment:src/http/ngx_http_parse.c
 # the C standard does not. test/t/cases/auto_ssl.rb matches Regexps in nginx
 # (Nginx::SSL::ACME::Dehydrated, mruby-acme-client).
 alignment:onigmo-*/regexec.c
+
+# The source of vedis in matsumotory/mruby-vedis, which test/t/cases/stores.rb
+# runs.
+alignment:mruby-vedis/src/vedis.c
+shift-base:mruby-vedis/src/vedis.c

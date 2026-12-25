@@ -55,8 +55,8 @@ class HttpRequest
 
   def create_http_request(method, body, headers)
     method = method.upcase.to_s
-    request = {}
-    request = headers
+    # A Hash of its own, because the script can use its headers again
+    request = headers ? headers.dup : {}
     if method == "POST" || method == "PUT" || method == "GET"
       #if request["Content-Type"]
       #  request["Content-Type"] = 'application/x-www-form-urlencoded'
@@ -67,26 +67,5 @@ class HttpRequest
       end
     end
     request
-  end
-  #def escape(str, unsafe = nil)
-  def escape(str)
-    reserved_str = [
-      "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "n", "m", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-      "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
-      "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-      "-", ".", "_", "~"
-    ]
-    tmp = ''
-    str = str.to_s
-    str.size.times do |idx|
-      chr = str[idx]
-      if reserved_str.include?(chr)
-        tmp += chr
-      else
-        tmp += "%" + chr.unpack("H*").first.upcase
-      end
-    end
-    #puts "#{str}: #{tmp}"
-    tmp
   end
 end

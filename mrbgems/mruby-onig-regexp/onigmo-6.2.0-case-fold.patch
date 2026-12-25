@@ -1,0 +1,56 @@
+A comparison without regard to case takes all the bytes of a character.
+ngx_mruby adds this to the sources of onigmo-6.2.0.tar.gz ("All the searches"
+in README.md); mrbgem.rake applies this file after it has extracted them. By
+hand: patch -p1 < onigmo-6.2.0-case-fold.patch
+
+--- a/enc/unicode.c
++++ b/enc/unicode.c
+@@ -308,8 +308,9 @@
+     }
+   }
+ 
++  /* the bytes that are missing at the end of the text are NULs */
+   for (i = 0; i < len; i++) {
+-    *fold++ = *p++;
++    *fold++ = (p < end) ? *p++ : '\0';
+   }
+   return len;
+ }
+--- a/regcomp.c
++++ b/regcomp.c
+@@ -327,7 +327,9 @@
+   OnigDistance str_len = (byte_len + mb_len - 1) / mb_len;
+ 
+   if (ignore_case) {
+-    switch (str_len) {
++    /* OP_EXACT1_IC is for one byte, and OP_EXACTN_IC, which has the length of
++       its bytes, for the others. */
++    switch (byte_len) {
+     case 1:  op = OP_EXACT1_IC; break;
+     default: op = OP_EXACTN_IC; break;
+     }
+--- a/regexec.c
++++ b/regexec.c
+@@ -1867,12 +1867,8 @@
+ 		    &s, end, lowbuf);
+ 	DATA_ENSURE(0);
+ 	q = lowbuf;
+-	while (len-- > 0) {
+-	  if (*p != *q) {
+-	    goto fail;
+-	  }
+-	  p++; q++;
+-	}
++	if (len != 1 || *p != *q) goto fail;
++	p++;
+       }
+       MOP_OUT;
+       NEXT;
+@@ -1961,6 +1957,7 @@
+ 	    p++; q++;
+ 	  }
+ 	}
++	if (p != endp) goto fail;
+       }
+ 
+       MOP_OUT;

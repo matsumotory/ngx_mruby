@@ -13,6 +13,15 @@
 #include <mruby/string.h>
 #include <mruby/class.h>
 #include <mruby/internal.h>
+#include <time.h>
+#if defined(__unix__) || defined(__APPLE__)
+# include <errno.h>
+# include <fcntl.h>
+# include <unistd.h>
+#endif
+#ifdef __linux__
+# include <sys/syscall.h>
+#endif
 
 void mrb_init_core(mrb_state*);
 void mrb_init_mrbgems(mrb_state*);
@@ -37,6 +46,61 @@ init_gc_and_core(mrb_state *mrb, void *opaque)
   mrb->root_c = mrb->c;
 
   mrb_init_core(mrb);
+  mrb_init_enum_hash(mrb);
+}
+
+/* Fill buf with random bytes of the operating system. Neither way waits: with
+   GRND_NONBLOCK (1), getrandom() fails instead of waiting for the kernel to
+   collect its first entropy, and /dev/urandom answers at any time. */
+static mrb_bool
+random_bytes(uint8_t *buf, size_t len)
+{
+#if defined(__unix__) || defined(__APPLE__)
+  size_t n = 0;
+  int fd;
+
+#ifdef SYS_getrandom
+  if (syscall(SYS_getrandom, buf, len, 1) == (long)len) return TRUE;
+#endif
+#ifdef O_CLOEXEC
+  fd = open("/dev/urandom", O_RDONLY|O_CLOEXEC);
+#else
+  fd = open("/dev/urandom", O_RDONLY);
+#endif
+  if (fd < 0) return FALSE;
+  while (n < len) {
+    ssize_t r = read(fd, buf + n, len - n);
+    if (r > 0) n += (size_t)r;
+    else if (r == 0 || errno != EINTR) break;
+  }
+  close(fd);
+  return n == len;
+#else
+  (void)buf; (void)len;
+  return FALSE;
+#endif
+}
+
+/* Draw the key that places the String keys of a Hash (str_key_code() in
+   hash.c). It must be there before the first Hash is made, and stay. Without a
+   source of random bytes the state still opens, with a key made of what
+   differs between processes: the time and the addresses of the memory. */
+static void
+init_hash_key(mrb_state *mrb)
+{
+  if (random_bytes((uint8_t*)mrb->hash_key, sizeof(mrb->hash_key))) return;
+
+  uint64_t x = (uint64_t)time(NULL) ^ ((uint64_t)clock() << 32);
+  x ^= (uint64_t)(uintptr_t)mrb << 16;
+  x ^= (uint64_t)(uintptr_t)&x << 24;
+  x ^= (uint64_t)(uintptr_t)init_hash_key;
+  for (int i = 0; i < 2; i++) {
+    /* splitmix64 */
+    uint64_t z = (x += UINT64_C(0x9e3779b97f4a7c15));
+    z = (z ^ (z >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)) * UINT64_C(0x94d049bb133111eb);
+    mrb->hash_key[i] = z ^ (z >> 31);
+  }
 }
 
 /* Initializes the core of mruby, without loading gems. */
@@ -50,6 +114,7 @@ mrb_open_core(void)
   if (mrb == NULL) return NULL;
 
   *mrb = mrb_state_zero;
+  init_hash_key(mrb);
   mrb->atexit_stack_len = 0;
   mrb->bootstrapping = TRUE;
 
@@ -166,6 +231,7 @@ mrb_irep_free(mrb_state *mrb, mrb_irep *irep)
   }
   mrb_free(mrb, (void*)irep->lv);
   mrb_debug_info_free(mrb, irep->debug_info);
+  mrb_const_cache_forget_irep(mrb, irep);
 #ifdef MRB_DEBUG
   memset(irep, -1, sizeof(*irep));
 #endif

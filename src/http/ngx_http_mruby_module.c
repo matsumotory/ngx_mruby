@@ -9,6 +9,7 @@
 #include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_gc_roots.h"
+#include "ngx_http_mruby_random.h"
 #include "ngx_http_mruby_init.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -34,6 +35,23 @@
 ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 ngx_http_output_body_filter_pt ngx_http_next_body_filter;
 
+/*
+ * Whether a configuration that this process has read uses the filter. nginx
+ * keeps the lists of the output filters in static variables and makes them
+ * again when it reads an http {} block. When the reload fails after that, the
+ * workers that the master starts later for the configuration that it keeps
+ * get the lists of the one that it could not take. So a filter stays in the
+ * lists once a configuration has used it. For a configuration that does not
+ * use it, it calls the next filter.
+ */
+static ngx_flag_t ngx_http_mruby_header_filter_used;
+static ngx_flag_t ngx_http_mruby_body_filter_used;
+
+// The first filters of the lists of the configuration that nginx runs with:
+// ngx_http_mruby_init_module sets them, ngx_http_mruby_init_worker reads them
+static ngx_http_output_header_filter_pt ngx_http_mruby_top_header_filter;
+static ngx_http_output_body_filter_pt ngx_http_mruby_top_body_filter;
+
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
 static char *ngx_http_mruby_merge_srv_conf(ngx_conf_t *cf, void *parent, void *child);
@@ -45,7 +63,8 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 // set init function
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
-static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf);
+static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_flag_t enabled_set);
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
 
@@ -142,6 +161,7 @@ static int ngx_http_mruby_ssl_cert_handler(ngx_ssl_conn_t *ssl_conn, void *data)
 #if defined(NDK) && NDK
 static ngx_int_t ngx_http_mruby_set_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
                                             void *data);
+static ngx_int_t ngx_http_mruby_set_redirect_handler(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
                                                    void *data);
 #endif
@@ -152,6 +172,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_header_filter_init(void);
 static void ngx_http_mruby_body_filter_init(void);
 static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r, ngx_chain_t *in, code_type_t type);
@@ -306,7 +327,7 @@ ngx_module_t ngx_http_mruby_module = {NGX_MODULE_V1,
                                       ngx_http_mruby_commands,    /* module directives */
                                       NGX_HTTP_MODULE,            /* module type */
                                       NULL,                       /* init master */
-                                      NULL,                       /* init module */
+                                      ngx_http_mruby_init_module, /* init module */
                                       ngx_http_mruby_init_worker, /* init process */
                                       NULL,                       /* init thread */
                                       NULL,                       /* exit thread */
@@ -402,6 +423,7 @@ static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf)
   mscf->ssl_handshake_code = NGX_CONF_UNSET_PTR;
   mscf->ssl_handshake_inline_code = NGX_CONF_UNSET_PTR;
   mscf->server_config_inline_code = NGX_CONF_UNSET_PTR;
+  mscf->max_body_size = NGX_CONF_UNSET;
 
   cln->handler = ngx_http_mruby_srv_conf_cleanup;
   cln->data = mscf;
@@ -534,6 +556,91 @@ static void *ngx_http_mruby_create_loc_conf(ngx_conf_t *cf)
   return conf;
 }
 
+/*
+ * Keeps the largest client_max_body_size that a request to the server can
+ * meet when nginx selects its location, for
+ * ngx_http_mruby_request_body_too_large. nginx merges the server first and
+ * then each location, with the core module before this one. A named location
+ * does not count, because nginx compares no length when a request goes to one:
+ * a request that an error_page sends there from the post-read or the server
+ * rewrite phase has the limit that is kept here. The block of an "if" or a
+ * "limit_except" has the limit of its location.
+ */
+static void ngx_http_mruby_merge_max_body_size(ngx_conf_t *cf)
+{
+  ngx_http_core_loc_conf_t *clcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_core_module);
+  ngx_http_mruby_srv_conf_t *mscf = ngx_http_conf_get_module_srv_conf(cf, ngx_http_mruby_module);
+
+  if (clcf->named || clcf->noname || mscf->max_body_size == 0) {
+    return;
+  }
+
+  if (clcf->client_max_body_size == 0 || clcf->client_max_body_size > mscf->max_body_size) {
+    mscf->max_body_size = clcf->client_max_body_size;
+  }
+}
+
+/*
+ * Whether the location that nginx merges now has a proxy_pass with a fixed
+ * upstream. The configuration of the proxy module starts with the one of its
+ * upstream. The module is looked up by its name, because nginx can be built
+ * without it.
+ */
+static ngx_flag_t ngx_http_mruby_location_has_proxy(ngx_conf_t *cf)
+{
+  ngx_uint_t i;
+  ngx_module_t **modules = cf->cycle->modules;
+  ngx_http_upstream_conf_t *ucf;
+
+  for (i = 0; modules[i]; i++) {
+    if (modules[i]->type == NGX_HTTP_MODULE && ngx_strcmp(modules[i]->name, "ngx_http_proxy_module") == 0) {
+      ucf = ((ngx_http_conf_ctx_t *)cf->ctx)->loc_conf[modules[i]->ctx_index];
+      return ucf->upstream != NULL;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * Sets the name that nginx cuts off the URI of a request in the location, for
+ * ngx_mrb_request_uri_check_location. "proxy_pass" with a URI cuts the name of
+ * its own location. "alias" cuts the name of the location that states it, also
+ * in the locations inside that one, which have the alias as well: clcf->alias
+ * is the length of that name. The alias of a location with a regular
+ * expression (NGX_MAX_SIZE_T_VALUE) is a whole path, for which nginx cuts
+ * nothing. nginx has merged the core module and set the upstream of proxy_pass
+ * before.
+ */
+static void ngx_http_mruby_merge_uri_prefix(ngx_conf_t *cf, ngx_http_mruby_loc_conf_t *prev,
+                                            ngx_http_mruby_loc_conf_t *conf)
+{
+  ngx_flag_t has_name = 1;
+  ngx_http_core_loc_conf_t *clcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_core_module);
+
+  if (clcf->noname) {
+    // the block of an "if" or a "limit_except", in the location of prev
+    conf->uri_prefix = prev->uri_prefix;
+    return;
+  }
+
+#if (NGX_PCRE)
+  has_name = clcf->regex == NULL;
+#endif
+
+  if (has_name && (clcf->alias == 0 || clcf->alias == clcf->name.len || ngx_http_mruby_location_has_proxy(cf))) {
+    conf->uri_prefix = clcf->name;
+    return;
+  }
+
+  // the alias of a location around this one, whose name prev->uri_prefix
+  // begins with
+  if (clcf->alias <= prev->uri_prefix.len) {
+    conf->uri_prefix.len = clcf->alias;
+    conf->uri_prefix.data = prev->uri_prefix.data;
+  }
+}
+
 static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *child)
 {
   ngx_http_mruby_loc_conf_t *prev = parent;
@@ -561,6 +668,8 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_conf_merge_value(conf->cached, prev->cached, 0);
   ngx_conf_merge_value(conf->add_handler, prev->add_handler, 0);
   ngx_conf_merge_value(conf->enable_read_request_body, prev->enable_read_request_body, 0);
+  ngx_http_mruby_merge_max_body_size(cf);
+  ngx_http_mruby_merge_uri_prefix(cf, prev, conf);
 
   return NGX_CONF_OK;
 }
@@ -582,14 +691,20 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   ngx_conf_log_error(NGX_LOG_NOTICE, cf, 0, "%s/%s (%s/%s) mechanism enabled", MODULE_NAME, MODULE_VERSION,
                      MRUBY_RUBY_ENGINE, MRUBY_VERSION);
 
-  if (ngx_http_mruby_handler_init(cmcf) != NGX_OK) {
+  if (ngx_http_mruby_handler_init(cmcf, mmcf->enabled_set) != NGX_OK) {
     return NGX_ERROR;
   }
 
   if (mmcf->enabled_header_filter) {
-    ngx_http_mruby_header_filter_init();
+    ngx_http_mruby_header_filter_used = 1;
   }
   if (mmcf->enabled_body_filter) {
+    ngx_http_mruby_body_filter_used = 1;
+  }
+  if (ngx_http_mruby_header_filter_used) {
+    ngx_http_mruby_header_filter_init();
+  }
+  if (ngx_http_mruby_body_filter_used) {
     ngx_http_mruby_body_filter_init();
   }
 
@@ -598,6 +713,66 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   }
 
   return NGX_OK;
+}
+
+static ngx_http_variable_t *ngx_http_mruby_find_variable(ngx_http_core_main_conf_t *cmcf, ngx_str_t *name)
+{
+  return ngx_hash_find(&cmcf->variables_hash, ngx_hash_key(name->data, name->len), name->data, name->len);
+}
+
+// Puts the indexes in r->variables of those of the n variables that something
+// in the configuration refers to into indexes. Returns how many they are.
+static ngx_uint_t ngx_http_mruby_variable_indexes(ngx_http_core_main_conf_t *cmcf, ngx_str_t *names, ngx_uint_t n,
+                                                  ngx_uint_t *indexes)
+{
+  ngx_http_variable_t *v;
+  ngx_uint_t i, used = 0;
+
+  for (i = 0; i < n; i++) {
+    v = ngx_http_mruby_find_variable(cmcf, &names[i]);
+    if (v != NULL && (v->flags & NGX_HTTP_VAR_INDEXED)) {
+      indexes[used++] = v->index;
+    }
+  }
+
+  return used;
+}
+
+// Runs once for each configuration, before the workers start. nginx gives the
+// variables their index after the postconfiguration of the modules.
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
+{
+  static ngx_str_t bodies[NGX_HTTP_MRUBY_BODY_VARIABLES] = {ngx_string("request_body"),
+                                                            ngx_string("request_body_file")};
+  static ngx_str_t addresses[NGX_HTTP_MRUBY_ADDRESS_VARIABLES] = {
+      ngx_string("remote_addr"), ngx_string("binary_remote_addr"), ngx_string("remote_port")};
+  // a variable of nginx's realip module
+  static ngx_str_t realip = ngx_string("realip_remote_addr");
+  ngx_http_mruby_main_conf_t *mmcf;
+  ngx_http_core_main_conf_t *cmcf;
+
+  mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
+
+  /* the configuration has no http {} block */
+  if (mmcf == NULL) {
+    return NGX_OK;
+  }
+
+  ngx_http_mruby_top_header_filter = ngx_http_top_header_filter;
+  ngx_http_mruby_top_body_filter = ngx_http_top_body_filter;
+
+  cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
+  mmcf->body_variables =
+      ngx_http_mruby_variable_indexes(cmcf, bodies, NGX_HTTP_MRUBY_BODY_VARIABLES, mmcf->body_indexes);
+  if (ngx_http_mruby_find_variable(cmcf, &realip) != NULL) {
+    mmcf->address_variables =
+        ngx_http_mruby_variable_indexes(cmcf, addresses, NGX_HTTP_MRUBY_ADDRESS_VARIABLES, mmcf->address_indexes);
+  }
+
+  if (ngx_mrb_header_variables_init(cycle) != NGX_OK) {
+    return NGX_ERROR;
+  }
+  return ngx_mrb_length_variables_init(cycle);
 }
 
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)
@@ -610,6 +785,17 @@ static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)
   if (mmcf == NULL) {
     return NGX_OK;
   }
+
+  // When the postconfiguration of a module fails in a reload, nginx goes on
+  // with the configuration that it has and does not call the postconfiguration
+  // of the later modules, so the lists that the master then has end before
+  // their filters. Each filter keeps the next one in a static variable, which
+  // is still set in the later modules, so the lists are whole again from the
+  // filters that came first in them.
+  ngx_http_top_header_filter = ngx_http_mruby_top_header_filter;
+  ngx_http_top_body_filter = ngx_http_mruby_top_body_filter;
+
+  ngx_mrb_seed_random(mmcf->state->mrb, cycle->log);
 
   if (mmcf->init_worker_code != NGX_CONF_UNSET_PTR) {
     return ngx_mrb_run_cycle(cycle, mmcf->state, mmcf->init_worker_code);
@@ -634,7 +820,7 @@ static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle)
   }
 }
 
-static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf)
+static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_flag_t enabled_set)
 {
   ngx_int_t i;
   ngx_http_handler_pt *h;
@@ -716,6 +902,25 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf)
     }
   }
 
+#if defined(NDK) && NDK
+  // nginx runs the handlers of a phase from the last one of the array to the
+  // first: the first one runs after the one of the rewrite module
+  if (enabled_set) {
+    for (i = 0; i < phases_c; i++) {
+      phase = phases[i];
+      if (phase != NGX_HTTP_SERVER_REWRITE_PHASE && phase != NGX_HTTP_REWRITE_PHASE) {
+        continue;
+      }
+      if (ngx_array_push(&cmcf->phases[phase].handlers) == NULL) {
+        return NGX_ERROR;
+      }
+      h = cmcf->phases[phase].handlers.elts;
+      ngx_memmove(h + 1, h, (cmcf->phases[phase].handlers.nelts - 1) * sizeof(ngx_http_handler_pt));
+      *h = ngx_http_mruby_set_redirect_handler;
+    }
+  }
+#endif
+
   return NGX_OK;
 }
 
@@ -726,11 +931,6 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf)
 static void ngx_mrb_state_clean(ngx_http_request_t *r, ngx_mrb_state_t *state)
 {
   state->mrb->exc = 0;
-}
-
-static void ngx_mrb_code_clean(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
-{
-  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
 }
 
 ngx_int_t ngx_mrb_run_cycle(ngx_cycle_t *cycle, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
@@ -779,7 +979,7 @@ ngx_int_t ngx_mrb_run_conf(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mrb_code_
  * pointer. Set it only while the code runs and restore the previous value
  * afterwards, so that it never points to a finished request. Restoring
  * (rather than clearing) keeps it valid when a handler runs nested, for
- * example through an internal redirect from Ruby code.
+ * example a header filter that runs while a handler sends its response.
  */
 ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code, ngx_flag_t cached,
                       ngx_str_t *result, ngx_http_mruby_handler_kind_t kind)
@@ -836,6 +1036,35 @@ static const char *ngx_mrb_request_body_kind_name(ngx_http_mruby_handler_kind_t 
 }
 
 /*
+ * Whether the body that a post-read or a server rewrite handler is about to
+ * read is larger than client_max_body_size allows. nginx compares the
+ * Content-Length with the limit of the location when it selects one, which is
+ * after these handlers, and ngx_http_read_client_request_body does not compare
+ * it, so this is done before the read, as for nginx's client_body_early_read.
+ * The location is not known yet: the limit is the largest one of the server
+ * and its locations. nginx compares a body without a Content-Length (chunked,
+ * HTTP/2 or HTTP/3) with the limit of the server while it reads it.
+ */
+static ngx_flag_t ngx_http_mruby_request_body_too_large(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind)
+{
+  ngx_http_mruby_srv_conf_t *mscf;
+
+  if (kind != NGX_HTTP_MRUBY_HANDLER_POST_READ && kind != NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE) {
+    return 0;
+  }
+
+  // nginx reads no body here: a subrequest, or a body that was read or
+  // discarded already
+  if (r != r->main || r->request_body != NULL || r->discard_body) {
+    return 0;
+  }
+
+  mscf = ngx_http_get_module_srv_conf(r, ngx_http_mruby_module);
+
+  return mscf->max_body_size > 0 && r->headers_in.content_length_n > mscf->max_body_size;
+}
+
+/*
  * Whether ngx_http_read_client_request_body would call its post handler
  * before it returns, so that no read stays running after the call. These are
  * its paths that complete at once: a subrequest; a body that was already
@@ -878,7 +1107,19 @@ static ngx_flag_t ngx_http_mruby_request_body_complete(ngx_http_request_t *r)
 
 void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
 {
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  ngx_uint_t i;
+
+  // When something read $request_body or $request_body_file before the body
+  // was complete, nginx has kept "no value" for it. nginx reads the body for
+  // the main request only; a subrequest, which shares the variables of its
+  // parent, gets here at once.
+  if (r == r->main) {
+    for (i = 0; i < mmcf->body_variables; i++) {
+      ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+    }
+  }
 
   // The reference to the request that ngx_http_read_client_request_body
   // took is dropped by ngx_mrb_run_request, not here (see there).
@@ -898,6 +1139,74 @@ void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
   }
 }
 
+/*
+ * Whether the response is the one of r->upstream, which stays when nginx is
+ * done with the upstream and another location answers, such as the one of an
+ * error_page. While nginx sends the response of an upstream, u->cleanup is set
+ * for its header and u->header_sent for its body, and r->cached for a response
+ * from the cache.
+ */
+static ngx_flag_t ngx_http_mruby_from_upstream(ngx_http_request_t *r)
+{
+#if (NGX_HTTP_CACHE)
+  if (r->cached) {
+    return 1;
+  }
+#endif
+
+  return r->upstream->cleanup != NULL || r->upstream->header_sent;
+}
+
+/*
+ * Whether the response with the status is the 204 or the 304 of an upstream,
+ * for which nginx reads no body. A 304 with a body that "return" makes in the
+ * location of an error_page is no response of the upstream.
+ */
+static ngx_flag_t ngx_http_mruby_upstream_without_body(ngx_http_request_t *r, ngx_uint_t status)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  if ((status != NGX_HTTP_NO_CONTENT && status != NGX_HTTP_NOT_MODIFIED) || u == NULL ||
+      u->headers_in.status_n != status) {
+    return 0;
+  }
+
+  return ngx_http_mruby_from_upstream(r);
+}
+
+/*
+ * Called after the code of an output filter: keeps the status in
+ * r->headers_out.status and the header that goes out in step. status is the
+ * one of the response before the code ran.
+ *
+ * nginx sends the status line that an upstream gave, and looks at the status
+ * for the rest of the header (Transfer-Encoding, whether there is a body). A
+ * status that the code set (Nginx.return, Nginx.redirect, an exception) took
+ * the place of that line. While the line is there, the code set none. A value
+ * below 200, such as Nginx::OK or Nginx::DECLINED, is no status of a response
+ * either.
+ *
+ * nginx reads no body for a 204 or a 304 of an upstream, whose
+ * Content-Length says how long the body of another response would be: with
+ * another status, the body is empty.
+ */
+static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t status)
+{
+  if (r->headers_out.status == status) {
+    return;
+  }
+
+  if (r->headers_out.status_line.len != 0 || (ngx_int_t)r->headers_out.status < NGX_HTTP_OK) {
+    r->headers_out.status = status;
+    return;
+  }
+
+  if (r->headers_out.content_length_n > 0 && ngx_http_mruby_upstream_without_body(r, status)) {
+    ngx_http_clear_content_length(r);
+    r->headers_out.content_length_n = 0;
+  }
+}
+
 // kind is the kind of handler that calls ngx_mrb_run; it decides whether
 // Nginx::Async may suspend the fiber (see ngx_http_mruby_handler_kind_t).
 static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code,
@@ -908,10 +1217,13 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   ngx_flag_t raised = 0;
   ngx_mrb_rputs_chain_list_t *rputs_chain;
   ngx_chain_t **rputs_last;
+  off_t rputs_length;
   off_t content_length_n;
+  ngx_uint_t status;
   mrb_value *mrb_result = (mrb_value *)ngx_palloc(r->pool, sizeof(mrb_value));
   *mrb_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
+  ngx_http_mruby_redirect_t *redirect;
   ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
 
   if (state == NGX_CONF_UNSET_PTR || code == NGX_CONF_UNSET_PTR) {
@@ -925,11 +1237,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     return NGX_ERROR;
   }
 
-  // ngx_mrb_post_fiber assigns the result of a resumed fiber to
-  // ctx->set_var_target. Only the mruby_set handlers pass a result and set
-  // the target before they run, so every other handler clears it.
-  if (result == NULL) {
-    ngx_str_null(&ctx->set_var_target);
+  // The code of this handler ended without a result when its subrequest
+  // resumed it: nginx calls the handler again for that result, and the code
+  // does not run again.
+  if (ctx->async_ended_kind == kind) {
+    ctx->async_ended_kind = NGX_HTTP_MRUBY_HANDLER_NONE;
+    return NGX_OK;
   }
 
   /* force reading body */
@@ -958,6 +1271,15 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
                   MODULE_NAME, __func__, __LINE__, ngx_mrb_request_body_kind_name(kind));
   } else if (mlcf->enable_read_request_body && !ctx->read_request_body_done) {
     ngx_int_t rc;
+
+    if (ngx_http_mruby_request_body_too_large(r, kind)) {
+      // as nginx does when it selects the location
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "client intended to send too large body: %O bytes",
+                    r->headers_in.content_length_n);
+      r->expect_tested = 1;
+      (void)ngx_http_discard_request_body(r);
+      return NGX_HTTP_REQUEST_ENTITY_TOO_LARGE;
+    }
 
     r->request_body_in_single_buf = 1;
     r->request_body_in_persistent_file = 1;
@@ -1035,6 +1357,15 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     // ngx_http_finalize_request either.
     r->main->count--;
 #endif
+
+    // nginx has installed ngx_http_request_empty_handler as well when it took a
+    // part of the body from the connection, also when that was the last part:
+    // the later phase handlers need the one of the phases, as in
+    // ngx_http_mruby_read_request_body_cb. The body that a handler that cannot
+    // wait gets was in memory already.
+    if (ngx_mrb_handler_waits_for_request_body(kind)) {
+      r->write_event_handler = ngx_http_core_run_phases;
+    }
   }
 
   ai = mrb_gc_arena_save(state->mrb);
@@ -1046,6 +1377,14 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     if (rc != NGX_OK) {
       ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, MODULE_NAME " : mrb_run: failed to recompile %s, rc=%d",
                     code->code.file, rc);
+      // mruby leaves the exception of a file that it cannot read or compile in
+      // mrb->exc. The requests of the worker share this mrb_state: log the
+      // exception for this request and clear it, or ngx_mrb_start_fiber takes
+      // it for an exception of the next handler that runs.
+      if (state->mrb->exc) {
+        ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
+        ngx_mrb_state_clean(r, state);
+      }
       mrb_gc_arena_restore(state->mrb, ai);
       return rc;
     }
@@ -1060,7 +1399,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // runs, for an exception in a header filter (see below).
   rputs_chain = ctx->rputs_chain;
   rputs_last = rputs_chain != NULL ? rputs_chain->last : NULL;
+  rputs_length = rputs_chain != NULL ? rputs_chain->length : 0;
   content_length_n = r->headers_out.content_length_n;
+  status = r->headers_out.status;
 
   if (mrb_test(ngx_mrb_start_fiber(r, state->mrb, code->proc, mrb_result, kind))) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: already can resume this fiber", MODULE_NAME,
@@ -1068,10 +1409,23 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
 
     mrb_gc_arena_restore(state->mrb, ai);
 
+    // The response of the request that goes on does not count the output of an
+    // mruby_set handler (Nginx::Async::HTTP.sub_request)
+    if (result != NULL && ngx_mrb_async_keep_text(r, ctx, rputs_last) != NGX_OK) {
+      return NGX_ERROR;
+    }
+
     // waiting sub request response
     if (ctx->sub_response_more) {
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: more sub request processing", MODULE_NAME,
                     __func__, __LINE__);
+      // An access or post_read handler: the end of the subrequest of an
+      // earlier handler would run the phases, and this handler, again too.
+      ngx_mrb_async_handler_waits(r, ctx, 1);
+      if (r != r->main && (kind == NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE || kind == NGX_HTTP_MRUBY_HANDLER_REWRITE ||
+                           kind == NGX_HTTP_MRUBY_HANDLER_CONTENT)) {
+        return ngx_mrb_async_http_subrequest_waits(r, kind);
+      }
       return NGX_AGAIN;
     }
 
@@ -1092,20 +1446,34 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
        * fiber waits does not run the phases, and this handler, again.
        *
        * A content handler that runs inside another mruby call (mrb->jmp is
-       * set), in the location that Nginx.redirect runs from Ruby code, does
-       * not keep the request: the calling handler goes on after the call and
-       * may answer the request itself, and the output of this handler would
-       * follow that response. The request ends at the sleep there, as before.
+       * set) would not keep the request: the calling handler goes on after
+       * the call and may answer the request itself, and the output of this
+       * handler would follow that response.
        */
       r->main->count++;
       r->write_event_handler = ngx_http_request_empty_handler;
       ctx->async_content_waiting = 1;
+    } else if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT && ctx->async_sleep_pending) {
+      // A handler of an earlier phase: a write event, or nginx that makes a
+      // subrequest the active request of the connection, would run the
+      // phases, and this handler, again while the fiber waits.
+      ngx_mrb_async_handler_waits(r, ctx, 0);
     }
 
     return NGX_DONE;
   } else {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: already finish this fiber, can not resume",
                   MODULE_NAME, __func__, __LINE__);
+  }
+
+  // Nginx.redirect with a local URI. An mruby_set handler runs inside the
+  // script of the rewrite module: its value is set as without the call, the
+  // script ends after it (ngx_http_mruby_set_redirect_code), and
+  // ngx_http_mruby_set_redirect_handler makes the internal redirect. Every
+  // other handler makes it below.
+  redirect = ngx_mrb_async_take_redirect(ctx);
+  if (redirect != NULL && result != NULL) {
+    ctx->redirect = redirect;
   }
 
   // The value of an mruby_set handler as a String (ngx_mrb_var_to_string;
@@ -1134,13 +1502,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     raised = 1;
     ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+    r->headers_out.status_line.len = 0;
     // drop the output of Nginx.rputs: with it, ngx_mrb_finalize_rputs would
     // send that output as a 200 response; without it, the function returns
     // the 500, as ngx_mrb_post_fiber does after an exception in a resumed
-    // fiber. Nginx.rputs also added the length of that output to
-    // content_length_n: put back the value from before the first string of
-    // the chain, because after an mruby_set handler or a filter the request
-    // goes on and its response must not count the dropped output.
+    // fiber. The response, that of the request that goes on after an
+    // mruby_set handler or a filter included, does not count it.
     // A header filter runs inside ngx_http_send_header. A chain that already
     // existed when the filter started is an earlier handler's: the handler
     // that started the response calls ngx_http_send_header from
@@ -1150,11 +1517,17 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     // filter started, which counts the earlier output.
     if (ctx->rputs_chain != NULL) {
       if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER && ctx->rputs_chain == rputs_chain) {
+        // the marks of the end that Nginx.rputs moved
+        if (rputs_chain->last != rputs_last) {
+          (*rputs_last)->buf->last_buf = (*rputs_chain->last)->buf->last_buf;
+          (*rputs_last)->buf->last_in_chain = (*rputs_chain->last)->buf->last_in_chain;
+        }
         (*rputs_last)->next = NULL;
         rputs_chain->last = rputs_last;
+        rputs_chain->length = rputs_length;
         r->headers_out.content_length_n = content_length_n;
       } else {
-        r->headers_out.content_length_n = ctx->rputs_chain->content_length_n;
+        ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
       }
       ctx->rputs_chain = NULL;
     }
@@ -1162,6 +1535,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   } else if (result != NULL) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: fiber done in request phase", MODULE_NAME,
                   __func__, __LINE__);
+    // An mruby_set handler does not send its output, which stays for the next
+    // handler that does
+    if (ngx_mrb_async_keep_text(r, ctx, rputs_last) != NGX_OK) {
+      mrb_gc_arena_restore(state->mrb, ai);
+      return NGX_ERROR;
+    }
     if (mrb_nil_p(*mrb_result)) {
       result->data = NULL;
       result->len = 0;
@@ -1170,26 +1549,20 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       result_len = RSTRING_LEN(*mrb_result);
       result->data = ngx_palloc(r->pool, result_len);
       if (result->data == NULL) {
-        if (!cached && !code->cache) {
-          ngx_mrb_code_clean(r, state, code);
-        }
+        mrb_gc_arena_restore(state->mrb, ai);
         return NGX_ERROR;
       }
       ngx_memcpy(result->data, RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result));
       result->len = result_len;
-      ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value=(%*s)", MODULE_NAME,
-                    __func__, __LINE__, result->len, result->data);
+      // see ngx_mrb_var_set_vector for why the value is not in the line
+      ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value len:%uz",
+                    MODULE_NAME, __func__, __LINE__, result->len);
+      ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby_set return value: \"%V\"", result);
       mrb_gc_arena_restore(state->mrb, ai);
-      if (!cached && !code->cache) {
-        ngx_mrb_code_clean(r, state, code);
-      }
       return NGX_OK;
     }
   }
   mrb_gc_arena_restore(state->mrb, ai);
-  if (!cached && !code->cache) {
-    ngx_mrb_code_clean(r, state, code);
-  }
   ngx_mrb_state_clean(r, state);
 
   // Only the mruby_set handlers pass a result. After an exception the
@@ -1204,6 +1577,21 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     return NGX_OK;
   }
 
+  // The internal redirect of Nginx.redirect, also when the handler raised
+  // after the call: the other location answers the request, and nginx gets no
+  // result of this handler, whose location the request has left. The request
+  // can be freed in the calls, so nothing of it is used afterwards.
+  if (redirect != NULL) {
+    if (result != NULL) {
+      return NGX_OK;
+    }
+    ngx_mrb_internal_redirect(r, ctx, redirect);
+    if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+      ngx_http_finalize_request(r, NGX_DONE);
+    }
+    return NGX_DONE;
+  }
+
   // Logging runs at request teardown. Even if a previous handler left an
   // output chain in the context, it must never be flushed from this phase.
   if (kind == NGX_HTTP_MRUBY_HANDLER_LOG) {
@@ -1216,8 +1604,8 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   //   and so run the header filter again, without end. An rputs chain stays
   //   in the module ctx. When the handler that started the response wrote
   //   it, that handler sends it after the header. When the header filter
-  //   wrote it, which is not supported, the body that nginx sends does not
-  //   contain it, although Nginx.rputs added its length to Content-Length.
+  //   wrote it, which is not supported, neither the body that nginx sends nor
+  //   Content-Length contains it.
   // - A body filter that runs after a header filter sent the header, or in a
   //   location with an mruby header filter, which holds the header back
   //   until the body filter has run (ngx_http_mruby_header_filter_send),
@@ -1251,6 +1639,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   //   than one write, ngx_http_mruby_body_filter_handler_inner gives the
   //   request the same new ctx as above.
   if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
+    ngx_mrb_filter_settle_status(r, status);
     return NGX_OK;
   }
 
@@ -1261,11 +1650,16 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       ngx_mrb_match_state_move(&ctx->match_state, NULL, r, r->uri_changes);
       ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
     }
+    ngx_mrb_filter_settle_status(r, status);
     return NGX_OK;
   }
 
   if (ngx_http_get_module_ctx(r, ngx_http_mruby_module) != NULL) {
-    return ngx_mrb_finalize_rputs(r, ctx, kind);
+    ngx_int_t rc = ngx_mrb_finalize_rputs(r, ctx, kind);
+    if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ngx_mrb_filter_settle_status(r, status);
+    }
+    return rc;
   }
 
   return NGX_OK;
@@ -1290,8 +1684,14 @@ static ngx_int_t ngx_http_mruby_state_reinit_from_file(ngx_mrb_state_t *state, n
   code->ctx->no_exec = TRUE;
   proc = mrb_load_file_cxt(state->mrb, mrb_file, code->ctx);
   fclose(mrb_file);
+  // The proc does not use the compiler context. Free it here, and not after
+  // the run: ngx_mrb_run_request returns early when the handler waits, and
+  // the code of mruby_add_handler, which is made for one request, is gone when
+  // the handler ends.
+  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
 
   if (!mrb_proc_p(proc)) {
+    // the caller logs and clears the exception in mrb->exc
     return NGX_ERROR;
   }
 
@@ -1824,9 +2224,53 @@ static char *ngx_http_mruby_header_filter_inline(ngx_conf_t *cf, ngx_command_t *
 }
 
 #if defined(NDK) && NDK
+/*
+ * Runs in the script of the rewrite module after the code of each mruby_set
+ * handler. When that handler called Nginx.redirect with a local URI, it ends
+ * the script, as the code of "return" does: the directives after mruby_set
+ * are of the location that the request leaves. The result NGX_DECLINED of the
+ * script takes the request to the next handler of the phase,
+ * ngx_http_mruby_set_redirect_handler.
+ */
+static void ngx_http_mruby_set_redirect_code(ngx_http_script_engine_t *e)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(e->request, ngx_http_mruby_module);
+
+  e->ip += sizeof(ngx_http_script_code_pt);
+
+  if (ctx != NULL && ctx->redirect != NULL) {
+    e->ip = ndk_http_script_exit;
+    e->status = NGX_DECLINED;
+  }
+}
+
+/*
+ * The last handler of the server rewrite and rewrite phases, behind the one of
+ * the rewrite module, in a configuration with mruby_set: makes the internal
+ * redirect of an mruby_set handler that called Nginx.redirect. The redirect
+ * cannot be made in the script of the rewrite module, because nginx would
+ * take the result of the script for one of the other location.
+ */
+static ngx_int_t ngx_http_mruby_set_redirect_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx == NULL || ctx->redirect == NULL) {
+    return NGX_DECLINED;
+  }
+
+  ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
+  ngx_http_finalize_request(r, NGX_DONE);
+
+  return NGX_DONE;
+}
+
 static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *conf, code_type_t type)
 {
+  char *msg;
   ngx_str_t *value;
+  ndk_http_rewrite_loc_conf_t *rlcf;
+  ngx_http_script_code_pt *redirect_code;
   ndk_set_var_t filter;
   ngx_http_mruby_set_var_data_t *filter_data;
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
@@ -1895,7 +2339,19 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
   ngx_conf_log_error(NGX_LOG_NOTICE, cf, 0, "%s NOTICE %s:%d: target variable=(%s)", MODULE_NAME, __FUNCTION__,
                      __LINE__, filter_data->target.data);
 
-  return ndk_set_var_multi_value_core(cf, &filter_data->target, &value[3], &filter);
+  if ((msg = ndk_set_var_multi_value_core(cf, &filter_data->target, &value[3], &filter)) != NGX_CONF_OK) {
+    return msg;
+  }
+
+  rlcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_rewrite_module);
+  redirect_code = ngx_http_script_start_code(cf->pool, &rlcf->codes, sizeof(ngx_http_script_code_pt));
+  if (redirect_code == NULL) {
+    return NGX_CONF_ERROR;
+  }
+  *redirect_code = ngx_http_mruby_set_redirect_code;
+  mmcf->enabled_set = 1;
+
+  return NGX_CONF_OK;
 }
 
 static char *ngx_http_mruby_set(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
@@ -1913,6 +2369,23 @@ static char *ngx_http_mruby_set_inline(ngx_conf_t *cf, ngx_command_t *cmd, void 
 // ngx_mruby mruby handler functions
 */
 
+/*
+ * The rewrite handlers, which run in every location, call this before the
+ * others of the phase. When Nginx::Request#uri= has cleared r->valid_location
+ * (ngx_mrb_request_uri_check_location) and "rewrite ... last" has made nginx
+ * select another location since, the URI begins with the name of the new
+ * location, and nginx maps it there as any other.
+ */
+static ngx_inline void ngx_http_mruby_location_selected(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->uri_outside_location && ctx->uri_outside_changes != r->uri_changes) {
+    ctx->uri_outside_location = 0;
+    r->valid_location = 1;
+  }
+}
+
 #define NGX_MRUBY_DEFINE_METHOD_NGX_HANDLER(handler_name, _code, _kind)                                                \
   static ngx_int_t ngx_http_mruby_##handler_name##_handler(ngx_http_request_t *r)                                      \
   {                                                                                                                    \
@@ -1920,6 +2393,9 @@ static char *ngx_http_mruby_set_inline(ngx_conf_t *cf, ngx_command_t *cmd, void 
     ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);                          \
     if (mmcf->state == NGX_CONF_UNSET_PTR) {                                                                           \
       return NGX_DECLINED;                                                                                             \
+    }                                                                                                                  \
+    if (_kind == NGX_HTTP_MRUBY_HANDLER_REWRITE) {                                                                     \
+      ngx_http_mruby_location_selected(r);                                                                             \
     }                                                                                                                  \
     if (_code == NGX_CONF_UNSET_PTR) {                                                                                 \
       return NGX_DECLINED;                                                                                             \
@@ -1947,9 +2423,12 @@ static ngx_int_t ngx_http_mruby_content_handler(ngx_http_request_t *r)
 
   if (mlcf->add_handler) {
     if (ngx_http_map_uri_to_path(r, &path, &root, 0) == NULL) {
-      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s:%d request_file(%s) map failed", __FUNCTION__, __LINE__,
-                    path.data);
-      return NGX_ERROR;
+      // path is not set: nginx returns NULL before it writes to it, for
+      // example for an alias when the URI was rewritten. 500 is what nginx's
+      // static module answers then.
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s:%d request_file(%V) map failed", __FUNCTION__, __LINE__,
+                    &r->uri);
+      return NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
     if (access((const char *)path.data, F_OK) != 0) {
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s:%d request_file(%s) not found", __FUNCTION__, __LINE__,
@@ -1985,11 +2464,14 @@ static ngx_int_t ngx_http_mruby_content_handler(ngx_http_request_t *r)
     if (mmcf->state == NGX_CONF_UNSET_PTR) {                                                                           \
       return NGX_DECLINED;                                                                                             \
     }                                                                                                                  \
+    if (_kind == NGX_HTTP_MRUBY_HANDLER_REWRITE) {                                                                     \
+      ngx_http_mruby_location_selected(r);                                                                             \
+    }                                                                                                                  \
     if (_code == NGX_CONF_UNSET_PTR) {                                                                                 \
       return NGX_DECLINED;                                                                                             \
     }                                                                                                                  \
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline " #handler_name " code: %s",               \
-                  _code->code.string);                                                                                 \
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline " #handler_name " code: %uz bytes",        \
+                  ngx_strlen(_code->code.string));                                                                     \
     return ngx_mrb_run(r, mmcf->state, _code, 1, NULL, _kind);                                                         \
   }
 
@@ -2033,8 +2515,8 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(filter_data->state->mrb, r);
   ctx->set_var_target = filter_data->target;
 
-  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %s",
-                filter_data->code->code.string);
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %uz bytes",
+                ngx_strlen(filter_data->code->code.string));
   return ngx_mrb_run(r, filter_data->state, filter_data->code, 1, val, NGX_HTTP_MRUBY_HANDLER_SET);
 }
 #endif
@@ -2068,6 +2550,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
   ngx_http_mruby_ctx_t *next;
+  off_t content_length_n;
+  ngx_flag_t last_buf_due;
 
   ngx_int_t rc;
 
@@ -2081,7 +2565,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   }
   // The response is already framed and sent once r->header_sent is set, which
   // the header of a location with a body filter reaches only through
-  // ngx_mrb_finalize_body_filter (the mruby header filter holds it until then).
+  // ngx_mrb_finalize_body_filter (the mruby header filter holds it until then,
+  // or marks a ctx whose header goes on at once with PASS).
   // So r->header_sent is 0 on every legitimate first or read-continuation call
   // and 1 only on a spurious later call with a fresh ctx: the empty last buffer
   // that an upstream's ngx_http_send_special sends after the body, when an
@@ -2101,19 +2586,33 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
       ctx->phase = NGX_HTTP_MRUBY_FILTER_READ;
       return NGX_OK;
     }
+    // The body does not come to its end. The header has not gone out, and
+    // the connection closes without a response. The response of a main
+    // request goes on without the output of the subrequest.
+    if (rc == NGX_ABORT) {
+      ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+      return r == r->main ? NGX_ERROR : NGX_OK;
+    }
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to read body %s:%d", __FUNCTION__, __LINE__);
     return NGX_ERROR;
   }
 
   r->connection->buffered &= ~0x08;
+  content_length_n = r->headers_out.content_length_n;
+
+  // The last buffer that is due comes after this call. The one that the
+  // addition filter of nginx sends from inside it, after the part that it
+  // adds, ends the response.
+  last_buf_due = ctx->last_buf_due;
+  ctx->last_buf_due = 0;
 
   if (type == NGX_MRB_CODE_TYPE_FILE) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby file-based body_filter_handler code: %s",
                   mlcf->body_filter_code->code.file);
     rc = ngx_mrb_run(r, mmcf->state, mlcf->body_filter_code, mlcf->cached, NULL, NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
   } else {
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline body_filter_inline_handler code: %s",
-                  mlcf->body_filter_inline_code->code.string);
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline body_filter_inline_handler code: %uz bytes",
+                  ngx_strlen(mlcf->body_filter_inline_code->code.string));
 
     rc = ngx_mrb_run(r, mmcf->state, mlcf->body_filter_inline_code, mlcf->cached, NULL,
                      NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
@@ -2123,7 +2622,17 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
     return NGX_ERROR;
   }
 
+  if (ctx->filter_redirect != NULL) {
+    return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
+  }
+
+  // Nginx.rputs adds the length of its text, which is not in the body that
+  // the filter sends
+  r->headers_out.content_length_n = content_length_n;
+
   rc = ngx_mrb_finalize_body_filter(r, ctx);
+
+  ctx->last_buf_due = last_buf_due;
 
   // When an earlier handler's Nginx.rputs chain is still in the module ctx,
   // the run of the code above drops the ctx, so that a later handler does not
@@ -2142,10 +2651,11 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   // one) has its output in r->postponed, which nginx sends through the same
   // calls once the subrequest is active. The request gets a new, empty ctx
   // with that phase instead, as ngx_mrb_finalize_rputs does: it holds no
-  // chain, and the filter passes the writer's calls on. A response that went
-  // out in one write leaves no ctx, as before.
+  // chain, and the filter passes the writer's calls on. It also says that the
+  // last buffer of nginx is still due. A response that went out in one write
+  // leaves no ctx otherwise, as before.
   if (rc != NGX_ERROR && ngx_http_get_module_ctx(r, ngx_http_mruby_module) == NULL &&
-      (r->buffered || r->connection->buffered || r->postponed)) {
+      (last_buf_due || r->buffered || r->connection->buffered || r->postponed)) {
     next = ngx_pcalloc(r->pool, sizeof(ngx_http_mruby_ctx_t));
     if (next == NULL) {
       ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to allocate memory from r->pool %s:%d", __FUNCTION__,
@@ -2153,6 +2663,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
       return NGX_ERROR;
     }
     next->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    next->last_buf_due = last_buf_due;
     // the record that the run above left with the context it dropped
     ngx_mrb_match_state_adopt(&next->match_state, r->pool, r, r->uri_changes);
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
@@ -2172,32 +2683,281 @@ static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r
 }
 
 /*
+ * Whether the header is the one after which nginx connects the client with an
+ * upstream: the 101 of an upstream to a request with Upgrade, or the 200 of
+ * tunnel_pass to CONNECT. What follows it is no body, and nginx passes it
+ * between the two connections without the filters. A response that nginx sends
+ * in place of one, such as the 412 for If-Match, is no such header.
+ */
+static ngx_flag_t ngx_http_mruby_starts_tunnel(ngx_http_request_t *r)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  return u != NULL && u->upgrade && u->cleanup != NULL && !r->filter_finalize;
+}
+
+/*
+ * Answers with the status that the code of an mruby header filter set in place
+ * of the one after which nginx would connect the client with the upstream. The
+ * response has the headers of the header filter and an empty body, for which
+ * the body filter does not run, and the connection closes after it: nothing of
+ * the upstream follows the header, and no later request goes to the upstream.
+ * For a result above NGX_OK, ngx_http_upstream_send_response ends the request
+ * to the upstream instead of connecting the two, and ngx_http_finalize_request
+ * takes NGX_HTTP_OK as the end of a request that is answered, as from the
+ * access phase.
+ */
+static ngx_int_t ngx_http_mruby_refuse_tunnel(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_int_t rc;
+
+  r->keepalive = 0;
+  r->allow_ranges = 0;
+  ngx_http_clear_content_length(r);
+  r->headers_out.content_length_n = 0;
+  ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+
+  rc = ngx_http_next_header_filter(r);
+  if (rc == NGX_ERROR || rc > NGX_OK) {
+    return NGX_ERROR;
+  }
+
+  // Not ngx_http_next_body_filter, which is not set when the configuration
+  // has no body filter.
+  if (!r->header_only && ngx_http_send_special(r, NGX_HTTP_LAST) == NGX_ERROR) {
+    return NGX_ERROR;
+  }
+
+  return NGX_HTTP_OK;
+}
+
+/*
+ * Whether the slice module of nginx asks for a further part of the response of
+ * the main request in this subrequest. Only that module sets the mark for a
+ * subrequest, and the mark stays when an internal redirect (error_page, for
+ * example) sends the subrequest to another location, whose response is no
+ * part.
+ */
+static ngx_flag_t ngx_http_mruby_is_slice(ngx_http_request_t *r)
+{
+  return r->subrequest_ranges && r->uri_changes == NGX_HTTP_MAX_URI_CHANGES + 1;
+}
+
+/*
+ * Where the part that a response to the slice module has ends in the whole
+ * body: what follows the last byte of its Content-Range, which the module has
+ * checked and hidden. Returns -1 for another response, such as an error page
+ * that takes the place of the one with the first part: the mark of the module
+ * stays, but nginx has cleared the header.
+ */
+static off_t ngx_http_mruby_slice_end(ngx_http_request_t *r)
+{
+  ngx_uint_t i;
+  ngx_table_elt_t *h, *range = NULL;
+  ngx_list_part_t *part = &r->headers_out.headers.part;
+  u_char *p, *first, *last;
+
+  h = part->elts;
+  for (i = 0;; i++) {
+    if (i >= part->nelts) {
+      if (part->next == NULL) {
+        break;
+      }
+      part = part->next;
+      h = part->elts;
+      i = 0;
+    }
+    if (h[i].hash == 0 && h[i].key.len == sizeof("Content-Range") - 1 &&
+        ngx_strncasecmp(h[i].key.data, (u_char *)"Content-Range", sizeof("Content-Range") - 1) == 0) {
+      range = &h[i];
+    }
+  }
+  if (range == NULL) {
+    return -1;
+  }
+
+  last = range->value.data + range->value.len;
+  p = ngx_strlchr(range->value.data, last, '-');
+  if (p == NULL) {
+    return -1;
+  }
+  p++;
+  while (p < last && *p == ' ') {
+    p++;
+  }
+  first = p;
+  while (p < last && *p >= '0' && *p <= '9') {
+    p++;
+  }
+
+  return ngx_atoof(first, p - first) + 1;
+}
+
+// The parts that came are not the ones that the slice module asked for, and
+// make no body for the body filter: the caller returns an error, which ends the
+// request, and the connection closes without a response.
+static void ngx_http_mruby_slice_error(ngx_http_request_t *r, const char *what)
+{
+  ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR: a part of a sliced response %s", MODULE_NAME, what);
+}
+
+/*
+ * Prepares the body filter for a response that the slice module of nginx puts
+ * together. Its header filter gives the header of the first part with the
+ * length of the whole response, and its body filter asks for each further part
+ * in a subrequest, whose body nginx sends before anything that the main
+ * request sends later. The body filter needs the whole body, so the main
+ * request holds the header and collects the parts of the subrequests
+ * (ngx_http_mruby_read_slice).
+ *
+ * The slice module takes the length of the whole response from the first part,
+ * and compares only the ETag of the others, which an upstream need not send.
+ * The resource can have another length by the time nginx asks for a further
+ * part, or the first part can come from a cache: the parts are not those of one
+ * body then, and the response ends as with a part that is missing.
+ *
+ * For a Range that starts after the first part, the slice module asks for the
+ * parts from there on only: the body filter has no whole body to run on, and
+ * nginx cannot cut the range out of the body that it would make. The client
+ * gets the 416 with which nginx's range filter refuses a range.
+ */
+static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  off_t length = r->headers_out.content_length_n;
+  off_t end = ngx_http_mruby_slice_end(r);
+  ngx_table_elt_t *h;
+
+  // a further part, which the main request collects unless its header has gone
+  // on without the body filter
+  if (r != r->main) {
+    ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
+    if (ctx != NULL && ctx->body_slices && ctx->phase == NGX_HTTP_MRUBY_FILTER_READ && end >= 0) {
+      if (length != ctx->slice_length) {
+        ngx_http_mruby_slice_error(r, "gives another length for the whole body than the first one");
+        return NGX_ERROR;
+      }
+      ctx->slice_end = end;
+    }
+    return NGX_OK;
+  }
+
+  if (r->headers_out.status != NGX_HTTP_OK || end < 0) {
+    return NGX_OK;
+  }
+
+  if (r->headers_out.content_offset == 0) {
+    ctx->body_slices = end != length;
+    ctx->slice_end = end;
+    ctx->slice_length = length;
+    // Without a body, nobody knows the length that the body filter would give
+    // the one of GET.
+    if (ctx->body_slices && r->method == NGX_HTTP_HEAD) {
+      ngx_http_clear_content_length(r);
+    }
+    return NGX_OK;
+  }
+
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+                "%s INFO %s:%d: a range that starts after the first part of a sliced response, which the body filter "
+                "needs from its start",
+                MODULE_NAME, __func__, __LINE__);
+
+  ngx_http_clean_header(r);
+  r->allow_ranges = 0;
+  r->subrequest_ranges = 0;
+  r->single_range = 0;
+
+  h = ngx_list_push(&r->headers_out.headers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  h->hash = 0;
+#if (nginx_version >= 1023000)
+  h->next = NULL;
+#endif
+  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
+  if (h->value.data == NULL) {
+    return NGX_ERROR;
+  }
+  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
+  h->hash = 1;
+  ngx_str_set(&h->key, "Content-Range");
+  h->lowcase_key = (u_char *)"content-range";
+  r->headers_out.content_range = h;
+
+  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+}
+
+/*
+ * Whether the header goes on at once in a location with an mruby body filter,
+ * because the body filter gets no body for it to wait for:
+ * - nginx sends the header alone, and calls no body filter (r->header_only is
+ *   set before the header: the response of the dav module to PUT, the
+ *   subrequests of auth_request);
+ * - the client is connected with an upstream after it;
+ * - the response that the slice module puts together has no body (HEAD, or a
+ *   304 for If-None-Match), and nginx asks for no further part once the header
+ *   is out.
+ * The body filter does not run for these responses.
+ */
+static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
+{
+  return r->header_only || ngx_http_mruby_starts_tunnel(r) ||
+         (r == r->main && r->subrequest_ranges && r->headers_out.content_length_n < 0);
+}
+
+/*
  * Passes the header on after the code of an mruby header filter has run,
  * unless an mruby body filter is configured too. The body filter can change
  * the length of the body, so the header then waits, as it does in a location
  * with only a body filter (ngx_http_mruby_header_filter), and
  * ngx_mrb_finalize_body_filter sends it with the length of the body that the
  * body filter produced; ngx_http_mruby_body_filter sends it for a response
- * without a known length. The changes that the header filter code made to
- * headers_out go out with it. A response that ends at that header (HEAD, 204,
- * 304: nginx sets r->header_only) returns the result of sending it, as
- * ngx_mrb_finalize_body_filter does: nginx's handler then sends no body, as
- * it does after r->header_only, and keeps the connection for the next
- * request.
+ * without a known length. A header that the body filter gets no body for goes
+ * on at once (ngx_http_mruby_header_goes_first). The changes that the header
+ * filter code made to headers_out go out with it. A response that ends at that
+ * header (HEAD, 204, 304: nginx sets r->header_only) returns the result of
+ * sending it, as ngx_mrb_finalize_body_filter does: nginx's handler then sends
+ * no body, as it does after r->header_only, and keeps the connection for the
+ * next request. A status that a filter of nginx answers instead of sending the
+ * header, such as the 416 of the range filter, goes back to the caller of
+ * ngx_http_send_header, which makes the response for it.
  */
 static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf)
 {
-  ngx_int_t rc;
+  ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
 
-  if (mlcf->body_filter_handler != NULL) {
-    return NGX_OK;
-  }
-
-  rc = ngx_http_next_header_filter(r);
-  if (rc == NGX_ERROR || rc > NGX_OK) {
+  if (ctx == NULL) {
     return NGX_ERROR;
   }
-  return rc;
+
+  if (ctx->filter_redirect != NULL) {
+    return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
+  }
+
+  if (ngx_http_mruby_starts_tunnel(r) && r->headers_out.status != r->upstream->headers_in.status_n) {
+    return ngx_http_mruby_refuse_tunnel(r, ctx);
+  }
+
+  if (mlcf->body_filter_handler != NULL) {
+    if (!ngx_http_mruby_header_goes_first(r)) {
+      // Another upstream can get the body of the request later: that of the
+      // location to which the code of the body filter redirects the request, and
+      // that of an include, whose filter (SSI, addition) gets the header only
+      // after the body filter has, also for a response without a known length.
+      // nginx keeps a file with the body until the request ends instead of until
+      // the header of the first upstream, as it does for its own filters that
+      // make subrequests.
+      if (r == r->main) {
+        r->preserve_body = 1;
+      }
+      return NGX_OK;
+    }
+    ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    ctx->header_passed = 1;
+  }
+
+  return ngx_http_next_header_filter(r);
 }
 
 static ngx_int_t ngx_http_mruby_header_filter_handler(ngx_http_request_t *r, ngx_chain_t *in)
@@ -2264,8 +3024,15 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   cln->handler = ngx_http_mruby_filter_cleanup;
   cln->data = ctx;
 
+  if (mlcf->body_filter_handler != NULL && (r == r->main ? r->subrequest_ranges : ngx_http_mruby_is_slice(r))) {
+    rc = ngx_http_mruby_slice_header(r, ctx);
+    if (rc != NGX_OK) {
+      return rc;
+    }
+  }
+
   if (mlcf->header_filter_handler == NULL) {
-    return NGX_OK;
+    return ngx_http_mruby_header_filter_send(r, mlcf);
   }
 
   rc = mlcf->header_filter_handler(r);
@@ -2281,23 +3048,80 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
 
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
 {
+  ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_mruby_loc_conf_t *mlcf;
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
   ngx_chain_t *cl;
   ngx_int_t rc;
 
+  if (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED) {
+    return ngx_mrb_filter_redirect_drop_body(r, in);
+  }
+
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  // The slice module of nginx asks for the parts of a response in subrequests.
+  // While the main request holds the header to collect the parts, nothing of a
+  // subrequest goes to the client. The output of a subrequest in memory or in
+  // the background, such as Nginx::Async::HTTP.sub_request or mirror, is not
+  // for the client.
+  if (r != r->main) {
+    ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
+    if (ctx != NULL && ctx->body_slices && ctx->phase == NGX_HTTP_MRUBY_FILTER_READ && !r->subrequest_in_memory &&
+        !r->background) {
+      return ngx_http_mruby_read_slice(r, in, ctx);
+    }
+    // The parts go on as they come when the header did not wait for them
+    // (ngx_http_mruby_header_goes_first). Otherwise the body filter has ended the
+    // response, or another one took its place, and no part follows it.
+    if (mlcf->body_filter_handler != NULL && ngx_http_mruby_is_slice(r)) {
+      return ctx != NULL && ctx->header_passed ? ngx_http_next_body_filter(r, in) : NGX_ERROR;
+    }
+  }
+
+  // The body filter has ended the response, and the last buffer of nginx comes
+  // after that: the chunked filter would write the last chunk again for it.
+  // No buffer goes on any more, not even one without the mark of the end: the
+  // postpone filter can still hold the end of the response, and the chunked
+  // filter looks for the mark at the last buffer of a chain only. The next
+  // filters get the call without buffers, with which the write filter sends
+  // what it still has.
+  ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  if (ctx != NULL && ctx->last_buf_due) {
+    for (cl = in; cl != NULL; cl = cl->next) {
+      if (cl->buf->last_buf) {
+        ctx->last_buf_due = 0;
+      }
+      cl->buf->pos = cl->buf->last;
+      cl->buf->file_pos = cl->buf->file_last;
+    }
+    return ngx_http_next_body_filter(r, NULL);
+  }
+
   if (mlcf->body_filter_handler == NULL || r->headers_out.content_length_n < 0) {
     if (r->headers_out.content_length_n < 0) {
-      ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
-                    "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      // not in a configuration without a body filter
+      // (ngx_http_mruby_body_filter_used)
+      mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+      if (mmcf->enabled_body_filter) {
+        ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
+                      "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      }
     }
 
     if (mlcf->body_filter_handler != NULL) {
-      rc = ngx_http_next_header_filter(r);
-      if (rc == NGX_ERROR || rc > NGX_OK) {
-        return NGX_ERROR;
+      // The header goes on with the first call for the body. The header
+      // filters of nginx add to r->pool each time they run, and a response
+      // such as an event stream comes here for each piece of its body.
+      ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+      if (!r->header_sent && (ctx == NULL || !ctx->header_passed)) {
+        rc = ngx_http_next_header_filter(r);
+        if (rc == NGX_ERROR || rc > NGX_OK) {
+          return NGX_ERROR;
+        }
+        if (ctx != NULL) {
+          ctx->header_passed = 1;
+        }
       }
       // A response that ends at the header (HEAD, 204, 304): the body is not
       // passed on, as in ngx_mrb_finalize_body_filter. Its buffers are marked
@@ -2340,6 +3164,164 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   return rc;
 }
 
+// Whether the last buffer of nginx came before the whole body of a response of
+// a FastCGI server. nginx does not compare the two when the server closes the
+// connection before the end of the response, nor for a response from the cache.
+// For the other protocols, nginx ends the request itself when a part of the body
+// does not come, and a body that is shorter than the header says is whole, such
+// as the empty one with proxy_method HEAD. For a FastCGI server, too, a response
+// to HEAD, a 204 and a 304 have no body, and a header filter can change the
+// length.
+static ngx_flag_t ngx_http_mruby_fastcgi_body_short(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t size)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  if (size >= ctx->body_length || u == NULL || (off_t)size >= u->headers_in.content_length_n) {
+    return 0;
+  }
+
+  if (r->method == NGX_HTTP_HEAD || u->headers_in.status_n == NGX_HTTP_NO_CONTENT ||
+      u->headers_in.status_n == NGX_HTTP_NOT_MODIFIED || !ngx_http_mruby_from_upstream(r)) {
+    return 0;
+  }
+
+  return u->conf->module.len == sizeof("fastcgi") - 1 &&
+         ngx_strncmp(u->conf->module.data, "fastcgi", sizeof("fastcgi") - 1) == 0;
+}
+
+// Ends the read of the body, which is what arrived up to last, whatever
+// length the header of the response has.
+static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, u_char *last)
+{
+  size_t size = last - ctx->body;
+
+  // nginx reads no body for a 204 or a 304 of an upstream, also when the
+  // length in its header is 0
+  ctx->body_missing = size < ctx->body_length || ngx_http_mruby_upstream_without_body(r, r->headers_out.status);
+  ctx->body_length = size;
+  ctx->last = last;
+
+  return NGX_OK;
+}
+
+// Ends the read of a body that has all the bytes that the header announced,
+// before the last buffer of nginx: the response does not wait for the end of
+// the upstream, which can come later (a FastCGI server ends a request with a
+// record of its own).
+static ngx_int_t ngx_http_mruby_read_body_early(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, u_char *last)
+{
+  // the end of a subrequest does not end the response
+  ctx->last_buf_due = r == r->main;
+
+  return ngx_http_mruby_read_body_done(r, ctx, last);
+}
+
+/*
+ * Makes room for size more bytes of the body after the first used ones, and
+ * returns where they go. The Content-Length of an upstream (ctx->body_length)
+ * says how long the body will be at most, not that it will come: a body up to
+ * NGX_HTTP_MRUBY_BODY_BUFFER gets its buffer in one allocation, and the buffer
+ * of a longer one doubles as the bytes arrive. The buffer always has room for
+ * the size bytes.
+ */
+static u_char *ngx_http_mruby_body_grow(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t used, size_t size)
+{
+  u_char *body;
+  size_t body_size;
+
+  body_size = ngx_max(ctx->body_size * 2, NGX_HTTP_MRUBY_BODY_BUFFER);
+  body_size = ngx_min(body_size, ctx->body_length);
+  body_size = ngx_max(body_size, used + size);
+
+  body = ngx_pnalloc(r->pool, body_size);
+  if (body == NULL) {
+    return NULL;
+  }
+
+  if (used > 0) {
+    ngx_memcpy(body, ctx->body, used);
+    ngx_pfree(r->pool, ctx->body);
+  }
+
+  ctx->body = body;
+  ctx->body_size = body_size;
+
+  return body + used;
+}
+
+// Whether nginx has ended the response of the upstream before the end of its
+// body: ngx_http_upstream_finalize_request then sends a buffer that only
+// flushes, and nothing follows it.
+static ngx_flag_t ngx_http_mruby_upstream_ended_early(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  ngx_chain_t *cl;
+
+  if (r->upstream == NULL || !r->upstream->header_sent || r->upstream->cleanup != NULL) {
+    return 0;
+  }
+
+  for (cl = in; cl != NULL; cl = cl->next) {
+    if (cl->buf->flush) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * The body of a subrequest in which the slice module of nginx asks for a
+ * further part of the response of the main request, whose module context is
+ * ctx. The body filter of the main request holds the header until it has the
+ * whole body, and nginx would send the output of the subrequest at once: the
+ * part goes to the body that the main request collects. nginx calls the main
+ * request when the subrequest has ended, and the slice module then asks for
+ * the next part or sends the last buffer.
+ *
+ * An internal redirect sends the subrequest to another location, which can be
+ * one without output filters: error_page and X-Accel-Redirect do. The response
+ * of that location is no part.
+ */
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
+{
+  size_t used, size, end;
+  u_char *p;
+
+  if (!ngx_http_mruby_is_slice(r)) {
+    ngx_http_mruby_slice_error(r, "comes from another location");
+    return NGX_ERROR;
+  }
+
+  // The part does not come to its end. nginx would go on with the next one.
+  if (ngx_http_mruby_upstream_ended_early(r, in)) {
+    return NGX_ERROR;
+  }
+
+  end = ngx_min(ctx->slice_end, ctx->body_length);
+
+  for (; in != NULL; in = in->next) {
+    used = ctx->last - ctx->body;
+    size = in->buf->last - in->buf->pos;
+    if (size > 0) {
+      if (used + size > end) {
+        ngx_http_mruby_slice_error(r, "is longer than its range");
+        return NGX_ERROR;
+      }
+      p = ctx->last;
+      if (size > ctx->body_size - used) {
+        p = ngx_http_mruby_body_grow(r, ctx, used, size);
+        if (p == NULL) {
+          return NGX_ERROR;
+        }
+      }
+      ctx->last = ngx_cpymem(p, in->buf->pos, size);
+    }
+    in->buf->pos = in->buf->last;
+  }
+
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   u_char *p;
@@ -2347,11 +3329,10 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
   ngx_buf_t *b;
   ngx_chain_t *cl;
 
-  if (ctx->body == NULL && r->headers_out.content_length_n > 0) {
-    ctx->body = ngx_pcalloc(r->pool, ctx->body_length);
-    if (ctx->body == NULL) {
-      return NGX_ERROR;
-    }
+  if (ctx->body == NULL) {
+    // An empty body is not NULL: the length of the body is in
+    // ctx->body_length from here on (ngx_http_mruby_header_filter).
+    ctx->body = (u_char *)"";
     ctx->last = ctx->body;
   }
   p = ctx->last;
@@ -2362,10 +3343,21 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     rest = ctx->body + ctx->body_length - p;
     ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: filter buf: %uz rest: %uz", MODULE_NAME,
                   __func__, __LINE__, size, rest);
+    // The first part of a sliced response ends at its range, so that the body
+    // is complete only after the slice module has asked for the other parts.
+    if (ctx->body_slices && size > 0 && p - ctx->body + size > ctx->slice_end) {
+      ngx_http_mruby_slice_error(r, "is longer than its range");
+      r->connection->buffered &= ~0x08;
+      return NGX_ABORT;
+    }
     size = (rest < size) ? rest : size;
-    // ctx->body is NULL for a response of length 0, and memcpy() must not get
-    // NULL even for 0 bytes
     if (size > 0) {
+      if (size > ctx->body_size - (p - ctx->body)) {
+        p = ngx_http_mruby_body_grow(r, ctx, p - ctx->body, size);
+        if (p == NULL) {
+          return NGX_ERROR;
+        }
+      }
       p = ngx_cpymem(p, b->pos, size);
       b->pos += size;
     }
@@ -2377,21 +3369,51 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     // a subrequest shares with its main request, would keep the main
     // request from ending until send_timeout.
     if (b->last_buf || (r != r->main && b->last_in_chain)) {
-      ctx->last = p;
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: reached last buffer", MODULE_NAME, __func__,
                     __LINE__);
 
-      return NGX_OK;
+      if (ctx->body_slices && (size_t)(p - ctx->body) < ctx->body_length) {
+        ngx_http_mruby_slice_error(r, "is missing or shorter than its range");
+        r->connection->buffered &= ~0x08;
+        return NGX_ABORT;
+      }
+
+      if (ngx_http_mruby_fastcgi_body_short(r, ctx, p - ctx->body)) {
+        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                      "%s ERROR: the response of the upstream ended after %uz bytes of a body of %O bytes", MODULE_NAME,
+                      (size_t)(p - ctx->body), r->upstream->headers_in.content_length_n);
+        r->connection->buffered &= ~0x08;
+        return NGX_ABORT;
+      }
+
+      return ngx_http_mruby_read_body_done(r, ctx, p);
     }
     if (r->upstream && size == rest) {
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0,
                     "%s DEBUG %s:%d: is not last buffer, but upstream buffer reached", MODULE_NAME, __func__, __LINE__);
-      return NGX_OK;
+      return ngx_http_mruby_read_body_early(r, ctx, p);
     }
   }
 
   ctx->last = p;
-  r->connection->buffered |= 0x08;
+
+  // the subrequest of the last part of a sliced response has ended
+  if (ctx->body_slices && (size_t)(p - ctx->body) == ctx->body_length) {
+    return ngx_http_mruby_read_body_early(r, ctx, p);
+  }
+
+  // the flag would keep the connection until send_timeout
+  if (ngx_http_mruby_upstream_ended_early(r, in)) {
+    r->connection->buffered &= ~0x08;
+    return NGX_ABORT;
+  }
+
+  // The mark keeps nginx from ending the request before the filter has sent the
+  // body. A request in the background, as in the location of a mirror, sends nothing
+  // to the client, and nginx does not wake the request of the client when it ends.
+  if (!r->background) {
+    r->connection->buffered |= 0x08;
+  }
 
   return NGX_AGAIN;
 }

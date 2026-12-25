@@ -241,7 +241,9 @@ struct RVALUE {
 typedef struct mrb_heap_page {
   RVALUE *freelist;
   struct mrb_heap_page *next;
-  struct mrb_heap_page *free_next;
+  struct mrb_heap_page *free_next; /* in the list free_heaps, while */
+  struct mrb_heap_page *free_prev; /* free_linked is set */
+  mrb_bool free_linked:1;
   mrb_bool old:1;
   mrb_bool region:1;             /* from contiguous region, not malloc */
   RVALUE objects[MRB_HEAP_PAGE_SIZE];
@@ -424,10 +426,68 @@ mrb_temp_alloc(mrb_state *mrb, size_t size)
   return s->as.heap.ptr = (char*)mrb_malloc(mrb, size);
 }
 
+/* The number of pages in page_index that begin at addr or before it. */
+static size_t
+page_index_search(const mrb_gc *gc, uintptr_t addr)
+{
+  size_t lo = 0, hi = gc->page_index_len;
+
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if ((uintptr_t)gc->page_index[mid] <= addr) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/* Make room for one more page. */
+static void
+page_index_reserve(mrb_state *mrb, mrb_gc *gc)
+{
+  if (gc->page_index_len < gc->page_index_capa) return;
+
+  size_t capa = gc->page_index_capa ? gc->page_index_capa * 2 : 64;
+  mrb_heap_page **index = (mrb_heap_page**)mrb_malloc(mrb, sizeof(mrb_heap_page*) * capa);
+
+  /* The GC may have run for the allocation and changed the index. */
+  if (gc->page_index_capa >= capa) {
+    mrb_free(mrb, index);
+    return;
+  }
+  if (gc->page_index_len > 0) {
+    memcpy(index, gc->page_index, sizeof(mrb_heap_page*) * gc->page_index_len);
+  }
+  mrb_free(mrb, gc->page_index);
+  gc->page_index = index;
+  gc->page_index_capa = capa;
+}
+
+static void
+page_index_add(mrb_gc *gc, mrb_heap_page *page)
+{
+  size_t i = page_index_search(gc, (uintptr_t)page);
+
+  mrb_assert(gc->page_index_len < gc->page_index_capa);
+  memmove(gc->page_index + i + 1, gc->page_index + i,
+          sizeof(mrb_heap_page*) * (gc->page_index_len - i));
+  gc->page_index[i] = page;
+  gc->page_index_len++;
+}
+
+static void
+page_index_remove(mrb_gc *gc, mrb_heap_page *page)
+{
+  size_t i = page_index_search(gc, (uintptr_t)page);
+
+  mrb_assert(i > 0 && gc->page_index[i-1] == page);
+  memmove(gc->page_index + i - 1, gc->page_index + i,
+          sizeof(mrb_heap_page*) * (gc->page_index_len - i));
+  gc->page_index_len--;
+}
+
 static mrb_bool
 heap_p(mrb_gc *gc, const struct RBasic *object)
 {
-  mrb_heap_page* page;
   mrb_heap_region *region;
 
   /* fast path: check contiguous regions via arithmetic */
@@ -440,17 +500,12 @@ heap_p(mrb_gc *gc, const struct RBasic *object)
     }
   }
 
-  page = gc->heaps;
-  while (page) {
-    RVALUE *p;
-
-    p = page->objects;
-    if ((uintptr_t)object - (uintptr_t)p <= (MRB_HEAP_PAGE_SIZE - 1) * sizeof(RVALUE)) {
-      return TRUE;
-    }
-    page = page->next;
-  }
-  return FALSE;
+  /* The end of a fiber and the sweep of one ask this for each of its frames,
+     so it must not take longer the more pages there are. */
+  size_t i = page_index_search(gc, (uintptr_t)object);
+  if (i == 0) return FALSE;
+  const RVALUE *p = gc->page_index[i-1]->objects;
+  return (uintptr_t)object - (uintptr_t)p <= (MRB_HEAP_PAGE_SIZE - 1) * sizeof(RVALUE);
 }
 
 MRB_API mrb_bool
@@ -461,13 +516,32 @@ mrb_object_dead_p(mrb_state *mrb, struct RBasic *object)
   return is_dead(gc, object);
 }
 
+/* free_heaps lists the pages that have a free slot. */
+static void
+link_free_heap_page(mrb_gc *gc, mrb_heap_page *page)
+{
+  page->free_linked = TRUE;
+  page->free_prev = NULL;
+  page->free_next = gc->free_heaps;
+  if (gc->free_heaps) gc->free_heaps->free_prev = page;
+  gc->free_heaps = page;
+}
+
+static void
+unlink_free_heap_page(mrb_gc *gc, mrb_heap_page *page)
+{
+  if (page->free_prev) page->free_prev->free_next = page->free_next;
+  else gc->free_heaps = page->free_next;
+  if (page->free_next) page->free_next->free_prev = page->free_prev;
+  page->free_linked = FALSE;
+}
+
 static void
 link_heap_page(mrb_gc *gc, mrb_heap_page *page)
 {
   page->next = gc->heaps;
   gc->heaps = page;
-  page->free_next = gc->free_heaps;
-  gc->free_heaps = page;
+  link_free_heap_page(gc, page);
 }
 
 static void
@@ -487,9 +561,12 @@ init_heap_page(mrb_heap_page *page)
 static void
 add_heap(mrb_state *mrb, mrb_gc *gc)
 {
+  page_index_reserve(mrb, gc);
   mrb_heap_page *page = (mrb_heap_page*)mrb_calloc(mrb, 1, sizeof(mrb_heap_page));
+  page_index_reserve(mrb, gc);  /* the GC may have run and have taken the room */
   init_heap_page(page);
   link_heap_page(gc, page);
+  page_index_add(gc, page);
 }
 
 MRB_API int
@@ -579,6 +656,8 @@ mrb_gc_init(mrb_state *mrb, mrb_gc *gc)
   gc->heaps = NULL;
   gc->free_heaps = NULL;
   gc->regions = NULL;
+  gc->page_index = NULL;
+  gc->page_index_len = gc->page_index_capa = 0;
   add_heap(mrb, gc);
   gc->interval_ratio = DEFAULT_GC_INTERVAL_RATIO;
   gc->step_ratio = DEFAULT_GC_STEP_RATIO;
@@ -592,6 +671,7 @@ mrb_gc_init(mrb_state *mrb, mrb_gc *gc)
 }
 
 static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end);
+static void gray_stack_clear(mrb_gc *gc);
 
 static void
 free_heap(mrb_state *mrb, mrb_gc *gc)
@@ -621,6 +701,8 @@ mrb_gc_destroy(mrb_state *mrb, mrb_gc *gc)
     gc->root = NULL;
   }
   free_heap(mrb, gc);
+  mrb_free(mrb, gc->page_index);
+  gray_stack_clear(gc);
   /* free region descriptors (buffer memory belongs to the caller) */
   {
     mrb_heap_region *region = gc->regions;
@@ -826,7 +908,7 @@ mrb_obj_alloc_core(mrb_state *mrb, enum mrb_vtype ttype, struct RClass *cls)
   RVALUE *p = gc->free_heaps->freelist;
   gc->free_heaps->freelist = p->as.free.next;
   if (gc->free_heaps->freelist == NULL) {
-    gc->free_heaps = gc->free_heaps->free_next;
+    unlink_free_heap_page(gc, gc->free_heaps);
   }
 
   gc->live++;
@@ -872,6 +954,79 @@ mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struct RClass *cls)
   return mrb_obj_alloc_core(mrb, ttype, cls);
 }
 
+/* The gray objects that the stack has no room for: half a stack of them each
+   time it is full, in a list of its own, and back again when it is empty. So
+   marking takes a time in proportion to the objects it marks, however wide
+   the Arrays are that hold them. An object is gray once, so the list is at
+   most as long as the heap has objects, and it is empty when a cycle ends. */
+#define GRAY_CHUNK_SIZE (MRB_GRAY_STACK_SIZE/2)
+mrb_static_assert(MRB_GRAY_STACK_SIZE >= 2);
+
+struct mrb_gray_chunk {
+  struct mrb_gray_chunk *next;
+  struct RBasic *objs[GRAY_CHUNK_SIZE];
+};
+
+/* Push obj on a stack that is full. The chunk comes from the allocator itself:
+   mrb_malloc() could start a collection. When there is no memory for it, the
+   object stays gray outside the stack, and gc_gray_rescan() looks for it. */
+static void
+gray_stack_spill(mrb_gc *gc, struct RBasic *obj)
+{
+  struct mrb_gray_chunk *chunk =
+    (struct mrb_gray_chunk*)mrb_basic_alloc_func(NULL, sizeof(struct mrb_gray_chunk));
+
+  if (!chunk) {
+    gc->gray_overflow = TRUE;
+    return;
+  }
+  memcpy(chunk->objs, gc->gray_stack, sizeof(chunk->objs));
+  chunk->next = gc->gray_chunks;
+  gc->gray_chunks = chunk;
+  gc->gray_stack_top -= GRAY_CHUNK_SIZE;
+  memmove(gc->gray_stack, gc->gray_stack + GRAY_CHUNK_SIZE,
+          sizeof(struct RBasic*) * gc->gray_stack_top);
+  gc->gray_stack[gc->gray_stack_top++] = obj;
+}
+
+static inline void
+gray_stack_push(mrb_gc *gc, struct RBasic *obj)
+{
+  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
+    gc->gray_stack[gc->gray_stack_top++] = obj;
+  }
+  else {
+    gray_stack_spill(gc, obj);
+  }
+}
+
+/* Take the chunk set aside last back into the empty stack. */
+static mrb_bool
+gray_stack_refill(mrb_gc *gc)
+{
+  struct mrb_gray_chunk *chunk = gc->gray_chunks;
+
+  mrb_assert(gc->gray_stack_top == 0);
+  if (!chunk) return FALSE;
+  memcpy(gc->gray_stack, chunk->objs, sizeof(chunk->objs));
+  gc->gray_stack_top = GRAY_CHUNK_SIZE;
+  gc->gray_chunks = chunk->next;
+  mrb_basic_alloc_func(chunk, 0);
+  return TRUE;
+}
+
+static void
+gray_stack_clear(mrb_gc *gc)
+{
+  while (gc->gray_chunks) {
+    struct mrb_gray_chunk *chunk = gc->gray_chunks;
+    gc->gray_chunks = chunk->next;
+    mrb_basic_alloc_func(chunk, 0);
+  }
+  gc->gray_stack_top = 0;
+  gc->gray_overflow = FALSE;
+}
+
 static inline void
 add_gray_list(mrb_gc *gc, struct RBasic *obj)
 {
@@ -881,12 +1036,7 @@ add_gray_list(mrb_gc *gc, struct RBasic *obj)
   }
 #endif
   paint_gray(obj);
-  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
-    gc->gray_stack[gc->gray_stack_top++] = obj;
-  }
-  else {
-    gc->gray_overflow = TRUE;
-  }
+  gray_stack_push(gc, obj);
 }
 
 static void
@@ -1373,8 +1523,7 @@ root_scan_phase(mrb_state *mrb, mrb_gc *gc)
   int i, e;
 
   if (!is_minor_gc(gc)) {
-    gc->gray_stack_top = 0;
-    gc->gray_overflow = FALSE;
+    gray_stack_clear(gc);
   }
 
   mrb_gc_mark_gv(mrb);
@@ -1453,6 +1602,7 @@ gc_mark_gray_list(mrb_state *mrb, mrb_gc *gc) {
       struct RBasic *obj = gc->gray_stack[--gc->gray_stack_top];
       gc_mark_children(mrb, gc, obj);
     }
+    if (gray_stack_refill(gc)) continue;
     if (!gc->gray_overflow) break;
     gc_gray_rescan(mrb, gc);
   }
@@ -1467,6 +1617,9 @@ incremental_marking_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
     if (gc->gray_stack_top > 0) {
       struct RBasic *obj = gc->gray_stack[--gc->gray_stack_top];
       tried_marks += gc_mark_children(mrb, gc, obj);
+    }
+    else if (gray_stack_refill(gc)) {
+      continue;
     }
     else if (gc->gray_overflow) {
       gc_gray_rescan(mrb, gc);
@@ -1533,10 +1686,32 @@ final_marking_phase(mrb_state *mrb, mrb_gc *gc)
   gc_mark_gray_list(mrb, gc);
 }
 
+#ifndef MRB_NO_CONST_CACHE
+/* Empty the entries of the constant cache whose class or value this sweep is
+   going to free. The cache roots neither, and the next object at the address
+   of the class would otherwise be taken for it. */
+static void
+const_cache_forget_dead(mrb_state *mrb, mrb_gc *gc)
+{
+  struct mrb_const_cache_entry *cc = mrb->const_cache;
+
+  for (int i=0; i<MRB_CONST_CACHE_SIZE; cc++,i++) {
+    if (!cc->irep) continue;
+    if ((cc->cref && is_dead(gc, (struct RBasic*)cc->cref)) ||
+        (!mrb_immediate_p(cc->value) && is_dead(gc, mrb_basic_ptr(cc->value)))) {
+      cc->irep = NULL;
+    }
+  }
+}
+#endif
+
 static void
 prepare_incremental_sweep(mrb_state *mrb, mrb_gc *gc)
 {
   //  mrb_assert(gc->gray_stack_top == 0);
+#ifndef MRB_NO_CONST_CACHE
+  const_cache_forget_dead(mrb, gc);
+#endif
   gc->state = MRB_GC_STATE_SWEEP;
   gc->sweeps = NULL;
   gc->live_after_mark = gc->live;
@@ -1586,6 +1761,8 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
       if (prev) prev->next = next;
       if (gc->heaps == page)
         gc->heaps = page->next;
+      if (page->free_linked) unlink_free_heap_page(gc, page);
+      page_index_remove(gc, page);
 
       mrb_free(mrb, page);
       page = next;
@@ -1595,6 +1772,7 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
         page->old = TRUE;
       else
         page->old = FALSE;
+      if (page->freelist && !page->free_linked) link_free_heap_page(gc, page);
       prev = page;
       page = page->next;
     }
@@ -1604,12 +1782,15 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
   }
   gc->sweeps = prev;
 
-  /* rebuild free_heaps link */
-  gc->free_heaps = NULL;
-  for (mrb_heap_page *p = gc->heaps; p; p=p->next) {
-    if (p->freelist) {
-      p->free_next = gc->free_heaps;
-      gc->free_heaps = p;
+  /* rebuild free_heaps link, in the order of the heap, once the sweep has
+     come to its end. The steps before that keep the list up to date page by
+     page: a walk of the whole heap in each of them, for the two pages that a
+     step covers, would make the time of a sweep grow with the square of the
+     number of pages. */
+  if (page == NULL && tried_sweep > 0) {
+    gc->free_heaps = NULL;
+    for (mrb_heap_page *p = gc->heaps; p; p=p->next) {
+      if (p->freelist) link_free_heap_page(gc, p);
     }
   }
 
@@ -1626,7 +1807,7 @@ incremental_gc(mrb_state *mrb, mrb_gc *gc, size_t limit)
     flip_white_part(gc);
     return 0;
   case MRB_GC_STATE_MARK:
-    if (gc->gray_stack_top > 0 || gc->gray_overflow) {
+    if (gc->gray_stack_top > 0 || gc->gray_chunks || gc->gray_overflow) {
       size_t tried_marks = incremental_marking_phase(mrb, gc, limit);
 #ifdef MRB_GC_PROFILE
       gc->prof_mark_work_total += tried_marks;
@@ -1785,8 +1966,7 @@ clear_all_old(mrb_state *mrb, mrb_gc *gc)
   incremental_gc_finish(mrb, gc);
   gc->generational = TRUE;
   /* The gray objects have already been painted as white */
-  gc->gray_stack_top = 0;
-  gc->gray_overflow = FALSE;
+  gray_stack_clear(gc);
 }
 
 /* One unit of incremental GC progress plus the end-of-cycle bookkeeping.
@@ -1978,12 +2158,7 @@ mrb_write_barrier(mrb_state *mrb, struct RBasic *obj)
   mrb_assert(!is_dead(gc, obj));
   mrb_assert(is_generational(gc) || gc->state != MRB_GC_STATE_ROOT);
   paint_gray(obj);
-  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
-    gc->gray_stack[gc->gray_stack_top++] = obj;
-  }
-  else {
-    gc->gray_overflow = TRUE;
-  }
+  gray_stack_push(gc, obj);
 }
 
 /*

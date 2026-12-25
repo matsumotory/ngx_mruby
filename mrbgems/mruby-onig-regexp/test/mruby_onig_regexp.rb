@@ -330,7 +330,11 @@ end
 assert('Invalid argument') do
   assert_raise(ArgumentError) { "".sub(//) }
   assert_raise(ArgumentError) { "".onig_regexp_sub(OnigRegexp.new('')) }
-  assert_raise(ArgumentError) { "\xf0".gsub(/[^a]/,"X") }
+end
+
+assert('a String that ends inside of a character') do
+  assert_equal "X", "\xf0".gsub(/[^a]/, "X")
+  assert_equal "aX", "a\xf0".sub(/[^a]/, "X")
 end
 
 assert('String#onig_regexp_gsub') do
@@ -548,6 +552,33 @@ assert('$1 to $9') do
   assert_nil $7
   assert_nil $8
   assert_nil $9
+end
+
+# A split with no match leaves the global match data holding a region whose
+# beg[0] and end[0] are ONIG_REGION_NOTPOS (-1). There is no text before or
+# after a match that did not happen, so post_match and pre_match are nil.
+assert('MatchData#post_match and #pre_match for a split that did not match') do
+  assert_equal ['abc'], 'abc'.split(/z/)
+  m = $~
+  assert_true m != nil
+  assert_nil m.post_match
+  assert_nil m.pre_match
+
+  long = 'a' * 64
+  assert_equal [long], long.split(/z/)
+  m = $~
+  assert_nil m.post_match
+  assert_nil m.pre_match
+end
+
+# sub and gsub bound a numbered (\1) and a named (\k<name>) backref in the
+# replacement string to the subject. The replacement here is "<" + the group
+# + ">", so the result is three bytes longer than the subject.
+assert('OnigRegexp#sub and #gsub bound a backref to the subject') do
+  s = 'a' * 60 + "\xF0"
+  assert_equal s.bytesize + 3, s.sub(/(?=([^a]+))/, '<\1>').bytesize
+  assert_equal s.bytesize + 3, s.sub(/(?=(?<g>[^a]+))/, '<\k<g>>').bytesize
+  assert_equal s.bytesize + 3, s.gsub(/(?=([^a]+))/, '<\1>').bytesize
 end
 
 assert('default OnigRegexp.set_global_variables?') do

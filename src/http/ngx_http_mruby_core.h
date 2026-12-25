@@ -21,13 +21,53 @@
 #define NGX_HTTP_MRUBY_FILTER_PASS 3
 #define NGX_HTTP_MRUBY_FILTER_DONE 4
 
+// The size of a response body up to which the body filter allocates its
+// buffer at once
+#define NGX_HTTP_MRUBY_BODY_BUFFER 65536
+
+// Set in r->buffered while a local Nginx.redirect of an output filter waits
+// for the end of the response that the filter ran on. The bits below it are
+// those of nginx's ssi, sub and copy filters; r->buffered has four bits.
+#define NGX_HTTP_MRUBY_REDIRECT_BUFFERED 0x08
+
+/*
+ * A local Nginx.redirect of an output filter. The filter runs while nginx
+ * sends a response, inside the handler or the upstream that makes it, so the
+ * redirect waits until these have returned (ngx_mrb_filter_redirect_start).
+ */
+typedef struct ngx_mrb_filter_redirect_t {
+  ngx_http_request_t *r;
+  ngx_str_t uri;
+  ngx_str_t args;
+  // the status and the status line of the response at the call
+  ngx_uint_t status;
+  ngx_str_t status_line;
+  // what ngx_mrb_filter_redirect_start changes in r until the redirect
+  ngx_flag_t header_only;
+  ngx_http_post_subrequest_t *post_subrequest;
+  ngx_event_t event;
+} ngx_mrb_filter_redirect_t;
+
 typedef struct ngx_mrb_rputs_chain_list_t {
   ngx_chain_t **last;
   ngx_chain_t *out;
-  // r->headers_out.content_length_n before Nginx.rputs added the length of
-  // the first string of this chain to it
+  // the length of the strings of this chain
+  off_t length;
+  // set while r->headers_out.content_length_n has that length
+  // (ngx_mrb_rputs_chain_count); content_length_n is the value before it
+  unsigned counted : 1;
   off_t content_length_n;
 } ngx_mrb_rputs_chain_list_t;
+
+/*
+ * The local URI of Nginx.redirect, until the handler that called it has
+ * ended and ngx_mrb_internal_redirect makes the internal redirect. args are
+ * the arguments of the request at the call.
+ */
+typedef struct {
+  ngx_str_t uri;
+  ngx_str_t args;
+} ngx_http_mruby_redirect_t;
 
 /*
  * The kind of mruby handler whose fiber runs. Nginx::Async.sleep and
@@ -58,9 +98,38 @@ typedef enum {
 
 typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_rputs_chain_list_t *rputs_chain;
+  // the text of the mruby_set handlers, a copy without what the handlers of the
+  // later phases have written behind it (ngx_mrb_async_keep_text)
+  ngx_mrb_rputs_chain_list_t *set_rputs_chain;
   u_char *body;
   u_char *last;
   size_t body_length;
+  // the size of the buffer at body while the body filter reads into it
+  size_t body_size;
+  // with body_slices, where the part that nginx reads ends in the body, and the
+  // length of the whole body in the Content-Range of the first part
+  size_t slice_end;
+  off_t slice_length;
+  // set when the body that the body filter read is shorter than the one that
+  // the header of the response describes: nginx reads no body for the
+  // response to HEAD, the 204 and the 304 of an upstream
+  unsigned body_missing : 1;
+  // set by Nginx::Filter#body= and #output
+  unsigned body_replaced : 1;
+  // set when the header of a response for which the body filter does not run
+  // has gone to the next header filter: ngx_http_mruby_header_filter_send, or
+  // ngx_http_mruby_body_filter for a response without a known length
+  unsigned header_passed : 1;
+  // set for a response that the slice module of nginx puts together from
+  // several parts, while the body filter collects them
+  // (ngx_http_mruby_read_slice)
+  unsigned body_slices : 1;
+  // set when the body filter sent the response before the last buffer of
+  // nginx came, which must not end the response a second time
+  // (ngx_http_mruby_read_body_done)
+  unsigned last_buf_due : 1;
+  // the redirect that the code of an output filter asked for
+  ngx_mrb_filter_redirect_t *filter_redirect;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
   ngx_uint_t phase;
@@ -81,19 +150,47 @@ typedef struct ngx_http_mruby_ctx_t {
   // another asynchronous operation from there would read freed memory, lose a
   // reference count or stall the request
   unsigned async_subrequest_resuming : 1;
+  // the kind of the handler whose code ended without output and without a
+  // status when a subrequest resumed it, until nginx calls that handler again
+  // for its result (ngx_mrb_async_http_sub_request_done)
+  ngx_http_mruby_handler_kind_t async_ended_kind;
+  // the status with which a handler ended the request when a subrequest resumed
+  // it, until nginx has finalized that subrequest
+  // (ngx_mrb_async_status_event_handler), and that of an mruby_set handler for
+  // which nginx waited
+  ngx_int_t async_ended_status;
+  // set when an mruby_set handler that nginx did not wait for has ended the
+  // request (ngx_mrb_async_end_request): what the handlers of this context
+  // still wait for does not resume them
+  unsigned async_request_ended : 1;
+  // the write event handler of the request while
+  // ngx_mrb_async_http_next_subrequest is in its place
+  ngx_http_event_handler_pt async_write_event_handler;
   u_char *sub_response_body;
   ngx_uint_t sub_response_status;
   size_t sub_response_body_length;
   ngx_http_headers_out_t sub_response_headers;
-  mrb_value *async_handler_result;
+  // the variable of the mruby_set handler that nginx calls now; the record of
+  // its fiber keeps it for the time after a sleep
   ngx_str_t set_var_target;
   mrb_value *fiber_proc;
   // the kind of the handler whose fiber runs now; ngx_mrb_run_fiber sets it
   // for the time a fiber runs
   ngx_http_mruby_handler_kind_t handler_kind;
+  // the internal redirect of a handler that has ended, where the handler
+  // itself cannot make it: an mruby_set handler, which runs inside the script
+  // of the rewrite module (ngx_http_mruby_set_redirect_handler), and a
+  // handler that a subrequest resumed (ngx_mrb_async_redirect_event_handler)
+  ngx_http_mruby_redirect_t *redirect;
   // $~, Regexp.last_match and $? of the request between its handlers
   // (ngx_http_mruby_match_state.h)
   ngx_mrb_match_state_t match_state;
+  // set while r->valid_location is 0 because Nginx::Request#uri= gave a URI
+  // that does not begin with the name of the location, with r->uri_changes of
+  // that location: ngx_http_mruby_location_selected sets the flag of nginx
+  // again when nginx has selected another location for the URI
+  unsigned uri_outside_location : 1;
+  unsigned uri_outside_changes : 4;
 } ngx_http_mruby_ctx_t;
 
 /*
@@ -185,10 +282,18 @@ void ngx_mrb_raise_connection_error(mrb_state *mrb, mrb_value exc, ngx_connectio
 void ngx_mrb_raise_cycle_error(mrb_state *mrb, mrb_value obj, ngx_cycle_t *cycle);
 void ngx_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf);
 
+void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
+void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
+
+ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
+                                        ngx_http_mruby_handler_kind_t kind);
+ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in);
+
 // kind is the handler that ran: a content handler that ends without output
 // answers 500 there (see ngx_mrb_content_ends_without_response)
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
+void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect);
 ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_request_t *r);
 
 void ngx_mrb_core_class_init(mrb_state *mrb, struct RClass *class);
@@ -198,6 +303,11 @@ void ngx_mrb_core_class_init(mrb_state *mrb, struct RClass *class);
  * value that reaches such a line is rejected before it is stored. msg names
  * the part. */
 void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len, const char *msg);
+
+/* Raise ArgumentError when the path of a request holds a NUL. nginx reads a
+ * path both by its length and as a C string. A CR and an LF can be part of a
+ * path: a client sends such a byte percent-encoded. */
+void ngx_mrb_reject_nul_in_path(mrb_state *mrb, const u_char *data, size_t len);
 
 /* Return 1 when the bytes hold a CR, an LF or a NUL. Code that runs outside
  * Ruby (where mrb->jmp can be NULL) uses this instead of

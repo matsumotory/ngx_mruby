@@ -1,0 +1,81 @@
+# A Hash takes about the same time for its String keys, and for keys that hold
+# Strings, whatever the Strings are.
+# Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), scripts:
+# test/html/hash_many_names.rb, hash_nested_keys.rb, hash_symbol_keys.rb and
+# hash_equal_keys.rb.
+
+t = SimpleTest.new "ngx_mruby test: a Hash with many String keys"
+
+def hash_many_names_get(path)
+  status, raw = tcp_client(18313, "GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+  [status, raw.split("\r\n\r\n", 2)[1].to_s]
+end
+
+t.assert('hash-many-names', 'a Hash takes about the same time for two groups of names') do
+  status, body = hash_many_names_get('/names')
+  t.assert_equal 'EOF', status
+  same, others = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+  # String#hash, names found in the Hash, names left by Array#uniq
+  t.assert_equal [1, 8192, 8192], same[0, 3]
+  t.assert_equal [8192, 8192], others[1, 2]
+  # The two groups differ in their names only. The limit leaves room for the
+  # noise of a busy machine.
+  limit = others[3] * 5 + 100
+  t.assert_true same[3] <= limit, "#{same[3]} ms, limit #{limit} ms (other names: #{others[3]} ms)"
+end
+
+%w[array pair struct hash].each_with_index do |kind, i|
+  what = ['an Array', 'an Array in an Array', 'a Struct', 'a Hash'][i]
+  t.assert('hash-many-names', "keys with a name in #{what} take about the same time for two groups of names") do
+    status, body = hash_many_names_get("/nested?#{kind}")
+    t.assert_equal 'EOF', status
+    same, others = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+    # keys found in the Hash, keys left by Array#uniq
+    t.assert_equal [2048, 2048], same[0, 2]
+    t.assert_equal [2048, 2048], others[0, 2]
+    limit = others[2] * 5 + 100
+    t.assert_true same[2] <= limit, "#{same[2]} ms, limit #{limit} ms (other names: #{others[2]} ms)"
+  end
+end
+
+t.assert('hash-many-names', 'Symbol keys take as long as String keys') do
+  status, body = hash_many_names_get('/symbol_keys')
+  t.assert_equal 'EOF', status
+  symbols, strings = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+  # keys found in the Hash, keys left by Array#uniq
+  t.assert_equal [4096, 4096], symbols[0, 2]
+  t.assert_equal [4096, 4096], strings[0, 2]
+  limit = strings[2] * 5 + 100
+  t.assert_true symbols[2] <= limit, "#{symbols[2]} ms, limit #{limit} ms (Strings: #{strings[2]} ms)"
+end
+
+t.assert('hash-many-names', 'a key is found by another key that is equal to it, and by no other') do
+  status, body = hash_many_names_get('/equal')
+  t.assert_equal 'EOF', status
+  lines = body.split("\n")
+  # Array#hash, Hash#hash and Struct#hash, the same in every process
+  t.assert_equal 'values:2567716255,705962667,2567703972,2567716255', lines.pop
+  # objects of two classes, and a Struct and an Array, that are equal
+  t.assert_equal %w[object_struct:200,200 list_array:200,200], lines[-2, 2]
+  kinds = %w[
+    array nested flat numbers zero empty struct hash hash_moved object text array_hash array_each itself
+    noted renewed
+  ]
+  t.assert_equal kinds.map { |kind| "#{kind}::found,true,nil,false" }, lines[0...-2]
+end
+
+t.assert('hash-many-names', 'String#hash gives the same value in every process') do
+  status, body = hash_many_names_get('/value')
+  t.assert_equal 'EOF', status
+  t.assert_equal '2166136261,3826002220,2296574802', body
+end
+
+t.assert('hash-many-names', 'a Set gives its elements in the order in which they were added') do
+  status, body = hash_many_names_get('/set_order')
+  t.assert_equal 'EOF', status
+  # 5, 20, 224 and 500 Strings and 224 Arrays, then the size of the Set of 500
+  # and the elements that it finds
+  t.assert_equal 'true;true;true;true;true;500;500', body
+end
+
+t.report

@@ -70,7 +70,8 @@ static mrb_value ngx_mrb_add_listener(mrb_state *mrb, mrb_value self)
   ngx_memzero(&lsopt, sizeof(ngx_http_listen_opt_t));
 
 #if (nginx_version > 1015009)
-  p = ngx_pcalloc(cf->pool, sizeof(struct sockaddr_in));
+  // the size of an address depends on its family: IPv4, IPv6 or unix:
+  p = ngx_pcalloc(cf->pool, u.socklen);
   if (p == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_mrb_add_listener ngx_pcalloc failed");
   }
@@ -117,7 +118,7 @@ static mrb_value ngx_mrb_add_listener(mrb_state *mrb, mrb_value self)
   }
 
 #if (nginx_version > 1015009)
-  len = NGX_INET_ADDRSTRLEN + sizeof(":65535") - 1;
+  len = NGX_SOCKADDR_STRLEN;
 
   p = ngx_pnalloc(cf->pool, len);
   if (p == NULL) {

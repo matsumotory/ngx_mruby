@@ -1,0 +1,85 @@
+The positions of the matcher stay within the text, also when the text ends
+inside of a character. ngx_mruby adds this to the sources of
+onigmo-6.2.0.tar.gz ("All the searches" in README.md); mrbgem.rake applies this
+file after it has extracted them, and after the two other diffs. By hand:
+patch -p1 < onigmo-6.2.0-text-end.patch
+
+--- a/regexec.c
++++ b/regexec.c
+@@ -1180,6 +1180,8 @@
+       p2++;
+     }
+   }
++
++  if (s2 > text_end) return 0;
+ 
+   *ps2 = s2;
+   return 1;
+@@ -1202,6 +1204,13 @@
+ 
+ 
+ #define IS_EMPTY_STR           (str == end)
++/* to the end of the character at s, and to the end of the text at the latest:
++   the text can end inside of a character */
++#define NEXT_CHAR(s) do {\
++  s += enclen(encode, s, end);\
++  if (s > end) s = (UChar* )end;\
++} while(0)
++
+ #define ON_STR_BEGIN(s)        ((s) == str)
+ #define ON_STR_END(s)          ((s) == end)
+ #ifdef USE_MATCH_RANGE_MUST_BE_INSIDE_OF_SPECIFIED_RANGE
+@@ -2049,7 +2058,7 @@
+       DATA_ENSURE(1);
+       if (BITSET_AT(((BitSetRef )p), *s) == 0) goto fail;
+       p += SIZE_BITSET;
+-      s += enclen(encode, s, end);   /* OP_CCLASS can match mb-code. \D, \S */
++      NEXT_CHAR(s);   /* OP_CCLASS can match mb-code. \D, \S */
+       MOP_OUT;
+       NEXT;
+ 
+@@ -2104,7 +2113,7 @@
+       DATA_ENSURE(1);
+       if (BITSET_AT(((BitSetRef )p), *s) != 0) goto fail;
+       p += SIZE_BITSET;
+-      s += enclen(encode, s, end);
++      NEXT_CHAR(s);
+       MOP_OUT;
+       NEXT;
+ 
+@@ -2298,7 +2307,7 @@
+       if (! ONIGENC_IS_MBC_WORD(encode, s, end))
+ 	goto fail;
+ 
+-      s += enclen(encode, s, end);
++      NEXT_CHAR(s);
+       MOP_OUT;
+       NEXT;
+ 
+@@ -2307,7 +2316,7 @@
+       if (! ONIGENC_IS_MBC_ASCII_WORD(encode, s, end))
+ 	goto fail;
+ 
+-      s += enclen(encode, s, end);
++      NEXT_CHAR(s);
+       MOP_OUT;
+       NEXT;
+ 
+@@ -2316,7 +2325,7 @@
+       if (ONIGENC_IS_MBC_WORD(encode, s, end))
+ 	goto fail;
+ 
+-      s += enclen(encode, s, end);
++      NEXT_CHAR(s);
+       MOP_OUT;
+       NEXT;
+ 
+@@ -2325,7 +2334,7 @@
+       if (ONIGENC_IS_MBC_ASCII_WORD(encode, s, end))
+ 	goto fail;
+ 
+-      s += enclen(encode, s, end);
++      NEXT_CHAR(s);
+       MOP_OUT;
+       NEXT;
+ 

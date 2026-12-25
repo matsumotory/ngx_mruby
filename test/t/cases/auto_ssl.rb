@@ -13,7 +13,9 @@
 #
 # Nginx::SSL::ACME::Client#register and #auto_cert_deploy are not tested:
 # they speak ACME v1 (new-reg, new-authz, new-cert), which Let's Encrypt
-# turned off in 2021 and which Pebble does not implement.
+# turned off in 2021 and which Pebble does not implement. The certificate
+# request of #auto_cert_deploy is checked in test/t/cases/openssl_classes.rb,
+# with Ruby objects in place of Redis and the ACME server.
 
 t = SimpleTest.new "ngx_mruby test: auto-ssl mrbgem (Nginx::SSL::ACME)"
 

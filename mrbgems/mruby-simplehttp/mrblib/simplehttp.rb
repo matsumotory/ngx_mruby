@@ -227,7 +227,7 @@ class SimpleHttp
     req = {}  unless req
     str = ""
     body   = ""
-    str << sprintf("%s %s %s", method, @uri[:path], HTTP_VERSION) + SEP
+    str << request_line(sprintf("%s %s %s", method, @uri[:path], HTTP_VERSION))
     header = {}
     req.each do |key,value|
       if ! header[key.capitalize].nil?
@@ -251,9 +251,18 @@ class SimpleHttp
         header["Content-Length"] = (body || '').length
     end
     header.keys.sort.each do |key|
-      str << sprintf("%s: %s", key, header[key]) + SEP
+      str << request_line(sprintf("%s: %s", key, header[key]))
     end
     str + SEP + body
+  end
+
+  # One line of the request header, which ends at its SEP. A CR, an LF or a NUL
+  # has no place in it.
+  def request_line(line)
+    if line.include?("\r") || line.include?("\n") || line.include?("\0")
+      raise ArgumentError, "a CR, an LF or a NUL in the method, the path or a header of the request"
+    end
+    line + SEP
   end
 
   def slice_by_buffer_size(str, buffer_size = WRITE_BUF_SIZE)
@@ -315,6 +324,8 @@ class SimpleHttp
 
   class SimpleHttpResponse
     SEP = SimpleHttp::SEP
+    # The keys of #[] that are not names of headers
+    PARTS = ["header", "body", "status", "code"]
     def initialize(response_text)
       @response = {}
       @headers = {}
@@ -356,26 +367,24 @@ class SimpleHttp
     def parse_header
       return unless @response["header"]
       h = @response["header"].split(SEP)
-      if h[0].include?("HTTP/1")
+      if h[0].to_s.include?("HTTP/1")
         @response["status"] = h[0].split(" ", 2).last
         @response["code"]   = h[0].split(" ", 3)[1].to_i
       end
       h.each do |line|
-        if line.include?(": ")
-          k,v = line.split(": ")
-          if !  @response[k.downcase].nil?
-            if  @response[k.downcase].kind_of?(Array)
-              @response[k.downcase] << v
-              @headers[k.downcase] << v
-            else
-              @response[k.downcase] = [@response[k.downcase], v]
-              @headers[k.downcase] = [@headers[k.downcase], v]
-            end
-          else
-            @response[k.downcase] = v
-            @headers[k.downcase] = v
-          end
+        next unless line.include?(": ")
+        name, value = line.split(": ")
+        next if name.to_s.empty?
+        name = name.downcase
+        if @headers[name].nil?
+          @headers[name] = value
+        elsif @headers[name].kind_of?(Array)
+          @headers[name] << value
+        else
+          @headers[name] = [@headers[name], value]
         end
+        # A header of the same name does not replace a part of the response
+        @response[name] = @headers[name] unless PARTS.include?(name)
       end
     end
   end
