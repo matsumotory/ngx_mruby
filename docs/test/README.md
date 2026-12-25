@@ -889,7 +889,7 @@ line of the log (see [valgrind in CI](#valgrind-in-ci)):
 
 ```console
 $ rm -rf build/valgrind && mkdir -p build/valgrind
-$ NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
+$ NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
@@ -1144,8 +1144,13 @@ A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
 
 ```sh
-valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
+valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
 ```
+
+`--keep-debuginfo=yes` keeps the names of the functions of the dynamic
+module, which nginx unloads before valgrind writes its report. Without it, the
+frames of ngx_mruby, mruby and the gems in the report of a leak are `???`, and
+an entry of `test/valgrind.supp` cannot name them.
 
 When `test/ci/changes.sh` gives `build` `standard` or `full` (a change
 of the code or of the tests, as for the four standard cells), the author
@@ -1158,7 +1163,7 @@ Linux; on macOS, run it in a Linux container, from the top of that
 checkout:
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev valgrind >/dev/null && mkdir -p build/valgrind && NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev valgrind >/dev/null && mkdir -p build/valgrind && NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
 ```
 
 On Linux, run the part inside the quotes after the installation of the
@@ -1213,14 +1218,20 @@ lost, so this check does not fail on it; `master` has no check for such
 leaks yet (on `next`, the `soak` job compares the connections, timers and
 file descriptors of the worker between samples).
 
-`test/valgrind.supp` suppresses only allocations of nginx itself, each with
+`test/valgrind.supp` suppresses allocations of nginx itself, each with
 its stack and the reason in a comment: today the environment array of
 `ngx_set_environment()` (8 bytes, definitely lost in every cell), which
 nginx leaves allocated at exit on purpose (`ngx_cleanup_environment()` in
 `nginx.c`), and the arrays of the connections and events that
 `ngx_event_process_init()` allocates in a worker process (the nginx of
-`test/t/cases/_workers.rb`), which nginx never frees. An entry is added only with the stack of the report and the
-reason why the block is not ngx_mruby's; a leak with a frame of ngx_mruby,
+`test/t/cases/_workers.rb`), which nginx never frees. Its last two entries are
+what Vedis (mruby-vedis) keeps for the process: the table of its storage
+engines and the pool of the handles, which the first `Vedis.new` makes. With
+the static module they are possibly lost at exit, which is not an error. nginx
+unloads the dynamic module before valgrind looks for leaks, and the variable
+that points to them goes with it, so there they are definitely lost. An entry
+is added only with the stack of the report and the reason why the block is not
+ngx_mruby's, or why it is not a leak; any other leak with a frame of ngx_mruby,
 mruby or a gem is not suppressed.
 
 ## Testing the OpenSSL options of configure

@@ -1,7 +1,8 @@
 # valgrind suppressions for the test nginx (docs/test/README.md, "valgrind in
-# CI"). Each entry is an allocation of nginx itself that valgrind reports as
-# a leak when the test nginx exits, with the reason why it is not
-# ngx_mruby's. Leaks with a frame of ngx_mruby, mruby or a gem are never
+# CI"). Each entry but the last two is an allocation of nginx itself that
+# valgrind reports as a leak when the test nginx exits, with the reason why it
+# is not ngx_mruby's. The last two are what a library keeps for the whole
+# process. No other leak with a frame of ngx_mruby, mruby or a gem is
 # suppressed here.
 
 # nginx.c, ngx_set_environment(): the environment array that the process
@@ -49,5 +50,46 @@
    fun:ngx_alloc
    fun:ngx_event_process_init
    fun:ngx_worker_process_init
+   ...
+}
+
+# mruby-vedis, vedis.c: what the library keeps for the process. The first
+# vedis_open() initializes the library (vedisCoreInitialize()), which makes the
+# table of its storage engines (84 bytes in 1 block), and then makes the pool
+# that the handles of the stores come from (32,788 bytes in 1 block; another
+# block follows only when more stores are open at the same time than one block
+# has handles for). A static variable of the library points to both, and they
+# stay until the process ends, however many stores are opened and closed.
+# With the static module, the variable is still there when valgrind looks for
+# leaks. It points into the blocks, not at their start, so they are possibly
+# lost, which is not an error. A dynamic module is unloaded with the pool of
+# the cycle (ngx_unload_module() in nginx.c), and the variable goes with it: in
+# the nightly run 51829149151, the two cells with the dynamic module that ran
+# test/t/cases/stores.rb reported both blocks as definitely lost. Each entry
+# names the frames of its one allocation, so a store that is not closed is
+# still reported. The frames have their names because CI runs valgrind with
+# --keep-debuginfo=yes.
+{
+   vedis-storage-engines-at-exit
+   Memcheck:Leak
+   match-leak-kinds: definite
+   fun:malloc
+   ...
+   fun:SySetPut
+   ...
+   fun:vedisCoreInitialize
+   fun:vedis_open
+   fun:mrb_vedis_open
+   ...
+}
+{
+   vedis-pool-of-handles-at-exit
+   Memcheck:Leak
+   match-leak-kinds: definite
+   fun:malloc
+   ...
+   fun:SyMemBackendPoolAlloc
+   fun:vedis_open
+   fun:mrb_vedis_open
    ...
 }

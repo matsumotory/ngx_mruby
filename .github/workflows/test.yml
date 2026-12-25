@@ -422,12 +422,14 @@ jobs:
             # Possibly lost blocks are printed with their stacks, but are
             # not errors: their number changes from run to run with the
             # connections that are still open when nginx exits.
+            # --keep-debuginfo keeps the names of the functions of the dynamic
+            # module, which nginx unloads before valgrind writes its report.
             # --error-exitcode makes valgrind exit with 99 when it counted
             # an error; test.sh does not keep the exit status of nginx in
             # its own, so the next step reads the ERROR SUMMARY of the log,
             # which is the same count. One log per process (%p).
             mkdir -p "${RUNNER_TEMP}/valgrind"
-            export NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=${PWD}/test/valgrind.supp --log-file=${RUNNER_TEMP}/valgrind/valgrind.%p.log"
+            export NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=${PWD}/test/valgrind.supp --log-file=${RUNNER_TEMP}/valgrind/valgrind.%p.log"
             # The upper bound, in seconds, of the wait for nginx to listen, of
             # the waits of test/t/cases/_workers.rb and of a request of
             # test/t/cases/_tcp_client.rb. Each ends as soon as nginx listens
