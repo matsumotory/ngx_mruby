@@ -569,6 +569,24 @@ void ngx_mrb_async_handler_waits(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
   }
 }
 
+static void ngx_mrb_async_http_next_subrequest(ngx_http_request_t *r);
+static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r);
+
+// The write event handler of r, or the one that ngx_mrb_async_http_next_subrequest is
+// in the place of. Without the module context, a handler has sent its response since
+// then, and nginx has to send what is left of it.
+static ngx_http_event_handler_pt ngx_mrb_async_write_event_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (r->write_event_handler != ngx_mrb_async_http_next_subrequest) {
+    return r->write_event_handler;
+  }
+
+  return ctx != NULL && ctx->async_write_event_handler != NULL ? ctx->async_write_event_handler
+                                                               : ngx_mrb_async_http_wait_next_subrequest;
+}
+
 /*
  * Whether nginx waits for the fiber of the handler, so that the end of the
  * handler decides how the request goes on. nginx waits for every handler that
@@ -593,7 +611,7 @@ static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fib
 
   return !r->logged && f->phase_handler == r->phase_handler &&
          f->ctx == ngx_http_get_module_ctx(r, ngx_http_mruby_module) &&
-         (!f->ignores_events || r->write_event_handler == ngx_mrb_async_wait_event_handler);
+         (!f->ignores_events || ngx_mrb_async_write_event_handler(r) == ngx_mrb_async_wait_event_handler);
 }
 
 // Whether nginx answers for the status of the request
@@ -736,11 +754,15 @@ static void ngx_mrb_async_leave_text(ngx_http_request_t *r, ngx_mrb_fiber_t *f, 
  * So a main request also waits here for its other subrequests in r->postponed,
  * such as those of mruby_set handlers. When it is the active request, the first
  * of them becomes the active one, as in nginx's postpone filter, but stays in
- * r->postponed until it is finalized. nginx posts the request again then.
+ * r->postponed until it is finalized. nginx posts the request again then. When
+ * that subrequest has subrequests of its own, the first of these comes before it:
+ * one that has ended while it was not active stays in the way of its parent until
+ * then.
  */
 static ngx_flag_t ngx_mrb_async_waits_for_subrequests(ngx_http_request_t *r)
 {
   ngx_http_postponed_request_t *pr = r->postponed;
+  ngx_http_request_t *sr;
 
   if (pr == NULL || pr->request == NULL) {
     return 0;
@@ -748,8 +770,12 @@ static ngx_flag_t ngx_mrb_async_waits_for_subrequests(ngx_http_request_t *r)
   if (r->connection->data != r) {
     return r == r->main;
   }
-  r->connection->data = pr->request;
-  if (ngx_http_post_request(pr->request, NULL) != NGX_OK) {
+  sr = pr->request;
+  while (sr->postponed != NULL && sr->postponed->request != NULL) {
+    sr = sr->postponed->request;
+  }
+  r->connection->data = sr;
+  if (ngx_http_post_request(sr, NULL) != NGX_OK) {
     ngx_http_finalize_request(r, NGX_ERROR);
   }
 
@@ -1049,6 +1075,11 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     kind = f->kind;
     holds = ngx_mrb_fiber_holds_request(re->r, f);
     f->detached = !holds && kind == NGX_HTTP_MRUBY_HANDLER_SET;
+    if (holds) {
+      // This handler moves the request on. The end of another one leaves it to
+      // ngx_mrb_async_http_next_subrequest.
+      re->r->write_event_handler = ngx_mrb_async_write_event_handler(re->r);
+    }
     ngx_mrb_push_request(re->r);
     status = re->r->headers_out.status;
     re->r->headers_out.status = re->fiber_prev_status;
@@ -1837,22 +1868,6 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   return rc;
 }
 
-static void ngx_mrb_async_http_next_subrequest(ngx_http_request_t *r);
-
-// Puts the write event handler back that ngx_mrb_async_http_next_subrequest is
-// in the place of. Without the module context, a handler has sent its response
-// since then, and nginx has to send what is left of it.
-static void ngx_mrb_async_http_leave_next_subrequest(ngx_http_request_t *r)
-{
-  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
-
-  if (r->write_event_handler == ngx_mrb_async_http_next_subrequest) {
-    r->write_event_handler = ctx != NULL && ctx->async_write_event_handler != NULL
-                                 ? ctx->async_write_event_handler
-                                 : ngx_mrb_async_http_wait_next_subrequest;
-  }
-}
-
 /*
  * The write event handler of a parent that has another subrequest in
  * r->postponed when one of its subrequests ends: of a second mruby_set handler,
@@ -1862,13 +1877,13 @@ static void ngx_mrb_async_http_leave_next_subrequest(ngx_http_request_t *r)
  * finalized. nginx's postpone filter takes it out of there, after which
  * ngx_http_writer can finalize the parent before the subrequest has ended.
  * Without another subrequest, the write event handler that the parent had runs.
+ * Until then this one stays: the next subrequest can be one of nginx, such as
+ * that of auth_request, whose end installs nothing.
  */
 static void ngx_mrb_async_http_next_subrequest(ngx_http_request_t *r)
 {
   ngx_connection_t *c = r->connection;
   ngx_http_postponed_request_t *pr = r->postponed;
-
-  ngx_mrb_async_http_leave_next_subrequest(r);
 
   if (c->data == r && pr != NULL && pr->request == NULL) {
     if (ngx_http_output_filter(r, NULL) == NGX_ERROR) {
@@ -1892,6 +1907,7 @@ static void ngx_mrb_async_http_next_subrequest(ngx_http_request_t *r)
   }
 
   if (!ngx_mrb_async_waits_for_subrequests(r)) {
+    r->write_event_handler = ngx_mrb_async_write_event_handler(r);
     r->write_event_handler(r);
   }
 }
@@ -1948,7 +1964,7 @@ static void ngx_mrb_async_http_read_again(ngx_http_request_t *r)
 // for a subrequest in the background (ngx_mrb_async_http_background_parent).
 static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
-  ngx_mrb_async_http_leave_next_subrequest(sr->parent);
+  sr->parent->write_event_handler = ngx_mrb_async_write_event_handler(sr->parent);
   rc = ngx_mrb_async_http_sub_request_done(sr, data, rc);
   ngx_mrb_async_http_keep_subrequests(sr);
   ngx_mrb_async_http_read_again(sr->parent);
