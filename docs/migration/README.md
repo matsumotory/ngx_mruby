@@ -322,12 +322,14 @@ repository. Builds with `build.sh` do not change.
 - [A location with an output body filter answers a `Range` request with the whole body that the filter makes](../releases/v3.0.0.md#a-location-with-an-output-body-filter-answers-a-range-request-with-the-whole-body-that-the-filter-makes):
   look for locations with `mruby_output_body_filter` or
   `mruby_output_body_filter_code`, their own or an inherited one, that serve
-  files or cached responses of which clients ask for a part, such as
-  downloads that continue, or videos. The client gets the whole body with
-  200 there. To answer with the range, serve such files from a location
-  without a body filter. An upstream that answers with a range itself gives
-  the filter only that part; to give it the whole body, do not pass the
-  header on. v2.8.3 does the same:
+  files, cached responses or responses of an upstream of which clients ask
+  for a part, such as downloads that continue, or videos. The client gets
+  the whole body with 200 there, and nginx takes the whole response from the
+  upstream for each such request. To answer with the range, serve such files
+  from a location without a body filter. A Range that the configuration
+  itself sends still goes to the upstream, and the filter then gets only that
+  part: remove such a line where the filter hides or checks something in the
+  body. v2.8.4 does the same, and v2.8.3 for files and cached responses:
 
   ```nginx
   location /download/ {              # no body filter, here or in a block above: 206 with the range
@@ -335,9 +337,8 @@ repository. Builds with `build.sh` do not change.
   }
 
   location /pages/ {
-      proxy_set_header Range "";     # the upstream sends the whole body
-      proxy_set_header If-Range "";
-      proxy_pass http://backend;
+      # not here: proxy_set_header Range $http_range;
+      proxy_pass http://backend;     # the upstream sends the whole body
       mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
   }
   ```

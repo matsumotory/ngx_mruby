@@ -65,6 +65,8 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf);
+static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_conf_t *cmcf,
+                                           ngx_http_mruby_main_conf_t *mmcf);
 static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
@@ -686,6 +688,11 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
     return NGX_ERROR;
   }
 
+  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER) &&
+      ngx_http_mruby_range_init(cf, cmcf, mmcf) != NGX_OK) {
+    return NGX_ERROR;
+  }
+
   if (ngx_http_mruby_upstream_peer_hook(cf) != NGX_OK) {
     return NGX_ERROR;
   }
@@ -867,6 +874,146 @@ static ngx_http_mruby_phase_handlers_t ngx_http_mruby_phase_handlers[] = {NGX_HT
  * in every request that passes its phase (section 2.4 of
  * docs/proposals/core-alpha1.md).
  */
+/*
+ * An mruby body filter needs the whole body of the response. In its location,
+ * nginx makes the request to an upstream without the Range and If-Range of the
+ * client, as it does for a response that it puts into a cache, and the client
+ * gets the whole new body with 200, as for a file and a cached response. A
+ * Range that the configuration sends, with proxy_set_header for example, stays:
+ * the slice module asks for its parts that way, and with
+ * "proxy_set_header Range $http_range" the filter gets the part that the
+ * upstream sends.
+ *
+ * The modules of nginx make that request from the list of the request headers
+ * (create_request of the upstream), in the call of the content handler or later,
+ * when the body of the request has come. The two headers are out of the list for
+ * the time of these calls only. nginx does not say which content handlers are
+ * those of an upstream, so this holds for every handler that a module gives to
+ * the location.
+ */
+static ngx_int_t ngx_http_mruby_range_hide(ngx_http_request_t *r)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_flag_t slice = 0;
+
+  if (mmcf->slice_module != NULL) {
+    slice = *(size_t *)((u_char *)r->loc_conf[mmcf->slice_module->ctx_index] + mmcf->slice_offset) != 0;
+  }
+
+  return ngx_mrb_range_hide(r, slice);
+}
+
+static ngx_int_t ngx_http_mruby_upstream_create_request(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_int_t rc;
+
+  if (ctx == NULL || ctx->create_request == NULL || ngx_http_mruby_range_hide(r) != NGX_OK) {
+    return NGX_ERROR;
+  }
+  rc = ctx->create_request(r);
+  ngx_mrb_range_show(r);
+
+  return rc;
+}
+
+static ngx_int_t ngx_http_mruby_upstream_content_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_int_t rc;
+
+  if (ctx == NULL || ctx->content_handler == NULL || ngx_http_mruby_range_hide(r) != NGX_OK) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+  r->content_handler = ctx->content_handler;
+  rc = r->content_handler(r);
+  ngx_mrb_range_show(r);
+
+  // Nginx can still wait for the body of the request, or for another request
+  // that fills the cache, before it makes the request to the upstream. The
+  // call can also have ended in another location (error_page), with another
+  // context.
+  ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  if (ctx != NULL && ctx->content_handler != NULL && r->upstream != NULL && r->upstream != u &&
+      r->upstream->create_request != NULL && r->upstream->create_request != ngx_http_mruby_upstream_create_request) {
+    ctx->create_request = r->upstream->create_request;
+    r->upstream->create_request = ngx_http_mruby_upstream_create_request;
+  }
+
+  return rc;
+}
+
+// Runs in the precontent phase, after which the location and its content
+// handler stay the ones of the response.
+static ngx_int_t ngx_http_mruby_upstream_range_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  ngx_http_mruby_ctx_t *ctx;
+
+  if (r->headers_in.range == NULL || mlcf->body_filter_handler == NULL || r->content_handler == NULL ||
+      r->content_handler == ngx_http_mruby_upstream_content_handler) {
+    return NGX_DECLINED;
+  }
+
+  ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  if (ctx == NULL) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+  ctx->content_handler = r->content_handler;
+  r->content_handler = ngx_http_mruby_upstream_content_handler;
+
+  return NGX_DECLINED;
+}
+
+// The first handler of the rewrite phase: the call of a content handler above
+// can take the request to another location, which can be one without a body
+// filter.
+static ngx_int_t ngx_http_mruby_range_rewrite_handler(ngx_http_request_t *r)
+{
+  ngx_mrb_range_show(r);
+
+  return NGX_DECLINED;
+}
+
+static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_conf_t *cmcf,
+                                           ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_http_handler_pt *h;
+  ngx_module_t **modules = cf->cycle->modules;
+  ngx_command_t *cmd;
+  ngx_uint_t i;
+
+  // the slice module of nginx has no other name for its configuration than the
+  // one of the directive
+  for (i = 0; modules[i] != NULL; i++) {
+    if (modules[i]->type != NGX_HTTP_MODULE) {
+      continue;
+    }
+    for (cmd = modules[i]->commands; cmd != NULL && cmd->name.len != 0; cmd++) {
+      if (cmd->name.len == sizeof("slice") - 1 && ngx_strncmp(cmd->name.data, "slice", sizeof("slice") - 1) == 0 &&
+          cmd->set == ngx_conf_set_size_slot && cmd->conf == NGX_HTTP_LOC_CONF_OFFSET) {
+        mmcf->slice_module = modules[i];
+        mmcf->slice_offset = cmd->offset;
+      }
+    }
+  }
+
+  h = ngx_array_push(&cmcf->phases[NGX_HTTP_REWRITE_PHASE].handlers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = ngx_http_mruby_range_rewrite_handler;
+
+  h = ngx_array_push(&cmcf->phases[NGX_HTTP_PRECONTENT_PHASE].handlers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = ngx_http_mruby_upstream_range_handler;
+
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf)
 {
   ngx_uint_t i, form, n;
@@ -1027,6 +1174,9 @@ ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_cod
   if (state == NGX_CONF_UNSET_PTR) {
     return NGX_DECLINED;
   }
+
+  // the code reads the headers of the client
+  ngx_mrb_range_show(r);
 
   exec.kind = kind;
   exec.on = r;
@@ -2897,6 +3047,9 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   if (mlcf->body_filter_handler != NULL) {
     r->filter_need_in_memory = 1;
   }
+  // a cached response comes here from inside the content handler
+  // (ngx_http_mruby_upstream_content_handler)
+  ngx_mrb_range_show(r);
 
   ctx = ngx_mrb_http_get_module_ctx(NULL, r);
   if (ctx == NULL) {
