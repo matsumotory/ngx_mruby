@@ -37,7 +37,7 @@ EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
   ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
-curl http://127.0.0.1:8080/hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
@@ -482,7 +482,7 @@ v3系のリリースのイメージは、[イメージで導入する](#イメ�
 ```sh
 docker build -t ngx_mruby .
 docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
-curl http://127.0.0.1:10080/mruby-hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:10080/mruby-hello
 docker stop ngx_mruby
 ```
 
