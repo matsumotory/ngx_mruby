@@ -25,12 +25,13 @@
 #   NGX_MRUBY_AUTO_SSL  1 adds the auto-ssl mrbgem and the gems it depends on
 #                     to the mruby build (build_config.rb), as with build.sh
 #   RELEASE_GEM_LOCK  a build_config.rb.lock: the third-party gems are built at
-#                     the commits it records. Unset or empty: the
-#                     build_config.rb.lock committed in SOURCE_DIR. When
-#                     SOURCE_DIR has none (a checkout from before the lock was
-#                     committed), rake clones the head of each gem's branch on
-#                     the first build. Either way rake records the commits it
-#                     built in BUILD_DIR/tree/build_config.rb.lock.
+#                     the commits it records, except the gems that
+#                     mrbgems/v2-build.rb of SOURCE_DIR has at a commit or as a
+#                     copy. Unset or empty: the build_config.rb.lock in
+#                     SOURCE_DIR. When SOURCE_DIR has none, rake clones the
+#                     other gems at the head of their branches on the first
+#                     build. Either way rake records the commits it built in
+#                     BUILD_DIR/tree/build_config.rb.lock.
 #   NUM_THREADS_ENV   build parallelism (passed to build.sh)
 #
 # nginx and ngx_mruby are compiled with -g -O2 -fno-common and
@@ -105,7 +106,9 @@ fi
 #   SOURCE_DIR is the top of a git work tree (it does not see uncommitted
 #   changes), else from a checksum of the files. mruby/build and mruby/bin
 #   are build output (of test.sh) and are left out of both.
-# - The file names under mrbgems/, for the same reason.
+# - The file names under mrbgems/, for the same reason, and
+#   mrbgems/v2-build.rb, which has the commits of gems (a source that another
+#   commit does not have stays in libmruby.a as well).
 # - The top-level build files: build_config.rb (a dropped gem stays in
 #   libmruby.a as well), config.in, configure and build.sh (the sources and
 #   options of nginx's configure), Makefile.in, nginx_version and
@@ -137,6 +140,7 @@ fi
 stamp=$(
     printf 'mruby: %s\n' "$mruby_tree"
     printf 'mrbgems: %s\n' "$(find mrbgems -type f | LC_ALL=C sort | cksum)"
+    [ ! -f mrbgems/v2-build.rb ] || cksum mrbgems/v2-build.rb
     cksum $TOP_FILES
     printf 'NGX_MRUBY_CFLAGS: %s\n' "$NGX_MRUBY_CFLAGS"
     printf 'NGX_MRUBY_AUTO_SSL: %s\n' "$NGX_MRUBY_AUTO_SSL"
