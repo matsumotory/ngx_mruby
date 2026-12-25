@@ -115,4 +115,32 @@ t.assert('headers_in subrequest - the embedded part only, the main adds then the
   t.assert_equal "main=main sub= strip=s h01=v01 h22= h40=\n", body
 end
 
+# The other variables are common to a subrequest and the request that made it,
+# as nginx has them: what one of them sets, the other one reads, also when a
+# script of either changes the headers while both run. The same goes for a
+# request with a body.
+def body_after(path, method)
+  body = method == 'POST' ? "Content-Length: 5\r\n\r\nhello" : "\r\n"
+  _, raw = tcp_client(18106, "#{method} #{path} HTTP/1.0\r\nHost: localhost\r\nUser-Agent: client\r\n#{body}")
+  raw.to_s.split("\r\n\r\n", 2)[1]
+end
+%w[GET POST].each do |method|
+  t.assert('headers_in subrequest - a value that a handler sets after its subrequest, in a page that waits for another one',
+           "#{method} /value_page on 18106") do
+    t.assert_equal 'waited set handler', body_after('/value_page', method)
+  end
+
+  t.assert('headers_in subrequest - the request adds a header while its mirror subrequest runs, and each reads a value of the other',
+           "#{method} /value_mirror on 18106") do
+    t.assert_equal 'mirror handler', body_after('/value_mirror', method)
+  end
+
+  t.assert('headers_in subrequest - the subrequest replaces a header, and the access log has the one of the client',
+           "#{method} /combined_log on 18106") do
+    t.assert_equal "main= sub= strip= h01=sub h22= h40=\n", body_after('/combined_log', method)
+    log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'headers_in_subrequest.log')
+    t.assert_equal 'client', File.open(log) { |f| f.read }.split('"').last(2)[0]
+  end
+end
+
 t.report
