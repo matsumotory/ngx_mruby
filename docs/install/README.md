@@ -79,7 +79,7 @@ Here is the list of the mrbgems that the default build_config.rb builds.
 - mruby-digest: MD5, RMD160, SHA1, SHA256, SHA384, SHA512 and HMAC Digests
 - mruby-process (core mrbgem) and [v2-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/v2-compat): Process ::fork, ::kill, ::pid, ::ppid, ::waitpid...
 - mruby-json: JSON::parse, JSON::stringify
-- mruby-onig-regexp: regexp engine, with [onig-regexp-compat](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/onig-regexp-compat) for `$1`, `$&` and the like
+- mruby-onig-regexp: regexp engine, with [onig-regexp-compat](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/onig-regexp-compat) for `$1`, `$&` and the like. On a machine that has an Onigmo or an Oniguruma for development, such as the package `libonig-dev` of Ubuntu, the build takes that library in place of the onigmo of [mrbgems/mruby-onig-regexp](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/mruby-onig-regexp), and prints a line that starts with `ngx_mruby: mruby-onig-regexp is built with the` (since 2.8.3). What this documentation says of regular expressions, [the limit of the steps of a search](../class_and_method/README.md#the-limit-of-the-steps-of-a-regular-expression) included, is for the onigmo of ngx_mruby. To build the onigmo of ngx_mruby there, call `bundle_onigmo` in the block of the gem, and remove `mruby/build` before the next build: `conf.gem(github: 'mattn/mruby-onig-regexp') { |g| g.bundle_onigmo }`
 - mruby-redis: Redis#set, get, [], []=... The build of the gem clones the hiredis library at the tag v1.5.0, checks its commit, and links it statically ([matsumotory/mruby-redis#108](https://github.com/matsumotory/mruby-redis/pull/108)); the build also clones matsumotory/mruby-pointer, which the gem depends on. The default build left the gem out in 2.7.1, because the build of the gem cloned hiredis from an unpinned branch, which broke the build of ngx_mruby, and includes it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)). A script that calls Redis needs a running Redis server, and the gem waits for each answer of the server in the worker (it uses the blocking API of hiredis), so the worker serves no other request meanwhile. The examples that use Redis (in the README and in [Use Case](../use_case)) and the client of the auto-ssl mrbgem need the gem.
 - mruby-vedis: Vedis#set, get, [], []=...
 - mruby-userdata: https://github.com/matsumotory/mruby-userdata
@@ -169,7 +169,7 @@ make install
 
 Run `./configure --help` for the current options, including
 `--with-build-dir`, `--with-mruby-root`, `--with-ndk-root`,
-`--with-openssl-src` and `--with-openssl-opt`.
+`--with-openssl-src`, `--with-openssl-rpath` and `--with-openssl-opt`.
 
 ### 3-C. Using nginx build system
 
@@ -236,8 +236,79 @@ NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh --with-openssl-src=/absolute/pat
 make install
 ```
 
-Do not reuse the historical OpenSSL 1.0.2g download example as a current
-installation recommendation. A custom OpenSSL build needs its own validation.
+Use a version that the OpenSSL project still maintains, for example the
+newest 3.5.x: `configure` takes a source tree of OpenSSL 3.x since 2.8.3,
+and up to 2.8.2 it stopped there with `Can't find openssl version
+information.` It still takes a tree of 1.1.1, whose public support ended in
+September 2023. A custom OpenSSL build needs its own validation.
+
+A checkout keeps the OpenSSL that it has built. `configure` writes the options
+of this build to `.openssl_options`, and `make` builds the OpenSSL and
+configures nginx again when they change (since 2.8.3). After a change of the
+files in the source tree, use a fresh checkout of ngx_mruby.
+
+When nginx runs, OpenSSL looks for two things in a directory that is fixed when
+it is built, by default one in the source tree. `configure` changes both for
+OpenSSL 3.x. With `no-autoload-config`, OpenSSL does not read its configuration
+file, `openssl.cnf`, by itself. With `--openssldir=/etc/ssl`, it has the default CA
+certificates, which the
+[https client](../class_and_method/README.md#simplehttp-and-httprequest-the-https-client)
+of scripts trusts, in `/etc/ssl`. `configure` does the same for 1.1.1 when a user
+other than root can write to the tree. The options of `--with-openssl-opt` come
+after these two: `--with-openssl-opt=--openssldir=/etc/pki/tls` names another
+directory.
+
+An nginx with SSL modules builds the tree once more for itself. A
+`--with-openssl-opt` among the options of nginx (`NGINX_CONFIG_OPT_ENV`,
+`--with-ngx-config-opt`) applies to that build only, and also comes after these
+two. `--with-openssl-opt` of `build.sh` and `./configure` applies to both builds,
+in place of the one among the options of nginx.
+
+In a static build, nginx has the libraries of this OpenSSL in its binary. A
+dynamic module can need the shared libraries, `libssl` and `libcrypto`, which the
+build leaves in `.openssl/lib/` of the source tree (`readelf -d` lists what a
+file needs as `NEEDED`). nginx and the module look for every library that they
+need in one directory first. The master process of nginx usually runs as root, so
+only root may write to this directory and to those above it. There are two ways:
+
+- Build as root, from a source tree of root. `configure` looks at the tree and
+  at every directory above it. When only root can write to all of them, the
+  directory is `.openssl/lib/` of the tree, so keep the tree where it is:
+
+  ```sh
+  # as root
+  tar -C /usr/local/src -xzf openssl-3.5.10.tar.gz
+  NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src=/usr/local/src/openssl-3.5.10
+  ```
+
+  A tree that root has unpacked from a source tarball can have the group of root
+  write to it. `configure` accepts that only when nobody else is in this group:
+  `/etc/group` names no other user in it, and it is not the group of another user
+  with a login shell in `/etc/passwd`.
+
+- Name another directory with `--with-openssl-rpath` (since 2.8.3), and copy the
+  shared libraries to it as root before nginx starts. The source tree can then be
+  anywhere, because nginx looks for no library in it:
+
+  ```sh
+  NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh --with-openssl-src="$HOME/openssl-3.5.10" --with-openssl-rpath=/opt/openssl/lib
+  # as root, with the path of the source tree
+  mkdir -p /opt/openssl/lib
+  cp -P /path/to/openssl-3.5.10/.openssl/lib/lib*.so* /opt/openssl/lib/
+  ```
+
+Since 2.8.3, `configure` stops with `a user other than root can write to` and the
+name of the directory when a dynamic build has neither, for example with a tree
+in a home directory or in `/tmp`, or with `OPENSSL_SRC_VERSION`, for which
+`build.sh` unpacks the source in `build_dynamic/` of the checkout. The path is in
+the files of nginx: `readelf -d` shows it as `RUNPATH`. An nginx that an earlier
+version has built keeps its path until you build and install it again.
+
+OpenSSL looks for an engine that `ssl_engine` names, and for a provider that the
+file of `OPENSSL_CONF` names without a path, in `.openssl/lib/` of the source
+tree, in both kinds of build. When you use one, let only root write to the tree
+and to the directories above it, or name other directories in the environment of
+nginx (`OPENSSL_ENGINES`, `OPENSSL_MODULES`).
 
 #### Building ngx_mruby as a dynamic module
 
@@ -394,7 +465,10 @@ performance or a production rollout.
 nginx binary and the dynamic module that it started with, and its new workers
 run the same code. Stop nginx and start it again:
 
-1. Build the new release and put its files in place. `make install` renames
+1. Build the new release and put its files in place. In a source tree that
+   holds an earlier build, run `rm -rf mruby/build build_config.rb.lock`
+   first: the lock names the commits of the mrbgems of the earlier build, and
+   with it the new build takes the same commits again. `make install` renames
    the old binary and module to `*.old` first. When you copy a module
    yourself, give it another name and rename it with `mv`. Do not copy it over
    the old file: that changes the code of the running workers, and they crash.

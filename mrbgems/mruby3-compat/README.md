@@ -257,8 +257,8 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
   parts that the code joins when it runs: the code generator of mruby 4.1
   holds the length of a string literal in 16 bits.
 
-The directory `mruby/` has no change of its own: only the commits of upstream
-mruby that "Do not" in `AGENTS.md` lists. The tests are in
+The changes of the directory `mruby/` itself are those that "Do not" in
+`AGENTS.md` lists. The tests are in
 `test/t/cases/mruby3_compat.rb`, which also calls every public method of Array,
 Hash and String for a subclass with a `[]`
 (`test/t/cases/_mruby3_compat_aref.rb`), with a C extension in
