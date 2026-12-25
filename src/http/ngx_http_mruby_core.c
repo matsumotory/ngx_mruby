@@ -583,7 +583,7 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
   ngx_buf_t *b;
   ngx_int_t rc;
   ngx_chain_t out;
-  ngx_flag_t no_body;
+  ngx_flag_t no_body, header_only = r->header_only;
 
   b = ngx_pcalloc(r->pool, sizeof(ngx_buf_t));
   if (b == NULL) {
@@ -647,6 +647,14 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
                 __func__, __LINE__, ctx->body_length);
 
   rc = ngx_http_next_header_filter(r);
+
+  // A filter of nginx answers with a status instead of sending the header, as
+  // the image filter does for an image larger than image_filter_buffer: the
+  // caller gets it (ngx_http_mruby_filter_answer).
+  if (rc >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent && !ctx->answered) {
+    r->header_only = header_only;
+    return rc;
+  }
 
   if (rc == NGX_ERROR || rc > NGX_OK) {
     return NGX_ERROR;
