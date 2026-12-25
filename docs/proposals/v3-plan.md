@@ -28,20 +28,20 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: `v3.0.0-rc.5`, the release candidate with the four parts of
-step 9 of section 6. (a), the MCP gateway parts
-([mcp-gateway.md](archive/mcp-gateway.md)), is in `v3.0.0-rc.4`, part A
-since #1034 and part B since #1038. On `next` are (b),
-`Nginx::Async::HTTP.sub_request` with a method, a body and headers
-([sub-request-options.md](archive/sub-request-options.md)), (c), the
-event filter that changes events
-([sse-event-edit.md](archive/sse-event-edit.md)), and (d), the signature
-verification API
-([signature-verification.md](archive/signature-verification.md)).
-v3.0.0 follows when rc.5, or a
-later release candidate, has been out for two weeks without a defect that
-blocks the release (items 19 and 20 of section 7); then the steps of
+Next step: v3.0.0, after the check of "Before the tag" in
+`docs/releases/README.md`; then the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
+`v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
+section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
+`Nginx::Async::HTTP.sub_request` with a method, a body and headers
+([sub-request-options.md](archive/sub-request-options.md)), the event filter
+that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
+signature verification API
+([signature-verification.md](archive/signature-verification.md)).
+
+Waits for: two weeks of `v3.0.0-rc.5` without a report of a defect that
+blocks the release (items 19 and 20 of section 7), which end on 2027-01-09. A
+later release candidate that changes the binary starts them again.
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory
