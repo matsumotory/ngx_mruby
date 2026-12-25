@@ -386,6 +386,67 @@ def set_server(speed, check, later)
             proxy_pass http://127.0.0.1:18370/received;
         }
         location = /received { return 200 "$content_length bytes"; }
+
+        # auth_request refuses the request at once, and the handler of the location
+        # that answers for the status waits as well
+        location /refused/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            auth_request /refuse;
+            error_page 403 /denied/index.html;
+        }
+        location /denied/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+        }
+        location = /refuse { internal; return 403; }
+
+        # the location of auth_request has such a handler too, and waits for an upstream
+        location /two_and_auth_request/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            auth_request /allow_after_set;
+        }
+        location /two_and_refusal/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            auth_request /refuse_after_set;
+        }
+        location = /allow_after_set {
+            internal;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            proxy_pass http://127.0.0.1:18370/received;
+        }
+        location = /refuse_after_set {
+            internal;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            proxy_pass http://127.0.0.1:18370/refused;
+        }
+        location = /refused { return 403; }
+
+        # a third handler sleeps: it ends before the second subrequest or after it
+        location /two_and_set_sleep_30/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+            mruby_set_code $z 'Nginx::Async.sleep 30; Nginx.return Nginx::DECLINED';
+        }
+        location /two_and_set_sleep_250/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+            mruby_set_code $z 'Nginx::Async.sleep 250; Nginx.return Nginx::DECLINED';
+        }
+        # nginx waits for the first handler, and the other two end while auth_request waits
+        location /three_sleeps/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async.sleep 1; Nginx.return Nginx::DECLINED';
+            mruby_set_code $y 'Nginx::Async.sleep 10; Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $z 'Nginx::Async.sleep 80; "value"';
+            auth_request /later;
+        }
     }
   CONF
 end
@@ -401,7 +462,8 @@ end
 SET_EXCHANGES['limit_req'] = ['set', *([%w[GET /limit_req/index.html]] * 2), %w[HEAD /limit_req/index.html],
                               %w[GET /index.html]]
 SET_EXCHANGES['auth_delay'] = ['set', %w[GET /auth_delay/index.html], %w[GET /index.html]]
-%w[two_and_sleep_10 two_and_sleep_100].each do |name|
+%w[two_and_sleep_10 two_and_sleep_100 refused two_and_auth_request two_and_refusal two_and_set_sleep_30
+   two_and_set_sleep_250 three_sleeps].each do |name|
   SET_EXCHANGES[name] = ['set', ['GET', "/#{name}/index.html"], ['HEAD', "/#{name}/index.html"], %w[GET /index.html]]
 end
 %w[body body_and_two body_and_sleep].each do |name|

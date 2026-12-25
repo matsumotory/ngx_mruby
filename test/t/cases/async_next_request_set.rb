@@ -74,6 +74,23 @@ handlers = {
       t.assert_equal '200 file, 200, 200 file', r["#{speed}_two_and_sleep_#{msec}"]
     end
   end
+
+  { 'refused' => ['an mruby_set handler, and one in the location of the error_page',
+                  'auth_request that refuses at once', '403 -, 403, 200 file'],
+    'two_and_auth_request' => ['two mruby_set handlers, and one in the location of auth_request',
+                               'auth_request that allows', '200 file, 200, 200 file'],
+    'two_and_refusal' => ['two mruby_set handlers, and one in the location of auth_request',
+                          'auth_request that refuses', '403 -, 403, 200 file'],
+    'two_and_set_sleep_30' => ['two mruby_set handlers, and one that sleeps', 'a sleep of 30 ms',
+                               '200 file, 200, 200 file'],
+    'two_and_set_sleep_250' => ['two mruby_set handlers, and one that sleeps', 'a sleep of 250 ms',
+                                '200 file, 200, 200 file'],
+    'three_sleeps' => ['three mruby_set handlers that sleep', 'two that end while auth_request waits',
+                       '200 file, 200, 200 file'] }.each do |key, (name, how, response)|
+    t.assert("async next request - #{name}, for a first subrequest that ends #{time}", how) do
+      t.assert_equal response, r["#{speed}_#{key}"]
+    end
+  end
 end
 
 t.assert('async next request - an mruby_set handler and a later handler', 'nginx stays until it is stopped') do
