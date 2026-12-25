@@ -1320,7 +1320,8 @@ When `test/ci/changes.sh` gives `build` `standard` or `full` (a change
 of the code or of the tests, as for the four standard cells), the author
 runs the suite with `-fsanitize=address,undefined` before marking the
 pull request ready; the sanitizer cell of the CI matrix builds with the
-same flags and repeats it on the x86-64 runner (against OpenSSL 1.1.1w
+same flags, without `-DNGX_HAVE_NONALIGNED=1` (the x86-64 build of nginx
+defines it, below), and repeats it on the x86-64 runner (against OpenSSL 1.1.1w
 and with the auto-ssl case, as [valgrind in CI](#valgrind-in-ci) says
 after its docker form). Run it in a checkout of its own (for example `git archive
 HEAD | tar -x -C DIR`): an existing mruby build is not rebuilt when only
@@ -1328,7 +1329,7 @@ the flags change. On Linux, with gcc or clang:
 
 ```console
 $ sudo sysctl -w vm.mmap_rnd_bits=28     # ASan and the kernel's high-entropy ASLR do not mix
-$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC"
+$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1"
 $ export NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined"
 $ export NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 $ export NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined"
@@ -1353,7 +1354,7 @@ cell of CI does with `sudo sysctl -w vm.mmap_rnd_bits=28` before it
 builds: ASan's shadow memory layout fails with a higher entropy.
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
 ```
 
 The command exits 0 when `test.sh` passed and the `grep` found no
@@ -1386,12 +1387,28 @@ sends its stderr to `error.log` once the configuration is loaded, so reports
 from code that runs while nginx parses the configuration (directive handlers,
 script compilation, `mruby_init_code`) appear on the terminal instead; read
 both. `test/ubsan.supp` lists the reports that come from nginx itself, each
-with the reason. Among them are the `alignment` reports of nginx's HTTP/2
-module (`src/http/v2/`), whose requests `test/t/cases/rack_env.rb` sends: on
-x86, nginx reads and writes the numbers of a frame with one load or store at
-any offset, and on arm64 byte by byte, so a local run in a container on
-linux/arm64 does not show a report that the x86-64 cell of CI shows; a run
-with `--platform linux/amd64` does. `test/lsan.supp` does the same for LeakSanitizer: nginx
+with the reason. Among them are the `alignment` reports of nginx's parser of the
+request line (`src/http/ngx_http_parse.c`) and of its HTTP/2 module
+(`src/http/v2/`, whose requests `test/t/cases/rack_env.rb` sends): on x86,
+nginx reads four characters of a method, and reads and writes the numbers of
+a frame, with one load or store at any offset. On arm64 it takes them byte by
+byte, unless `NGX_HAVE_NONALIGNED` is defined, as the configuration of nginx
+does on x86. The commands above define it, so a run on arm64 shows these
+reports as the x86-64 cell of CI does.
+
+The list applies through `UBSAN_OPTIONS`, and in the worker processes through
+`test/ubsan_options.c`. The runtime of UBSan reads `UBSAN_OPTIONS` at the
+first report of a process, from the memory that holds the environment which
+the process started with, and nginx writes the title of a worker over that
+memory. When `NGINX_EXTRA_LD_OPT` has `-fsanitize=` with `undefined`,
+`test.sh` therefore compiles that file and links it into nginx: its function
+`__ubsan_default_options()` returns `print_stacktrace=1` and the path of
+`test/ubsan.supp`, and the runtime takes them in every process before it reads
+`UBSAN_OPTIONS`. A test that starts nginx with a master process needs nothing
+of its own for this.
+
+`test/lsan.supp` is the list for LeakSanitizer, which reads its options when
+the process starts: nginx
 never frees `cycle->connections` and the two event arrays it allocates in
 `ngx_event_process_init`, and whether LeakSanitizer reports them at exit
 depends on whether anything outside them still points at them, so without

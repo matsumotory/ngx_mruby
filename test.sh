@@ -29,9 +29,15 @@ fi
 #   NGINX_EXTRA_CC_OPT='-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC'
 #   NGINX_EXTRA_LD_OPT='-fsanitize=address,undefined'
 # mruby takes its extra flags from NGX_MRUBY_CFLAGS and NGX_MRUBY_LDFLAGS
-# (see build_config.rb).
+# (see build_config.rb). A build with -fsanitize=undefined also links
+# test/ubsan_options.c into nginx, so that test/ubsan.supp applies in worker
+# processes as well.
+UBSAN_OPTIONS_OBJ=''
+case "$NGINX_EXTRA_LD_OPT" in
+    *-fsanitize=*undefined*) UBSAN_OPTIONS_OBJ=`pwd`/build${BUILD_DYNAMIC_MODULE:+_dynamic}/ubsan_options.o ;;
+esac
 NGINX_CC_OPT="$NGINX_CC_OPT $NGINX_EXTRA_CC_OPT"
-NGINX_LD_OPT="$NGINX_LD_OPT $NGINX_EXTRA_LD_OPT"
+NGINX_LD_OPT="$NGINX_LD_OPT $NGINX_EXTRA_LD_OPT $UBSAN_OPTIONS_OBJ"
 
 # The configure options are split again by the shell that make runs, so the
 # spaces inside one option value are escaped.
@@ -93,6 +99,11 @@ echo "NGINX_CONFIG_OPT=$NGINX_CONFIG_OPT"
 echo "NUM_THREADS=$NUM_THREADS"
 
 export NGX_MRUBY_CFLAGS="-DMRB_GC_STRESS $NGX_MRUBY_CFLAGS"
+
+if [ -n "$UBSAN_OPTIONS_OBJ" ]; then
+    mkdir -p ${BUILD_DIR}
+    ${CC:-cc} -DNGX_MRUBY_UBSAN_SUPP="\"`pwd`/test/ubsan.supp\"" -c -o "$UBSAN_OPTIONS_OBJ" test/ubsan_options.c
+fi
 
 if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
 

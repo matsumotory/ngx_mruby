@@ -1,6 +1,7 @@
 # UndefinedBehaviorSanitizer suppressions for the sanitizer job in CI
-# (UBSAN_OPTIONS=suppressions=test/ubsan.supp). Only list reports that are
-# not in ngx_mruby, and say why.
+# (UBSAN_OPTIONS=suppressions=test/ubsan.supp, and test/ubsan_options.c for
+# the worker processes of nginx). Only list reports that are not in ngx_mruby,
+# and say why.
 
 # nginx core: with --with-debug, ngx_http_process_request_uri() logs an empty
 # r->args (data == NULL, len == 0), and ngx_sprintf_str() passes that NULL to
