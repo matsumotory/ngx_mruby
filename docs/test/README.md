@@ -889,7 +889,7 @@ line of the log (see [valgrind in CI](#valgrind-in-ci)):
 
 ```console
 $ rm -rf build/valgrind && mkdir -p build/valgrind
-$ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
+$ NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
@@ -945,12 +945,18 @@ runs after many HTTP tests of `test/t/ngx_mruby.rb` have passed. The ports that
 `Nginx::Server#add_listener` and `Nginx::Stream.add_listener` add are opened
 in the same loop as well, and are not checked.
 
-`NGINX_HEATTIME` is the upper bound, in seconds, of each of the two waits.
-The default is 60, and CI does not set it. A command that sets it, such as
-`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`, waits at most that
-long: the run goes on as soon as nginx listens, and fails at 10 seconds only
-when nginx is not listening by then, where a first request sent at that time
-would have been refused (`Errno::ECONNREFUSED`).
+`NGINX_HEATTIME` is the upper bound, in seconds, of each of the two waits,
+and of the waits of `test/t/cases/_workers.rb` and of a connection of
+`test/t/cases/_tcp_client.rb` (`tcp_client` of the case files). The default
+is 60. CI sets 180 for the cells under valgrind, where the request with
+512000 digits of `test/t/cases/number_strings.rb` took from 45 to 85 seconds
+on the x86-64 runners (the nightly runs of 2026-12-25). Each wait ends as soon
+as nginx listens or answers, so a higher value costs time only in a run that
+fails. A command that sets a lower one, such as
+`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`, fails at 10 seconds when
+nginx is not listening by then, where a first request sent at that time would
+have been refused (`Errno::ECONNREFUSED`), and also when one request takes
+longer than that, as in `number_strings.rb` under valgrind.
 
 The default rests on these measurements. On 2026-10-19, the test nginx
 built from `master` at 03aad7031 (nginx 1.31.6, static module) was started
@@ -1134,7 +1140,8 @@ cell. Which cells run nginx under valgrind depends on the run:
   named `ci-ok (valgrind)` ([Which jobs a run
   starts](#which-jobs-a-run-starts)).
 
-A cell under valgrind runs nginx with these options:
+A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
+nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
 
 ```sh
 valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
@@ -1151,7 +1158,7 @@ Linux; on macOS, run it in a Linux container, from the top of that
 checkout:
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev valgrind >/dev/null && mkdir -p build/valgrind && NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev valgrind >/dev/null && mkdir -p build/valgrind && NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
 ```
 
 On Linux, run the part inside the quotes after the installation of the

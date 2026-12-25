@@ -6,7 +6,7 @@
 # in X-Leaf and the body of the content handler. Before the fix, the
 # subrequest that the request posted after the sleep did not start, and the
 # request waited until the client closed the connection; tcp_client gives
-# up after 60 seconds and reports TIMEOUT.
+# up after its limit (60 seconds by default) and reports TIMEOUT.
 
 t = SimpleTest.new "ngx_mruby test: Nginx::Async::HTTP.sub_request after Nginx::Async.sleep"
 
