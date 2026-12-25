@@ -38,8 +38,8 @@ typedef struct {
 ngx_int_t ngx_mrb_no_body_prepare(ngx_http_request_t *r, ngx_http_post_subrequest_t *ps, ngx_mrb_no_body_t *no_body);
 void ngx_mrb_no_body_set(ngx_http_request_t *sr, ngx_mrb_no_body_t *no_body);
 
-/* Whether handler is the post handler that the subrequest r was made with. The one
- * that gives the request that made r its variables runs before it. */
+/* Whether handler is the post handler that the subrequest r was made with, also
+ * when the one of ngx_mrb_no_body_prepare runs before it. */
 ngx_flag_t ngx_mrb_ends_with(ngx_http_request_t *r, ngx_http_post_subrequest_pt handler);
 
 void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class);

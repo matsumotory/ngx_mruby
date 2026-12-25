@@ -464,6 +464,8 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
 
 /* A variable whose value nginx takes from the request headers */
 typedef struct {
+  ngx_http_get_variable_pt get_handler; /* that of the module that defines the variable, and its data */
+  uintptr_t data;
   ngx_uint_t index; /* in r->variables */
   ngx_str_t header; /* the name of the header, as $http_NAME has it */
 } ngx_mrb_header_variable_t;
@@ -474,8 +476,41 @@ typedef struct {
   ngx_str_t header;
 } ngx_mrb_header_name_t;
 
-/* Lists the variables whose values nginx takes from the request headers, in
- * the order of their indexes. */
+/* The get handler of these variables. nginx keeps the value in r->variables,
+ * which a request shares with its subrequests, and no_cacheable stays set for a
+ * header that they can have different values of (ngx_mrb_header_changed): each of
+ * them evaluates the variable at each use then. */
+static ngx_int_t ngx_mrb_get_header_variable(ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_mrb_header_variable_t *variable = mmcf->header_variables.elts;
+  unsigned no_cacheable = v->no_cacheable;
+  ngx_int_t rc = variable[data].get_handler(r, v, variable[data].data);
+
+  if (no_cacheable) {
+    v->no_cacheable = 1;
+  }
+  return rc;
+}
+
+/* Runs before the log handler of nginx, which takes the values of the combined
+ * format from r->variables also when they are not cacheable. */
+static ngx_int_t ngx_mrb_log_header_variables(ngx_http_request_t *r)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_mrb_header_variable_t *variable = mmcf->header_variables.elts;
+  ngx_uint_t i;
+
+  for (i = 0; i < mmcf->header_variables.nelts; i++) {
+    if (r->variables[variable[i].index].no_cacheable) {
+      ngx_http_mruby_forget_variable(r, variable[i].index);
+    }
+  }
+  return NGX_OK;
+}
+
+/* Puts the get handler above in front of those of the variables whose values
+ * nginx takes from the request headers. */
 ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle)
 {
   static ngx_mrb_header_name_t names[] = {{ngx_string("content_length"), ngx_string("content_length")},
@@ -486,6 +521,7 @@ ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle)
   ngx_http_core_main_conf_t *cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
   ngx_http_variable_t *v = cmcf->variables.elts, *declared;
   ngx_mrb_header_variable_t *variable;
+  ngx_http_handler_pt *log;
   ngx_str_t header;
   ngx_uint_t i, n;
 
@@ -524,9 +560,23 @@ ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle)
     if (variable == NULL) {
       return NGX_ERROR;
     }
+    variable->get_handler = v[i].get_handler;
+    variable->data = v[i].data;
     variable->index = i;
     variable->header = header;
+    v[i].get_handler = ngx_mrb_get_header_variable;
+    v[i].data = mmcf->header_variables.nelts - 1;
   }
+
+  if (mmcf->header_variables.nelts == 0) {
+    return NGX_OK;
+  }
+  if (ngx_array_push(&cmcf->phases[NGX_HTTP_LOG_PHASE].handlers) == NULL) {
+    return NGX_ERROR;
+  }
+  log = cmcf->phases[NGX_HTTP_LOG_PHASE].handlers.elts;
+  ngx_memmove(log + 1, log, (cmcf->phases[NGX_HTTP_LOG_PHASE].handlers.nelts - 1) * sizeof(ngx_http_handler_pt));
+  *log = ngx_mrb_log_header_variables;
 
   return NGX_OK;
 }
@@ -538,17 +588,14 @@ typedef struct ngx_mrb_length_value_s {
   struct ngx_mrb_length_value_s *next;
 } ngx_mrb_length_value_t;
 
-/* A subrequest that has changed its request headers, or one of
- * Nginx::Async::HTTP.sub_request, whose client can have sent a body. */
+/* A subrequest of Nginx::Async::HTTP.sub_request, whose client can have sent a
+ * body. */
 typedef struct {
-  ngx_http_post_subrequest_t done;   /* takes the place of r->post_subrequest */
-  ngx_http_post_subrequest_t *next;  /* the one that the subrequest had, or NULL */
-  ngx_http_variable_value_t *before; /* the values that the parent knows, or NULL: they had no common variables */
-  unsigned own_variables : 1;        /* the subrequest has changed its headers, and has variables of its own */
-  unsigned no_body : 1;              /* Nginx::Async::HTTP.sub_request has made it */
-  unsigned client_length : 1;        /* its scripts and its rewrite directives read the length of the parent */
-  /* with no_body, the values that come from no length, and the ones that come
-   * from the length of the parent (ngx_mrb_get_length_dependent) */
+  ngx_http_post_subrequest_t done;  /* takes the place of r->post_subrequest */
+  ngx_http_post_subrequest_t *next; /* the one that the subrequest had */
+  unsigned client_length : 1;       /* its scripts and its rewrite directives read the length of the parent */
+  /* the values that come from no length, and the ones that come from the length
+   * of the parent (ngx_mrb_get_length_dependent) */
   ngx_mrb_length_value_t *length_values[2];
 } ngx_mrb_subrequest_t;
 
@@ -581,11 +628,6 @@ static ngx_flag_t ngx_mrb_is_length_variable(ngx_str_t *name)
   return 0;
 }
 
-static ngx_flag_t ngx_mrb_same_value(ngx_http_variable_value_t *a, ngx_http_variable_value_t *b)
-{
-  return a->data == b->data && a->len == b->len && a->valid == b->valid && a->not_found == b->not_found;
-}
-
 /* The place in r->variables that has, in data, the last value that is kept for
  * the requests with these variables (ngx_mrb_length_value_t). NULL when the
  * configuration has no variable that can have such a value. */
@@ -612,39 +654,13 @@ static ngx_mrb_length_value_t *ngx_mrb_length_values_add(ngx_http_request_t *r, 
   return value;
 }
 
-/* Runs when the subrequest ends, before the handler that it was made with. A
- * subrequest with variables of its own gives its parent the values that it has
- * changed, but not those of the request headers. */
+/* The post handler that names a subrequest of Nginx::Async::HTTP.sub_request
+ * (ngx_mrb_get_subrequest) */
 static ngx_int_t ngx_mrb_subrequest_done(ngx_http_request_t *r, void *data, ngx_int_t rc)
 {
   ngx_mrb_subrequest_t *sub = data;
-  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
-  ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
-  ngx_mrb_header_variable_t *header = mmcf->header_variables.elts;
-  ngx_http_variable_value_t *values;
-  ngx_mrb_length_value_t *value, *parent_values;
-  ngx_uint_t i, n = 0;
 
-  if (sub->before != NULL) {
-    values = ngx_mrb_length_values(r);
-    for (i = 0; i < cmcf->variables.nelts; i++) {
-      if (n < mmcf->header_variables.nelts && header[n].index == i) {
-        n++;
-      } else if (&r->variables[i] != values && !ngx_mrb_same_value(&r->variables[i], &sub->before[i])) {
-        r->parent->variables[i] = r->variables[i];
-      }
-    }
-    if (values != NULL) {
-      parent_values = (ngx_mrb_length_value_t *)ngx_mrb_length_values(r->parent)->data;
-      for (value = (ngx_mrb_length_value_t *)values->data;
-           value != (ngx_mrb_length_value_t *)sub->before[mmcf->length_values].data; value = value->next) {
-        parent_values = ngx_mrb_length_values_add(r, parent_values, value->index, &value->value);
-      }
-      ngx_mrb_length_values(r->parent)->data = (u_char *)parent_values;
-    }
-  }
-
-  return sub->next != NULL ? sub->next->handler(r, sub->next->data, rc) : rc;
+  return sub->next->handler(r, sub->next->data, rc);
 }
 
 static ngx_mrb_subrequest_t *ngx_mrb_get_subrequest(ngx_http_request_t *r)
@@ -657,11 +673,9 @@ static ngx_mrb_subrequest_t *ngx_mrb_get_subrequest(ngx_http_request_t *r)
 
 ngx_flag_t ngx_mrb_ends_with(ngx_http_request_t *r, ngx_http_post_subrequest_pt handler)
 {
-  ngx_http_post_subrequest_t *ps = r->post_subrequest;
+  ngx_mrb_subrequest_t *sub = ngx_mrb_get_subrequest(r);
+  ngx_http_post_subrequest_t *ps = sub != NULL ? sub->next : r->post_subrequest;
 
-  while (ps != NULL && ps->handler == ngx_mrb_subrequest_done) {
-    ps = ((ngx_mrb_subrequest_t *)ps->data)->next;
-  }
   return ps != NULL && ps->handler == handler;
 }
 
@@ -730,7 +744,7 @@ static ngx_int_t ngx_mrb_get_length_dependent(ngx_http_request_t *r, ngx_http_va
   ngx_uint_t reads = ngx_mrb_length_reads;
   ngx_int_t rc;
 
-  if (sub != NULL && sub->no_body) {
+  if (sub != NULL) {
     values = &sub->length_values[ngx_mrb_reads_client_length(r)];
   }
   value = values != NULL ? *values : (ngx_mrb_length_value_t *)ngx_mrb_length_values(r)->data;
@@ -846,81 +860,17 @@ ngx_http_variable_value_t *ngx_mrb_script_variable(ngx_http_request_t *r, ngx_st
   return value;
 }
 
-static ngx_http_variable_value_t *ngx_mrb_copy_variables(ngx_http_request_t *r)
-{
-  ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
-  size_t size = cmcf->variables.nelts * sizeof(ngx_http_variable_value_t);
-  ngx_http_variable_value_t *copy;
-
-  copy = ngx_palloc(r->pool, size);
-  if (copy != NULL) {
-    ngx_memcpy(copy, r->variables, size);
-  }
-  return copy;
-}
-
-/* Called before a script changes the request headers. nginx keeps the value of
- * a variable that it has evaluated in r->variables, and gives a subrequest the
- * array of the request that made it, and so to all subrequests of one request.
- * A subrequest that changes its headers gets variables of its own, so that the
- * other requests do not read its values; so does a request that changes its
- * headers while it has subrequests. */
-static ngx_int_t ngx_mrb_own_variables(ngx_http_request_t *r)
-{
-  ngx_http_variable_value_t *variables, *before = NULL;
-  ngx_mrb_subrequest_t *sub = NULL;
-
-  if (r == r->main) {
-    if (r->count == 1) {
-      return NGX_OK;
-    }
-  } else {
-    sub = ngx_mrb_get_subrequest(r);
-    if (sub != NULL && sub->own_variables) {
-      return NGX_OK;
-    }
-  }
-
-  variables = ngx_mrb_copy_variables(r);
-  if (variables == NULL) {
-    return NGX_ERROR;
-  }
-
-  if (r != r->main) {
-    if (r->variables == r->parent->variables) {
-      before = ngx_mrb_copy_variables(r);
-      if (before == NULL) {
-        return NGX_ERROR;
-      }
-    }
-    if (sub == NULL) {
-      sub = ngx_pcalloc(r->pool, sizeof(ngx_mrb_subrequest_t));
-      if (sub == NULL) {
-        return NGX_ERROR;
-      }
-      sub->done.handler = ngx_mrb_subrequest_done;
-      sub->done.data = sub;
-      sub->next = r->post_subrequest;
-      r->post_subrequest = &sub->done;
-    }
-    sub->before = before;
-    sub->own_variables = 1;
-  }
-
-  r->variables = variables;
-  return NGX_OK;
-}
-
-/* Called when a script has removed a request header, also to replace it: the
- * variables that come from the headers of this name are evaluated again at
- * their next use, by the request that has these values. A header that a script
- * only adds does not change the value of a variable that nginx has evaluated, as
- * before 2.8.3. */
-static void ngx_mrb_forget_header_variables(ngx_http_request_t *r, ngx_http_variable_value_t *variables, u_char *name,
-                                            size_t len)
+/* Called when a script has removed the header of this name, also to replace it,
+ * or has added one: the variables that come from the headers of the name are
+ * evaluated again at their next use. A header that a script only adds does not
+ * change the value of a variable that nginx has evaluated, as before 2.8.3.
+ * While the request has subrequests, or is one, the others have the header that
+ * they had, so nginx does not keep the new values (ngx_mrb_get_header_variable). */
+static void ngx_mrb_header_changed(ngx_http_request_t *r, u_char *name, size_t len, ngx_flag_t added)
 {
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   ngx_mrb_header_variable_t *variable = mmcf->header_variables.elts;
+  ngx_http_variable_value_t *value;
   ngx_uint_t i, n;
   u_char ch;
 
@@ -934,9 +884,14 @@ static void ngx_mrb_forget_header_variables(ngx_http_request_t *r, ngx_http_vari
         break;
       }
     }
-    if (n == len) {
-      variables[variable[i].index].valid = 0;
-      variables[variable[i].index].not_found = 0;
+    value = &r->variables[variable[i].index];
+    if (n < len || (added && (value->valid || value->not_found))) {
+      continue;
+    }
+    value->valid = 0;
+    value->not_found = 0;
+    if (r != r->main || r->count > 1) {
+      value->no_cacheable = 1;
     }
   }
 }
@@ -990,10 +945,6 @@ static ngx_int_t ngx_mrb_copy_list_parts(ngx_list_t *l)
 static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
 {
   ngx_list_t *l;
-
-  if (ngx_mrb_own_variables(r) != NGX_OK) {
-    return NGX_ERROR;
-  }
 
   /* nginx links the headers of one name for FastCGI, SCGI and uwsgi once, and
    * has to do it again for the changed list. */
@@ -1339,6 +1290,9 @@ static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers,
     *field = new_header;
   }
 #endif
+  if (headers == &r->headers_in.headers) {
+    ngx_mrb_header_changed(r, key, key_len, 1);
+  }
 
   return NGX_OK;
 }
@@ -1449,7 +1403,7 @@ static ngx_int_t ngx_mrb_remove_request_header(ngx_http_request_t *r, ngx_list_t
     }
 #endif
     if (headers == &r->headers_in.headers) {
-      ngx_mrb_forget_header_variables(r, r->variables, name, len);
+      ngx_mrb_header_changed(r, name, len, 0);
     }
 
     return NGX_OK;
@@ -1541,7 +1495,6 @@ ngx_int_t ngx_mrb_no_body_prepare(ngx_http_request_t *r, ngx_http_post_subreques
   if (sub == NULL) {
     return NGX_ERROR;
   }
-  sub->no_body = 1;
   sub->client_length = length ? 1 : 0;
   sub->done.handler = ngx_mrb_subrequest_done;
   sub->done.data = sub;
