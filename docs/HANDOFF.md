@@ -12,9 +12,11 @@
   `a28157af9`, the merge of
   [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078), when the
   pull request that brings this text was made; it merges `master` at
-  `ef639aa59`. Before it, `24ea4f3c7`, the fixes of v3.0.0-rc.5. The fixes of
-  both releases were merged on 2026-12-26 at 02:07 JST from the private fork
-  of an advisory.
+  `ef639aa59`. Before it, `c50f3fd94`, the merge of
+  [#1076](https://github.com/matsumotory/ngx_mruby/pull/1076) (the
+  installation guides install v3.0.0-rc.5), and `24ea4f3c7`, the fixes of
+  v3.0.0-rc.5. The fixes of both releases were merged on 2026-12-26 at 02:07
+  JST from the private fork of an advisory.
 - v2.8.3 is the latest stable release: the tag `v2.8.3` is on `6170e7c70`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.3)
@@ -57,7 +59,7 @@
   their severity. Seven advisories published earlier now start with a note
   that names v2.8.3 or v3.0.0-rc.5 as the version to use. The entries of
   the release notes link their advisories: those of v2.8.3 since #1077, and
-  those of v3.0.0 since the pull request that brings this text.
+  those of v3.0.0 since #1078.
 - The five gems. The fixes were merged into their `master` branches on
   2026-12-26 at 02:02 to 02:10 JST: mruby-redis is at `71622cbcc39e`,
   mruby-vedis at `5b822f61d50b`, mruby-localmemcache at `b262d53c71bc`,
@@ -100,8 +102,8 @@
     `Content-Length` without an output filter, in the log of the second
     nginx (`workers_content_length`). The other 10 cells, the cell under
     valgrind among them, and `soak` passed.
-  - The nightly runs of 2026-12-25 (18:27 UTC, every cell under valgrind)
-    failed for the same two reasons, on `master`
+  - The nightly runs of 2026-12-25 (18:27 UTC, every cell but the sanitizer
+    cell under valgrind) failed for the same two reasons, on `master`
     ([run 51829149151](https://github.com/matsumotory/ngx_mruby/actions/runs/51829149151),
     14 of 17 cells) and on `next`
     ([run 51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893),
