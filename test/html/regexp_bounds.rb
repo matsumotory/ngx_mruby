@@ -63,6 +63,20 @@ value =
     [/[^a]\z/, /[^a]$/, /[^a]\Z/, /(?:[^a]|b)+\z/, /[^a](?<=[^a])\z/].map do |regexp|
       regexp_raised { text =~ regexp }
     end.join(' ')
+  when 'string-pattern'
+    # String#match and #match? take a String as the source of an expression
+    text = 'order-42'
+    [regexp_raised { text.match('(\w+)-(\d+)').to_a },
+     regexp_raised { text.match('\d', 7)[0] },
+     regexp_raised { text.match('(\d+)') { |m| [m.begin(0), m[1]] } },
+     regexp_raised { text.match('\d+') && [$~[0], $~.pre_match] },
+     regexp_raised { text.match('\d\s') },
+     regexp_raised { text.match('(') },
+     regexp_raised { text.match?('-\d+\z') },
+     regexp_raised { text.match?('r', 5) },
+     regexp_raised { text.match?('.42') },
+     regexp_raised { text.match?('(') },
+     regexp_raised { text.match?(42) }].join("\n")
   when 'nul'
     [regexp_raised { "a\0b,c\0".split(/,/).map(&:bytes) }, regexp_raised { "a\0b".split('').size }].join(' ')
   when 'truncated-pattern'

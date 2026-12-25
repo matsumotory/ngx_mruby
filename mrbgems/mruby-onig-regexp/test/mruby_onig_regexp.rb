@@ -621,6 +621,18 @@ assert('String#match?') do
   assert_true 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8'.onig_regexp_match?(OnigRegexp.new('webp'))
 end
 
+assert('String#match and String#match? with a String') do
+  assert_equal ['b1', '1'], 'ab1'.match('b(\d)').to_a
+  assert_equal '2', '1-2'.match('\d', 1)[0]
+  assert_equal 2, 'ab1'.match('\d') { |m| m.begin(0) }
+  assert_nil 'ab1'.match('c')
+  assert_true 'ab1'.match?('b\d')
+  assert_false 'ab1'.match?('a', 1)
+  assert_raise(RegexpError) { 'ab1'.match('(') }
+  assert_raise(RegexpError) { 'ab1'.match?('(') }
+  assert_raise(TypeError) { 'ab1'.match?(1) }
+end
+
 assert('String#[]=') do
   string = 'abc'
   string[OnigRegexp.new('.')] = 'A'

@@ -32,6 +32,13 @@ t.assert('regexp bounds', 'the end of a String that ends inside of a character')
   t.assert_equal [200, '40 40 40 40 40'], regexp_bounds('last-character')
 end
 
+t.assert('regexp bounds', 'String#match and #match? with a String') do
+  code, body = regexp_bounds('string-pattern')
+  t.assert_equal 200, code
+  t.assert_equal ['["order-42", "order", "42"]', '"2"', '[6, "42"]', '["42", "order-"]', 'nil', 'RegexpError',
+                  'true', 'false', 'true', 'RegexpError', 'TypeError'], body.to_s.split("\n")
+end
+
 t.assert('regexp bounds', 'String#split of a String with a NUL') do
   t.assert_equal [200, '[[97, 0, 98], [99, 0]] 3'], regexp_bounds('nul')
 end
