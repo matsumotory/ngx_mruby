@@ -243,6 +243,15 @@ in the release notes of v3.0.0, and
 [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md) has the
 steps for finding and changing the scripts that they affect.
 
+### Large integers in JSON
+
+`JSON.generate`, `JSON.pretty_generate`, `JSON.dump` and `to_json` write an
+Integer of any size as a number. Up to v2.8.3, they wrote one of more than 63
+bits as a string. `JSON.parse` gives a Float for a number that large, and other
+receivers, JavaScript for example, keep 53 bits of a number: write `id.to_s`
+where all the digits have to arrive.
+[`Nginx::Request#body_json`](#nginxrequestbody_jsonpath---object) gives an Integer.
+
 ### The limit of the steps of a regular expression
 
 nginx handles no other request of the worker while a handler runs, a search

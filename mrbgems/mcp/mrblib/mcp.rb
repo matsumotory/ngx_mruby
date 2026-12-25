@@ -110,8 +110,7 @@ class Nginx
         when Array
           '[' + value.map { |v| canonical_json(v) }.join(',') + ']'
         when Integer
-          # JSON.generate of the default build writes one of more than 63 bits
-          # as a string
+          # the JSON of an Integer of any size
           value.to_s
         when Symbol
           canonical_json(value.to_s)
