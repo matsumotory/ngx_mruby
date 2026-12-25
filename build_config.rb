@@ -131,6 +131,13 @@ MRuby::Build.new('host') do |conf|
     linker.libraries << ENV['NGX_MRUBY_LIBS'].split(',') if ENV['NGX_MRUBY_LIBS']
   end
 
+  # Methods of the core classes that give what Ruby gives: Exception#message
+  # calls to_s, the blocks of Array.new, #index and #delete can wait in
+  # Nginx::Async, and others (docs/reference/build.md). It stands before the
+  # gems below, so that it also knows the subclasses of Array, Hash and String
+  # that they define.
+  conf.gem './mrbgems/core-ext'
+
   #
   # Recommended for ngx_mruby
   #
@@ -169,9 +176,6 @@ MRuby::Build.new('host') do |conf|
 
   # ngx_mruby extended class
   conf.gem './mrbgems/ngx_mruby_mrblib'
-  # Exception#message calls to_s, and the blocks of Array.new, #index and
-  # #delete can wait in Nginx::Async, as in Ruby (mrbgems/core-ext).
-  conf.gem './mrbgems/core-ext'
   conf.gem './mrbgems/rack-based-api'
   # Digest and Digest::HMAC on the EVP and EVP_MAC APIs of OpenSSL 3, and
   # SecureRandom on RAND_bytes; both need OpenSSL 3.0 or later.
