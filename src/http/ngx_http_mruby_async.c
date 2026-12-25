@@ -643,8 +643,9 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
   // A "return" in the location, for example, has ended this subrequest while an
   // mruby_set handler slept. nginx leaves this handler set when the subrequest
   // runs in the background, as the copy that the mirror module makes, and the
-  // subrequest does not go on.
-  if (r->done) {
+  // subrequest does not go on. The request of a client goes on in the location of
+  // its post_action, where nginx has set done as well.
+  if (r->background && r->done) {
     return;
   }
 
