@@ -756,12 +756,28 @@ static ngx_flag_t ngx_mrb_async_waits_for_subrequests(ngx_http_request_t *r)
   return 1;
 }
 
+/*
+ * For a request that goes on after the wait of a handler. While a rewrite or content
+ * handler waits for a subrequest, nginx ends the request when the client closes the
+ * connection (ngx_http_set_write_handler). An upstream that goes on without the client,
+ * as with proxy_ignore_client_abort, leaves the read event handler as it finds it. The
+ * response that a handler has written still needs it: nginx sends the rest in
+ * ngx_http_writer, which installs none.
+ */
+static void ngx_mrb_async_leave_client(ngx_http_request_t *r)
+{
+  if (r->read_event_handler == ngx_http_test_reading) {
+    r->read_event_handler = ngx_http_block_reading;
+  }
+}
+
 // For a handler that lets the request go on.
 static void ngx_mrb_async_phases_event_handler(ngx_http_request_t *r)
 {
   if (ngx_mrb_async_waits_for_subrequests(r)) {
     return;
   }
+  ngx_mrb_async_leave_client(r);
   r->write_event_handler = ngx_http_core_run_phases;
   ngx_http_core_run_phases(r);
 }
@@ -782,6 +798,7 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   if (ngx_mrb_async_waits_for_subrequests(r) || r->aio) {
     return;
   }
+  ngx_mrb_async_leave_client(r);
 
   // limit_req and auth_delay hold the request back with this mark until their
   // timer clears it, and nginx writes nothing to the client as long as it is set
@@ -835,6 +852,7 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
   if (ngx_mrb_async_waits_for_subrequests(r)) {
     return;
   }
+  ngx_mrb_async_leave_client(r);
   if (ctx == NULL || ctx->redirect == NULL) {
     ngx_http_finalize_request(r, NGX_OK);
     return;
@@ -1115,6 +1133,11 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       re->fiber = NULL;
       if (holds) {
         redirect = f->redirect;
+        // The request goes on, or ends, below or in the caller. The end of a subrequest
+        // leaves that to the write event handlers above.
+        if (re->sr == NULL) {
+          ngx_mrb_async_leave_client(re->r);
+        }
       }
     }
 
