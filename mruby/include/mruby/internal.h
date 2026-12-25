@@ -820,6 +820,7 @@ void mrb_gc_free_bint(mrb_state *mrb, struct RBasic *x);
 void mrb_bint_copy(mrb_state *mrb, mrb_value x, mrb_value y);
 size_t mrb_bint_memsize(mrb_value x);
 mrb_value mrb_bint_hash(mrb_state *mrb, mrb_value x);
+const uint8_t *mrb_bint_bytes(mrb_value x, size_t *lenp);
 mrb_value mrb_bint_sqrt(mrb_state *mrb, mrb_value x);
 mrb_int mrb_bint_size(mrb_state *mrb, mrb_value bint);
 mrb_value mrb_bint_from_bytes(mrb_state *mrb, const uint8_t *bytes, mrb_int len);

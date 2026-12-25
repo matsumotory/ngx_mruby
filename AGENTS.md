@@ -1770,8 +1770,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     commit of mruby/mruby that upstream has published, applied as it is,
     with the tests that it changes (`git apply --directory=mruby`), in a
     commit of its own that names the upstream commit, or a change of this
-    repository (the last entry of this list). Each upstream commit is in
-    this list with the files, the commit and the reason, and goes away at
+    repository (the last two entries of this list). Each upstream commit is
+    in this list with the files, the commit and the reason, and goes away at
     the next update of `mruby/` to a release of mruby that has it:
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
@@ -1872,13 +1872,24 @@ npm run preview           # serves dist/ at http://localhost:4321/
       only: the 2.x line has a generator of its own in
       `mrbgems/mruby3-compat`. `rand(n)` of mruby 4.1.1 gives numbers below
       2**32 only, however large `n` is.
-    - Changes of this repository, in `include/mruby.h`, `include/mruby/gc.h`,
-      `include/mruby/internal.h`, `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`,
-      `src/state.c`, `src/string.c`, `src/symbol.c`, `src/vm.c`,
-      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of
-      its own, and `git log -- mruby/` shows them. Apply them again at an
-      update of `mruby/`. The one of `src/vm.c` that
-      `test/t/cases/break_wait.rb` tests is also
+    - `src/hash.c`, `include/mruby/internal.h`,
+      `mrbgems/mruby-bigint/core/bigint.c` and two tests of `test/t/hash.rb`
+      that took the places of the numbers for fixed: a change of this
+      repository, which no commit of mruby/mruby has. The place of a number
+      in the table of a Hash, and in those of `Array#uniq` and of a large
+      Set, comes from the hash function with a random key that places the
+      String keys, so that the time does not depend on what the numbers are.
+      It builds on the changes of `src/hash.c` for String keys in the entry
+      below. After an update of `mruby/`, apply it again after them, and run
+      `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
+      it.
+    - Other changes of this repository, in `include/mruby.h`,
+      `include/mruby/gc.h`, `include/mruby/internal.h`, `src/fp_uscale.c`,
+      `src/gc.c`, `src/hash.c`, `src/state.c`, `src/string.c`,
+      `src/symbol.c`, `src/vm.c`, `mrbgems/mruby-set/src/set.c` and
+      `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
+      shows them. Apply them again at an update of `mruby/`. The one of
+      `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.
   - Do not add other hand edits to these trees.
