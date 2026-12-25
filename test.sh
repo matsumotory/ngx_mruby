@@ -53,7 +53,9 @@ escape_spaces() {
 # http_slice, http_dav, http_addition, http_sub and http_gunzip make or change
 # responses that the output filters of ngx_mruby run on
 # (test/t/cases/response_framing.rb).
-NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+# test/nginx_module has a header filter that answers with a status, as the image
+# filter of nginx does (test/t/cases/body_filter_status.rb).
+NGINX_FILTER_MODULES="--add-module=`pwd`/test/nginx_module --with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
 NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
