@@ -26,6 +26,12 @@ ngx_int_t ngx_mrb_length_variables_init(ngx_cycle_t *cycle);
  * a subrequest reads is the one of the client. */
 ngx_http_variable_value_t *ngx_mrb_script_variable(ngx_http_request_t *r, ngx_str_t *name, ngx_uint_t key);
 
+/* Range and If-Range out of the list of the request headers (with slice, Range
+ * alone), and back. The first returns NGX_ERROR, and leaves the list, when there
+ * is no memory. The second does nothing for a request whose list has them. */
+ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice);
+void ngx_mrb_range_show(ngx_http_request_t *r);
+
 /* What a subrequest that sends no body has in the place of what nginx copies
  * from the request that makes it: ngx_mrb_no_body_prepare makes it before
  * ngx_http_subrequest(), which takes post_subrequest, and ngx_mrb_no_body_set

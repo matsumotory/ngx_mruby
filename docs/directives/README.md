@@ -446,7 +446,10 @@ The response then has exactly that body, and `Content-Length` is its length.
 Since 2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in 2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
 
 The body filter makes a new body from the whole one, so nginx cuts no range out of a response that goes through it (since 2.8.3): a request with a `Range` header for a static file or a cached response gets the whole new body with 200, and nginx adds no `Accept-Ranges`.
-A 206 that an upstream made goes through the filter as the part that the upstream sent, with the `Content-Range` of the upstream. To give the filter the whole body there, do not pass the header on: `proxy_set_header Range "";` and `proxy_set_header If-Range "";`.
+The same holds for the response of an upstream that does not come from a cache (since 2.8.4): in a location with a body filter, nginx makes the request to the upstream without the `Range` and `If-Range` of the client, with `proxy_pass`, `fastcgi_pass`, `uwsgi_pass`, `scgi_pass` and `grpc_pass`. The upstream sends the whole response, the filter reads all of it, and the client gets the whole new body with 200. nginx then takes the whole response from the upstream for every such request, also when the client asks for a few bytes of a large file, and keeps it in memory for the filter. `$http_range`, `Nginx::Headers_in` and `access_log` still have the header of the client. A `Range` that a script adds to a request without one goes to the upstream, as before. A content handler that another module gives to the location, such as `js_content`, does not find the two headers either.
+Up to 2.8.3, the upstream got the header, and the filter ran on the part that it sent, so a filter that looks for a text in the body did not find one that began or ended outside of the part (see [the 2.8.4 release notes](../releases/v2.8.4.md)). There, `proxy_set_header Range "";` and `proxy_set_header If-Range "";` in the location give the filter the whole body.
+
+A `Range` that the configuration itself sends goes to the upstream: with `proxy_set_header Range $http_range;` (`grpc_set_header Range $http_range;`, `fastcgi_param HTTP_RANGE $http_range;` and so on), also when the location takes the line from the `server` or `http` level, the filter runs on the part that the upstream sends, and the 206 keeps the `Content-Range` of the upstream. Use it only for a filter that gives the right result for any part of the body and leaves its length as it is, never for one that hides or checks something in the body: the client chooses where the part begins and ends.
 
 In a location with the `slice` directive of nginx, nginx asks the upstream for the response in parts. The body filter runs once, on the whole body, when it has all the parts (since 2.8.3), and the whole body is in memory, as without `slice`.
 The slice module starts with the part that has the first byte of a `Range`. For a range that starts after the first part, the filter has no whole body, and the client gets 416. To send the whole new body with 200 instead, remove the header in an access handler: `Nginx::Request.new.headers_in.delete("Range")`.
@@ -491,8 +494,7 @@ A filter that keeps something from the client, such as one that masks a value or
 ```nginx
 location /profile {
     proxy_pass http://backend;
-    proxy_set_header Range "";              # the filter reads the whole body,
-    proxy_set_header Accept-Encoding "";    # and no compressed one
+    proxy_set_header Accept-Encoding "";    # the filter reads no compressed body
     mruby_output_header_filter_code '
       Nginx::Headers_out.new.delete "X-Account"
     ';

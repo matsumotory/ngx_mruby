@@ -462,6 +462,113 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
   return header;
 }
 
+/* The request whose Range and If-Range are out of its list of headers now, and
+ * the list with them (ngx_mrb_range_hide). */
+static struct {
+  ngx_http_request_t *request;
+  ngx_list_t headers;
+  unsigned multi_linked : 1;
+} ngx_mrb_range;
+
+static ngx_flag_t ngx_mrb_is_range_header(const ngx_table_elt_t *h, ngx_flag_t slice)
+{
+  return (h->key.len == sizeof("Range") - 1 &&
+          ngx_strncasecmp(h->key.data, (u_char *)"Range", sizeof("Range") - 1) == 0) ||
+         (!slice && h->key.len == sizeof("If-Range") - 1 &&
+          ngx_strncasecmp(h->key.data, (u_char *)"If-Range", sizeof("If-Range") - 1) == 0);
+}
+
+/* Takes Range and If-Range out of the list from which the modules of nginx make
+ * the request to an upstream, until ngx_mrb_range_show puts the list back. The
+ * other parts of nginx find the headers as before: r->headers_in.range and
+ * r->headers_in.if_range stay, and so do the variables
+ * (ngx_mrb_get_header_variable). The parts of the new list are pieces of the
+ * arrays of the old one, so no header has another address.
+ *
+ * With slice, If-Range stays in the list. The slice module sends a Range of its
+ * own, and asks for the further parts in subrequests, which have the If-Range
+ * of the client: the upstream has to answer all of them in the same way. */
+ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice)
+{
+  ngx_list_t *headers = &r->headers_in.headers;
+  ngx_list_part_t first, *part, *last, *new;
+  ngx_table_elt_t *header;
+  ngx_uint_t i, start;
+
+  if (ngx_mrb_range.request != NULL) {
+    ngx_mrb_range_show(ngx_mrb_range.request);
+  }
+
+  if (r->headers_in.range == NULL || headers->part.elts == NULL) {
+    return NGX_OK;
+  }
+
+  first.elts = headers->part.elts;
+  first.nelts = 0;
+  first.next = NULL;
+  last = &first;
+
+  for (part = &headers->part; part != NULL; part = part->next) {
+    header = part->elts;
+    for (i = 0, start = 0; i <= part->nelts; i++) {
+      if (i < part->nelts && !ngx_mrb_is_range_header(&header[i], slice)) {
+        continue;
+      }
+      // the headers from start to the one before this
+      if (i > start) {
+        new = last;
+        if (last->nelts != 0) {
+          new = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
+          if (new == NULL) {
+            return NGX_ERROR;
+          }
+          last->next = new;
+          last = new;
+        }
+        new->elts = &header[start];
+        new->nelts = i - start;
+        new->next = NULL;
+      }
+      start = i + 1;
+    }
+  }
+
+  if (first.nelts == 0) {
+    // no header is left, and one that is added must not take the place of
+    // another one
+    first.elts = ngx_palloc(r->pool, headers->size);
+    if (first.elts == NULL) {
+      return NGX_ERROR;
+    }
+  }
+
+  ngx_mrb_range.request = r;
+  ngx_mrb_range.headers = *headers;
+#if (nginx_version >= 1023000)
+  ngx_mrb_range.multi_linked = r->headers_in.multi_linked;
+#endif
+
+  headers->part = first;
+  headers->last = last == &first ? &headers->part : last;
+  // a header that is added gets a new part
+  headers->nalloc = ngx_max(headers->last->nelts, 1);
+
+  return NGX_OK;
+}
+
+void ngx_mrb_range_show(ngx_http_request_t *r)
+{
+  if (ngx_mrb_range.request != r) {
+    return;
+  }
+  ngx_mrb_range.request = NULL;
+  r->headers_in.headers = ngx_mrb_range.headers;
+#if (nginx_version >= 1023000)
+  // nginx has linked the headers of one name without the two
+  r->headers_in.multi_linked = ngx_mrb_range.multi_linked;
+#endif
+}
+
 /* A variable whose value nginx takes from the request headers */
 typedef struct {
   ngx_http_get_variable_pt get_handler; /* that of the module that defines the variable, and its data */
@@ -485,7 +592,20 @@ static ngx_int_t ngx_mrb_get_header_variable(ngx_http_request_t *r, ngx_http_var
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   ngx_mrb_header_variable_t *variable = mmcf->header_variables.elts;
   unsigned no_cacheable = v->no_cacheable;
-  ngx_int_t rc = variable[data].get_handler(r, v, variable[data].data);
+  ngx_flag_t hidden = ngx_mrb_range.request == r;
+  ngx_list_t headers;
+  ngx_int_t rc;
+
+  // the value is that of the client also while nginx makes a request without
+  // the header
+  if (hidden) {
+    headers = r->headers_in.headers;
+    r->headers_in.headers = ngx_mrb_range.headers;
+  }
+  rc = variable[data].get_handler(r, v, variable[data].data);
+  if (hidden) {
+    r->headers_in.headers = headers;
+  }
 
   if (no_cacheable) {
     v->no_cacheable = 1;
