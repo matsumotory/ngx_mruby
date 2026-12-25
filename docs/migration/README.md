@@ -1436,6 +1436,11 @@ not enough, and show the change.
   gets the handler's answer instead of 500. Remove such a `rescue`, or keep
   it in a script that runs on both lines. A handler that declined after
   the subrequest only to avoid the raise can write the response itself.
+- [A wait after a wait whose `Fiber.yield` raised lasts until it is over](../releases/v3.0.0.md#a-wait-after-a-wait-whose-fiberyield-raised-lasts-until-it-is-over):
+  nothing to change. Call `Nginx::Async.sleep` and
+  `Nginx::Async::HTTP.sub_request` outside of a block that a method written in
+  C calls, such as that of `Array#rindex`: the wait raises `FiberError` there.
+  v2.8.3 does the same.
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.
