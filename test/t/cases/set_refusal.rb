@@ -149,6 +149,24 @@ SET_REFUSAL_MESSAGES.each do |call, message|
   end
 end
 
+t.assert('set refusal', 'an access handler refuses the request with a redirect, or lets it go on') do
+  line, _headers, body, errors = set_refusal_get('/access_redirect')
+  t.assert_equal 'HTTP/1.1 403 Forbidden', line
+  t.assert_include body, '<title>403 Forbidden</title>'
+  t.assert_equal [], set_refusal_raised(errors)
+  line, _headers, body, _errors = set_refusal_get('/access_redirect', 'set-refusal.test', "X-Key: 1\r\n")
+  t.assert_equal ['HTTP/1.1 200 OK', 'upstream'], [line, body]
+end
+
+t.assert('set refusal', 'an access handler refuses the request after a subrequest, or sets the variable and lets it go on') do
+  line, _headers, body, errors = set_refusal_get('/access_sub_request')
+  t.assert_equal 'HTTP/1.1 403 Forbidden', line
+  t.assert_include body, '<title>403 Forbidden</title>'
+  t.assert_equal [], set_refusal_raised(errors)
+  line, _headers, body, _errors = set_refusal_get('/access_sub_request', 'set-refusal.test', "X-Key: 1\r\n")
+  t.assert_equal ['HTTP/1.1 200 OK', 'plan=gold'], [line, body]
+end
+
 t.assert('set refusal', 'an exception of the code leaves the variable empty, and the request goes on') do
   %w[ordinary ordinary_type].each do |what|
     line, _headers, body, errors = set_refusal_get("/end/#{what}")
