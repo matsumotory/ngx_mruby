@@ -28,7 +28,7 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 
 | Tag | Base image |
 |---|---|
-| `<version>-nginx<nginx>`, for example `3.0.0-rc.4-nginx1.31.11` | `nginx:<nginx>` (Debian) |
+| `<version>-nginx<nginx>`, for example `3.0.0-rc.5-nginx1.31.11` | `nginx:<nginx>` (Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
 | `mainline`, `latest` | the newest release on `nginx:mainline` |
 | `stable` | the newest release on `nginx:stable` |
@@ -54,7 +54,7 @@ server {
 EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
-  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
 curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
@@ -67,7 +67,7 @@ and libc, and load them in the main context of the configuration:
 
 ```dockerfile
 FROM nginx:1.31.11
-COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11 \
   /usr/lib/nginx/modules/ndk_http_module.so \
   /usr/lib/nginx/modules/ngx_http_mruby_module.so \
   /usr/lib/nginx/modules/
@@ -91,18 +91,18 @@ an SPDX SBOM. To check the provenance with the GitHub CLI, signed in with
 `gh auth login`:
 
 ```sh
-gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.5
 ```
 
 The SBOM belongs to the image of one architecture, so take the digest of that
 image from the tag, here for `arm64`:
 
 ```sh
-digest=$(docker buildx imagetools inspect ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+digest=$(docker buildx imagetools inspect ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11 \
   --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "arm64"}}{{.Digest}}{{end}}{{end}}')
 gh attestation verify "oci://ghcr.io/matsumotory/ngx_mruby@$digest" \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.5 \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 
@@ -182,12 +182,12 @@ they are known. Check before you build it that the workflow `tarball.yml`
 made it on `next` from the commit of the tag:
 
 ```sh
-gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
-commit=$(git ls-remote https://github.com/matsumotory/ngx_mruby refs/tags/v3.0.0-rc.4 | cut -f 1)
-gh attestation verify ngx_mruby-3.0.0-rc.4.tar.gz -R matsumotory/ngx_mruby \
+gh release download v3.0.0-rc.5 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+commit=$(git ls-remote https://github.com/matsumotory/ngx_mruby refs/tags/v3.0.0-rc.5 | cut -f 1)
+gh attestation verify ngx_mruby-3.0.0-rc.5.tar.gz -R matsumotory/ngx_mruby \
   --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml \
   --source-ref refs/heads/next --source-digest "$commit"
-tar -xzf ngx_mruby-3.0.0-rc.4.tar.gz && cd ngx_mruby-3.0.0-rc.4
+tar -xzf ngx_mruby-3.0.0-rc.5.tar.gz && cd ngx_mruby-3.0.0-rc.5
 ```
 
 Then build as in the steps below, from step 3. The tree has no `.git`, so
