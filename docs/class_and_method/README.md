@@ -300,6 +300,11 @@ made, so that a handler does not compile `/\Auser/` for each request. Since
 the oldest go. A literal with a value in it, such as `/\A#{r.hostname}\z/`, is
 one expression for each value. `Regexp.new` keeps nothing.
 
+`String#match`, `String#match?` and `String#=~` also take a String, the source
+of an expression, which they compile at each call (`match` and `match?` since
+2.8.4): `name.match?('\d+')` is `name.match?(/\d+/)`. A value of the client in
+such a String is a part of the expression, so escape it with `Regexp.escape`.
+
 ### The numbers of `Kernel#rand`
 
 `Kernel#rand`, `Array#shuffle` and `Array#sample` take their numbers from one
