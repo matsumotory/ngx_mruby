@@ -2950,6 +2950,38 @@ static void ngx_http_mruby_slice_error(ngx_http_request_t *r, const char *what)
   ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR: a part of a sliced response %s", MODULE_NAME, what);
 }
 
+// Gives the response to a Range that the slice module asked for, of a body of
+// this length, the header of the 416 of nginx's range filter.
+static ngx_int_t ngx_http_mruby_slice_refuse_range(ngx_http_request_t *r, off_t length)
+{
+  ngx_table_elt_t *h;
+
+  ngx_http_clean_header(r);
+  r->allow_ranges = 0;
+  r->subrequest_ranges = 0;
+  r->single_range = 0;
+
+  h = ngx_list_push(&r->headers_out.headers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  h->hash = 0;
+#if (nginx_version >= 1023000)
+  h->next = NULL;
+#endif
+  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
+  if (h->value.data == NULL) {
+    return NGX_ERROR;
+  }
+  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
+  h->hash = 1;
+  ngx_str_set(&h->key, "Content-Range");
+  h->lowcase_key = (u_char *)"content-range";
+  r->headers_out.content_range = h;
+
+  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+}
+
 /*
  * Prepares the body filter for a response that the slice module of nginx puts
  * together. Its header filter gives the header of the first part with the
@@ -2974,7 +3006,6 @@ static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mru
 {
   off_t length = r->headers_out.content_length_n;
   off_t end = ngx_http_mruby_slice_end(r);
-  ngx_table_elt_t *h;
 
   // a further part, which the main request collects unless its header has gone
   // on without the body filter
@@ -3011,30 +3042,7 @@ static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mru
                 "needs from its start",
                 MODULE_NAME, __func__, __LINE__);
 
-  ngx_http_clean_header(r);
-  r->allow_ranges = 0;
-  r->subrequest_ranges = 0;
-  r->single_range = 0;
-
-  h = ngx_list_push(&r->headers_out.headers);
-  if (h == NULL) {
-    return NGX_ERROR;
-  }
-  h->hash = 0;
-#if (nginx_version >= 1023000)
-  h->next = NULL;
-#endif
-  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
-  if (h->value.data == NULL) {
-    return NGX_ERROR;
-  }
-  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
-  h->hash = 1;
-  ngx_str_set(&h->key, "Content-Range");
-  h->lowcase_key = (u_char *)"content-range";
-  r->headers_out.content_range = h;
-
-  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+  return ngx_http_mruby_slice_refuse_range(r, length);
 }
 
 /*
@@ -3071,6 +3079,11 @@ static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
  * next request. A status that a filter of nginx answers instead of sending the
  * header, such as the 416 of the range filter, goes back to the caller of
  * ngx_http_send_header, which makes the response for it.
+ *
+ * nginx cuts no range out of a response whose status the code has changed. When
+ * the slice module has only the parts from the first byte of the range on, the
+ * whole body that the header describes would not follow it, and the client gets
+ * the 416 as well.
  */
 static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf)
 {
@@ -3104,6 +3117,13 @@ static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_ht
     }
     ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
     ctx->header_passed = 1;
+  } else if (r == r->main && r->subrequest_ranges && r->headers_out.content_offset > 0 &&
+             r->headers_out.status != NGX_HTTP_OK && ngx_http_mruby_slice_end(r) >= 0) {
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+                  "%s INFO %s:%d: a range that starts after the first part of a sliced response, whose status the "
+                  "header filter has changed",
+                  MODULE_NAME, __func__, __LINE__);
+    return ngx_http_mruby_slice_refuse_range(r, r->headers_out.content_length_n);
   }
 
   return ngx_http_next_header_filter(r);
