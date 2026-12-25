@@ -461,10 +461,16 @@ onig_regexp_match_p(mrb_state *mrb, mrb_value self) {
 static mrb_value
 string_match_p(mrb_state *mrb, mrb_value self) {
   mrb_value str = self;
+  mrb_value re;
   mrb_int pos = 0;
   OnigRegex reg;
 
-  mrb_get_args(mrb, "d|i", &reg, &mrb_onig_regexp_type, &pos);
+  mrb_get_args(mrb, "o|i", &re, &pos);
+  if (mrb_string_p(re)) {
+    // a String is the source of an expression, as in CRuby
+    re = mrb_obj_new(mrb, ONIG_REGEXP_CLASS(mrb), 1, &re);
+  }
+  Data_Get_Struct(mrb, re, &mrb_onig_regexp_type, reg);
   if (pos < 0 || (pos > 0 && pos >= RSTRING_LEN(str))) {
     return mrb_nil_value();
   }
