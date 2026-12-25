@@ -43,3 +43,8 @@ alignment:src/http/v2/
 # the C standard does not. test/t/cases/auto_ssl.rb matches Regexps in nginx
 # (Nginx::SSL::ACME::Dehydrated, mruby-acme-client).
 alignment:onigmo-*/regexec.c
+
+# The source of vedis in matsumotory/mruby-vedis, which test/t/cases/stores.rb
+# runs.
+alignment:mruby-vedis/src/vedis.c
+shift-base:mruby-vedis/src/vedis.c
