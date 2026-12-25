@@ -583,6 +583,7 @@ Since nginx 1.29.7, nginx's own `keepalive 32 local` is on by default and does n
 Before 2.7.17, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 2.7.17 it was kept and reused for a later request.
+A worker that is ending, after a reload or `nginx -s quit`, keeps no connection either (since 2.8.4). Up to 2.8.3 it kept the connection of a response that it finished then, and `error.log` got `open socket #... left in connection ...` at the `alert` level when the worker ended.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 2.7.17, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 # Stream module directives
