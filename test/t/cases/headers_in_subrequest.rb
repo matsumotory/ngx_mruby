@@ -135,6 +135,11 @@ end
     t.assert_equal 'mirror handler', body_after('/value_mirror', method)
   end
 
+  t.assert('headers_in subrequest - the request replaces a header while its mirror subrequest runs, and each reads its own',
+           "#{method} /header_mirror on 18106") do
+    t.assert_equal 'main client main', body_after('/header_mirror', method)
+  end
+
   t.assert('headers_in subrequest - the subrequest replaces a header, and the access log has the one of the client',
            "#{method} /combined_log on 18106") do
     t.assert_equal "main= sub= strip= h01=sub h22= h40=\n", body_after('/combined_log', method)
