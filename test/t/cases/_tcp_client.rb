@@ -11,11 +11,14 @@
 # prints "STATUS:HEX". STATUS is EOF, RESET, REFUSED or TIMEOUT, and HEX is
 # everything the client received, encoded as hex so that the caller can
 # compare the exact bytes. The cases expect EOF, so the limit only bounds a
-# run that already fails. It is long enough for nginx under valgrind.
+# run that already fails. LIMIT is NGINX_HEATTIME, the upper bound of the
+# waits of test.sh, or 60: a request that computes for a long time
+# (number_strings.rb) can need more than that under valgrind, and the cell of
+# CI that runs nginx under valgrind raises it.
 
 require 'socket'
 
-LIMIT = 60
+LIMIT = Float(ENV['NGINX_HEATTIME'] || 60)
 
 port = Integer(ARGV[0])
 payload = [ARGV[1] || ''].pack('H*')
