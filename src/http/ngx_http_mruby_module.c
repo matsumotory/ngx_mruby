@@ -2088,7 +2088,10 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
 
   filter.type = NDK_SET_VAR_MULTI_VALUE_DATA;
   filter.func = cmd->post;
-  filter.size = cf->args->nelts - 3;
+  // The handler has no use for arguments after the script. Their values would
+  // go to the stack of the scripts of the rewrite module, whose size in an "if"
+  // block is the one of the location around it.
+  filter.size = 0;
 
   filter_data = ngx_pcalloc(cf->pool, sizeof(ngx_http_mruby_set_var_data_t));
   if (filter_data == NULL) {
