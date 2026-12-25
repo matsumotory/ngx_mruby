@@ -1909,12 +1909,14 @@ static void ngx_mrb_async_http_keep_subrequests(ngx_http_request_t *sr)
  * subrequest of an mruby_set handler is that one, nginx can be reading the body
  * of the main request, for proxy_pass for example. The main request looks at the
  * connection again when the subrequest has ended, for a part of the body that has
- * arrived in the meantime and for client_body_timeout.
+ * arrived in the meantime and for client_body_timeout. A request that reads nothing
+ * does not: ngx_http_test_reading, which nginx sets while a rewrite or content
+ * handler waits, only sees whether the client has closed the connection.
  */
 static void ngx_mrb_async_http_read_again(ngx_http_request_t *r)
 {
   if (r == r->main && r->read_event_handler != ngx_http_block_reading &&
-      r->read_event_handler != ngx_http_request_empty_handler) {
+      r->read_event_handler != ngx_http_request_empty_handler && r->read_event_handler != ngx_http_test_reading) {
     ngx_post_event(r->connection->read, &ngx_posted_events);
   }
 }
