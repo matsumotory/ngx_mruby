@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys|content_length|failed_reload
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys|content_length|failed_reload|upstream_exiting
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -55,6 +55,10 @@
 #   error, ends the worker with SIGTERM, and sends the requests of
 #   FAILED_RELOAD_REQUESTS to the worker that the master starts in its place
 #   for the configuration that it keeps.
+# upstream_exiting: one worker. The script is the upstream of a block with
+#   mruby_upstream_keepalive. It answers two requests, sends SIGQUIT to the
+#   master when it has the third one, answers that once the worker is ending,
+#   and keeps its connection open until nginx closes it.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -133,6 +137,12 @@
 #   readers STAGE   failed_reload: how many times the body reader has run
 #   reload_error    failed_reload: the first line that each failed reload
 #                   wrote to the error log at the level error or above
+#   connection      upstream_exiting: for each request before SIGQUIT, on
+#                   which connection of nginx it came: "1" for the first one
+#   response        upstream_exiting: what nginx sent for the third request,
+#                   encoded as hex
+#   alert           upstream_exiting: each line of the error log at the level
+#                   alert
 #   seconds         the time of the whole run
 #   error           only when a step failed; the keys of the later steps are
 #                   then missing
@@ -159,6 +169,7 @@ MODES = {
   'remote_keys' => { workers: 2, http: [18180, 18181], stream: [], connections: 256 },
   'content_length' => { workers: 1, http: [18302], stream: [] },
   'failed_reload' => { workers: 1, http: [18369], stream: [] },
+  'upstream_exiting' => { workers: 1, http: [18369], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -261,6 +272,7 @@ class WorkersNginx
   # or another one.
   def write_conf(generation, template = @template)
     body = template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
+    body = body.gsub('__NGINX_KEEPALIVE_OFF__') { nginx_keepalive_off }
     @values.each { |text, value| body = body.gsub(text, value.to_s) }
     File.write(@conf, [
       dynamic_module_lines(@install),
@@ -275,6 +287,13 @@ class WorkersNginx
       "events { worker_connections #{@spec[:connections] || 64}; }",
       body,
     ].join("\n"))
+  end
+
+  # nginx 1.29.7 and later keep the connections to an upstream themselves unless
+  # the block has "keepalive 0", which the versions before it do not accept.
+  def nginx_keepalive_off
+    version = `#{File.join(@install, 'sbin', 'nginx')} -v 2>&1`[%r{nginx/([\d.]+)}, 1]
+    Gem::Version.new(version) >= Gem::Version.new('1.29.7') ? 'keepalive 0;' : ''
   end
 
   # Starts nginx and waits until it listens on the http ports and the master
@@ -702,6 +721,52 @@ def run_failed_reload(nginx)
   end
 end
 
+# The head of the next request that nginx sends on a connection to the helper.
+def read_request(sock)
+  data = ''.b
+  until data.include?("\r\n\r\n")
+    raise "no request from nginx within #{LIMIT} seconds" unless IO.select([sock], nil, nil, LIMIT)
+
+    data << sock.readpartial(4096)
+  end
+end
+
+def run_upstream_exiting(nginx)
+  port = MODES['upstream_exiting'][:http][0]
+  request = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+  answer = "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nupstream"
+  server = TCPServer.new('127.0.0.1', 18204)
+  out 'workers', nginx.start.join(',')
+
+  connections = []
+  receive = lambda do
+    raise "no request from nginx within #{LIMIT} seconds" unless IO.select([server] + connections, nil, nil, LIMIT)
+
+    new = server.accept_nonblock(exception: false)
+    connections << new unless new == :wait_readable
+    read_request(connections.last)
+  end
+
+  2.times do
+    client = Thread.new { exchange(port, request) }
+    receive.call
+    out 'connection', connections.size
+    connections.last.write(answer)
+    client.value
+  end
+
+  client = Thread.new { exchange(port, request) }
+  receive.call
+  nginx.kill(:QUIT, nginx.master)
+  # nginx writes the line and sets ngx_exiting before it waits for events again
+  wait_until('the worker to end') { nginx.log.grep(/: gracefully shutting down$/).any? }
+  connections.last.write(answer)
+  out 'response', client.value.unpack1('H*')
+  read_until_close(connections.last)
+  wait_until('the end of the worker') { nginx.log.grep(/: worker process \d+ exited/).any? }
+  nginx.log.grep(/\[alert\]/).each { |line| out 'alert', line }
+end
+
 mode = ARGV[0]
 unless MODES.key?(mode)
   out 'error', "unknown mode #{mode.inspect}"
@@ -718,6 +783,7 @@ begin
   when 'shared_dict' then run_shared_dict(nginx)
   when 'content_length' then run_content_length(nginx)
   when 'failed_reload' then run_failed_reload(nginx)
+  when 'upstream_exiting' then run_upstream_exiting(nginx)
   when 'agent_reference'
     require_relative '_agent_reference'
     run_agent_reference(nginx)
