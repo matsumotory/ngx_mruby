@@ -60,6 +60,13 @@ module MRuby
         'matsumotory/mruby-vedis' => '5b822f61d50bcf0131f8908a9bcc5f2a4990c0cd'
       }.freeze
 
+      # Gems whose copy under mrbgems/ is built in their place, unless
+      # `checksum_hash:` or `branch:` names another version.
+      copied_gems = %w[
+        ksss/mruby-stringio mattn/mruby-base64 monochromegane/mruby-secure-random
+        takahashim/mruby-forwardable
+      ].freeze
+
       # The one of the repositories that a build_config.rb names with `github:`,
       # `git:` or `mgem:`. mruby looks for `mgem: 'redis'` as mruby-redis too.
       define_method(:ngx_mruby_repository) do |src, repositories|
@@ -73,9 +80,10 @@ module MRuby
       end
       private :ngx_mruby_repository
 
-      # The arguments of `conf.gem` with the commit of gem_commits.
+      # The arguments of `conf.gem` with the commit of gem_commits. A gem of
+      # copied_gems gets here with a version of its own.
       define_method(:ngx_mruby_gem_at_commit) do |src|
-        repository = ngx_mruby_repository(src, gem_commits.keys)
+        repository = ngx_mruby_repository(src, gem_commits.keys + copied_gems)
         return src unless repository
 
         # mruby/mgem-list has the same repositories, and is not cloned for them.
@@ -287,18 +295,18 @@ module MRuby
 
         repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
         if src[:mgem] == 'mruby-digest' || repo[%r{(?:\A|[/:])iij/mruby-digest\z}]
-          # mrbgems/mruby-digest vendors the gem with the fixes that its
-          # README.md lists. A fork of another owner is built as it is named.
+          # mrbgems/mruby-digest is a copy of the gem with changes of this
+          # repository. A fork of another owner is built as it is named.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-digest') }, &block)
         end
         if src[:mgem] == 'mruby-acme-client' || repo[%r{(?:\A|[/:])pyama86/mruby-acme-client\z}]
-          # mrbgems/auto-ssl depends on it. mrbgems/mruby-acme-client vendors
-          # the gem with the fixes that its README.md lists.
+          # mrbgems/auto-ssl depends on it. mrbgems/mruby-acme-client is a copy
+          # of the gem with changes of this repository.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-acme-client') }, &block)
         end
         if src[:mgem] == 'mruby-tempfile' || repo[%r{(?:\A|[/:])iij/mruby-tempfile\z}]
-          # mruby-acme-client depends on it. mrbgems/mruby-tempfile vendors the
-          # gem with the fixes that its README.md lists.
+          # mruby-acme-client depends on it. mrbgems/mruby-tempfile is a copy of
+          # the gem with changes of this repository.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-tempfile') }, &block)
         end
         if src[:mgem] == 'mruby-http' || repo.end_with?('/mruby-http')
@@ -320,10 +328,13 @@ module MRuby
           return spec
         end
         if src[:mgem] == 'mruby-json' || repo[%r{(?:\A|[/:])mattn/mruby-json\z}]
-          # mrbgems/mruby-json vendors the gem with the fixes that its
-          # README.md lists. A fork of another owner is built as it is named.
+          # mrbgems/mruby-json is a copy of the gem with changes of this
+          # repository. A fork of another owner is built as it is named.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-json') }, &block)
         end
+        copy = ngx_mruby_repository(src, copied_gems) unless src[:checksum_hash] || src[:branch]
+        return super({ gemdir: File.join(mrbgems_dir, File.basename(copy)) }, &block) if copy
+
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
           ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
