@@ -437,6 +437,8 @@ elsif server_name == "Apache"
 end
 ```
 
+Every object has this method, so `Nginx::Var.new.server_name` returns `NGINX` as well: to read the variable `$server_name`, the first name of the `server` block, call `Nginx::Var.new.method_missing(:server_name)`.
+
 # Nginx Class
 
 ## Class Methods
@@ -892,7 +894,7 @@ A handshake whose code sets no certificate, also one whose code does not call `N
 ### Nginx::SSL#servername -> string
 
 Returns the SNI server name from the client.
-The client chooses this name, Treat it as untrusted input (see [Trust boundary](../README.md#trust-boundary)): look it up in a table of known names, and do not build a path from it.
+The client chooses this name. Treat it as untrusted input (see [Trust boundary](../README.md#trust-boundary)): look it up in a table of known names, and do not build a path from it.
 
 ```nginx
 http {
