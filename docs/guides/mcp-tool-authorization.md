@@ -108,8 +108,11 @@ on the same configuration:
   expired, that is no access token (`typ` is not `at+jwt`), or whose signature
   is not good. A token without the scope `mcp:read` gets 403 with
   `error="insufficient_scope"` and -31005, and a method other than
-  `tools/list` and `tools/call` gets 404 and -32601. Both locations of the
-  protected resource metadata answer it.
+  `server/discover`, `tools/list` and `tools/call` gets 404 and -32601. Both
+  locations of the protected resource metadata answer it.
+- `server/discover`, which every MCP server of this revision has, passes with
+  the scope `mcp:read` before `tools/list` has been read, and gets the answer of
+  the server of the tenant, or that answer from the cache of the tenant.
 - While the authorization server gives no keys, a call with a token gets 503
   with `Retry-After` and the error -31003, and not 401: a client that gets 401
   would ask for a new token, which cannot be verified either.
@@ -191,6 +194,11 @@ on the same configuration:
 - The policy decides at the gateway, from the name of the tool. The server
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.
+- The answer of `server/discover` is not changed or pinned either, so its
+  `instructions`, a text that the server writes for the model of the client,
+  reach the client. To keep them from it, take `server/discover` out of the
+  methods of the script, or answer it in the gateway, as
+  [Show each MCP client its own tools](mcp-tool-profiles.md) does.
 - The answer of `tools/list` is not changed: it still lists the tools that
   a profile may not call, which then get 403.
   [Show each MCP client its own tools](mcp-tool-profiles.md) has a gateway that

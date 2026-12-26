@@ -33,7 +33,8 @@ response: test/html/mcp_tool_authorization.response
 
 このリクエストは、`tenant-a`のreaderから送られ、引数の`tenant`と`Mcp-Param-Tenant`ヘッダで`tenant-b`を指定します。ゲートウェイは403とエラー-31006を返し、`tenant-b`のサーバーには何も届きません。テストケースは、`TENANT_A_READER_TOKEN`の部分を実行時に作ったトークンに置き換えてこのリクエストを送り、返ってきたレスポンスを上のレスポンスと比べます。同じ設定で、次のことも確かめます。
 
-- トークンのないリクエストには、401と`WWW-Authenticate: Bearer resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp", scope="mcp:read"`、エラー-31004を返します。検証で拒否したトークンには、同じヘッダに`error="invalid_token"`を加えて返します。拒否するのは、audienceや発行元が違うトークン、期限の切れたトークン、`typ`が`at+jwt`ではなくアクセストークンではないトークン、署名が正しくないトークンです。scopeに`mcp:read`のないトークンには403と`error="insufficient_scope"`、-31005を、`tools/list`と`tools/call`以外のメソッドには404と-32601を返します。protected resource metadataは、2つのlocationのどちらでも返します。
+- トークンのないリクエストには、401と`WWW-Authenticate: Bearer resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp", scope="mcp:read"`、エラー-31004を返します。検証で拒否したトークンには、同じヘッダに`error="invalid_token"`を加えて返します。拒否するのは、audienceや発行元が違うトークン、期限の切れたトークン、`typ`が`at+jwt`ではなくアクセストークンではないトークン、署名が正しくないトークンです。scopeに`mcp:read`のないトークンには403と`error="insufficient_scope"`、-31005を、`server/discover`、`tools/list`、`tools/call`以外のメソッドには404と-32601を返します。protected resource metadataは、2つのlocationのどちらでも返します。
+- `server/discover`は、このリビジョンのどのMCPサーバーにもあるメソッドです。scopeに`mcp:read`があれば、`tools/list`を読む前でも通し、そのテナントのサーバーのレスポンスを返します。テナントのキャッシュにあれば、キャッシュから返します。
 - 認可サーバーから鍵を取得できていない間は、トークンを持つ呼び出しに、401ではなく503と`Retry-After`、エラー-31003を返します。401を返すと、クライアントは新しいトークンを求めますが、そのトークンも検証できないからです。
 - readerが`write_note`を呼ぶと、403と`error="insufficient_scope"`、`scope="mcp:read mcp:write"`、-31005で拒否します。どのプロファイルも呼べないツールには403と-31006を返します。引数の`tenant`か`Mcp-Param-Tenant`ヘッダで別のテナントを指定したリクエストも、ヘッダがBase64の形でも、同じく403と-31006で拒否します。Bearer以外の方式の`Authorization`ヘッダには、トークンのないリクエストと同じ401を返します。
 - 許可した呼び出しは、そのテナントのサーバーに1回だけ届き、サーバーはゲートウェイのトークンを受け取ります。クライアントのトークンは届きません。
@@ -55,6 +56,7 @@ response: test/html/mcp_tool_authorization.response
 - これらの部品が読むのは、リクエストのボディとヘッダで、URLのクエリは読みません。サーバーは、設定やテナントをクエリから受け取ることがあります。サンプルのように`proxy_pass`に変数を書くと、nginxはクライアントのクエリを送りません。変数がなければ送るので、そのlocationに`set $args "";`を書きます。
 - 1つの`http`ブロックにあるすべての`server`のハンドラは、ワーカーごとに1つのmrubyの状態で動きます。そのため、スクリプトのグローバル変数や定数は、すべてのエンドポイントで共通です。別のエンドポイントを足すときは、`server`ブロックを写し、その中のURLと規則を変えます。規則はURLをキーにして置くので混ざらず、2つのブロックのURLが同じならnginxは起動しません。`Pin`の記録とキャッシュは同じゾーンに置きますが、これもURLで分かれます。サーバーへ送るトークンは、テナントの名前で引きます。別のエンドポイントには、別のshared dictか、別のテナントの名前を使ってください。
 - ポリシーは、ゲートウェイでツール名から判断します。呼び出しがどのデータを読み書きできるかは、引き続きサーバーが判断します。ゲートウェイの拒否は、その判断の代わりになりません。
+- `server/discover`のレスポンスは、変えず、`Pin`で照合もしません。そのため、サーバーがクライアントのモデルに向けて書く説明文の`instructions`は、クライアントに届きます。届けたくないときは、スクリプトのメソッドの一覧から`server/discover`を外すか、[MCPのクライアントごとにツールを出し分ける](mcp-tool-profiles.md)のように、ゲートウェイが自分で応答してください。
 - `tools/list`のレスポンスは変えません。プロファイルが呼べないツールも一覧に残り、呼べば403を返します。プロファイルのツールだけを一覧に載せるゲートウェイは、[MCPのクライアントごとにツールを出し分ける](mcp-tool-profiles.md)にあります。
 - `Pin`は、nginxの起動後に最初に読んだ各ツールの定義を残します。その時点ですでに悪意のあるサーバーは見つけられず、見つけられるのは定義の変更です。止めたツールは、記録を空にするまで止まったままです。記録を空にするのはnginxの再起動で、reloadでは同じ名前と大きさのゾーンが残ります。nginxが動いたまま新しい定義を受け入れるメソッドはありません。
 - `Pin`は、`tools/list`のレスポンスにある定義をすべて照合します。JSONではないレスポンスなど、定義を読めないレスポンスが届くと、`max_size`を超えるレスポンスと同じく、そのサーバーを読めなかったものとして扱います。どのレスポンスがこれに当たり、どのレスポンスが記録を変えないかは、[リファレンス](../../class_and_method/README.md#nginxmcppincheckrequest---true-or-false)にあります。
