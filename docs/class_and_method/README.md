@@ -2964,11 +2964,12 @@ digits of the value, all of them also for a number that a Float cannot hold, and
 may have a fraction of zeros after them: `42`, `42.0` and `42.000` match 42, and
 `-0.0` matches 0. `41.99999999999999999999`, `42.0.1`, `042` and `42.` do not
 match 42. The body may write an Integer with a fraction of zeros or with an
-exponent as well: `42.0` and `4.2e1` in the body, which are read as a Float, are
-42 for this comparison. Such a number of 2\*\*53 or more, or of -2\*\*53 or less,
-matches no header, as a Float does not hold every Integer there. The headers
-`Mcp-Param-*` of a request of an earlier revision than 2026-07-28 are not
-checked.
+exponent as well: `42.0` and `4.2e1` in the body are 42 for this comparison. A
+number that the body writes in this way is compared as the Float nearest to it,
+so that, unlike in the header, `41.99999999999999999999` in the body is 42 too.
+Such a number of 2\*\*53 or more, or of -2\*\*53 or less, matches no header, as a
+Float does not hold every Integer there. The headers `Mcp-Param-*` of a request
+of an earlier revision than 2026-07-28 are not checked.
 
 The body reader changes the records only for an answer of the backend with
 a status of success (2xx) to a `tools/list` that `#check` prepared. It

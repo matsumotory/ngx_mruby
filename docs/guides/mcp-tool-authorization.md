@@ -194,7 +194,7 @@ on the same configuration:
 - The policy decides at the gateway, from the name of the tool. The server
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.
-- The answer of `server/discover` is not changed or pinned either, so its
+- The answer of `server/discover` is neither changed nor pinned, so its
   `instructions`, a text that the server writes for the model of the client,
   reach the client. To keep them from it, take `server/discover` out of the
   methods of the script, or answer it in the gateway, as
