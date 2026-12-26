@@ -313,6 +313,23 @@ end
   end
 end
 
+# Names with a character outside ASCII that a client takes for a letter when it
+# ignores the case of names: U+017F for the s of "tools" and of "result".
+{
+  'json, tools' => [CHANGED_ANSWER.sub('"tools"', "\"tool\u017f\""), 'application/json'],
+  'sse, tools' => ["data: #{CHANGED_ANSWER.sub('"tools"', "\"tool\u017f\"")}\n\n", SSE],
+  'sse, result' => ["data: #{ORIGINAL_ANSWER}\n\ndata: #{CHANGED_ANSWER.sub('ID', '1').sub('"result"', "\"re\u017fult\"")}\n\n", SSE],
+}.each_with_index do |(what, (answer, type)), i|
+  t.assert('mcp checks: answers', "a changed definition stops the calls (U+017F in a name, #{what})") do
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("letter-#{i}", answer, type: type)
+  end
+end
+
+t.assert('mcp checks: answers', 'another name with such a character stops no call') do
+  answer = ORIGINAL_ANSWER.sub('"tools"') { "\"too\u017f\":1,\"tools\"" }
+  t.assert_equal [200, 200, false, [200]], checks_after('letter-other', answer)
+end
+
 # Lines of a stream that clients read in more than one way: a definition there
 # counts, also when the pinned one comes after it.
 {
