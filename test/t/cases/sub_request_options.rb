@@ -16,8 +16,9 @@ t = SimpleTest.new "ngx_mruby test: the options of Nginx::Async::HTTP.sub_reques
 
 # Sends a raw request to port and returns the status of the connection, the
 # status line, the header fields (names in lower case) and the body.
+# later, the rest of the body, is sent when the response has begun.
 def sro_send(port, head, body = '', later = nil)
-  status, raw = tcp_client(port, "#{head}Connection: close\r\n\r\n#{body}", later)
+  status, raw = tcp_client(port, "#{head}Connection: close\r\n\r\n#{body}", later, after_response: !later.nil?)
   top, rest = raw.split("\r\n\r\n", 2)
   lines = top.to_s.split("\r\n")
   fields = {}
