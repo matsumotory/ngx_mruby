@@ -192,6 +192,18 @@ class String
     ary.each(&block)
     self
   end
+
+  # With MRB_UTF8_STRING, size and [] count characters.
+  if "\u3042".size == 1
+    # The index is one of a character.
+    def insert(index, str)
+      return self << str if index == -1
+
+      index += 1 if index < 0
+      self[index, 0] = str
+      self
+    end
+  end
 end
 
 if Object.const_defined?(:File) && File.respond_to?(:expand_path)
