@@ -1344,6 +1344,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   characters of `chars.txt` there. After a change of that file, `npm test`
   fails until `sh src/home-page/fonts/subset.sh` has made the faces again.
   The script needs fonttools with brotli; the build of the site does not.
+  `src/home-page/engine/`, which no page loads yet, draws an engine with
+  WebGL 2 and no library: `engine.js` has its solid shape, `decals.js` the
+  words and the panel lines on it, `paint.js` every color, `stage.js` draws
+  one picture from one state, and `director.js` is the only file that knows
+  the time.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
@@ -1389,7 +1394,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   that git does not track.
 - The design comes from `site/src/styles/tokens.css`, whose values
   `site/DESIGN.md` documents: every color of the site is a token there, and no
-  other file under `site/src/` writes a hex color. `src/styles/site.css`
+  other file under `site/src/` writes a hex color, but for
+  `src/home-page/engine/paint.js` with the paints of the machine on the
+  home pages. `src/styles/site.css`
   applies the tokens to the site's pages, `ec.config.mjs` sets Expressive
   Code's themes (written from `tokens.css` by `scripts/lib/code-themes.mjs`)
   and frames, and `scripts/lib/postcss-theme-colors.mjs` removes
@@ -1434,7 +1441,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     without running scripts;
   - `node scripts/check-css.mjs`: built colors come from the tokens or
     Expressive Code's stylesheet, and site sources use hex colors only in
-    `tokens.css`. The check covers word breaking and wrapping, permitted
+    `tokens.css`, and those of the machine on the home pages only in
+    `src/home-page/engine/paint.js`. The check covers word breaking and wrapping, permitted
     transition properties and durations, the SVG gradients, which only the
     pictures of the home page may have, and the animations of the scenes
     of the home page, which follow the scroll position, move three
