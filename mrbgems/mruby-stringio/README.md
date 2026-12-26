@@ -7,9 +7,12 @@ vendored so that a version of ngx_mruby builds the same gem whenever it is
 built. `mrbgems/rack-based-api` depends on it, for the `rack.input` of a
 handler.
 
-`mrbgems/v2-build.rb` builds this directory in place of the gem on GitHub. A
-fork of another owner, and a version that `checksum_hash:` or `branch:` names,
-are built as the `build_config.rb` names them.
+On the v2 line, `mrbgems/v2-build.rb` builds this directory in place of the gem
+on GitHub. A fork of another owner, and a version that `checksum_hash:` or
+`branch:` names, are built as the `build_config.rb` names them. On the v3 line,
+`mrbgems/rack-based-api` names this directory, so a `build_config.rb` needs no
+line for it, and one with a line for a mruby-stringio of another place builds
+that one.
 
 `Rakefile`, the configuration of the CI and the README of the repository are
 left out.
