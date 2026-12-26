@@ -86,6 +86,18 @@ value =
     # "n" is none, and "ixm" is after its end
     options = "#{'n' * 40}-ixm".split(/-/).first
     [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| regexp.options & 7 }.join(' ')
+  when 'source'
+    # Expressions whose source is a part of a longer String, also one with a
+    # NUL in it: the text of each, and another expression with it inside
+    name = 'a' * 40
+    ["(?i:#{name})", "(?i)#{name}", "(?i:#{name}\0b)"].map do |source|
+      [')', ':', '-i)'].map do |after|
+        regexp = Regexp.new("#{source}#{after}"[0, source.size])
+        text = source.sub(/\A\(\?i[:)]/, '').delete(')').upcase
+        [regexp.to_s, regexp.inspect, regexp == Regexp.new(source), "x#{text}" =~ /\Ax#{regexp}\z/, 'xzz' =~ /x#{regexp}/,
+         'xzz' =~ Regexp.new("y|#{[regexp, /b/].map(&:to_s).join('|')}")].inspect.gsub(name, 'A')
+      end.uniq.join("\n")
+    end.join("\n")
   when 'incomplete-character'
     # Texts with the first bytes of a character of 3 bytes, without the others,
     # and expressions with that character that do not look at the case

@@ -51,6 +51,15 @@ end
 options = "#{name}-ixm".split(/-/).first
 p [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| regexp.options & 7 }
 
+# The source of an expression, a part of a longer text that a match gave: the
+# text of the expression, and another expression with it inside
+[A * 20, "#{A * 20}\0#{I}"].each do |name|
+  source = "(?i:#{name}x)"
+  regexp = Regexp.new(/\A\((.*)\)\z/.match("(#{source})")[1])
+  p [regexp.to_s == Regexp.new(source).to_s, regexp.inspect == Regexp.new(source).inspect, regexp == Regexp.new(source),
+     "-#{name}X" =~ /\A-#{regexp}\z/, '-zz' =~ /-#{regexp}/]
+end
+
 METHODS = {
   'gsub' => ->(text) { text.gsub(/ /, '') },
   'gsub with a group' => ->(text) { text.gsub(/( )/, '\1') },
