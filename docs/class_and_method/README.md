@@ -245,6 +245,18 @@ You can also use the classes of the core gems that
 [ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox) names. They behave as in
 mruby 3.3, which 2.x bundled up to 2.7.22; [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md) lists what differs.
 
+### Large integers in JSON
+
+`JSON.generate`, `JSON.pretty_generate`, `JSON.dump` and `to_json` write an
+Integer of any size as a number. Up to 2.8.3, they wrote one of more than 63
+bits as a string. `JSON.parse` gives a Float for a number that large, and other
+receivers, JavaScript for example, keep 53 bits of a number: write `id.to_s`
+where all the digits have to arrive.
+
+These methods write an Integer of any size themselves, also one in an Array or
+a Hash: an `Integer#to_json` that a script defines is called for `id.to_json`
+only.
+
 ### The limit of the steps of a regular expression
 
 nginx handles no other request of the worker while a handler runs, a search
@@ -291,6 +303,11 @@ made, so that a handler does not compile `/\Auser/` for each request. Since
 2.8.3 it keeps up to 4096, whose sources have up to 1 MB together, and lets
 the oldest go. A literal with a value in it, such as `/\A#{r.hostname}\z/`, is
 one expression for each value. `Regexp.new` keeps nothing.
+
+`String#match`, `String#match?` and `String#=~` also take a String, the source
+of an expression, which they compile at each call (`match` and `match?` since
+2.8.4): `name.match?('\d+')` is `name.match?(/\d+/)`. A value of the client in
+such a String is a part of the expression, so escape it with `Regexp.escape`.
 
 ### The numbers of `Kernel#rand`
 
