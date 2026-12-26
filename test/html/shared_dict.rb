@@ -60,6 +60,44 @@ when "values"
   end
   clear.call(d)
 
+when "add"
+  clear.call(d)
+  try.call("a missing key") { [d.add("k", "first"), d.get("k")] }
+  try.call("a key with an entry") { [d.add("k", "second"), d.get("k")] }
+  try.call("a longer and a shorter value") { [d.add("k", "x" * 5000), d.add("k", ""), d.get("k")] }
+  try.call("a value of another class") { [d.add("k", 1), d.get("k")] }
+  try.call("Integer and Float") { [d.add("i", -42), d.add("f", 1.5), d.get("i"), d.get("f")] }
+  try.call("an entry whose value is 0") { [d.set("zero", 0), d.add("zero", 1), d.get("zero")] }
+  try.call("size") { d.size }
+  try.call("after delete") { [d.delete("k"), d.add("k", "third"), d.get("k")] }
+  try.call("the entry stays as set and incr leave it") { [d.set("i", 7), d.incr("i"), d.add("i", 1), d.get("i")] }
+  try.call("nil value") { d.add("none", nil) }
+  try.call("Symbol value of a key with an entry") { d.add("k", :v) }
+  try.call("value above the largest Integer") { d.add("none", 2**70) }
+  try.call("ttl 0") { d.add("none", 1, 0) }
+  try.call("empty key") { d.add("", 1) }
+  try.call("Symbol key") { d.add(:none, 1) }
+  try.call("one argument") { d.add("none") }
+  try.call("four arguments") { d.add("none", 1, 1, 1) }
+  try.call("nothing was added") { [d.get("none"), d.size] }
+  clear.call(d)
+  # The time to live is that of the call that made the entry.
+  try.call("with a ttl") { [d.add("short", 1, 0.05), d.add("long", 1, 100), d.add("always", 1)] }
+  try.call("the ttl of an entry does not change") { [d.add("short", 2, 100), d.add("long", 2, 0.05), d.add("always", 2, 0.05)] }
+  Nginx::Async.sleep 150
+  try.call("after the ttl") { [d.get("short"), d.get("long"), d.get("always")] }
+  try.call("an expired entry is missing") do
+    d.set("short", "old", 0.02)
+    Nginx::Async.sleep 60
+    [d.add("short", "new"), d.get("short")]
+  end
+  clear.call(d)
+  6.times { |i| d.set("x#{i}", i, 0.02) }
+  d.set("k", 1)
+  Nginx::Async.sleep 60
+  try.call("removes 2 expired entries each time") { [d.size, d.add("k", 2), d.size, d.add("new", 1), d.size] }
+  clear.call(d)
+
 when "incr"
   clear.call(d)
   try.call("create with 1") { d.incr("n") }
@@ -241,6 +279,8 @@ when "full"
   try.call("the value before it") { full.get("k0") == "y" * 1000 }
   try.call("incr of a missing key with a long key") { full.incr("i" * 1500) }
   try.call("the missing key") { full.get("i" * 1500) }
+  try.call("add of a missing key") { full.add("new", "n" * 1000) }
+  try.call("add of a key with an entry") { [full.add("k0", "n" * 1000), full.get("k0") == "y" * 1000] }
   try.call("a number over a value") { full.set("k1", 1) && full.incr("k1") }
   try.call("a value that can never fit") { full.set("huge", "h" * 2_000_000) }
   try.call("no entry is gone") { full.size == n }
@@ -285,6 +325,13 @@ when "evict"
     evict.set("kept", "K" * 9000)
     evict.get("kept") == "K" * 9000
   end
+  try.call("add removes the least recently used entries") do
+    evict.get("e1999")
+    before = evict.keys("e").size
+    added = (0...40).map { |i| evict.add("a#{i}", "x" * 5000) }.uniq
+    [added, evict.keys("e").size < before, evict.get("e1999").size]
+  end
+  (0...40).each { |i| evict.delete("a#{i}") }
   size = evict.size
   try.call("what can never fit") { evict.set("huge", "h" * 2_000_000) }
   try.call("removes nothing") { evict.size == size }

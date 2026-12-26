@@ -110,6 +110,9 @@
 #                   counter that each of them adds to 200 times
 #   counts          shared_dict: how many different counts they answered
 #   incr_workers    shared_dict: how many workers answered them
+#   adds            shared_dict: "COUNT|SUM" of 32 requests to /add, sent
+#                   eight at a time: how many answered, and how many entries
+#                   they added together
 #   lengths         shared_dict: the answers of 64 requests to /lengths, sent
 #                   eight at a time, as "COUNT*STATUS|BODY" of each answer
 #   writer          shared_dict: the answer of /set
@@ -595,6 +598,9 @@ def run_shared_dict(nginx)
   out 'counts', answers.map { |a| a[/\A200\|pid=\d+ n=(\d+)\z/, 1] }.compact.uniq.size
   out 'incr_workers', answers.map { |a| a[/pid=(\d+)/, 1] }.uniq.size
   out 'sum', value.call('sum')
+
+  adds = Array.new(8) { Thread.new { Array.new(4) { get(port, '/add') } } }.flat_map(&:value)
+  out 'adds', "#{adds.grep(/\A200\|added=\d+\z/).size}|#{adds.sum { |a| a[/added=(\d+)/, 1].to_i }}"
 
   lengths = Array.new(8) { Thread.new { Array.new(8) { get(port, '/lengths') } } }.flat_map(&:value)
   out 'lengths', lengths.tally.map { |answer, n| "#{n}*#{answer}" }.sort.join(' ')
