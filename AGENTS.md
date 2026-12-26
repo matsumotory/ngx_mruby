@@ -1332,6 +1332,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   footer of every page around `Home.astro`, which is built from the words
   (`text.mjs`, set into lines by `typeset.mjs`), the versions of the git tags
   (`Versions.astro`) and the rendered photographs (`stills/`, `stills.mjs`).
+  The programs that make the photographs are in `site/art/`, whose
+  `README.md` says when and how to run them; the build and the checks use
+  the committed pictures only.
   The rules are in [The home page](site/DESIGN.md#the-home-page).
   `head.js`, which stands inline in the head, decides before the first paint
   whether the page moves or shows its pictures below each other; `lights.js`

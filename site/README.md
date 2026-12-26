@@ -382,8 +382,10 @@ push to `next`.
   descriptions are in `src/content/docs/index.mdx` and `ja/index.mdx`),
   site-owned layouts and components, `src/styles/tokens.css`, `public/`
   (logo, favicon, the verification file that
-  [Deployment and previews](#deployment-and-previews) keeps) and `scripts/`
-  (generator and checks).
+  [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
+  (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
+  render the photographs of the home pages; the build does not run them,
+  because the pictures are committed.
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`
