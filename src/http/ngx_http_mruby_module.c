@@ -1527,6 +1527,9 @@ resumed:
       return NGX_ERROR;
     }
 
+    // The code called Fiber.yield itself and waits for nothing: the checker of the
+    // content phase ends the request with this result.
+    ngx_mrb_close_unanswered(r, kind, NGX_DONE);
     return NGX_DONE;
   } else {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: already finish this fiber, can not resume",
@@ -1734,6 +1737,7 @@ resumed:
       // the status of the code is that of the response now
       return rc == NGX_ERROR ? NGX_ERROR : NGX_OK;
     }
+    ngx_mrb_close_unanswered(r, kind, rc);
     return rc;
   }
 

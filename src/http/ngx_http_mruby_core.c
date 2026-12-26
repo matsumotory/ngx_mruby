@@ -332,6 +332,56 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 }
 
 /*
+ * Called with the result rc of a handler of the kind that has sent no response:
+ * closes the connection of the client when nginx ends the request with it.
+ *
+ * nginx sends nothing for NGX_OK, the other values of nginx and the statuses
+ * below 300 other than 201 and 204, and keeps a connection open that the client
+ * asked to keep alive. The client would wait there for a response that does not
+ * come. So nginx handles no other request on this connection, and closes it in
+ * its own way (lingering_close).
+ *
+ * The checker of the phase decides whether the result ends the request. After a
+ * post_read or access handler, nginx goes on with NGX_OK. It leaves the request
+ * as it is for NGX_DONE, and for NGX_AGAIN there. In the content phase, every
+ * result other than NGX_DECLINED ends the request.
+ */
+void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc)
+{
+  if (r != r->main || r->header_sent) {
+    return;
+  }
+
+  switch (kind) {
+  case NGX_HTTP_MRUBY_HANDLER_CONTENT:
+    break;
+  case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
+  case NGX_HTTP_MRUBY_HANDLER_REWRITE:
+    if (rc == NGX_DONE) {
+      return;
+    }
+    break;
+  case NGX_HTTP_MRUBY_HANDLER_POST_READ:
+  case NGX_HTTP_MRUBY_HANDLER_ACCESS:
+    if (rc == NGX_OK || rc == NGX_AGAIN || rc == NGX_DONE) {
+      return;
+    }
+    break;
+  default:
+    return;
+  }
+
+  // nginx answers these statuses (ngx_http_finalize_request). For 408 and 499 it
+  // closes the connection, but not after a post_action.
+  if (rc == NGX_DECLINED || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT ||
+      (rc >= NGX_HTTP_SPECIAL_RESPONSE && rc != NGX_HTTP_REQUEST_TIME_OUT && rc != NGX_HTTP_CLIENT_CLOSED_REQUEST)) {
+    return;
+  }
+
+  r->keepalive = 0;
+}
+
+/*
  * Ends a handler: sends its output, or returns its result to the phase.
  *
  * The result is the one that the handler set itself (has_result and result):
