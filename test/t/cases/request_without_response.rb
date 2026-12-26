@@ -7,7 +7,7 @@
 t = SimpleTest.new "ngx_mruby test: a request that ends without a response"
 
 r = {}
-`ruby test/t/cases/_request_without_response.rb`.split("\n").each do |line|
+`ruby #{suite_path('test/t/cases/_request_without_response.rb')}`.split("\n").each do |line|
   key, value = line.split('=', 2)
   r[key] = value
 end
@@ -89,7 +89,9 @@ end
 {
   'more read_body' => 'a handler for which nginx has read the body',
   'more post_action' => 'a location with a post_action',
-  'more post_action_error' => 'a location with a post_action, and Nginx::ERROR'
+  'more post_action_error' => 'a location with a post_action, and Nginx::ERROR',
+  'more post_action_408' => 'a location with a post_action, and the status 408',
+  'more post_action_499' => 'a location with a post_action, and the status 499'
 }.each do |key, name|
   t.assert('request without a response', name) do
     t.assert_equal CLOSED, r[key]

@@ -114,6 +114,14 @@ MORE = <<~CONF.freeze
           mruby_rewrite_handler_code 'Nginx.return Nginx::ERROR';
           post_action /other;
       }
+      location = /post_action_408 {
+          mruby_access_handler_code 'Nginx.return 408';
+          post_action /other;
+      }
+      location = /post_action_499 {
+          mruby_content_handler_code 'Nginx.return 499';
+          post_action /other;
+      }
       location = /post_action_after_text {
           mruby_rewrite_handler_code 'Nginx.rputs "text"';
           post_action /again;
@@ -263,8 +271,8 @@ private_nginx('request_without_response', blocks) do |nginx, result|
     bodies = %w[202 again nothing text].include?(ending) ? %w[none length chunked later halves large] : %w[length]
     bodies.map { |body| ["#{handler} #{wait}#{ending} #{body}", -> { Exchange.new(name(handler, wait, ending), '/t').run(body) }] }
   end
-  %w[read_body post_action post_action_error post_action_after_text
-     set include mirror].each do |path|
+  %w[read_body post_action post_action_error post_action_408 post_action_499
+     post_action_after_text set include mirror].each do |path|
     jobs << ["more #{path}", -> { Exchange.new('more', "/#{path}").run('length') }]
   end
   [%w[rewrite 202], %w[access sleep_202], %w[rewrite text]].each do |handler, ending|
