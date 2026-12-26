@@ -7,14 +7,18 @@ e = Nginx::Filter::Event.new
 store = Nginx::Request.new.store
 case e.name
 when "message_start"
-  store[:response_model] = e.json("message", "model")
+  # A value that cannot be read ends the code with an exception, which nginx
+  # logs; the store keeps the values that were read before it.
+  store[:input_tokens] = e.json("message", "usage", "input_tokens")
   # This API counts the tokens written to the cache and read from it beside
   # input_tokens; gen_ai.usage.input_tokens is the sum of the three.
-  if (usage = e.json("message", "usage"))
-    store[:input_tokens] = usage["input_tokens"].to_i +
-                           usage["cache_creation_input_tokens"].to_i +
-                           usage["cache_read_input_tokens"].to_i
+  if store[:input_tokens].is_a?(Integer)
+    ["cache_creation_input_tokens", "cache_read_input_tokens"].each do |name|
+      count = e.json("message", "usage", name)
+      store[:input_tokens] += count if count.is_a?(Integer)
+    end
   end
+  store[:response_model] = e.json("message", "model")
 when "message_delta"
   # The usage of message_delta counts the output of the whole message.
   store[:output_tokens] = e.json("usage", "output_tokens")
