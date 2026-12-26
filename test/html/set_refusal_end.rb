@@ -3,10 +3,15 @@
 # code does with the exception of the call that the argument call names.
 v = Nginx::Var.new
 call = lambda do
-  if Nginx::Request.new.args.to_s.end_with?("redirect")
+  case Nginx::Request.new.args.to_s.split("=").last
+  when "redirect"
     Nginx.redirect "/denied"
-  else
+  when "sub_request"
     Nginx::Async::HTTP.sub_request "/auth"
+  when "rputs"
+    Nginx.rputs "denied"
+  when "echo"
+    Nginx.echo "denied"
   end
 end
 
@@ -34,6 +39,45 @@ when "another_in_rescue"
   rescue RuntimeError => e
     raise ArgumentError, e.message
   end
+when "another_in_ensure"
+  begin
+    call.call
+  ensure
+    raise "set refusal: in the ensure"
+  end
+when "error_in_ensure"
+  begin
+    call.call
+  ensure
+    nil.set_refusal_no_method
+  end
+when "raise_without_argument"
+  # the way to log an exception: mruby makes a new RuntimeError here
+  begin
+    call.call
+  rescue => e
+    Nginx.log Nginx::LOG_INFO, e.message
+    raise
+  end
+when "raise_with_message"
+  begin
+    call.call
+  rescue => e
+    raise "set refusal: " + e.message
+  end
+when "gives_up"
+  n = 0
+  begin
+    n += 1
+    call.call
+  rescue
+    retry if n < 3
+    raise "set refusal: given up"
+  end
+when "rescued_then_other"
+  # the exception that ends the code has nothing to do with the call
+  (call.call rescue nil)
+  "x".set_refusal_no_method
 when "raised_again"
   begin
     call.call
@@ -61,6 +105,17 @@ when "block"
   [1].each { |_| call.call }
 when "fiber"
   Fiber.new { call.call }.resume
+when "output_first"
+  # the code writes a body and refuses the request after it
+  Nginx.rputs "denied"
+  call.call
+when "output_and_status"
+  Nginx.rputs "denied"
+  Nginx.return Nginx::HTTP_FORBIDDEN
+when "query_with_method"
+  # v2 takes the Hash as the query; on v3 a Hash with the key :method is the
+  # options, where :token has no meaning
+  Nginx::Async::HTTP.sub_request "/auth", {token: "t", method: "GET"}
 when "ordinary"
   raise "set refusal: an exception of the code"
 when "ordinary_type"

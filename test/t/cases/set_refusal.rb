@@ -1,8 +1,10 @@
-# mruby_set code that refuses a request with Nginx.redirect to a path or with
-# Nginx::Async::HTTP.sub_request, neither of which works there: both raise a
-# RuntimeError, and when the code does not rescue it, the request gets 500 and
-# does not reach the upstream of its location. An exception that the code
-# rescues, and every other exception, which leaves the variable empty, do not
+# mruby_set code that refuses a request with a call that answers or ends the
+# request on v2 and raises a RuntimeError in an mruby_set handler on v3:
+# Nginx.redirect to a path, Nginx::Async::HTTP.sub_request, Nginx.rputs and
+# Nginx.echo. When the code made such a call and an exception ends it, whichever
+# it is, the request gets 500 and does not reach the upstream of its location.
+# Code that rescues the exception and ends without one, and code that another
+# exception ends without such a call, which leaves the variable empty, do not
 # end the request.
 # Config: test/conf/conf.d/99-set-refusal.conf (port 18126),
 # test/html/set_refusal.rb and test/html/set_refusal_end.rb.
@@ -12,6 +14,8 @@ t = SimpleTest.new "ngx_mruby test: mruby_set code that refuses a request"
 SET_REFUSAL_MESSAGES = {
   'redirect' => 'Nginx.redirect with a local URI is not available in an mruby_set handler',
   'sub_request' => 'Nginx::Async::HTTP.sub_request is not available in an mruby_set handler',
+  'rputs' => 'Nginx.rputs is not available in an mruby_set handler',
+  'echo' => 'Nginx.echo is not available in an mruby_set handler',
 }
 
 def set_refusal_error_log
@@ -73,6 +77,7 @@ SET_REFUSAL_MESSAGES.each do |call, message|
       line, _headers, body, errors = set_refusal_get("#{path}?call=#{call}")
       t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
       t.assert_include body, NGINX_500
+      t.assert_not_include body, 'denied'
       raised = set_refusal_raised(errors)
       t.assert_true raised.size >= 1
       t.assert_true raised.all? { |l| l.include?("return 500 HTTP status code to client: error: #<RuntimeError: #{message}>") }
@@ -134,19 +139,60 @@ SET_REFUSAL_MESSAGES.each do |call, message|
     end
   end
 
+  # another exception takes the place of that of the call
   [
-    ['rescued', 'the code rescues the exception and returns a value', 'value=RuntimeError:0', 0],
-    ['rescue_modifier', 'a rescue modifier takes the exception', 'value=modifier', 0],
-    ['another', 'the code rescues the exception and another one ends it', 'value=', 1],
-    ['another_in_rescue', 'the rescue of the code raises an exception of its own', 'value=', 1],
-  ].each do |what, title, value, raised|
+    ['another', 'the code rescues the exception and another one ends it', 'set refusal: another exception'],
+    ['another_in_rescue', 'the rescue of the code raises an exception of its own', message],
+    ['another_in_ensure', 'an ensure of the code raises', 'set refusal: in the ensure'],
+    ['error_in_ensure', 'an ensure of the code calls a method that does not exist', 'set_refusal_no_method'],
+    ['raise_without_argument', 'the rescue of the code logs the exception and calls raise without an argument', 'error: RuntimeError,'],
+    ['raise_with_message', 'the rescue of the code raises an exception with its message', "set refusal: #{message}"],
+    ['gives_up', 'the code tries the call again and gives up', 'set refusal: given up'],
+    ['rescued_then_other', 'the code rescues the exception and an error of its own ends it', 'set_refusal_no_method'],
+  ].each do |what, title, logged|
+    t.assert('set refusal', "#{call}: the request gets 500 when #{title}") do
+      line, _headers, body, errors = set_refusal_get("/end/#{what}?call=#{call}")
+      t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+      t.assert_include body, NGINX_500
+      t.assert_equal 1, set_refusal_raised(errors).size
+      t.assert_include set_refusal_raised(errors)[0].to_s, logged
+    end
+  end
+
+  t.assert('set refusal', "Nginx.rputs before #{call} answers 500") do
+    line, _headers, body, errors = set_refusal_get("/end/output_first?call=#{call}")
+    t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+    t.assert_include body, NGINX_500
+    t.assert_equal 1, set_refusal_raised(errors).size
+    t.assert_include set_refusal_raised(errors)[0].to_s, SET_REFUSAL_MESSAGES['rputs']
+  end
+
+  [
+    ['rescued', 'the code rescues the exception and returns a value', 'value=RuntimeError:0'],
+    ['rescue_modifier', 'a rescue modifier takes the exception', 'value=modifier'],
+  ].each do |what, title, value|
     t.assert('set refusal', "#{call}: the request goes on when #{title}") do
       line, _headers, body, errors = set_refusal_get("/end/#{what}?call=#{call}")
       t.assert_equal 'HTTP/1.1 200 OK', line
       t.assert_equal value, body
-      t.assert_equal raised, set_refusal_raised(errors).size
+      t.assert_equal [], set_refusal_raised(errors)
     end
   end
+end
+
+t.assert('set refusal', 'Nginx.rputs before Nginx.return answers 500') do
+  line, _headers, body, errors = set_refusal_get('/end/output_and_status')
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+  t.assert_include body, NGINX_500
+  t.assert_equal 1, set_refusal_raised(errors).size
+end
+
+t.assert('set refusal', 'sub_request with a query that has the key :method answers 500 with the RuntimeError of the call') do
+  line, _headers, body, errors = set_refusal_get('/end/query_with_method')
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+  t.assert_include body, NGINX_500
+  t.assert_equal 1, set_refusal_raised(errors).size
+  t.assert_include set_refusal_raised(errors)[0].to_s, SET_REFUSAL_MESSAGES['sub_request']
 end
 
 t.assert('set refusal', 'an access handler refuses the request with a redirect, or lets it go on') do
@@ -180,6 +226,13 @@ t.assert('set refusal', 'code that returns nil leaves the variable empty for pro
   line, _headers, body, errors = set_refusal_get('/end/nil')
   t.assert_equal ['HTTP/1.1 200 OK', 'value='], [line, body]
   t.assert_equal [], set_refusal_raised(errors)
+end
+
+t.assert('set refusal', 'a regular expression of an if matches the empty value of code that returns nil or raises') do
+  %w[/match /match?raise].each do |path|
+    line, _headers, body, _errors = set_refusal_get(path)
+    t.assert_equal ['HTTP/1.1 200 OK', 'empty'], [line, body]
+  end
 end
 
 t.assert('set refusal', 'Nginx.redirect with a URL raises nothing, and the request goes on') do
