@@ -52,6 +52,14 @@ character. `test/t/cases/regexp_bounds.rb` of ngx_mruby tests both.
 `OnigRegexp.step_limit` has the limit: 100,000,000 steps by default, with 100
 more for each byte of the String, for the searches of one method call together.
 
+## A build with MRB_UTF8_STRING
+
+The parts of a String that the methods give (`pre_match`, `post_match`, the
+groups, the elements of `String#scan` and `#split`) share the memory of the
+String, as in the other builds, so that the time and the memory of a call stay
+in proportion to its length. `test/t/cases/mruby_utf8_string.rb` of ngx_mruby
+tests it. `MatchData#begin`, `#end` and `#offset` count bytes in every build.
+
 ## License
 
 The gem keeps the MIT license of mattn/mruby-onig-regexp (see `mrbgem.rake`);
