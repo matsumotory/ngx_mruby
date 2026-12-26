@@ -231,6 +231,10 @@ def after_sub_request(code)
   "mruby_set_code $first '#{SUB_REQUEST}; #{code}';"
 end
 
+def after_fast_sub_request(code)
+  "mruby_set_code $first 'Nginx::Async::HTTP.sub_request \"/fast_check\"; #{code}';"
+end
+
 def after_sleep(code)
   "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; " \
     "mruby_set_code $second 'Nginx::Async.sleep 100; #{code}';"
@@ -265,6 +269,12 @@ ENDS = {
   'no_output_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; " \
                         "mruby_set_code $second '#{SUB_REQUEST}; Nginx.return 202';",
   'value_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
+  # the subrequest ends at once, before a thread has read a file
+  'fast_status' => after_fast_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'fast_raise' => after_fast_sub_request('raise "refused"'),
+  'fast_redirect' => after_fast_sub_request('Nginx.redirect "http://localhost/login"'),
+  'fast_output' => after_fast_sub_request('Nginx.rputs "refused"'),
+  'fast_value' => after_fast_sub_request('"first"'),
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
@@ -346,6 +356,12 @@ PLACES = {
   'fields_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; #{PROXY}/fields;",
   # the location has a charset, and nginx changes the Location of the upstream
   'fields_held_charset' => "#{BODY_FILTER} charset utf-8; proxy_redirect /up /changed; #{PROXY}/charset;",
+  # the filter holds the header while a thread reads the file of the body, which nginx
+  # reads in one part or in several, or that of a response in the cache
+  'file_held' => "#{BODY_FILTER} aio threads; alias static/file;",
+  'file_held_large' => "#{BODY_FILTER} aio threads; alias static/large;",
+  'file_held_error_page' => "#{BODY_FILTER} aio threads; error_page 403 500 /page; alias static/file;",
+  'fields_held_cached' => "#{BODY_FILTER} aio threads; #{CACHE.sub('/slow', '/fast')}",
   # nginx runs a post_action before it closes the connection
   'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
@@ -443,6 +459,7 @@ AFTER = 'after_response'.freeze
 REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
+FILES_HELD = %w[file_held file_held_large file_held_error_page fields_held_cached].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
@@ -499,6 +516,11 @@ EXCHANGES = {
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
                    %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],
+  'fast_status' => FILES_HELD,
+  'fast_raise' => FILES_HELD,
+  'fast_redirect' => FILES_HELD,
+  'fast_output' => FILES_HELD,
+  'fast_value' => FILES_HELD,
   'status_of_two' => %w[upstream copy_upstream],
   'sleeps_once' => %w[copy_returned]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
@@ -569,15 +591,16 @@ def exchange(nginx, result, ending, place, connection)
   key = "#{ending}_#{place}_#{connection}"
   path = "/#{ending}/#{place}?key=#{key}"
   # the request before this one, for which limit_req does not wait, or that has
-  # the lock of the cache
-  before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}" }[place]
+  # the lock of the cache, or whose response the cache has
+  before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}",
+             'fields_held_cached' => "/cached_fast?key=#{key}" }[place]
   if before
     holder = Thread.new do
       sock = nginx.tcp(18370)
       Http1.new(sock).request('GET', before)
       sock.close
     end
-    place == 'limit_req' ? holder.join : sleep(0.05)
+    place == 'cache_lock' ? sleep(0.05) : holder.join
   end
 
   sock = nginx.tcp(18370)
@@ -620,6 +643,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           }
           location = /limited { limit_req zone=limited; #{PROXY}/fast; }
           location = /cached { #{CACHE} }
+          location = /cached_fast { #{CACHE.sub('/slow', '/fast')} }
           location @slow { rewrite ^ /slow break; #{PROXY}; }
           location @slow_text { mruby_set_code $text '#{SET_TEXT}'; rewrite ^ /slow break; #{PROXY}; }
           location @slow_declined {
@@ -635,6 +659,10 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
       }
   }
 CONF
+  static = File.join(nginx.dir, 'static')
+  FileUtils.mkdir_p(static)
+  File.write(File.join(static, 'file'), 'part' * 10)
+  File.write(File.join(static, 'large'), 'part' * 10_000)
   exchanges = EXCHANGES.flat_map { |ending, place| %w[keep close http2].map { |c| [ending, place, c] } }
   # nginx has 64 connections
   exchanges.each_slice(12) do |slice|

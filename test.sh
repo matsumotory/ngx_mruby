@@ -52,9 +52,11 @@ escape_spaces() {
 # without a header that says so (test/t/cases/rack_env.rb).
 # http_slice, http_dav, http_addition, http_sub and http_gunzip make or change
 # responses that the output filters of ngx_mruby run on
-# (test/t/cases/response_framing.rb).
+# (test/t/cases/response_framing.rb). With threads, nginx reads the file of a
+# response while an mruby_set handler ends the request
+# (test/t/cases/set_ends_request.rb).
 NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-threads $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi

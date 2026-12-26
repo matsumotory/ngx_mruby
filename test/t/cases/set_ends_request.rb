@@ -114,6 +114,41 @@ end
     end
   end
 end
+
+# The file, and the response in the cache, do not reach the client either. The filter
+# adds "!" to the page that nginx makes, and not to that of the location of the error_page.
+{ 'fast_status' => ['403', 'a status'], 'fast_raise' => ['500', 'an exception'],
+  'fast_redirect' => ['302', 'Nginx.redirect'] }.each do |key, (status, name)|
+  t.assert("mruby_set ends the request - #{name}, while a thread reads the file of the response") do
+    %w[file_held file_held_large file_held_error_page fields_held_cached].product(connections.keys) do |place, connection|
+      body = place == 'file_held_error_page' && status != '302' ? 'page' : '-!'
+      t.assert_equal "#{status} #{body}, #{nexts.call(connection, status == '500')}", r["#{key}_#{place}_#{connection}"],
+                     "#{place} #{connection}"
+    end
+  end
+  t.assert("mruby_set ends the request - #{name}, while a thread reads a response with more fields from the cache") do
+    location = status == '302' ? ' | Location: http://localhost/login' : ''
+    %w[keep close].each do |connection|
+      t.assert_equal "#{html}#{location}", r["#{key}_fields_held_cached_#{connection}_fields"], connection
+    end
+  end
+end
+t.assert('mruby_set ends the request - Nginx.rputs, while a thread reads the file of the response') do
+  %w[keep close].each { |connection| t.assert_equal '', r["fast_output_fields_held_cached_#{connection}_fields"], connection }
+  %w[file_held file_held_large file_held_error_page fields_held_cached].product(connections.keys) do |place, connection|
+    t.assert_equal "200 refused!, #{nexts.call(connection)}", r["fast_output_#{place}_#{connection}"],
+                   "#{place} #{connection}"
+  end
+end
+t.assert('mruby_set does not end the request - a value, while a thread reads the file of the response') do
+  { 'file_held' => 'part!', 'file_held_large' => 'part!', 'file_held_error_page' => 'part!',
+    'fields_held_cached' => 'upstream!' }.each do |place, body|
+    connections.each_key do |connection|
+      t.assert_equal "200 #{body}, #{nexts.call(connection)}", r["fast_value_#{place}_#{connection}"], "#{place} #{connection}"
+    end
+  end
+end
+
 t.assert('mruby_set does not end the request - a value, while a body filter holds more fields of an upstream') do
   %w[keep close].each do |connection|
     t.assert_equal "200 part!, #{nexts.call(connection)}", r["value_fields_held_#{connection}"], connection
