@@ -159,10 +159,18 @@ To take the head of the branch, remove both the clones (`rm -rf mruby/build`)
 and the entry of the mrbgem in `build_config.rb.lock` (or the whole file), and
 build again. With only one of them removed, the mrbgem stays at its commit.
 
-When two lines of a `build_config.rb` name the same mrbgem, mruby builds the
-first one if it has `canonical: true`, and otherwise stops when the second line
-names another version. For the four mrbgems with a copy in `mrbgems/`, the line
-with `checksum_hash:` or `branch:` counts when the other line has neither.
+Name each mrbgem in one line of `build_config.rb`. When two lines name the same
+one:
+
+- With `canonical: true` in the first line, the build takes the first line and
+  ignores the second, also when the second line names a fork, and also for the
+  four mrbgems with a copy in `mrbgems/`.
+- Without it, for these four, the line with `checksum_hash:` or `branch:` counts
+  when the other line has neither.
+- Otherwise, the build stops with `Conflicting gem definitions` when the second
+  line names another version or a fork. Two lines with the same `branch:` pass in
+  the first build and stop in the next one. So do `branch: 'master'` and then a
+  line without a version, for an mrbgem without a copy.
 
 ## 3. Building a binary
 
