@@ -218,8 +218,7 @@ REDIRECTS = <<~CONF.freeze
       server_name redirects;
       #{OTHERS}
       location = /page { mruby_content_handler_code 'Nginx.rputs "page"'; }
-      #{SECOND_ENDS.map { |name, code| "location = /#{name} { #{code} }" }.join("
-")}
+      #{SECOND_ENDS.map { |name, code| "location = /#{name} { #{code} }" }.join("\n")}
   }
 CONF
 

@@ -2,7 +2,9 @@
 # request by itself": in the phases before the content phase, the request stays, and
 # the client gets nothing; the content phase ends the request, without a response.
 # The value means the same after Nginx::Async.sleep and after a subrequest. A
-# subrequest whose handler ends so after a subrequest of its own ends as well.
+# subrequest whose content handler ends so ends as well, and one of another handler
+# after a subrequest of its own. An mruby_set handler for which nginx does not wait can
+# still answer the request then, when its subrequest has ended.
 # The nginx is that of test/t/cases/_handler_done.rb (port 18370).
 
 t = SimpleTest.new "ngx_mruby test: a handler that ends with Nginx::DONE"
@@ -42,13 +44,44 @@ waits = {
 end
 
 {
-  'include' => ['200, 200', 'an include'],
-  'mirror' => ['200, 200', 'the copy of the mirror module'],
+  'include' => ['200, 200 next', 'an include'],
+  'mirror' => ['200 text, 200 next', 'the copy of the mirror module'],
   # nginx closes the connection after a 500
-  'auth_request' => ['500', 'the subrequest of auth_request, which allows nothing']
-}.each do |path, (expected, name)|
-  t.assert('Nginx::DONE', "a rewrite handler of #{name}, after a subrequest") do
-    t.assert_equal expected, r["subrequest #{path}"]
+  'auth_request' => ['500', 'the subrequest of auth_request, which allows nothing'],
+  'sub_request' => ['200 text, 200 next', 'the subrequest of a content handler']
+}.each do |request, (expected, name)|
+  {
+    'rewrite_sub_request' => 'a rewrite handler, after a subrequest',
+    'content_none' => 'a content handler, without a wait',
+    'content_sleep' => 'a content handler, after Nginx::Async.sleep',
+    'content_sub_request' => 'a content handler, after a subrequest'
+  }.each do |handler, text|
+    t.assert('Nginx::DONE', "#{name}: #{text}") do
+      t.assert_equal expected, r["subrequest #{request} #{handler}"]
+    end
+  end
+end
+
+{
+  'none' => 'Nginx::DONE without a wait',
+  'sleep' => 'Nginx::DONE after Nginx::Async.sleep',
+  'yield' => 'a direct Fiber.yield'
+}.each do |content, text|
+  {
+    'nothing' => ['', 'ends without a response: nginx closes the connection'],
+    'text' => ['200 set, 200 next', 'answers with a text'],
+    'status' => ['403, 200 next', 'answers with a status'],
+    'error_page' => ['200 other, 200 next', 'answers with a status and an error_page'],
+    'redirect' => ['201 other, 200 next', 'answers, and an output filter redirects'],
+    'include' => ['200 set, 200 next', 'answers in an include']
+  }.each do |ending, (expected, name)|
+    t.assert(text, "an mruby_set handler whose subrequest ends later #{name}") do
+      t.assert_equal expected, r["set #{content} #{ending}"]
+      later = r["set #{content} #{ending} later"]
+      # nginx can close the connection when the rest of a body comes while an include waits
+      expected = later if ending == 'include' && later == '200 set'
+      t.assert_equal expected, later
+    end
   end
 end
 
