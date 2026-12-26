@@ -60,7 +60,9 @@ the code assigns the body last.
   a large file. A location without a body filter answers with the range. Do
   not send the header on with `proxy_set_header Range $http_range;` in a
   location whose filter hides or checks something in the body: the filter
-  then sees only the part for which the client asks.
+  then sees only the part for which the client asks. The same holds for an
+  upstream that takes the range from a header with another name, or from an
+  argument of the URI: remove these there.
 - With `slice`, the filter runs once, on the whole body, when nginx has all
   the parts. A range that starts after the first part gets 416, because nginx
   asks the upstream only for the parts from there on. When one of the
