@@ -73,6 +73,44 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
   end
 end
 
+# The client gets the fields that the code has set, and none of the upstream, whose
+# response does not reach it. nginx makes the page, and in the location with an
+# error_page a content handler, whose response has no type.
+html = 'Content-Type: text/html'
+{ 'status' => ['a status after a subrequest', '403', html, ''],
+  'sleep_status' => ['a status after a sleep', '403', html, ''],
+  'raise' => ['an exception after a subrequest', '500', html, ''],
+  'status_and_fields' => ['a status and fields of the code', '403', "#{html} | X-Code: 1 | X-Both: code",
+                          'X-Code: 1 | X-Both: code'] }
+  .each do |key, (name, status, fields, of_page)|
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds more fields of an upstream") do
+    { 'fields_held' => ['-!', fields], 'fields_held_unbuffered' => ['-!', fields],
+      'fields_held_error_page' => ['page', of_page] }.each do |place, (body, expected)|
+      connections.each do |connection, version|
+        answer = "#{status} #{body}, #{nexts.call(connection, status == '500')}"
+        t.assert_equal answer, r["#{key}_#{place}_#{connection}"], "#{place}, #{version}"
+        next if connection == 'http2'
+
+        t.assert_equal expected, r["#{key}_#{place}_#{connection}_fields"], "#{place}, #{version}"
+      end
+    end
+  end
+end
+t.assert('mruby_set ends the request - Nginx.redirect, while a body filter holds more fields of an upstream') do
+  %w[keep close].each do |connection|
+    t.assert_equal "302 -!, #{nexts.call(connection)}", r["redirect_fields_held_#{connection}"], connection
+    t.assert_equal "#{html} | Location: http://localhost/login", r["redirect_fields_held_#{connection}_fields"], connection
+  end
+end
+t.assert('mruby_set does not end the request - a value, while a body filter holds more fields of an upstream') do
+  %w[keep close].each do |connection|
+    t.assert_equal "200 part!, #{nexts.call(connection)}", r["value_fields_held_#{connection}"], connection
+    t.assert_equal 'Content-Type: text/up; charset=up | Content-Encoding: up | Set-Cookie: up=1; Path=/changed | ' \
+                   'Set-Cookie: up=2 | X-Up: 1 | Link: </up> | Cache-Control: no-cache | ETag: "up" | X-Both: up',
+                   r["value_fields_held_#{connection}_fields"], connection
+  end
+end
+
 t.assert('mruby_set ends the request - a status after the response has started, in a location with a post_action') do
   connections.each do |connection, version|
     { 'parts' => '200 part closed', 'body_filter' => 'closed', 'rate' => '200 part closed' }.each do |place, cut|
