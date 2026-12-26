@@ -107,6 +107,9 @@ async function prepare(page, url, state, noto) {
     const input = page.locator('dialog .pagefind-ui__search-input');
     await input.fill('mruby_content_handler');
     await page.locator('dialog .pagefind-ui__result-link').first().waitFor({ state: 'visible' });
+    // Until each result has loaded, Pagefind shows lines of a random length
+    // in its place.
+    await page.waitForFunction(() => !document.querySelector('dialog .pagefind-ui__loading'));
   }
   // Both sides request reduced motion. Wait only for finite transitions;
   // a perpetual decorative SVG animation must not stall the comparison.
