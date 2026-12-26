@@ -80,6 +80,15 @@ module MRuby
       end
       private :ngx_mruby_repository
 
+      # What an earlier line of the build_config.rb gave the gem in dir, the
+      # directory of the clones or mrbgems/. mruby ignores a later line when the
+      # earlier one has `canonical: true` or names the same version, and stops
+      # at another version.
+      define_method(:ngx_mruby_earlier_gem) do |repository, dir|
+        (@gem_checkouts || {})[File.join(dir, File.basename(repository))]
+      end
+      private :ngx_mruby_earlier_gem
+
       # The arguments of `conf.gem` with the commit of gem_commits. A gem of
       # copied_gems gets here with a version of its own.
       define_method(:ngx_mruby_gem_at_commit) do |src|
@@ -97,9 +106,11 @@ module MRuby
         earlier_named, earlier_commit = @ngx_mruby_gem_versions[url]
         return src.merge(checksum_hash: earlier_commit) if earlier_named == named
 
-        lock = locks[url] if lock_enabled?
+        # A second line leaves the clone and the lock of the first one alone.
+        second = ngx_mruby_earlier_gem(repository, gem_clone_dir)
+        lock = locks[url] if lock_enabled? && !second
         if src[:branch] && !src[:checksum_hash]
-          ngx_mruby_branch(repository, url, src[:branch], lock)
+          ngx_mruby_branch(repository, url, src[:branch], lock) unless second
         elsif !src[:checksum_hash]
           commit = gem_commits[repository]
           if lock && lock['commit'] != commit
@@ -332,8 +343,20 @@ module MRuby
           # repository. A fork of another owner is built as it is named.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-json') }, &block)
         end
-        copy = ngx_mruby_repository(src, copied_gems) unless src[:checksum_hash] || src[:branch]
-        return super({ gemdir: File.join(mrbgems_dir, File.basename(copy)) }, &block) if copy
+        copied = ngx_mruby_repository(src, copied_gems)
+        if copied
+          copy_dir = File.join(mrbgems_dir, File.basename(copied))
+          return nil if ngx_mruby_earlier_gem(copied, mrbgems_dir)&.canonical?
+
+          # Of two lines, the one that names a version counts.
+          if src[:checksum_hash] || src[:branch]
+            gems.reject! { |spec| spec.dir == copy_dir }
+          else
+            return nil if ngx_mruby_earlier_gem(copied, gem_clone_dir)
+
+            return super({ gemdir: copy_dir, canonical: src[:canonical] || false }, &block)
+          end
+        end
 
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
