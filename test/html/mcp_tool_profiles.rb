@@ -87,6 +87,10 @@ rescue ArgumentError => e
   # its name, and not its value.
   return Nginx::MCP.answer(400, Nginx::MCP::INVALID_REQUEST,
     "Invalid Request: #{e.message}")
+rescue Nginx::JSONError, JSON::GeneratorError
+  # _meta or the cursor has a value that cannot be written again, such
+  # as 1e400, or a name that comes twice.
+  return Nginx::MCP.answer(400, Nginx::MCP::PARSE_ERROR, "Parse error")
 end
 
 # The response to this request, in JSON or in an SSE stream.

@@ -95,9 +95,12 @@ in place of `RESEARCH_APP_TOKEN`, and compares the response. It also checks:
   instructions of the service can name tools that the client does not see. Any
   other method gets 404 and -32601. A request without an `id`, and a
   `tools/list` with a control character other than a tab in a header that goes
-  on to the service, get 400 and -32600, and a request of a revision of MCP
-  before 2026-07-28 gets 400 and -32022. Another HTTP method than POST gets 405,
-  and a web page of an origin that the rules do not name 403.
+  on to the service, get 400 and -32600. A `tools/list` whose `_meta` or `cursor`
+  has a value that the gateway cannot write again for the service, such as
+  `1e400`, half of a surrogate pair or an object with the same name twice, gets
+  400 and -32700. A request of a revision of MCP before 2026-07-28 gets 400 and
+  -32022. Another HTTP method than POST gets 405, and a web page of an origin
+  that the rules do not name 403.
 - **A refusal of the service.** The service can refuse a token that the gateway
   let through. A 401 or 403 of the service goes on with its `WWW-Authenticate`,
   for the list as for a call, so the client can ask for another token or scope.
