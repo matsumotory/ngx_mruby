@@ -39,7 +39,9 @@ can live in files of its own:
   (18080 to 18399; 18116 is taken by the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18369 by the nginx with a master
   process that `test/t/cases/_workers.rb` starts, and 18202 to 18204 by the nginx of
-  `test/t/cases/_upstream_notify.rb`, and 18205 and 18206 by the nginx and the
+  `test/t/cases/_upstream_notify.rb`, 18204 also by the upstream of the mode
+  `upstream_exiting` of `test/t/cases/_workers.rb`, which runs at another time,
+  and 18205 and 18206 by the nginx and the
   mock upstream of `test/t/cases/_upstream_earlyresp.rb`, and 18245 to 18247 and
   18249 to 18250 by the TLS origins that `test/t/cases/_cert_verify.rb` starts
   for the https client check: 18245 to 18247 as openssl s_server, 18249 as a
