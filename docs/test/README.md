@@ -63,6 +63,11 @@ can live in files of its own:
   moves only the ports in these ranges, so a new case takes a port that is
   free on both branches: `git grep` the number on `origin/master` and on
   `origin/next`. Ports below 18110 are allowed.
+  When no port of the ranges is free on both branches (none was on
+  2026-12-26), a new test shares the port of an existing fragment: add a
+  `location` to its `server {}`, or a `server {}` with the same `listen` and a
+  `server_name` of its own, which the case sends in the `Host` header (as
+  `test/conf/conf.d/145-client-address.conf` does).
 - `test/t/cases/<name>.rb`: a test file run after `test/t/ngx_mruby.rb`,
   with `test/t/cases/_prelude.rb` prepended. The prelude defines `base`,
   `base_ssl`, `http_host`, `html_path`, `nginx_t` (runs `nginx -t` on a
