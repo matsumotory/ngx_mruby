@@ -2,8 +2,8 @@
 
 New in v3.0.0; you can try it in the pre-releases since v3.0.0-beta.1. A
 gateway in front of a model API sends a trace of each request to a
-collector, and the trace is most useful when it says what the request
-used: the input and output tokens of the answer. nginx's
+collector, and the trace is most useful when it says which model answered
+and what the request used: the input and output tokens. nginx's
 [`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)
 exports a span for each request over OTLP/gRPC, and `otel_span_attr` adds
 attributes whose values it reads from variables when the request ends.
@@ -35,11 +35,17 @@ On v3, three parts work together:
 The location relays the stream of a model API that reports the usage in
 the events `message_start` and `message_delta`, and traces each request;
 [the agent proxy guide](agent-proxy.md) has the APIs that the reference
-proxy relays, with their sources. The event filter keeps the input tokens of `message_start` and
-the output tokens of `message_delta` in the store; the log handler
-assigns them to the two variables that the span attributes read. A stream
-that ended before one of the events keeps the default `-` of its
-variable. `X-Trace-Id` gives the client the id of the trace
+proxy relays, with their sources. The names and values of the `gen_ai.*`
+attributes follow [version 0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/tree/v0.1.0/docs/gen-ai)
+of the OpenTelemetry semantic conventions for generative AI, whose status
+is "Development".
+
+The access handler reads the model and `stream` from the request body. The
+event filter keeps the model that answered and the input tokens of
+`message_start`, and the output tokens of `message_delta`, in the store;
+the log handler assigns them to the variables that the span attributes
+read. A stream that ended before one of the events keeps the default `-` of
+its variables. `X-Trace-Id` gives the client the id of the trace
 (`$otel_trace_id`). In the test, the server of the event filter guide on
 port 18226 answers in place of the model API, and a receiver of the test
 listens on port 18229 in place of a collector.
@@ -54,9 +60,21 @@ compared: test/html/guide_observability.expected
 ci: full-matrix
 ```
 
+| Attribute | In the conventions | Its value here |
+|---|---|---|
+| `gen_ai.operation.name` | required | `chat`, for a request that asks a model for an answer |
+| `gen_ai.provider.name` | required | the name that the conventions give the provider of the API |
+| `gen_ai.request.model` | required if available | `model` of the request body |
+| `gen_ai.request.stream` | required for a streamed request | `true` when the body has `"stream": true`, otherwise `false` |
+| `gen_ai.response.model` | recommended | the model that the answer names |
+| `gen_ai.usage.input_tokens` | recommended | all input tokens, those written to the cache and read from it included |
+| `gen_ai.usage.output_tokens` | recommended | the output tokens of the whole answer |
+
 The case sends one request, checks that the client gets the four events
 of the stand-in unchanged, takes the trace id from `X-Trace-Id`, waits for
-the span of that trace at the receiver, and compares the values above.
+the span of that trace at the receiver, and compares the values above. The
+stand-in reports 25 `input_tokens` and, beside them, 100
+`cache_read_input_tokens`: the attribute has their sum, 125.
 `service.name` comes from `otel_service_name`, and `http.status_code` is
 one of the attributes that the module adds to every span. This test needs
 the module, which is not part of ngx_mruby: CI runs it only in the runs
@@ -115,8 +133,18 @@ seconds.
   away. nginx writes the `OTel dropped records:` line only when the level of `error_log` is
   `notice`, `info` or `debug`; the default level, `error`, leaves it out.
 - `otel_span_attr` sends each value as a string: the token counts reach
-  the collector as `"25"`, not as the integer that the semantic conventions
-  of generative AI describe.
+  the collector as `"125"`, not as the integer that the semantic conventions
+  of generative AI describe, and `gen_ai.request.stream` as `"true"`, not as
+  a boolean. An attribute whose value is a list, such as
+  `gen_ai.response.finish_reasons`, cannot be sent.
+- The module sends every attribute of the location, also one without a
+  value for this request: a missing model or token count arrives as `-`.
+  The conventions want `error.type` only on a failed operation, so the
+  sample leaves it out; `http.status_code` has the status.
+- The span is the one of the HTTP request that nginx served: its kind is
+  server, and its name is that of the location. The conventions describe
+  the span of the client that calls the model, whose kind is client. Give
+  `otel_span_name` a value to change the name.
 - The variables of the attributes are read once, when the request ends.
   A value that a handler assigns earlier, such as `$agent_model` of the
   access phase in the [agent proxy guide](agent-proxy.md#trace-requests-with-opentelemetry),

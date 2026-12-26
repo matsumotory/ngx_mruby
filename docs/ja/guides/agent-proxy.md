@@ -229,7 +229,7 @@ wire_api = "responses"
 
 nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストごとにspanをOTLP/gRPCで送り、W3Cのトレースコンテキストをプロバイダへ渡します。このモジュールは、ngx_mrubyにも例のイメージにも入っていません。実体は[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。読み込むnginxをビルドしたときと同じソースの`objs`ディレクトリを指定し、同じOSの上でCMakeを使ってビルドします。nginxは`--with-compat`を付けてビルドしておく必要があります。ビルドはgRPCに依存し、nginx-otelのREADMEは、CMakeのほかに`libc-ares-dev`と`libre2-dev`をインストールする手順を挙げています。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`も配布していますが、そのnginxにngx_mrubyは入っていません。
 
-モジュールをビルドしたら、次の設定でリファレンス実装のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数を読みます。
+モジュールをビルドしたら、次の設定でリファレンス実装のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数と、`AgentProxy.charge`がリクエストの終わりに設定する変数を読みます。`gen_ai.*`の名前は、OpenTelemetryの生成AIのセマンティック規約のものです。その版は、[OpenTelemetryでリクエストを追跡するガイド](observability.md#サンプル)に書いてあります。
 
 ```nginx
 load_module modules/ngx_otel_module.so;
@@ -240,12 +240,29 @@ http {
     }
     otel_service_name agent-proxy;
 
+    map $uri $gen_ai_operation {
+        /v1/messages  chat;
+        /v1/responses chat;
+        default       "-";
+    }
+    # The providers of tables.rb by the names of the semantic conventions.
+    map $agent_provider $gen_ai_provider {
+        a       anthropic;
+        b       openai;
+        c       anthropic;
+        default "-";
+    }
+
     server {
         otel_trace on;
         otel_trace_context propagate;
         otel_span_attr agent.client $agent_client;
-        otel_span_attr gen_ai.request.model $agent_model;
         otel_span_attr agent.provider $agent_provider;
+        otel_span_attr gen_ai.operation.name $gen_ai_operation;
+        otel_span_attr gen_ai.provider.name $gen_ai_provider;
+        otel_span_attr gen_ai.request.model $agent_model;
+        otel_span_attr gen_ai.usage.input_tokens $agent_input_tokens;
+        otel_span_attr gen_ai.usage.output_tokens $agent_output_tokens;
         # the rest of the server of examples/agent-proxy/nginx.conf
     }
 }

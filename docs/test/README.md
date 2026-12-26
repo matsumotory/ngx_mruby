@@ -1639,8 +1639,11 @@ stand-in of the model API of the event filter guide (port 18226). The
 case checks that the client gets the four events unchanged and a
 trace id in `X-Trace-Id` (`$otel_trace_id`), then waits for the span of
 that trace and compares its name, the `service.name` of its resource, its
-status and the two token counts that the log handler assigned with
-`test/html/guide_observability.expected`.
+status and its `gen_ai.*` attributes (the operation, the provider, the two
+models, the streaming mode and the two token counts) with
+`test/html/guide_observability.expected`. The request has the header
+`X-Mock-Cache-Read: 100`, for which the stand-in reports 100 input tokens
+read from the cache beside its 25 `input_tokens`: the attribute has 125.
 
 In CI. The case runs only in the runs of the full matrix (the nightly
 run, the check before a tag, the label `full-matrix` and "Run workflow"
