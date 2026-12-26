@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { COMMAND, GUIDES, HOME, RUBY, plain } from '../src/home-page/text.mjs';
-import { engineNumber } from './lib/home-stills.mjs';
+import { engineMark, isSameEngine } from './lib/home-stills.mjs';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
 import { GITHUB_URL, HOME_PAGES, SITE_URL } from './lib/site.mjs';
 import { latestPrereleaseTag, latestReleaseTag } from './lib/release-state.mjs';
@@ -411,8 +411,8 @@ async function main() {
     for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }
   // The rendered pictures and the drawn engine take each other's place.
-  const rendered = JSON.parse(fs.readFileSync(path.join(SITE, 'src/home-page/stills/source.json'), 'utf8')).engine, engine = await engineNumber();
-  if (rendered !== engine) problems.push(`the pictures of src/home-page/stills/ show another engine (source.json: ${rendered}, src/home-page/engine/: ${engine}): render them again`);
+  const { engine: rendered } = JSON.parse(fs.readFileSync(path.join(SITE, 'src/home-page/stills/source.json'), 'utf8')), engine = await engineMark();
+  if (!isSameEngine(rendered, engine)) problems.push(`the pictures of src/home-page/stills/ show another engine (source.json: ${JSON.stringify(rendered)}, src/home-page/engine/: ${JSON.stringify(engine)}): render them again`);
 
   for (const p of problems) console.log(p);
   if (problems.length) {
