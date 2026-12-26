@@ -595,9 +595,9 @@ not enough, and show the change.
   ```
 
 - [A Set with more than 224 Strings gives them in another order each time nginx starts or reloads](../releases/v3.0.0.md#a-set-with-more-than-224-strings-gives-them-in-another-order-each-time-nginx-starts-or-reloads):
-  sort the elements where their order matters, as in
-  `set.to_a.sort.join(",")`. For the order in which they were added, use an
-  Array or the keys of a Hash.
+  this holds for numbers, Symbols, Arrays, Structs and Hashes as well. Sort the
+  elements where their order matters, as in `set.to_a.sort.join(",")`. For the
+  order in which they were added, use an Array or the keys of a Hash.
 
 - [A key with a String is no longer found by a key with an object that stands for that String](../releases/v3.0.0.md#a-key-with-a-string-is-no-longer-found-by-a-key-with-an-object-that-stands-for-that-string):
   nothing to change for keys that hold only Strings, numbers and other

@@ -371,7 +371,8 @@ float_hash_code(mrb_float f)
 /*
  * The hash code of a String key: SipHash-1-3 of its bytes under the key of the
  * mrb_state (`hash_key`), which mrb_open_core() draws at random. The time that
- * a table takes does not depend on what its String keys are.
+ * a table takes does not depend on what its String keys are. The same holds for
+ * numbers, by word_key_code() and key_sip_add_bigint() below.
  *
  * The codes stay inside the tables: String#hash (mrb_str_hash()) is the FNV-1a
  * without a key that it was. A random number mixed into its value, or a random
@@ -482,6 +483,23 @@ key_sip_add_head(struct key_sip *s, enum mrb_vtype tt, uint64_t len)
   key_sip_add(s, ((uint64_t)tt << 56) ^ len);
 }
 
+/* Bytes, with their kind and number before them. */
+static void
+key_sip_add_bytes(struct key_sip *s, enum mrb_vtype tt, const void *bytes, size_t len)
+{
+  const uint8_t *p = (const uint8_t*)bytes;
+
+  key_sip_add_head(s, tt, len);
+  while (len > 0) {
+    size_t n = len < 8 ? len : 8;
+    uint64_t m = 0;
+    memcpy(&m, p, n);
+    key_sip_add(s, m);
+    p += n;
+    len -= n;
+  }
+}
+
 static uint64_t
 key_sip_end(struct key_sip *s)
 {
@@ -491,6 +509,53 @@ key_sip_end(struct key_sip *s)
   SIP_ROUND(s->v0, s->v1, s->v2, s->v3);
   return s->v0 ^ s->v1 ^ s->v2 ^ s->v3;
 }
+
+static uint32_t
+key_sip_end32(struct key_sip *s)
+{
+  uint64_t code = key_sip_end(s);
+  return U32(code ^ (code >> 32));
+}
+
+/* The code of a key that is one word: a Symbol, an Integer or a Float. */
+static inline uint32_t
+word_key_code(mrb_state *mrb, uint64_t m)
+{
+  struct key_sip s;
+
+  key_sip_init(mrb, &s);
+  key_sip_add(&s, m);
+  return key_sip_end32(&s);
+}
+
+#ifndef MRB_NO_FLOAT
+static uint64_t
+float_word(mrb_value v)
+{
+  mrb_float f = mrb_float(v);
+  uint64_t m = 0;
+
+  /* A NaN is the same key as itself only (see obj_eql()), so the object gives
+     its place: many of them can hold the same bytes. */
+  if (f != f) return (uint64_t)mrb_obj_id(v);
+  if (f == 0.0) f = 0.0;  /* normalize -0.0 to 0.0 */
+  memcpy(&m, &f, sizeof(f));
+  return m;
+}
+#endif
+
+#ifdef MRB_USE_BIGINT
+/* An Integer that does not fit in a word. */
+static void
+key_sip_add_bigint(mrb_state *mrb, struct key_sip *s, mrb_value v)
+{
+  size_t len;
+  const uint8_t *p = mrb_bint_bytes(v, &len);
+
+  key_sip_add_bytes(s, MRB_TT_BIGINT, p, len);
+  key_sip_add(s, (uint64_t)mrb_bint_sign(mrb, v));
+}
+#endif
 
 /* The irep of the method `mid` that the instances of c have, when it is one of
    those that are compiled into the binary, as the methods of mrblib are, and
@@ -545,18 +610,7 @@ key_sip_add_value(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct k
   switch (tt) {
   case MRB_TT_STRING:
     if (mrb_func_basic_p(mrb, v, MRB_SYM(hash), mrb_str_hash_m)) {
-      const char *p = RSTRING_PTR(v);
-      size_t len = (size_t)RSTRING_LEN(v);
-
-      key_sip_add_head(s, tt, len);
-      while (len > 0) {
-        size_t n = len < 8 ? len : 8;
-        uint64_t m = 0;
-        memcpy(&m, p, n);
-        key_sip_add(s, m);
-        p += n;
-        len -= n;
-      }
+      key_sip_add_bytes(s, tt, RSTRING_PTR(v), (size_t)RSTRING_LEN(v));
       return;
     }
     break;
@@ -581,17 +635,21 @@ key_sip_add_value(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct k
       else if (tt == MRB_TT_SYMBOL) m = mrb_symbol(v);
       else if (tt == MRB_TT_FALSE) m = mrb_nil_p(v);
 #ifndef MRB_NO_FLOAT
-      else if (tt == MRB_TT_FLOAT) {
-        mrb_float f = mrb_float(v);
-        if (f == 0.0) f = 0.0;  /* normalize -0.0 to 0.0 */
-        memcpy(&m, &f, sizeof(f));
-      }
+      else if (tt == MRB_TT_FLOAT) m = float_word(v);
 #endif
       key_sip_add_head(s, tt, 0);
       key_sip_add(s, m);
       return;
     }
     break;
+#ifdef MRB_USE_BIGINT
+  case MRB_TT_BIGINT:
+    if (cfunc_hash_p(mrb, v)) {
+      key_sip_add_bigint(mrb, s, v);
+      return;
+    }
+    break;
+#endif
   default:
     break;
   }
@@ -671,26 +729,27 @@ key_sip_add_elements(mrb_state *mrb, struct key_sip *s, mrb_value v, const struc
   mrb_gc_arena_restore(mrb, ai);
 }
 
+/* The hash code that the `hash` method of the key gives. */
+static uint32_t
+hash_method_code(mrb_state *mrb, mrb_value key)
+{
+  mrb_value hash = mrb_funcall_argv(mrb, key, MRB_SYM(hash), 0, NULL);
+  return U32(mrb_type(key)) ^ U32(mrb_integer(hash));
+}
+
 /* The hash code of any key but a String. With `placep`, it is the one that
-   places the key in a table (see mrb_obj_hash_code()). */
+   places the key in a table (see mrb_obj_hash_code(), which answers for an
+   Integer of one word itself). */
 static inline uint32_t
 other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
 {
   enum mrb_vtype tt = mrb_type(key);
   uint32_t hash_code;
-  mrb_value hash_code_obj;
   switch (tt) {
   case MRB_TT_SYMBOL:
     /* Under word boxing on 64 bits, U32(mrb_fixnum(key)) takes two values for
        all the symbols there are. The place comes from the symbol. */
-    if (placep) {
-      struct key_sip s;
-      key_sip_init(mrb, &s);
-      key_sip_add(&s, mrb_symbol(key));
-      uint64_t code = key_sip_end(&s);
-      hash_code = U32(code ^ (code >> 32));
-      break;
-    }
+    if (placep) return word_key_code(mrb, mrb_symbol(key));
     /* fall through */
   case MRB_TT_TRUE:
   case MRB_TT_FALSE:
@@ -712,8 +771,19 @@ other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
     break;
 #ifndef MRB_NO_FLOAT
   case MRB_TT_FLOAT:
+    if (placep) return word_key_code(mrb, float_word(key));
     hash_code = float_hash_code(mrb_float(key));
     break;
+#endif
+#ifdef MRB_USE_BIGINT
+  case MRB_TT_BIGINT:
+    if (placep && cfunc_hash_p(mrb, key)) {
+      struct key_sip s;
+      key_sip_init(mrb, &s);
+      key_sip_add_bigint(mrb, &s, key);
+      return key_sip_end32(&s);
+    }
+    return hash_method_code(mrb, key);
 #endif
   case MRB_TT_ARRAY:
   case MRB_TT_STRUCT:
@@ -723,14 +793,12 @@ other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
       struct key_sip s;
       key_sip_init(mrb, &s);
       key_sip_add_elements(mrb, &s, key, NULL);
-      uint64_t code = key_sip_end(&s);
-      hash_code = U32(tt) ^ U32(code ^ (code >> 32));
+      hash_code = U32(tt) ^ key_sip_end32(&s);
       break;
     }
     /* fall through */
   default:
-    hash_code_obj = mrb_funcall_argv(mrb, key, MRB_SYM(hash), 0, NULL);
-    hash_code = U32(tt) ^ U32(mrb_integer(hash_code_obj));
+    hash_code = hash_method_code(mrb, key);
     break;
   }
   return hash_code;
@@ -751,6 +819,9 @@ uint32_t
 mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
 {
   if (mrb_string_p(key)) return str_key_code(mrb, key);
+  /* All the bits of the number, and not only its low half, which is what
+     other_key_code() takes. */
+  if (mrb_integer_p(key)) return word_key_code(mrb, (uint64_t)mrb_integer(key));
   return mix_hash_code(other_key_code(mrb, key, TRUE));
 }
 
