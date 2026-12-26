@@ -224,9 +224,11 @@ on the same configuration:
 - The records of one server take up to 256 KiB of the zone of the pinning,
   about 1,000 tools, unless `Pin.new` gets another `max_size`. Size the zone
   for that of every server, 1 MiB for up to three servers, and declare it
-  without `evict`, so that no record goes away. A tool that has no room for
-  its record cannot be called, and the error log says how many there are; a
-  server with a long list does not take the room of the others.
+  without `evict`, so that no record goes away. From the first tool that has
+  no room for its record on, the new tools of that server get none and cannot
+  be called, until the `max_size`, or the zone if that is full, is larger; the
+  error log says so once. A server with a long list does not take the room of
+  the others.
 - The body reader keeps each answer up to its `max_size`. Set it above the
   largest answer of `tools/list`, and to `256k` or more (below), and set
   `proxy_set_header Accept-Encoding "";`, as nginx does not decode a

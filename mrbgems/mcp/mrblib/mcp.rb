@@ -1129,8 +1129,9 @@ class Nginx
     # tools within it when the backend gives different sets to different
     # profiles or tenants: tool names are unique only within one server, and
     # the set may change with the authorization of the request. The records
-    # of one backend (and scope) take up to max_size bytes of the zone, and a
-    # tool above that has none and cannot be called. Declare the zone without
+    # of one backend (and scope) take up to max_size bytes of the zone. A tool
+    # above that has none and cannot be called, and neither can a tool that the
+    # backend adds after it, until max_size is larger. Declare the zone without
     # evict and with room for the max_size of every backend, so that no
     # record goes away while nginx runs; a restart of nginx empties it.
     class Pin
@@ -1366,7 +1367,8 @@ class Nginx
 
       # The entries of a backend besides the records of its tools: ":u" (the
       # last answer could not be read), ":f" and ":l" (see complete), each 0
-      # or 1, and ":n", the bytes that the records take. They are made before
+      # or 1, ":o", the max_size at which a tool got no record (see add), and
+      # ":n", the bytes that the records take. They are made before
       # the first record. After that no change of the backend needs room: a
       # mark is written in place, and a stopped tool is a change of one byte
       # of its record. Returns false when the zone has no room for them: the
@@ -1376,37 +1378,55 @@ class Nginx
         dict = Nginx::SharedDict[dict_name]
         return true unless dict.get(prefix + ':n').nil?
 
-        [':u', ':f', ':l', ':n'].each { |mark| dict.incr(prefix + mark, 0) }
+        [':u', ':f', ':l', ':o', ':n'].each { |mark| dict.incr(prefix + mark, 0) }
         true
       rescue Nginx::SharedDict::FullError => e
-        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the tools of the backend #{backend} have no record: #{e.message}; its tools/call requests are refused"
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the tools of the backend #{backend} have no record: #{e.message}, make the zone larger; its tools/call requests are refused"
         false
       end
 
       # Writes the record of a tool that has none. Returns true; false when
-      # another worker, which read the tool at the same time, wrote its record
-      # first, which then stays; or why the tool gets no record: the zone is
-      # full, or the records of the backend would take more than max_size, so
-      # that one backend does not take the room of the others. The bytes of a
-      # record count before it is written, and are given back when it is not,
-      # so that the records never take more than max_size.
+      # another worker, which read the tool at the same time, has written its
+      # record, with which the definition is then compared; or why the tool gets
+      # no record: the records of the backend would take more than max_size, so
+      # that one backend does not take the room of the others, or the zone is
+      # full.
+      #
+      # The definition of a tool without a record has nothing to be compared
+      # with, also when a later one of the same name would have room. So from
+      # the first tool that gets no record on, no tool of the backend gets one,
+      # until max_size is larger than the one in the mark ":o" (see record). Of
+      # two workers with one tool, one sets the mark and then looks for the
+      # record of the other, which writes its record and then looks for the
+      # mark: one of them finds what the other wrote.
+      #
+      # A record counts after it is written, so that the records of tools that
+      # fit are never found to take more than max_size.
       def self.add(dict, prefix, key, record, max_size)
         # as the slab allocator of nginx rounds the size of an entry
         size = 128
         size *= 2 while size < ENTRY_HEAD + key.bytesize + record.bytesize
-        if dict.incr(prefix + ':n', size) > max_size
-          dict.incr(prefix + ':n', -size)
-          # the record of another worker may be what took the room
-          return dict.get(key).nil? ? "the records take the #{max_size} bytes of the backend" : false
-        end
+        taken = prefix + ':n'
+        full = prefix + ':o'
         begin
-          added = dict.add(key, record)
-          dict.incr(prefix + ':n', -size) unless added
-          added
+          if dict.incr(taken, 0) + size <= max_size
+            return false unless dict.add(key, record)
+
+            fits = dict.incr(taken, size) <= max_size
+            return true if fits && dict.get(full).to_i < max_size
+
+            dict.set(full, max_size) unless fits
+            dict.delete(key)
+            dict.incr(taken, -size)
+          elsif dict.get(key).nil?
+            dict.set(full, max_size)
+          end
+          why = "the records of the backend would take more than its max_size of #{max_size} bytes, give Nginx::MCP::Pin.new a larger one"
         rescue Nginx::SharedDict::FullError => e
-          dict.incr(prefix + ':n', -size)
-          e.message
+          dict.set(full, max_size)
+          why = e.message + ', make the zone larger'
         end
+        dict.get(key).nil? ? why : false
       end
 
       # The list of tools of a result; nil when it has none, and false when a
@@ -1425,6 +1445,9 @@ class Nginx
         dict_name, prefix, backend, _first, max_size = state
         dict = Nginx::SharedDict[dict_name]
         named = true
+        # After a tool that got no record at this max_size, no other one gets
+        # one (see add). The log has the first answer with such a tool.
+        closed = dict.get(prefix + ':o').to_i >= max_size
         left_out = 0
         why = nil
         tools.each do |tool|
@@ -1443,7 +1466,9 @@ class Nginx
           digest = Pin.digest(definition)
           key = prefix + ':t:' + name
           record = dict.get(key)
-          if record.nil?
+          if record.nil? && closed
+            left_out += 1
+          elsif record.nil?
             marks = digest && Pin.marks(tool['inputSchema'], [], [], {})
             # A client excludes a tool with a mark that is not valid
             # (Streamable HTTP, "Schema Extension"), so the gateway refuses
@@ -1451,6 +1476,7 @@ class Nginx
             text = marks.nil? ? 'i' + digest.to_s : 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks))
             added = Pin.add(dict, prefix, key, text, max_size)
             if added.is_a?(String)
+              closed = true
               left_out += 1
               why = added
             elsif !added
@@ -1468,7 +1494,7 @@ class Nginx
           end
         end
         if why
-          Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: #{left_out} tools of the backend #{backend} have no record: #{why}; their calls are refused"
+          Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: #{left_out} tools of the backend #{backend} have no record: #{why}; until then, the calls of every tool of the backend without a record are refused"
         end
         named
       end

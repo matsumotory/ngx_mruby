@@ -2896,18 +2896,28 @@ non-String `backend` and for a `max_size` that is not an Integer of 1 or
 more.
 
 A tool for whose record `max_size`, or the zone, has no room gets none: its
-calls are refused as those of a tool that the backend does not list, and the
-number of these tools goes to the error log at the level `error`. The tools
-that have a record are still compared, and a backend that fills its
-`max_size` leaves the room of the others. When several workers read the same new
-tool at the same moment, the first record stays and counts once, and the
-definitions that the others read are compared with it. Each of them needs the
-room of the record until then, so leave room for one more record per worker
-above the size of the records.
+calls are refused as those of a tool that the backend does not list. Its
+definition then has no record to be compared with, so from that tool on, no
+tool of the backend gets a new record, also when it is smaller and would have
+room, or when a later answer defines the tool in another way. The tools that
+have a record are still compared and can be called, and a backend that fills
+its `max_size` leaves the room of the others. The error log says it once, at
+the level `error`, with the number of tools of the answer that got no record
+and with what to make larger:
 
-Declare the zone without `evict`, so that no record goes away while nginx
-runs, and with room for the `max_size` of every backend, and a few KiB
-more
+- `max_size`: after a reload with a larger one, the next answers of
+  `tools/list` record the tools that have no record. The records that are
+  there stay.
+- the zone: a reload with another size empties it, so the next answers record
+  every tool.
+
+When several workers read the same new tool at the same moment, the first
+record stays and counts once, and the definitions that the others read are
+compared with it.
+
+Declare the zone for the pinning alone and without `evict`, so that no record
+goes away while nginx runs, and with room for the `max_size` of every backend,
+and a few KiB more
 ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)). A
 restart of nginx empties the records; a reload keeps a zone of the same
 name and size.
