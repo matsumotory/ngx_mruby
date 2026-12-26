@@ -108,6 +108,40 @@ t.assert('output filter range', 'the header of the client') do
   end
 end
 
+# A Vary of the upstream names the headers of the client: the next request with
+# the same ones gets the response from the cache.
+t.assert('output filter range', 'a cached response for each Range, with Vary') do
+  key = Time.now.to_f
+  if_range = "If-Range: \"x\"\r\n"
+  [RANGE, "Range: bytes=0-0\r\n", "#{RANGE}#{if_range}", '', if_range].each do |headers|
+    %w[MISS HIT HIT].each do |cache|
+      response = range_request(t, "/cached/varied?#{key}", headers)
+      assert_whole t, UPPER, response
+      t.assert_equal cache, response[1]['x-cache']
+    end
+  end
+end
+
+t.assert('output filter range', 'a response that nginx does not put into the cache or take from it') do
+  key = Time.now.to_f
+  %w[MISS MISS HIT].each do |cache|
+    response = range_request(t, "/cached_uses/letters?key=#{key}")
+    assert_whole t, UPPER, response
+    t.assert_equal cache, response[1]['x-cache']
+  end
+  { '' => UPPER, 'inner/' => LETTERS.upcase + '?' }.each do |level, body|
+    path = "/cached_bypass/#{level}letters?key=#{key}#{level}"
+    [
+      ['', '', 'MISS'], ['', '', 'HIT'], ['&bypass=1', '', 'BYPASS'], ['', "X-Bypass: 1\r\n", 'BYPASS'],
+      ['&bypass=0', '', 'HIT']
+    ].each do |args, headers, cache|
+      response = range_request(t, path + args, RANGE + headers)
+      assert_whole t, body, response
+      t.assert_equal cache, response[1]['x-cache']
+    end
+  end
+end
+
 t.assert('output filter range', 'a location without a body filter') do
   assert_part t, range_request(t, '/no_filter/letters')
   response = range_request(t, '/header_filter/letters')
@@ -129,6 +163,15 @@ end
 t.assert('output filter range', 'a Range that a script sets') do
   assert_whole t, UPPER, range_request(t, '/script_range/letters', '')
   assert_whole t, UPPER, range_request(t, '/script_range/letters', "Range: bytes=0-0\r\n")
+  assert_whole t, UPPER, range_request(t, '/script_range_again/letters', "Range: bytes=0-0\r\n")
+end
+
+# The headers of a call are those of the subrequest.
+t.assert('output filter range', 'a Range in a call of sub_request') do
+  _status, _fields, body = range_request(t, '/sub_request?to=/no_filter/letters', '')
+  t.assert_equal '206 cde', body
+  _status, _fields, body = range_request(t, '/sub_request?to=/buffered/letters', '')
+  t.assert_equal "200 #{UPPER}", body
 end
 
 t.assert('output filter range', 'a response in parts') do
