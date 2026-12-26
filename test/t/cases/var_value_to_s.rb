@@ -112,6 +112,29 @@ t.assert('var value to_s', 'error.log has the exceptions of the values that an m
   t.assert_include log, 'cannot be converted to String'
 end
 
+# The variable of code that returns nil or raises is empty. nginx reads it in
+# a regular expression, and copies it into the URL of proxy_pass, where
+# UndefinedBehaviorSanitizer reports a NULL pointer.
+[
+  ['nil', 'returns nil'],
+  ['raise', 'raises'],
+].each do |value, what|
+  t.assert('var value to_s', "a regular expression of an if matches the empty value of an mruby_set handler that #{what}") do
+    status, line, body = var_value_to_s_get("/empty/if/#{value}")
+    t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'empty'], [status, line, body]
+  end
+
+  t.assert('var value to_s', "proxy_pass gets the empty value of an mruby_set handler that #{what}") do
+    status, line, body = var_value_to_s_get("/empty/proxy_pass/#{value}")
+    t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'value='], [status, line, body]
+  end
+
+  t.assert('var value to_s', "Nginx::Var#args is nil after the mruby_set of $args whose code #{what}") do
+    status, line, body = var_value_to_s_get("/empty/args/#{value}?a=1")
+    t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'args=nil'], [status, line, body]
+  end
+end
+
 # The worker that converted the values above still answers.
 t.assert('var value to_s', 'the server answers after the values that could not be converted') do
   status, line, body = var_value_to_s_get('/set/nowait/string')
