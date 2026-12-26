@@ -252,6 +252,10 @@ receivers, JavaScript for example, keep 53 bits of a number: write `id.to_s`
 where all the digits have to arrive.
 [`Nginx::Request#body_json`](#nginxrequestbody_jsonpath---object) gives an Integer.
 
+These methods write an Integer of any size themselves, also one in an Array or
+a Hash: an `Integer#to_json` that a script defines is called for `id.to_json`
+only.
+
 ### The limit of the steps of a regular expression
 
 nginx handles no other request of the worker while a handler runs, a search
