@@ -220,6 +220,8 @@ static char *ngx_stream_mruby_merge_srv_conf(ngx_conf_t *cf, void *parent, void 
 
   if (conf->code == NGX_CONF_UNSET_PTR) {
     conf->code = prev->code;
+  } else {
+    conf->check_code = 1;
   }
 
   return NGX_CONF_OK;
@@ -488,6 +490,57 @@ resumed:
 static ngx_stream_phases ngx_stream_mruby_session_phases[] = {
     NGX_STREAM_MRUBY_CODE_TABLE(NGX_STREAM_MRUBY_TABLE_SKIP, NGX_STREAM_MRUBY_SESSION_PHASE)};
 
+// Whether a and b are the code of the same file or the same text.
+static ngx_flag_t ngx_stream_mruby_same_code(ngx_mrb_code_t *a, ngx_mrb_code_t *b)
+{
+  // the file and the string are the two members of a union of char *
+  return a == b || (a != NGX_CONF_UNSET_PTR && b != NGX_CONF_UNSET_PTR && a->code_type == b->code_type &&
+                    ngx_strcmp(a->code.string, b->code.string) == 0);
+}
+
+/*
+ * Logs a line for each server block whose code of its own does not run on an
+ * address that it shares with other server blocks: the code runs in the access
+ * phase, for which nginx takes the default server of the address, and nginx
+ * chooses a server by the server name in a later phase. A code that is also
+ * that of the default server runs from there.
+ */
+static void ngx_stream_mruby_check_server_code(ngx_conf_t *cf, ngx_stream_core_main_conf_t *cmcf)
+{
+  ngx_uint_t p, a, i;
+  ngx_stream_conf_port_t *port;
+  ngx_stream_conf_addr_t *addr;
+  ngx_stream_core_srv_conf_t **server, *def;
+  ngx_stream_mruby_srv_conf_t *mscf, *def_mscf;
+
+  if (cmcf->ports == NULL) {
+    return;
+  }
+
+  port = cmcf->ports->elts;
+  for (p = 0; p < cmcf->ports->nelts; p++) {
+    addr = port[p].addrs.elts;
+    for (a = 0; a < port[p].addrs.nelts; a++) {
+      def = addr[a].default_server;
+      def_mscf = def->ctx->srv_conf[ngx_stream_mruby_module.ctx_index];
+      server = addr[a].servers.elts;
+      for (i = 0; i < addr[a].servers.nelts; i++) {
+        mscf = server[i]->ctx->srv_conf[ngx_stream_mruby_module.ctx_index];
+        if (!mscf->check_code || ngx_stream_mruby_same_code(mscf->code, def_mscf->code)) {
+          continue;
+        }
+        mscf->check_code = 0; // one line for each server
+        ngx_log_error(NGX_LOG_WARN, cf->log, 0,
+                      "the mruby_stream code of server \"%V\" in %s:%ui does not run for connections to %V, whose "
+                      "default server is \"%V\" in %s:%ui: nginx chooses a server by the server name after the "
+                      "access phase, in which the code runs",
+                      &server[i]->server_name, server[i]->file_name, server[i]->line, &addr[a].opt.addr_text,
+                      &def->server_name, def->file_name, def->line);
+      }
+    }
+  }
+}
+
 /* add the session handler to the phase of each SESSION row, and run the code
    of mruby_stream_init */
 static ngx_int_t ngx_stream_mruby_init(ngx_conf_t *cf)
@@ -505,6 +558,8 @@ static ngx_int_t ngx_stream_mruby_init(ngx_conf_t *cf)
 
     *h = ngx_stream_mruby_handler;
   }
+
+  ngx_stream_mruby_check_server_code(cf, cmcf);
 
   // The code runs while nginx reads the configuration, as that of mruby_init
   // does, so that an exception refuses the configuration: nginx does not start
