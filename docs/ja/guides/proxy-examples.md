@@ -110,7 +110,7 @@ dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 
 <nav class="example-sources" aria-label="集計の出典">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L276-L279">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L279-L282">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 

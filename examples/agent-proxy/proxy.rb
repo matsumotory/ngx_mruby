@@ -132,26 +132,27 @@ module AgentProxy
   # the longer lifetime in :cache_write_long) and those read from it
   # (:cache_read). A value of a later event replaces that of an earlier
   # one; message_delta has the output tokens so far. A field that the
-  # event does not have is left as it is. :complete says that the event with
-  # the output tokens has passed.
+  # event does not have is left as it is. :complete says that an event had the
+  # output tokens. Without it, as after a response.failed whose usage is null,
+  # charge estimates the usage.
   def read_usage(r)
     e = Nginx::Filter::Event.new
     case e.name
     when 'message_start'
       usage = e.json('message', 'usage')
+      keep_messages(r.store, usage) if usage
+    when 'message_delta'
+      usage = e.json('usage')
       return unless usage
 
       keep_messages(r.store, usage)
-    when 'message_delta'
-      store = r.store
-      store[:complete] = true
-      usage = e.json('usage')
-      keep_messages(store, usage) if usage
+      r.store[:complete] = true if usage['output_tokens']
     else
-      store = r.store
-      store[:complete] = true
       usage = e.json('response', 'usage')
-      keep_responses(store, usage) if usage
+      return unless usage
+
+      keep_responses(r.store, usage)
+      r.store[:complete] = true if usage['output_tokens']
     end
   end
 
@@ -205,15 +206,17 @@ module AgentProxy
 
   # The usage of a response whose own usage the proxy did not read: a stream
   # that ended before the event with its output tokens, as the client closed
-  # the connection or the provider failed, and an answer without a stream that
-  # ended early or that read_answer could not read. The provider counts what
-  # it wrote until then, so the key is charged an estimate: one input token
-  # for each four bytes of the request body, when no event had the input
-  # tokens, and one output token for each event that passed
+  # the connection or the provider failed, a stream whose last event had no
+  # usage or was above the max_size of the event filter, and an answer without
+  # a stream that ended early or that read_answer could not read. The provider
+  # counts what it wrote until then, so the key is charged an estimate: one
+  # input token for each four bytes of the request body, when no event had the
+  # input tokens, and one output token for each event that passed
   # ($mruby_event_count), or, without events, for each four bytes that the
-  # provider sent, or for each byte of a compressed answer. A request that the
-  # provider got and did not answer is charged its input tokens; one that the
-  # provider answered with an error is not charged.
+  # provider sent, or for each byte of a compressed answer or stream, whose
+  # events the event filter does not read. A request that the provider got and
+  # did not answer is charged its input tokens; one that the provider answered
+  # with an error is not charged.
   def estimate(store)
     v = Nginx::Var.new
     answered = last_try(v.upstream_header_time)
