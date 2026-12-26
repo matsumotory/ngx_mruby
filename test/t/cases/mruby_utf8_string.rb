@@ -107,4 +107,42 @@ RUBY
   ], out
 end
 
+# As in Ruby. The mruby of 2.7.22 took the length of the pattern in characters
+# for bytes in such a build, and lost a part of the String.
+t.assert('mruby with MRB_UTF8_STRING', 'String#gsub with a String as the pattern') do
+  out = mruby_with_utf8.call(letters + <<'RUBY')
+s = a + i + u + i
+p [s.gsub(i, 'x') == "#{a}x#{u}x", s.gsub(i, e) == a + e + u + e, s.gsub(e, 'x') == s, s.gsub(i + u, '') == a + i]
+p [s.gsub(i) { |m| "<#{m}>" } == "#{a}<#{i}>#{u}<#{i}>", s.gsub(u, '[\\`|\\&|\\\']') == "#{a}#{i}[#{a}#{i}|#{u}|#{i}]#{i}"]
+p [s.gsub('', '-') == "-#{a}-#{i}-#{u}-#{i}-", s.gsub('') { '-' } == "-#{a}-#{i}-#{u}-#{i}-", ''.gsub('', '-')]
+# a pattern of one byte before many characters
+p ["a#{s}".gsub('a', 'b') == "b#{s}", "#{s}a#{s}".gsub('a', '') == s + s]
+p ['a-b-c'.gsub('-', '_'), 'abc'.gsub('', '-'), 'aaa'.gsub('aa', 'b'), 'abc'.gsub('b') { |m| m.upcase }]
+b = s.dup
+p [b.gsub!(i, 'x').equal?(b), b == "#{a}x#{u}x", b.gsub!(i, 'x')]
+p [s.gsub(i).to_a == [i, i], s.gsub(i, 'x') { 'y' } == "#{a}x#{u}x"]
+[[], ['a', 'b', 'c']].each do |args|
+  begin
+    s.gsub(*args)
+  rescue ArgumentError => error
+    puts error.class
+  end
+end
+# bytes that are no character
+p ["\xff#{a}\xe3".gsub(a, 'x') == "\xffx\xe3", "\xff#{a}".gsub('', '-') == "-\xff-#{a}-"]
+RUBY
+  t.assert_equal [
+    '[true, true, true, true]',
+    '[true, true]',
+    '[true, true, "-"]',
+    '[true, true]',
+    '["a_b_c", "-a-b-c-", "ba", "aBc"]',
+    '[true, true, nil]',
+    '[true, true]',
+    'ArgumentError',
+    'ArgumentError',
+    '[true, true]'
+  ], out
+end
+
 t.report
