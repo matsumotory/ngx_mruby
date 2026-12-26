@@ -95,7 +95,7 @@ cat > Rakefile <<'RAKE'
 load File.join(ENV['TREE_MRUBY'], 'Rakefile')
 task :versions do
   MRuby.targets['host'].gems.each do |gem|
-    puts "gem: #{gem.name} #{gem.dir.sub("#{ENV['MRUBY_BUILD_DIR']}/repos/host/", 'clone:')}"
+    puts "gem: #{gem.name} #{gem.dir.squeeze('/').sub("#{ENV['MRUBY_BUILD_DIR']}/repos/host/", 'clone:')}"
   end
   MRuby::Lockfile.write
 end
@@ -221,6 +221,8 @@ fresh "$redis"
 rm -rf build
 build "conf.gem github: 'fork/mruby-redis', canonical: true" "$redis, branch: 'dev'"
 at 'canonical: true for a fork and a later line with a branch' fork/mruby-redis new
+fresh "conf.gem_clone_dir = '$work/build/repos/host/'" "$uname, canonical: true" "$uname, branch: 'dev'"
+at 'canonical: true and a later line with a branch, in a gem_clone_dir that ends with a slash' matsumotory/mruby-uname listed
 
 # A build on top of an earlier one. A build with branch: 'master' leaves what a
 # version of ngx_mruby without the list left: a clone at depth 1 of the head of
@@ -377,10 +379,11 @@ at 'another branch of a gem that has a copy' ksss/mruby-stringio new
 stringio="conf.gem github: 'ksss/mruby-stringio'"
 fresh "$stringio, branch: 'dev'" "$stringio"
 at 'a gem that has a copy, first with a branch and then without one' ksss/mruby-stringio dev
-fresh "$stringio" "$stringio, branch: 'dev'"
+# The last line prints the gems before mruby keeps one for each name.
+fresh "$stringio" "$stringio, branch: 'dev'" 'puts "directories: #{conf.gems.map(&:dir).grep(/stringio/).size}"'
 at 'a gem that has a copy, first without a branch and then with one' ksss/mruby-stringio dev
 result 'the build does not have the copy as well' \
-    "$(grep -Fx "gem: mruby-stringio $work/tree/mrbgems/mruby-stringio" out > /dev/null && echo 'it has')"
+    "$(grep -Fx 'directories: 1' out > /dev/null || echo 'it does not have one directory for the gem')"
 fresh "$stringio, checksum_hash: '$(commit ksss/mruby-stringio old)', canonical: true" "conf.gem mgem: 'mruby-stringio'"
 at 'a gem that has a copy, first with a commit and then without one' ksss/mruby-stringio old
 fresh "$stringio, branch: 'dev', canonical: true" "$stringio, branch: 'master'"
@@ -388,6 +391,17 @@ at 'a gem that has a copy, with canonical: true and two branches' ksss/mruby-str
 fresh "conf.gem mgem: 'mruby-secure-random', canonical: true" \
     "conf.gem github: 'monochromegane/mruby-secure-random', branch: 'dev'"
 copy_is 'the copy with canonical: true and a later line with a branch' mruby-secure-random
+fork="conf.gem github: 'fork/mruby-stringio'"
+fresh "$stringio, canonical: true" "$fork"
+copy_is 'the copy with canonical: true and a later line with a fork' mruby-stringio
+fresh "conf.gem mgem: 'mruby-stringio', canonical: true" "$fork" "$fork, branch: 'dev'"
+copy_is 'the copy with canonical: true and two later lines with a fork' mruby-stringio
+fresh "$stringio, canonical: true" "conf.gem bitbucket: 'fork/mruby-stringio'"
+copy_is 'the copy with canonical: true and a later line with bitbucket:' mruby-stringio
+# Without canonical: true, mruby stops, as it does for two clones.
+fresh "$stringio" "$fork"
+result 'the copy and a later line with a fork: the build stops' \
+    "$(grep -F 'Conflicting gem definitions' out > /dev/null || echo 'it does not name the conflict')"
 
 echo "$cases cases, $([ "$failed" -eq 0 ] && echo 'all passed' || echo 'some failed')"
 exit "$failed"
