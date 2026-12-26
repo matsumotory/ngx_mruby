@@ -824,7 +824,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts (12357 also to the mode
   `stream_init` of `test/t/cases/_workers.rb`, at another time), 12393-12396 to the independent nginx
-  and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
+  and upstreams of `test/t/cases/_udp_wait_session.rb` and
+  `test/t/cases/_udp_wait_reload.rb`, 18202 to 18204 to the nginx
   of `test/t/cases/_upstream_notify.rb` (18204 also to the upstream of the mode
   `upstream_exiting` of `test/t/cases/_workers.rb`, at another time), 18244 to the client server of
   `test/conf/conf.d/cert_verify.conf`, 18245 to 18247 and 18249 to 18250 to the

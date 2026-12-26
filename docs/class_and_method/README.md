@@ -2558,6 +2558,8 @@ In a UDP session, datagrams received while the code sleeps do not start the code
 
 Once the code has resumed and the session reaches `proxy_pass`, nginx handles subsequent datagrams of that session normally; they do not run the Ruby code again. `worker_shutdown_timeout` ends a UDP session whose code is still waiting. A configuration that needs every datagram to reach its upstream must avoid sleeping in the UDP stream handler, or arrange retransmission in its application protocol. Use the handler for session-level decisions, not processing that must run once for each datagram. See [the 2.7.5 release notes](../releases/v2.7.5.md).
 
+When nginx reloads its configuration or stops with `QUIT` while the code of a UDP session sleeps, the code and the later phases go on after the sleep, but the client gets no reply (since 2.8.4): the worker that shuts down has closed its listening sockets, and a UDP session has no socket of its own. The text of `return` is not sent, and nginx ends a session that reaches `proxy_pass` before it sends anything to the upstream. In the access log, both have the status 200 and 0 bytes sent. A session that ends with another status, such as one that the code sets or that of an exception, keeps it. A client that sends its datagram again reaches a new worker. A TCP session goes on as it does without the reload.
+
 ```ruby
 # sleep 3000 millisec
 Nginx::Stream::Async.sleep 3000

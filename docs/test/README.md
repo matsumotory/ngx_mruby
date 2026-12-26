@@ -57,7 +57,8 @@ can live in files of its own:
   12388 are taken by the second nginx, and 12357 also by the mode
   `stream_init` of `test/t/cases/_workers.rb`, which runs at another time;
   12393-12396 belong to the independent
-  UDP session checks in `_udp_wait_session.rb`, including its echo upstream).
+  UDP session checks in `_udp_wait_session.rb` and `_udp_wait_reload.rb`,
+  including their upstreams; the two cases run one after the other).
   Every port of that range has a user on `master`, on `next` or in the
   performance comparison, so a new
   stream fragment takes a free port of the range of the `http {}` fragments,
@@ -86,7 +87,7 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_udp_wait_reload.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below). `_source_download.sh` is the shell script with
