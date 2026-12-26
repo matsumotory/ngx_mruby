@@ -98,6 +98,17 @@ value =
          'xzz' =~ Regexp.new("y|#{[regexp, /b/].map(&:to_s).join('|')}")].inspect.gsub(name, 'A')
       end.uniq.join("\n")
     end.join("\n")
+  when 'inside'
+    # Expressions with an escaped slash, with white space that the option x
+    # leaves out, and with an escaped character that is no letter: where each
+    # matches its text, also inside another expression, and its own text
+    extended = Regexp::EXTENDED
+    [["\\Aa\\/b\\z", 0, 'a/b'], ['[\\/]a/', 0, '/a/'], ["a\tb\r\n c", extended, 'abc'], ["a # /\n b", extended, 'ab'],
+     ["(?x: a\n b)", 0, 'ab'], ["a\\\nb\\ c", extended, "a\nb c"], ["a\n\tb", 0, "a\n\tb"], ["\\\u3042\\\\", 0, "\u3042\\"]].map do |source, options, text|
+      regexp = Regexp.new(source, options)
+      texts = [regexp.to_s, regexp.inspect].map { |string| string.gsub("\u3042", 'U') }
+      [regexp =~ text, /#{regexp}/ =~ text, "-#{text}" =~ /-(?:zz|#{regexp})/, *texts].inspect
+    end.join("\n")
   when 'incomplete-character'
     # Texts with the first bytes of a character of 3 bytes, without the others,
     # and expressions with that character that do not look at the case
