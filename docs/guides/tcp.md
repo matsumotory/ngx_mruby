@@ -32,8 +32,9 @@ response: test/html/guide_tcp.response
 - When several servers have the same `listen` address and nginx chooses
   among them by `server_name`, the script of the default server of the
   address runs for every name, because nginx reads the name after the
-  access phase. Give the script to the default server, or give each name a
-  `listen` address of its own
+  access phase. `nginx -t` warns about a script of another server that does
+  not run for this reason. Give the script to the default server, or give
+  each name a `listen` address of its own
   ([mruby_stream](../directives/README.md#mruby_stream-and-mruby_stream_code)
   has an example).
 - The `stream` block has its own mruby state, separate from that of the

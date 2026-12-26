@@ -53,6 +53,9 @@ typedef struct {
 
   ngx_stream_mruby_conf_ctx_t *ctx;
   ngx_mrb_code_t *code;
+  // whether the server block has a code of its own, for which nginx has not
+  // logged yet that it does not run (ngx_stream_mruby_check_server_code)
+  ngx_flag_t check_code;
 
 } ngx_stream_mruby_srv_conf_t;
 

@@ -1132,12 +1132,13 @@ Context: stream
 Phase:   initialize master process
 ```
 
-The code runs once for each configuration, in the master process, after nginx has read the configuration and opened its ports, and before it starts the workers.
+The code runs once for each configuration, in the master process, when nginx has read the `stream` block: before nginx opens its ports and the log files of the configuration, and before it starts the workers.
 Each worker gets a copy of what it leaves in the mruby state of the `stream {}` block.
 
-An exception that the code does not rescue ends nginx, also in a reload: the master process exits with the status 1, and does not go on with the configuration from before the reload as it does after an exception in `mruby_init`.
-The workers from before the reload still answer, but nothing starts a new worker when one of them ends, and `nginx -s` does not reach them.
-`nginx -t` runs the code, and exits with 1 when it raises; `nginx -s reload` does not find the exception. Run `nginx -t` before each reload.
+An exception that the code does not rescue refuses the configuration, as one in `mruby_init` does. nginx does not start with it, and in a reload the master process and its workers go on with the configuration that they have. The line `mrb_run failed. error: ...` names the exception and the line of the configuration where the `stream` block ends.
+In a reload, `error.log` has that line; `nginx -s reload` does not find the exception. `nginx -t` runs the code, and exits with 1 when it raises. Run `nginx -t` before each reload.
+When nginx refuses a configuration for a reason that it finds after the `stream` block, for example a port that it cannot open, the code has already run, and what it changed outside nginx stays changed.
+Before v2.8.4 and v3.0.0-rc.6, the code ran after nginx had opened its ports, and an exception in a reload ended the master process.
 
 ## mruby_stream_init_worker and mruby_stream_init_worker_code
 
@@ -1196,7 +1197,8 @@ The code runs once per session, in the access phase of the stream module, before
 It reads the session through [Nginx::Stream::Connection](../class_and_method/README.md#nginxstreamconnection-class), and closes the session by setting `Nginx::Stream::Connection.stream_status = Nginx::Stream::ABORT`.
 In the `stream` block, the code applies to every `server` that has none of its own.
 
-When several `server` blocks have the same `listen` address and nginx chooses among them by `server_name`, the code that runs is that of the default server of the address: the first of the blocks, or the one with `default_server`. nginx reads the name from the TLS handshake in a later phase, with `listen ... ssl` as well as with `ssl_preread on`. The code of another block does not run, also when nginx then answers with that block, and nginx does not report it. The directives `allow` and `deny` of nginx work in the same phase and in the same way.
+When several `server` blocks have the same `listen` address and nginx chooses among them by `server_name`, the code that runs is that of the default server of the address: the first of the blocks, or the one with `default_server`. nginx reads the name from the TLS handshake in a later phase, with `listen ... ssl` as well as with `ssl_preread on`. The code of another block does not run, also when nginx then answers with that block. The directives `allow` and `deny` of nginx work in the same phase and in the same way.
+Since v3.0.0-rc.6, nginx logs a line at the level `warn` for such a block while it reads the configuration, so `nginx -t` shows it: `the mruby_stream code of server "NAME" in FILE:LINE does not run for connections to ADDRESS`, with the default server of the address. A block that has the same script or the same inline code as the default server, or takes that of the `stream` block, gets no line.
 An access control for such an address therefore belongs in its default server, where it decides for the connections of every name. For code of its own for each name, give each name a `listen` address of its own. With the event method epoll or kqueue (the default on Linux, FreeBSD and macOS), nginx can pass a connection on to that address by the name, and the code of the `server` that gets the connection runs:
 
 ```nginx
