@@ -7,6 +7,7 @@
 #include "compat.h"
 #include <mruby/array.h>
 #include <mruby/hash.h>
+#include <mruby/internal.h>
 #include <mruby/string.h>
 
 static mrb_func_t core_sprintf, core_strip, core_lstrip, core_strip_bang, core_lstrip_bang;
