@@ -107,7 +107,7 @@ nginxが呼ぶ`src/`のCのコードは、`ngx_mrb_fiber_resume`、`ngx_mrb_topl
 ### stream：待ちとその終わり
 
 - セッションの1つのmrubyのハンドラは、accessフェーズで動きます。`Nginx::Stream::Async.sleep`はレコードのタイマーをセットして`ctx->sleeping`を設定し、ハンドラは`NGX_DONE`を返します。コードが待つ間、接続のreadのハンドラは`ngx_stream_session_handler`です。`listen ... proxy_protocol`では、このハンドラがPROXYのヘッダを読むハンドラにコードの再開まで代わり、readイベントでフェーズが進むようにしています。
-- タイマーはレコードを`READY`にして、セッションのフェーズを進めます。accessフェーズのチェッカーがハンドラをもう一度呼び、`ngx_stream_mrb_fiber_call_again`がファイバーを再開します。ハンドラは、`Nginx::Stream::Connection.stream_status`の値を、待たなかったハンドラと同じようにチェッカーへ返します。
+- タイマーはレコードを`READY`にして、セッションのフェーズを進めます。accessフェーズのチェッカーがハンドラをもう一度呼び、`ngx_stream_mrb_fiber_call_again`がファイバーを再開します。ハンドラは、`Nginx::Stream::Connection.stream_status`の値を、待たなかったハンドラと同じようにチェッカーへ返します。UDPのセッションはlistenするソケットで送りますが、シャットダウン中のワーカーはそのソケットをもう閉じています。そのため、このようなワーカーでファイバーが再開すると、`ngx_stream_mrb_drop_udp_reply_on_shutdown`が、接続の`send`と`send_chain`を、後のフェーズがクライアントへ送るものを捨てる関数に置き換えます。
 - レコードが`WAITING`の間にnginxがハンドラを呼ぶと、ハンドラは`NGX_DONE`を返し、コードは始まりません。UDPのセッションのデータグラムや、TCPのセッションのクライアントからのバイトがこれに当たり、バイトはコードの後のフェーズのために残ります。バイトを読むまでreadイベントを知らせ続けるイベントの方式（`select`、`poll`）では、ハンドラはコードの再開までreadイベントを消します。
 - `c->close`がセットされた接続では、`WAITING`のレコードを取り消します。nginxは、`worker_shutdown_timeout`が切れたときに`c->close`をセットします。ハンドラは`shutdown timeout`を`info`のレベルでログに書き、`NGX_STREAM_OK`を返すので、セッションが終わります。
 

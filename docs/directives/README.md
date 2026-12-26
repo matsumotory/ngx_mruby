@@ -168,6 +168,7 @@ The messages are:
 * `set variable key:... len:...`, with the name and the length of the value, for each nginx variable that the code sets through `Nginx::Var`
 * `already can resume this fiber` when the code waits (`Nginx::Async`). When nginx calls a phase handler again after the wait, it logs its `hooked` message again
 * `the handler waits; its code is not run again` when nginx runs the phases while the code of a phase handler or `mruby_stream_code` still waits, for example for another datagram of a UDP session
+* `no reply to the UDP client on shutdown` when a later phase, such as `return`, sends to the client of a UDP session whose `mruby_stream_code` waited until its worker began to shut down ([Nginx::Stream::Async#sleep](../class_and_method/README.md#nginxstreamasyncsleep))
 * `already finish this fiber, can not resume` when the code has ended, also with an exception, which is logged at `error`
 * `fiber done in request phase` and `mrb_run info: return value len:...`, with the length of the value, for the result of `mruby_set`
 * `mrb_run info: rputs_chain is null and return NGX_OK`, in most cases, when a phase handler or the body filter has ended without output
