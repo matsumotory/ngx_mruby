@@ -163,12 +163,14 @@ for (const [what, data, parts] of [
   assert.ok(data.vertices.every(Number.isFinite), `${what}: a number is missing`);
   assert.ok(data.indices.every((i) => i < data.count), `${what}: a triangle has a corner that is not there`);
   looksOutwards(data, what);
-  const found = new Set();
+  const found = new Set(), pieces = new Set();
   for (let i = 0; i < data.count; i++) {
     found.add(data.vertices[i * VERTEX + 10]);
+    pieces.add(Math.floor(data.vertices[i * VERTEX + 11] / 2));
     assert.ok(materials.has(data.vertices[i * VERTEX + 8]), `${what}: an unknown material`);
   }
   assert.deepEqual([...found].sort((a, b) => a - b), parts, `${what}: its parts`);
+  assert.deepEqual([...pieces].sort(), data === bank ? Object.values(PIECE).sort() : [0], `${what}: its pieces`);
 }
 /** Draws triangles into a small picture and counts what shows its front or its back. */
 function seen(matrix, solids, width, height) {
@@ -289,7 +291,7 @@ const TYPES = {
 };
 function standIn() {
   const programs = [], units = [];
-  let current = null, unit = 0;
+  let current = null, unit = 0, array = null;
   const set = (at, value) => {
     assert.equal(at.program, current, `${at.name} is set while another program is selected`);
     const list = typeof value === 'number' ? [value] : [...value];
@@ -298,6 +300,8 @@ function standIn() {
     at.program.values.set(at.name, list);
   };
   const draw = () => {
+    // On desktop OpenGL, a draw without an array at the location 0 is slow.
+    assert.ok(array?.enabled.has(0), 'a draw without an array at the location 0');
     for (const { name, type } of current.uniforms) {
       assert.ok(current.values.has(name), `${name} is not set when its shader draws`);
       if (type === 'sampler2D') assert.ok(units[current.values.get(name)[0]], `${name} has no texture`);
@@ -329,6 +333,8 @@ function standIn() {
     },
     getUniformLocation: (program, name) => program.uniforms.find((u) => u.name === name.replace('[0]', '')),
     useProgram: (program) => { current = program; },
+    createVertexArray: () => ({ enabled: new Set() }), bindVertexArray: (next) => { array = next; },
+    enableVertexAttribArray: (location) => array.enabled.add(location),
     ...Object.fromEntries(['1i', '1f', '2fv', '3fv', '4fv'].map((kind) => [`uniform${kind}`, set])),
     uniformMatrix4fv: (at, transposed, value) => set(at, value),
     TEXTURE0: 0, activeTexture: (at) => { unit = at; }, bindTexture: (target, texture) => { units[unit] = texture; },

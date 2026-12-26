@@ -418,9 +418,10 @@ void main() {
 // One triangle that covers the picture: the wall and the floor, wherever
 // nothing stands in front of them
 const ROOM_VERTEX = /* glsl */`
+layout(location = 0) in float corner;
 out vec2 vScreen;
 void main() {
-  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vec2 p = vec2(corner == 1.0 ? 3.0 : -1.0, corner == 2.0 ? 3.0 : -1.0);
   vScreen = p;
   gl_Position = vec4(p, 1.0, 1.0);
 }`;
@@ -526,6 +527,7 @@ void main() {
 // the eye and has round ends. vLine is the place on it in pixels: along,
 // across, and its half width.
 const LINE_VERTEX = /* glsl */`
+layout(location = 0) in float corner;
 uniform vec3 uFrom, uTo;
 uniform float uWidth, uFocal;  // half of the width, and the pixels of a unit at the distance 1
 uniform mat4 uView;
@@ -533,7 +535,7 @@ uniform vec2 uSize;
 out vec3 vLine;
 out float vLength;
 void main() {
-  int i = gl_VertexID;
+  int i = int(corner);
   float side = float(i & 1) * 2.0 - 1.0, end = float(i >> 1);
   vec4 a = uView * vec4(uFrom, 1.0), b = uView * vec4(uTo, 1.0);
   vec2 along = (b.xy / b.w - a.xy / a.w) * uSize * 0.5;

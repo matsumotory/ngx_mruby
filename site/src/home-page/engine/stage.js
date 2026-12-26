@@ -4,7 +4,7 @@ import { aim, viewMatrix } from './camera.js';
 import { CELLS, SHEET, drawDecals, wayTo } from './decals.js';
 import { FLOOR, OUTLET, PART, RUBY, buildEngine, intakePoint, partMatrices, piecesApart } from './engine.js';
 import {
-  compile, context, emptyTexture, link, meshArray, pictureTexture, prepared, shrink, surface,
+  compile, context, cornerArray, emptyTexture, link, meshArray, pictureTexture, prepared, shrink, surface,
 } from './gl.js';
 import { Mesh, VERTEX, clamp, mix, smooth } from './mesh.js';
 import { BEAM, MATERIAL, REQUEST, RUBY_GLOW, enginePalette } from './paint.js';
@@ -82,7 +82,7 @@ function createStage(canvas, gl, programs) {
   ];
   const planes = facets(), stoneMesh = new Mesh();
   addRuby(stoneMesh, planes, RUBY.radius);
-  const stone = meshArray(gl, stoneMesh.data()), nothing = gl.createVertexArray();
+  const stone = meshArray(gl, stoneMesh.data()), corners = cornerArray(gl);
   programs.ruby.use({ uRuby: [0, 0, RUBY.z, RUBY.radius], uFacets: planes.flat() });
   for (const program of [programs.machine, programs.room]) program.use({ uExposure: EXPOSURE });
   const sheets = drawDecals();
@@ -273,7 +273,7 @@ function createStage(canvas, gl, programs) {
       // The second engine comes out of the dark with its light, not as a black shape before.
       uBehindSeen: isSecondThere ? smooth(0, 0.65, state.second) : 1,
     });
-    gl.bindVertexArray(nothing);
+    corners.bind();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 4. The lines of light, blended so that they never burn out. `profile`

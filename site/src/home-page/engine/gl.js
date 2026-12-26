@@ -99,6 +99,23 @@ export function meshArray(gl, { vertices, indices }) {
   return { bind: () => gl.bindVertexArray(array), length: indices.length };
 }
 
+/**
+ * The numbers 0 to 3 at the location 0, for a shader that places its corners
+ * by their number alone. gl_VertexID would do without an array, but where
+ * WebGL runs on desktop OpenGL, a draw without one at the location 0 is slow,
+ * and Firefox warns of it.
+ */
+export function cornerArray(gl) {
+  const array = gl.createVertexArray();
+  gl.bindVertexArray(array);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 1, 2, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  return { bind: () => gl.bindVertexArray(array) };
+}
+
 // ---- Textures and surfaces ----
 
 function bound(gl, filters) {
