@@ -1264,9 +1264,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
   `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`, and
   `src/pages/[...slug].astro` renders them; the home pages `/` and `/ja/`
-  have routes of their own (below), and the committed
-  `src/content/docs/index.mdx` and `ja/index.mdx` hold their titles and
-  descriptions. A page takes the route of its path under `docs/`, except
+  have routes of their own (below) and their titles and descriptions in
+  `src/home-page/text.mjs`; the committed `src/content/docs/index.mdx` and
+  `ja/index.mdx` only enter them among the pages. A page takes the route of its path under `docs/`, except
   the pages of `SOURCE_ROUTES` in `scripts/lib/site.mjs`, which sort the
   existing files into the four kinds of page of "Kinds of page and routes" in `site/README.md`
   (`docs/install/README.md` is `/guides/install/`,

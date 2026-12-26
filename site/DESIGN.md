@@ -62,7 +62,8 @@ colors:
     button-text: "#0b0b0d"
     bg-plate: "#0c0e11"
 typography:
-  # A page with data-home on its html element, in a window of 1440px.
+  # A page with data-home on its html element, in a window of 1440px. The
+  # title is that of the Japanese page; the English one has 3.5rem.
   # src/home-page/home.css has the other windows.
   home:
     title:
@@ -427,7 +428,7 @@ Each scene shows what an example or a test does:
 | Scene | What happens | Source |
 |---|---|---|
 | `route` | `model-a` and `model-b` reach their destinations; `model-c`, which the key may not use, gets 403 | `examples/agent-proxy/proxy.rb` (`admit`, `route`) |
-| `budget` | a request of the key `trial` passes, the tokens of its answer are counted once the answer has ended, and the next request of the key gets 429 | the same file (`read_usage`, `charge`), with the budget of `trial` in `tables.rb` |
+| `budget` | a request of the key `trial` passes, the tokens of its answer are counted once the answer has ended, and the next request of the key gets 429 | the same file (`read_usage` and `charge` count, `admit` refuses), with the budget of `trial` in `tables.rb` |
 | `tools` | `search_documents` is on the list of the profile `documents` and reaches the MCP server; `write_note` is not, and gets 403 | `test/html/mcp_tool_profiles.rb`, `test/conf/conf.d/122-mcp-tool-profiles.conf` |
 
 A change of one of these sources changes its scene, and a new scene gets its
@@ -446,12 +447,14 @@ become another one: the photographs are then rendered again.
 pictures: the lit engine, three scenes at the moment of the refusal, and the
 cover, below each other. That page appears without JavaScript, in print, with
 reduced motion, with saved data, without WebGL 2 or a graphics processor, in
-a window lower than 35rem, and whenever drawing stops or a file does not come.
-The reader stays at the same scene, and the console says the reason. A first
-reader who sees it with its words covered must be able to say what goes
+a window lower than 35rem, when the program of the moving page does not come,
+and when it stops or draws too slowly. The reader stays at the same scene, and
+the console says the reason. When only the drawn engine or only its inside is
+missing, the page goes on moving, with the photograph of the engine or the
+finished picture of each scene in its place. A first reader who sees it with its words covered must be able to say what goes
 where, who decides and what came back.
 
-**Motion.** Two things move the machine, and nothing else:
+**Motion.** Three things move the machine, and nothing else:
 
 - The scroll position. The way into the engine, the scenes and the cover
   follow it in both directions, and one position always gives the same
@@ -460,8 +463,13 @@ where, who decides and what came back.
 - A clock, for one short act at a time, each without a repeat: the lights
   that go on after the load (4 seconds), the run of the engine after a press
   (2.82 seconds), and the light that passes over a new paint (1.6 seconds).
-  None is longer than five seconds, and a button stops all of them (WCAG 2.2,
-  2.2.2). Nothing flashes more than once a second.
+  None is longer than five seconds. Nothing flashes more than once a second.
+- The pointer of a mouse. The lamps follow it a little, and the drawn engine
+  turns towards it by three degrees at most. A picture that comes to rest
+  under a still pointer stays the same.
+
+A button stops all three (WCAG 2.2, 2.2.2). Then the reader goes from one whole
+picture to the next.
 
 Nothing is drawn while nothing changes, under the cover, and in a hidden tab.
 When frames come late, the picture gets fewer pixels before it gets slower.
@@ -490,7 +498,7 @@ limit):
 | JavaScript before the reader goes down | 12 kB |
 | JavaScript in all, without the search | 72 kB |
 | All faces | 65 kB |
-| One photograph, by its width | 65 kB (804px) to 182 kB (2880px) as AVIF |
+| One photograph, by its form and width | 50 kB (960px) to 182 kB (2880px) as AVIF |
 | All photographs in the repository | 10 MB |
 
 A browser takes one form and one width of a photograph, so a reader loads a
@@ -543,9 +551,11 @@ The home page has faces of its own, cut down to the characters that it
 writes and served from the site: Zen Kaku Gothic New in one weight (500) for
 its words, IBM Plex Mono for the Ruby and the command, and Barlow Condensed
 for what is written on the machine. Its title is the largest type of the site
-(60px at 1440px), in three lines that are broken by phrase in both languages.
+(at 1440px, 60px in Japanese and 56px in English), in three lines that are
+broken by phrase in both languages.
 Its sizes depend on the window and are in `src/home-page/home.css`; the front
-matter above has those of a window of 1440px, and no other page uses them.
+matter above has those of a Japanese page in a window of 1440px, and no other
+page uses them.
 No text uses `text-wrap: pretty` or `balance`, because the engines wrap
 such text differently (`check-css.mjs` fails on either in the built CSS,
 and `check-styles.mjs` on the computed style of English blocks). The h2 of
@@ -851,9 +861,9 @@ the card, and when it refreshes its cache, is not verified.
 
 Adopted on 2026-12-07.
 
-Since the rebrand (2026-12-08), the measured table of the home pages is the
-one exception to "Stacked or scrolling tables" under "Not adopted" below:
-it becomes one row per scenario on phones.
+Between the rebrand (2026-12-08) and 2026-12-24, the home pages had a measured
+table, the one exception to "Stacked or scrolling tables" under "Not adopted"
+below. They have no table now, and no exception is left.
 
 The review of the screens of #934 found six places where a reader at 402 px
 cannot do what the page asks: read an identifier as one word, tell a
@@ -968,8 +978,8 @@ Adopted:
   indentation should shrink when text is enlarged (WCAG 1.4.10,
   Understanding). The indent stops at 15 characters, and at 5 while the
   code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; the samples of the home page hold 33 and 35 at 402 px, and a
-  narrow cap there put lines indented by 4 left of their text). Both caps
+  phone; the samples that the home page had then held 33 and 35 at 402 px,
+  and a narrow cap there put lines indented by 4 left of their text). Both caps
   are odd, so a capped continued line does not stand where a line indented
   by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
   right of its text. Capping at half of the code area left about 8
@@ -1420,8 +1430,9 @@ takes from them:
 
 - A title that names the kind of software is understood without a picture
   ([Agent Router](https://theagentrouter.ai/), [Hono](https://hono.dev/)); a
-  title that names a benefit is not, even with one. So the title stays "An AI
-  gateway built on nginx".
+  title that names a benefit is not, even with one. So the title still says
+  what the software is. Since 2026-12-26 it is "An AI gateway inside nginx,
+  scripted in Ruby".
 - A drawing with the way in, the software in the middle and the ways out is
   understood ([agentgateway](https://agentgateway.dev/),
   [NATS](https://nats.io/)). NATS draws it in SVG of a few kilobytes that
