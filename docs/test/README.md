@@ -67,7 +67,11 @@ can live in files of its own:
   2026-12-26), a new test shares the port of an existing fragment: add a
   `location` to its `server {}`, or a `server {}` with the same `listen` and a
   `server_name` of its own, which the case sends in the `Host` header (as
-  `test/conf/conf.d/145-client-address.conf` does).
+  `test/conf/conf.d/145-client-address.conf` does). A new `stream {}` test,
+  whose server has no `location` and no `Host`, adds a mode to
+  `test/t/cases/_second_instance.rb` on port 12357, as its modes `stream` and
+  `stream_add_listener` do: the cases run one after another, and the helper
+  stops its nginx before it returns, so the modes share the port.
 - `test/t/cases/<name>.rb`: a test file run after `test/t/ngx_mruby.rb`,
   with `test/t/cases/_prelude.rb` prepended. The prelude defines `base`,
   `base_ssl`, `http_host`, `html_path`, `nginx_t` (runs `nginx -t` on a

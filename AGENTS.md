@@ -891,8 +891,9 @@ sh test.sh
   moves on `next`; ports below 18110 are allowed. When no port is free on
   both branches, do not widen the ranges: add a `location` to the `server {}`
   of an existing fragment, or a `server {}` with a `server_name` of its own on
-  the port of one ("Add a test as a fragment and a case file" in
-  `docs/test/README.md`). Edit `test/conf/nginx.conf` and
+  the port of one; for stream, add a mode to
+  `test/t/cases/_second_instance.rb` on port 12357 ("Add a test as a fragment
+  and a case file" in `docs/test/README.md`). Edit `test/conf/nginx.conf` and
   `test/t/ngx_mruby.rb` only for tests that need the main server.
 - A bug fix comes as two commits: the first adds the regression test and
   nothing else, the second adds the fix.
