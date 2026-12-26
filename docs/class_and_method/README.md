@@ -513,6 +513,23 @@ control nginx request processing flow. The status code consists of nginx interna
 Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE  # returns HTTP status 503
 ```
 
+The code goes on after the call. When a handler calls `Nginx.return` again, the
+last value counts, so a `Nginx.return Nginx::DECLINED` at its end, which lets
+the request go on, takes back a 403 from before it. In a handler that refuses
+some requests, write both cases with `if` and `else`:
+
+```nginx
+location /internal/ {
+    mruby_access_handler_code '
+         if Nginx::Connection.new.remote_ip.start_with?("192.0.2.")
+           Nginx.return Nginx::DECLINED        # the request goes on
+         else
+           Nginx.return Nginx::HTTP_FORBIDDEN  # 403
+         end
+    ';
+}
+```
+
 A content handler that ends without output answers 500 with nginx's error
 page, unless it set a status that nginx answers by itself:
 `Nginx::HTTP_CREATED`, `Nginx::HTTP_NO_CONTENT` (204 without a body) or a
@@ -565,9 +582,10 @@ the connection of the client, also when the client asked to keep it alive, and
 does not handle a request that the client has already sent after this one on
 the same connection. With HTTP/2 and HTTP/3, only the stream of the request
 ends. Since 2.8.4; up to 2.8.3 a kept-alive connection stayed open. To let the
-request go on, end the handler with `Nginx.return Nginx::DECLINED`; to answer
-it, write the response with `Nginx.rputs`, or return a status that nginx
-answers, such as `Nginx::HTTP_NO_CONTENT`.
+request go on, end the handler with `Nginx.return Nginx::DECLINED` (with `if`
+and `else`, as above, when it also refuses requests); to answer it, write the
+response with `Nginx.rputs`, or return a status that nginx answers, such as
+`Nginx::HTTP_NO_CONTENT`.
 
 Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
 with the request by itself", and nothing in a script does that. After a
@@ -2146,7 +2164,7 @@ Output that the handler wrote before the sleep and the subrequest is the respons
 A rewrite or access handler that did not itself sleep is unaffected: when it issues a subrequest after a handler of an earlier phase of the same request slept, the subrequest starts at once (since 2.7.6). Up to 2.7.5 it started only when the next event of the client connection arrived, for example when the client closed it, and until then the client got no response.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since 2.7.5; up to 2.7.4 the request went on with the status 500, see [the 2.7.5 release notes](../releases/v2.7.5.md)).
 While the handler waits, its code does not start again (since 2.8.3). Up to 2.8.2, nginx could start the code of a set, post_read, rewrite or access handler again during the sleep when it had an event for the request.
-To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response, and nginx closes the connection (since 2.8.4 also a kept-alive one, see [Nginx.return](#nginxreturnnginx_status_code)). Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
+To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. In a handler that also refuses requests, use `if` and `else` ([Nginx.return](#nginxreturnnginx_status_code)). When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response, and nginx closes the connection (since 2.8.4 also a kept-alive one, see [Nginx.return](#nginxreturnnginx_status_code)). Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
 nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since 2.7.1; in 2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).
@@ -2195,7 +2213,7 @@ The end of the code still ends the request in these cases:
 - The code or another `mruby_set*` handler of the location has written text with `Nginx.rputs`: the text is the response, unless the handler that has written it has ended with `Nginx::DECLINED` or `Nginx::OK`.
 
 What the location waits for, such as an upstream (`proxy_pass`) or a later handler, ends with the request (since 2.8.3). When a response has started, because the location has answered already or its upstream has begun to, nginx closes the connection instead, and the client gets no response, a part of it, or all of it when nginx has sent it before the code ends (after a sleep). While an output body filter holds the header of a response and has nothing of its body yet, no response has started: the client gets the one for the status or the exception, without the header fields of an upstream and with those that the code has set (since 2.8.4). While a thread reads the file of the response, or one from the cache (`aio threads`), the same holds, and the client gets the text of `Nginx.rputs` as well. When the code is in the location of a subrequest that has answered already, such as an include of an SSI page or the location of `auth_request`, the client's request ends in the same way.
-To let the request go on, end the code with `Nginx.return Nginx::DECLINED`, also in the location of an `error_page`, where the status of the refused request still counts. A value lets it go on only without such a status or text. Text from before the wait of code that ends with `Nginx::DECLINED` still goes out in front of the text of a later handler. To refuse a request, prefer an access handler, for which nginx waits.
+To let the request go on, end the code with `Nginx.return Nginx::DECLINED`, also in the location of an `error_page`, where the status of the refused request still counts. In code that also refuses requests, use `if` and `else` ([Nginx.return](#nginxreturnnginx_status_code)). A value lets it go on only without such a status or text. Text from before the wait of code that ends with `Nginx::DECLINED` still goes out in front of the text of a later handler. To refuse a request, prefer an access handler, for which nginx waits.
 In a location whose upstream switches the protocol (WebSocket), and in the location that an `error_page` for 416 (a `Range` beyond the end of the file) names, call the subrequest in a rewrite or access handler, for which nginx waits, and not in an `mruby_set*` handler.
 When the location answers while the subrequest of an `mruby_set*` handler runs, a client whose condition does not hold (`If-Match`, `If-Unmodified-Since`) gets 412, and nginx closes the connection after it (since 2.8.4). Up to 2.8.3, the client got no response.
 Use no handler that waits in the location that an `error_page` for 412 names: nginx can close the connection without a response there.
