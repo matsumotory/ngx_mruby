@@ -1461,8 +1461,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       ngx_mrb_async_handler_waits(r, ctx, 0);
     } else if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && !ctx->async_sleep_pending) {
       // A direct Fiber.yield, which waits for nothing: the checker of the content
-      // phase ends the request with the NGX_DONE below.
+      // phase ends the request.
       ngx_mrb_close_unanswered(r, kind, NGX_DONE);
+      return ngx_mrb_async_content_done(r, ctx);
     }
 
     return NGX_DONE;
@@ -1663,6 +1664,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     ngx_int_t rc = ngx_mrb_finalize_rputs(r, ctx, kind);
     if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
       ngx_mrb_filter_settle_status(r, status);
+    }
+    if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && rc == NGX_DONE) {
+      return ngx_mrb_async_content_done(r, ctx);
     }
     return rc;
   }

@@ -158,8 +158,9 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_http_mruby_handler_kind_t async_ended_kind;
   // the status with which a handler ended the request when a subrequest resumed
   // it, until nginx has finalized that subrequest
-  // (ngx_mrb_async_status_event_handler), and that of an mruby_set handler for
-  // which nginx waited
+  // (ngx_mrb_async_status_event_handler), that of an mruby_set handler for which
+  // nginx waited, and the value of nginx for a content handler that ends without a
+  // response (ngx_mrb_async_end_unanswered)
   ngx_int_t async_ended_status;
   // set when an mruby_set handler that nginx did not wait for has ended the
   // request (ngx_mrb_async_end_request): what the handlers of this context

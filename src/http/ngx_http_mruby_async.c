@@ -850,6 +850,40 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   ngx_mrb_async_finalize_request(r, rc);
 }
 
+/*
+ * A content handler ends the request r without a response, for Nginx::DONE. The
+ * caller calls the write event handler, or nginx does so after the subrequest that
+ * resumed the handler. An mruby_set handler can still wait for a subrequest, which
+ * has a reference to the request, and can answer it: the request ends when no
+ * subrequest is left, and drops the reference of the content handler then. When r is
+ * a subrequest itself, such as an include or the copy of the mirror module, only r
+ * ends, because the request that made it waits for that.
+ */
+static void ngx_mrb_async_end_unanswered(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  ctx->async_ended_status = r == r->main ? NGX_DONE : NGX_OK;
+  r->write_event_handler = ngx_mrb_async_status_event_handler;
+}
+
+/*
+ * The result for the checker of the content phase when a content handler has ended
+ * with Nginx::DONE, or has yielded its fiber, without a wait of its own. For NGX_DONE,
+ * the checker drops a reference to the main request, the only one when no mruby_set
+ * handler waits for a subrequest.
+ */
+ngx_int_t ngx_mrb_async_content_done(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  if (r != r->main) {
+    return NGX_OK;
+  }
+  if (r->postponed != NULL) {
+    r->main->count++;
+    ngx_mrb_async_end_unanswered(r, ctx);
+  }
+
+  return NGX_DONE;
+}
+
 static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc);
 
 /*
@@ -1315,9 +1349,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     re->r->write_event_handler = ngx_http_core_run_phases;
     ngx_http_core_run_phases(re->r);
   } else if (rc == NGX_DONE && re->sr == NULL && kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
-    // Nginx::DONE: the checker of the content phase does this for a handler that
-    // has not waited. A handler of another phase keeps the request with it.
-    ngx_http_finalize_request(re->r, rc);
+    // Nginx::DONE. A handler of another phase keeps the request with it.
+    ngx_mrb_async_end_unanswered(re->r, ctx);
+    re->r->write_event_handler(re->r);
   }
   return rc;
 }
@@ -1842,16 +1876,13 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
     re->r->write_event_handler = ngx_mrb_async_status_event_handler;
     return NGX_DONE;
   }
-  // Nginx::DONE, as when the handler has not waited: the checker of the content
-  // phase drops the reference that the handler has, which ends the request, and
-  // those of the other phases leave the request to the handler. nginx still needs
-  // the request for the end of this subrequest, and runs the write event handler
-  // after that. When the request is a subrequest itself, such as an include or the
-  // copy of the mirror module, it ends, because the request that made it waits.
+  // Nginx::DONE, as when the handler has not waited: a content handler ends the
+  // request, and those of the other phases keep it with them. nginx still needs the
+  // request for the end of this subrequest, and runs the write event handler after
+  // that. A request that is a subrequest itself ends in both cases.
   if (rc == NGX_DONE) {
     if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT || re->r != re->r->main) {
-      ctx->async_ended_status = re->r == re->r->main ? NGX_DONE : NGX_OK;
-      re->r->write_event_handler = ngx_mrb_async_status_event_handler;
+      ngx_mrb_async_end_unanswered(re->r, ctx);
     } else {
       re->r->write_event_handler = ngx_http_request_empty_handler;
     }
