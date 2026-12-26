@@ -82,8 +82,8 @@ can live in files of its own:
   subrequests of `test/conf/conf.d/111-async-sub-request-body.conf`).
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
-  12388 are taken by the second nginx, and 12379 and 12393 by the nginx of
-  `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
+  12388 are taken by the second nginx, and 12357, 12379 and 12393 by the nginx
+  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
   upstream, in a separate, sequential case). Every port from 12345 to 12399
   has a user on one of the branches, so a new stream fragment takes a free
   one of the other range, as `stream/54-match-state.conf` does (18251 to
@@ -1260,7 +1260,7 @@ to 18399: the `listen` directives of `test/conf/`, the addresses of
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
-18185, 18288, 18289, 18302, 18369, 12379 and 12393, in `test/conf/workers/`), the independent UDP
+18185, 18288, 18289, 18302, 18369, 12357, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
@@ -1363,8 +1363,9 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 `test/t/cases/mcp_gateway.rb` the mode `mcp_limit`,
 `test/t/cases/signature.rb` the mode `signature`,
 `test/t/cases/signature_remote_keys.rb` the mode `remote_keys`,
-`test/t/cases/content_length_no_filter.rb` the mode `content_length`, and
-`test/t/cases/failed_reload.rb` the mode `failed_reload`:
+`test/t/cases/content_length_no_filter.rb` the mode `content_length`,
+`test/t/cases/failed_reload.rb` the mode `failed_reload`, and
+`test/t/cases/stream_init_reload.rb` the mode `stream_init`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1379,11 +1380,12 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `remote_keys` | `test/conf/workers/remote_keys.conf` | 2 | 18180, 18181 | `Nginx::Signature::RemoteKeys`, whose set the workers share in a dictionary. `test/t/cases/_remote_keys_workers.rb` makes two keys and their tokens with the `openssl` command, and a key server on 18181 answers the set of a file after half a second and counts its requests. 20 requests at once, each on a connection of its own (`reuseport`), get 200 from both workers with one fetch. The key server adds the second key, and 20 requests at once with a token of it get 200 with one more fetch. After a reload, both new workers accept the token without a fetch. After a second reload with `max_age: 1`, a set that is older is fetched once and the token is accepted; then the key server withdraws the key, and both workers refuse the token after one more fetch. No step waits for `retry_after`: a location of the configuration ends it. |
 | `content_length` | `test/conf/workers/content_length.conf` | 1 | 18302 | `Content-Length` set with `Nginx::Headers_out` in a configuration without an mruby output filter. Each request and a `GET /next` go over one connection, and the case asserts on the response and on what follows it. |
 | `failed_reload` | `test/conf/workers/failed_reload.conf` | 1 | 18369 | The output filters of a worker that starts after a failed reload. The helper reloads nginx with five configurations, one after the other, that nginx cannot take: an unknown directive after an `http {}` block without an mruby output filter, the same with a header filter, two charsets without a `charset_map`, an `mruby_init_code` that raises, and a variable of `mruby_variable` that `map` defines. After each, it ends the worker, and the worker that the master starts in its place answers through the header filter, the body filter, the event filter and the body reader of the first configuration, a request with `Range` with 206, and a conditional one with 304. |
+| `stream_init` | `test/conf/workers/stream_init.conf` | 1 | 18369, stream 12357 | An exception of `mruby_stream_init_code` in a reload. The helper reloads nginx with two configurations that nginx cannot take: one whose init code raises, and one with an unknown directive after the `stream {}` block. After each, it ends the worker, and a stream session of the worker that the master starts in its place gets the answer of the first configuration, whose code reads what the init code of that configuration left. `nginx -s reload` with a configuration that nginx takes follows. The init code has run once for each of the four configurations, and not in the process of `nginx -s reload`. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
 no line at the level `error` or above (`error`, `crit`, `alert`, `emerg`;
-the reloads of `failed_reload` write one each),
+the failed reloads of `failed_reload` and `stream_init` write one each),
 no sanitizer line is in its logs, and under valgrind the `ERROR SUMMARY` of
 the master and of every worker counts 0 errors.
 

@@ -1122,12 +1122,13 @@ Context: stream
 Phase:   initialize master process
 ```
 
-The code runs once for each configuration, in the master process, after nginx has read the configuration and opened its ports, and before it starts the workers.
+The code runs once for each configuration, in the master process, when nginx has read the `stream` block: before nginx opens its ports and the log files of the configuration, and before it starts the workers.
 Each worker gets a copy of what it leaves in the mruby state of the `stream {}` block.
 
-An exception that the code does not rescue ends nginx, also in a reload: the master process exits with the status 1, and does not go on with the configuration from before the reload as it does after an exception in `mruby_init`.
-The workers from before the reload still answer, but nothing starts a new worker when one of them ends, and `nginx -s` does not reach them.
-`nginx -t` runs the code, and exits with 1 when it raises; `nginx -s reload` does not find the exception. Run `nginx -t` before each reload.
+An exception that the code does not rescue refuses the configuration, as one in `mruby_init` does. nginx does not start with it, and in a reload the master process and its workers go on with the configuration that they have. The line `mrb_run failed. error: ...` names the exception and the line of the configuration where the `stream` block ends.
+In a reload, `error.log` has that line; `nginx -s reload` does not find the exception. `nginx -t` runs the code, and exits with 1 when it raises. Run `nginx -t` before each reload.
+When nginx refuses a configuration for a reason that it finds after the `stream` block, for example a port that it cannot open, the code has already run, and what it changed outside nginx stays changed.
+Before v2.8.4 and v3.0.0-rc.6, the code ran after nginx had opened its ports, and an exception in a reload ended the master process.
 
 ## mruby_stream_init_worker and mruby_stream_init_worker_code
 
