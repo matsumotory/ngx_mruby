@@ -275,10 +275,12 @@ class StringIO
 
   # Takes the options Hash off the end of args: its chomp. A method that
   # reads line after line gives its name, and raises for the limit 0, with
-  # which no line would end its loop.
+  # which no line would end its loop. For arguments that gets does not take,
+  # gets raises.
   def __chomp_option(args, name = nil)
     chomp = args.last.is_a?(Hash) && args.pop[:chomp] ? true : false
-    if name && args.last.is_a?(Numeric) && args.last.to_i == 0
+    if name && args.last.is_a?(Numeric) && args.last.to_i == 0 &&
+       (args.size == 1 || (args.size == 2 && (args[0].nil? || args[0].is_a?(String))))
       raise IOError, "not opened for reading" if closed_read?
       raise ArgumentError, "invalid limit: 0 for #{name}"
     end

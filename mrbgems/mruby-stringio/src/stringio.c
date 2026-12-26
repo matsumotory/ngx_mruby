@@ -457,6 +457,7 @@ stringio_read(mrb_state *mrb, mrb_value self)
   if (mrb_nil_p(rstr)) {
     rstr = strio_substr(mrb, string, ptr->pos, clen);
   } else {
+    /* after the end, a length of 0 gives "", as in Ruby 4.0 */
     mrb_int rest = RSTRING_LEN(string) - ptr->pos;
     if (rest < 0) rest = 0;
     if (clen > rest) clen = rest;
