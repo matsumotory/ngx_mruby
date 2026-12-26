@@ -1,23 +1,31 @@
 // Check the static home pages, the documentation index and the edge-control
 // guides ("The site" in AGENTS.md). It runs no browser, so that site.yml
 // can run it before a deploy; check-home-interaction.mjs checks the same
-// pages in the browsers.
+// pages in the browsers, and check-home-3d.mjs the drawn engine.
 //
 // - The words (site/DESIGN.md, "The words of the home page"): the number of
 //   characters of the first screen and of the page, no sentence besides the
 //   prompt, and at most 20 links. The version numbers come from the git tags
-//   and are not counted, so that a release cannot fail this check.
+//   and are not counted, so that a release cannot fail this check. The Ruby
+//   of the scenes is counted on its own and stands in the repository word for
+//   word. All of the words are in the faces of the page.
 // - The prompt, the same in both places, and the command, the one of the
 //   guide, whose commands the examples workflow runs.
-// - The pictures: a wide and a tall one of each with the same names, a
-//   description for screen readers, and no element that moves or loads
-//   outside the rules.
+// - The pictures: one of each act in the forms for every window, where the
+//   scripts of the page look for them and for a page without scripts, one
+//   description each for screen readers, and the engine that they were
+//   rendered from.
+// - The weight of what the page loads, and of all pictures together
+//   (site/DESIGN.md, "The weight of the home page").
 // - The links that the home pages used to hold: every guide, reference and
 //   concept is linked from the documentation index in both languages.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { COMMAND, GUIDES, HOME, RUBY, plain } from '../src/home-page/text.mjs';
+import { engineNumber } from './lib/home-stills.mjs';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
 import { GITHUB_URL, HOME_PAGES, SITE_URL } from './lib/site.mjs';
 import { latestPrereleaseTag, latestReleaseTag } from './lib/release-state.mjs';
@@ -39,17 +47,30 @@ function args() {
 
 // The budget of site/DESIGN.md, "The words of the home page": characters
 // without spaces and without version numbers, on a computer and on a phone.
-// first: the header, the band of versions, the title, the buttons and the
-// names in the first picture. A change that needs more removes other words;
-// it does not raise these numbers.
+// first: the header, the title, the buttons, the versions and the word for
+// the paints. ruby: the lines of the three scenes, which the numbers of the
+// page leave out. A change that needs more removes other words; it does not
+// raise these numbers.
 const BUDGET = {
-  ja: { pc: { first: 105, page: 505 }, phone: { first: 92, page: 495 } },
-  en: { pc: { first: 130, page: 650 }, phone: { first: 120, page: 640 } },
+  ja: { pc: { first: 110, page: 460 }, phone: { first: 100, page: 450 }, ruby: 250 },
+  en: { pc: { first: 150, page: 625 }, phone: { first: 140, page: 615 }, ruby: 250 },
 };
 const MAX_LINKS = 20;
-const MAX_NAMES = 7;
-const MAX_HEADING = { ja: 18, en: 25 };
-const COMMAND = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git && cd ngx_mruby/examples/agent-proxy && docker compose up --build --wait';
+const MAX_HEADING = { ja: { h1: 24, h2: 18 }, en: { h1: 40, h2: 32 } };
+// The budget of site/DESIGN.md, "The weight of the home page", in bytes as
+// GitHub Pages sends them: start is the HTML, the styles and the face of the
+// title. scripts is the JavaScript with everything that is loaded on the way
+// down, but not the search, which loads when a reader opens it; first is the
+// part of it that a reader loads who neither goes down nor presses anything.
+const WEIGHT = { start: 72_000, first: 12_000, scripts: 72_000, faces: 65_000 };
+// The most kB of a picture, by its width in pixels, and of a part of the first
+// one, which has no width in its name
+const PICTURE = {
+  avif: { 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 106, 1920: 86, 2304: 131, 2880: 182, part: 8 },
+  // One width of each, for a browser without AVIF
+  webp: { 804: 82, 960: 22, 1280: 100, 1440: 122, 1536: 72, 2304: 130, part: 14 },
+};
+const PICTURES = 10_000_000; // all of them, in the repository and on the site
 
 // A number with a unit of throughput or latency, or a percentage of faster
 // or slower, in English or in Japanese.
@@ -70,13 +91,13 @@ const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.pr
 const byClass = (tree, name) => elements(tree).find((e) => hasClass(e, name));
 const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
 
-// What a reader of one layout does not see, by the rules of home.css and
-// site.css: the drawing of the other layout, and the links that the header
-// of a phone moves into its menu. In neither: the menu, the search dialog,
-// and the link that takes the place of the first button without JavaScript.
+// What a reader of a phone does not see, by the rules of site.css: the links
+// that its header moves into the menu. In neither layout: the menu, the
+// search dialog, and the link that takes the place of the first button
+// without JavaScript.
 const UNSEEN = {
-  pc: (e) => hasClass(e, 'tall'),
-  phone: (e) => hasClass(e, 'wide') || (hasClass(e, 'header-link') && !hasClass(e, 'docs-link')),
+  pc: () => false,
+  phone: (e) => hasClass(e, 'header-link') && !hasClass(e, 'docs-link'),
 };
 const never = (e) => ['script', 'style', 'template', 'dialog', 'defs'].includes(e.tagName)
   || (e.properties?.hidden !== undefined && e.properties.hidden !== false)
@@ -89,112 +110,204 @@ function seen(node, unseen) {
 // Characters without spaces and without the version numbers of the tags.
 const size = (text) => [...text.replace(/v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?/g, '').replace(/\s/g, '')].length;
 const words = (nodes) => nodes.filter((n) => n.type === 'text').map((n) => n.value).join(' ');
+const inside = (tree, test) => new Set(elements(tree).filter(test).flatMap((e) => [e, ...elements(e)]));
 
 function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, problem) {
   const home = byClass(tree, 'home');
   const main = elements(tree).find((e) => e.tagName === 'main');
   const header = byClass(tree, 'site-header');
   const footer = byClass(tree, 'site-footer');
-  const band = elements(tree).find((e) => e.properties?.dataBanner === 'versions');
-  if (!home || !main || !header || !footer || !band) {
-    problem('the header, the band of versions, the home content or the footer is missing');
+  const versions = home && elements(home).find((e) => e.properties?.dataBanner === 'versions');
+  if (!home || !main || !header || !footer || !versions) {
+    problem('the header, the home content, its versions or the footer is missing');
     return null;
   }
-  const nodes = elements(home);
+  // What is in a template is not on the page until a reader asks for it.
+  const kept = inside(home, (e) => e.tagName === 'template');
+  const nodes = elements(home).filter((e) => !kept.has(e));
+  const t = HOME[lang];
   const prefix = lang === 'ja' ? '/ja' : '';
 
   // The parts in their order, each named by a heading of its own
-  const parts = ['_top', 'scene-route', 'scene-budget', 'scene-tools', 'agent-title', 'docker-title'];
-  const sections = home.children.filter((e) => e.tagName === 'section');
+  const scenes = Object.keys(t.scenes);
+  const parts = ['_top', ...scenes.map((name) => `scene-${name}`), 'agent-title', 'docker-title'];
+  const sections = nodes.filter((e) => e.tagName === 'section');
   const order = sections.map((e) => String(e.properties.ariaLabelledBy));
   if (order.join() !== parts.join()) problem(`the sections are ${order.join(', ')}, expected ${parts.join(', ')}`);
   for (const [i, section] of sections.entries()) {
     const heading = byId(section, order[i]);
-    if (heading?.tagName !== (i ? 'h2' : 'h1')) problem(`#${order[i]} must name its section as its heading`);
-    else if (!hasClass(heading, 'sr-only') && size(textContent(heading)) > MAX_HEADING[lang]) problem(`the heading "${textContent(heading)}" has more than ${MAX_HEADING[lang]} characters`);
+    const tag = i ? 'h2' : 'h1', most = MAX_HEADING[lang][tag];
+    if (heading?.tagName !== tag) problem(`#${order[i]} must name its section as its heading`);
+    else if (!hasClass(heading, 'sr-only') && size(textContent(heading)) > most) problem(`the heading "${textContent(heading)}" has more than ${most} characters`);
   }
+  if (!sections[0] || !elements(sections[0]).includes(versions)) problem('the versions must stand in the first act, with the title and the buttons');
 
   // The words
   const counts = {};
-  for (const [layout, limit] of Object.entries(BUDGET[lang])) {
-    const first = [header, band, sections[0]].filter(Boolean).flatMap((e) => seen(e, UNSEEN[layout]));
-    const page = [header, main, footer].flatMap((e) => seen(e, UNSEEN[layout]));
-    const count = { first: size(words(first)), page: size(words(page)), links: page.filter((n) => n.tagName === 'a' && n.properties?.href).length };
-    counts[layout] = count;
-    if (count.first > limit.first) problem(`the first screen has ${count.first} characters (${layout}), over ${limit.first} (site/DESIGN.md, "The words of the home page")`);
-    if (count.page > limit.page) problem(`the page has ${count.page} characters (${layout}), over ${limit.page} (site/DESIGN.md, "The words of the home page")`);
-    if (count.links > MAX_LINKS) problem(`the page has ${count.links} links (${layout}), over ${MAX_LINKS} (site/DESIGN.md, "The words of the home page")`);
+  const ruby = inside(home, (e) => hasClass(e, 'ruby'));
+  const isWord = (e) => !ruby.has(e);
+  const count = (trees, layout) => trees.filter(Boolean).flatMap((e) => seen(e, (node) => UNSEEN[layout](node) || !isWord(node)));
+  for (const layout of ['pc', 'phone']) {
+    const limit = BUDGET[lang][layout];
+    const first = count([header, sections[0]], layout), page = count([header, main, footer], layout);
+    const got = { first: size(words(first)), page: size(words(page)), links: page.filter((n) => n.tagName === 'a' && n.properties?.href).length };
+    counts[layout] = got;
+    if (got.first > limit.first) problem(`the first screen has ${got.first} characters (${layout}), over ${limit.first} (site/DESIGN.md, "The words of the home page")`);
+    if (got.page > limit.page) problem(`the page has ${got.page} characters (${layout}), over ${limit.page} (site/DESIGN.md, "The words of the home page")`);
+    if (got.links > MAX_LINKS) problem(`the page has ${got.links} links (${layout}), over ${MAX_LINKS} (site/DESIGN.md, "The words of the home page")`);
   }
-  const shown = byId(home, 'home-shown');
+  // Besides the prompt no sentence, list or image: a painted layer holds the
+  // pictures, and a description of each act is for screen readers only.
+  const painted = inside(home, (e) => e.properties?.dataPaint !== undefined);
+  const shown = byId(home, 'home-shown-prompt');
   const prompt = byId(home, 'home-prompt');
-  const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && e !== shown && e !== prompt);
+  const descriptions = nodes.filter((e) => e.tagName === 'p' && hasClass(e, 'sr-only'));
+  const allowed = (e) => e === shown || e === prompt || descriptions.includes(e) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
+  const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && !allowed(e));
   if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image besides the prompt (site/DESIGN.md, "The words of the home page")`);
+  for (const e of nodes.filter((node) => node.properties?.dataPaint !== undefined)) {
+    if (String(e.properties.ariaHidden) !== 'true') problem(`a painted layer (${e.properties.className}) is not hidden from screen readers`);
+    if (textContent(e).trim() || elements(e).some((node) => ['a', 'button', 'input'].includes(node.tagName))) problem(`a painted layer (${e.properties.className}) holds a word or a control`);
+  }
+
+  // The Ruby of the scenes, the decision itself: it stands in its source
+  for (const name of scenes) {
+    const code = elements(byClass(home, `scene-${name}`) ?? {}).find((e) => hasClass(e, 'ruby'));
+    const { file, lines } = RUBY[name];
+    if (!code || textContent(code) !== lines.map(plain).join(' ')) problem(`the scene ${name} does not show its Ruby (RUBY in src/home-page/text.mjs)`);
+    const source = fs.readFileSync(path.join(repo, file), 'utf8');
+    for (const line of lines.map(plain)) if (!source.includes(line)) problem(`"${line}" is not in ${file}`);
+  }
+  const rubySize = size(Object.values(RUBY).flatMap(({ lines }) => lines.map(plain)).join(''));
+  if (rubySize > BUDGET[lang].ruby) problem(`the Ruby of the scenes has ${rubySize} characters, over ${BUDGET[lang].ruby}`);
+
+  // The faces of the page hold its words, those of the pressed buttons
+  // included. A character outside them would come from another face.
+  const chars = new Set(fs.readFileSync(path.join(SITE, 'src/home-page/fonts/chars.txt'), 'utf8'));
+  const missing = new Set([...words(seen(home, () => false)), ...t.copied, ...t.failed].filter((c) => c.trim() && !chars.has(c)));
+  if (missing.size) problem(`src/home-page/fonts/chars.txt lacks ${[...missing].join(' ')}: add them and run subset.sh there`);
 
   // The prompt
   const text = prompt ? textContent(prompt) : '';
-  if (!text || !shown || textContent(shown) !== text) problem('the prompt over the page and the prompt in the box must be the same text');
+  if (!text || !shown || textContent(shown) !== text) problem('the prompt over the page and the prompt on its plate must be the same text');
   const index = `${SITE_URL}${prefix}/llms.txt`;
   const urls = text.match(/https:\/\/\S+/g) ?? [];
   if (urls.join() !== index) problem(`the prompt must name ${index}, followed by a space, and no other URL; it names ${urls.join(' ') || 'none'}`);
   if (!fs.existsSync(path.join(dist, prefix, 'llms.txt'))) problem(`the prompt names ${index}, which the build does not have`);
-  const buttons = nodes.filter((e) => e.tagName === 'button');
+  const buttons = nodes.filter((e) => e.tagName === 'button' && e.properties.dataCopy);
   const targets = buttons.map((e) => String(e.properties.dataCopy));
   if (targets.join() !== 'home-prompt,home-prompt,home-command') problem(`the copy buttons copy ${targets.join(', ')}, expected the prompt twice and the command`);
+  const others = nodes.filter((e) => e.tagName === 'button' && !e.properties.dataCopy && !hasClass(e, 'halt'));
+  if (others.length) problem('a button that neither copies nor stops the motion');
   const labels = buttons.slice(0, 2).map((e) => textContent(e).trim());
   if (!labels[0] || labels[0] !== labels[1]) problem(`the two buttons of the prompt say "${labels.join('" and "')}", not the same`);
+  // Without JavaScript nothing can copy: the link leads to the plate and has its name.
   const fallback = byClass(home, 'copy-link');
-  if (fallback?.properties.href !== '#agent' || textContent(fallback).trim() !== labels[0]) problem('a link to #agent with the label of the first button must take its place without JavaScript');
+  const plate = byId(home, 'agent-title');
+  if (fallback?.properties.href !== '#agent' || !plate || textContent(fallback).trim() !== textContent(plate).trim()) problem('a link to #agent with the name of the plate must take the place of the first button without JavaScript');
 
   // The command, in the words of the guide
   const command = byId(home, 'home-command');
-  if (!command || textContent(command) !== COMMAND) problem(`the command is "${command ? textContent(command) : ''}", not "${COMMAND}"`);
+  if (!command || textContent(command) !== COMMAND.join(' ')) problem(`the command is "${command ? textContent(command) : ''}", not "${COMMAND.join(' ')}"`);
   const guide = fs.readFileSync(path.join(repo, lang === 'ja' ? 'docs/ja/guides/agent-proxy.md' : 'docs/guides/agent-proxy.md'), 'utf8');
-  if (!guide.includes(COMMAND.split(' && ').join('\n'))) problem('the command differs from the commands of the model API proxy guide');
+  if (!guide.includes(COMMAND.map((line) => line.replace(/ &&$/, '')).join('\n'))) problem('the command differs from the commands of the model API proxy guide');
 
-  // The links
-  const want = [
-    '#agent', '#docker', ...(lang === 'ja' ? ['1-モデル名で転送先を選ぶ', '3-使用量をキーに加算する'] : ['1-route-by-model-name', '3-charge-usage-to-the-key']).map((id) => `${prefix}/guides/proxy-examples/#${id}`), `${prefix}/guides/mcp-tool-authorization/`,
-    `${prefix}/guides/agent-proxy/#${lang === 'ja' ? 'リクエストを送る' : 'send-a-request'}`,
-  ];
-  const hrefs = linksIn(home).map((a) => String(a.properties.href));
+  // The links. check-built-links.mjs checks that they lead somewhere.
+  const inVersions = new Set(linksIn(versions));
+  const want = ['#agent', '#docker', ...scenes.map((name) => prefix + GUIDES[lang][name]), `${prefix}/guides/agent-proxy/#${t.nextAnchor}`];
+  const hrefs = linksIn(home).filter((a) => !inVersions.has(a)).map((a) => String(a.properties.href));
   if (hrefs.join(' ') !== want.join(' ')) problem(`the links are ${hrefs.join(' ')}, expected ${want.join(' ')}`);
-  const versions = linksIn(band).map((a) => `${textContent(a)} ${a.properties.href}`);
+  const named = linksIn(versions).map((a) => `${textContent(a)} ${a.properties.href}`);
   const wantVersions = [
-    ...(prerelease ? [`${prerelease} ${GITHUB_URL}/releases/tag/${prerelease}`] : []),
+    ...(developing && prerelease ? [`${prerelease} ${GITHUB_URL}/releases/tag/${prerelease}`] : []),
     `${release} ${developing ? `/v2${prefix}/` : `${GITHUB_URL}/releases/tag/${release}`}`,
   ];
   // docs/releases/README.md, "The GitHub release", reads the attributes.
-  const attributes = linksIn(band).map((a) => String(a.properties.dataPrerelease ?? a.properties.dataRelease));
-  if (attributes.join() !== [prerelease, release].filter(Boolean).join()) problem(`the band has data-prerelease and data-release ${attributes.join(', ')}`);
-  if (versions.join() !== wantVersions.join()) problem(`the band names ${versions.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
+  const attributes = linksIn(versions).map((a) => String(a.properties.dataPrerelease ?? a.properties.dataRelease));
+  if (attributes.join() !== [developing && prerelease, release].filter(Boolean).join()) problem(`the versions have data-prerelease and data-release ${attributes.join(', ')}`);
+  if (named.join() !== wantVersions.join()) problem(`the page names ${named.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
 
-  // The pictures
-  const art = nodes.filter((e) => e.tagName === 'svg' && hasClass(e, 'art'));
-  const names = (svg) => [...new Set(elements(svg).filter((e) => e.tagName === 'text').map(textContent))].sort();
-  if (art.length !== 10) problem(`${art.length} drawings, expected a wide and a tall one of the first picture, of the three scenes and of the lines above the prompt`);
-  for (let i = 0; i + 1 < art.length; i += 2) {
-    const pair = [art[i], art[i + 1]];
-    const which = `picture ${i / 2 + 1}`;
-    if (!hasClass(pair[0], 'wide') || !hasClass(pair[1], 'tall')) {
-      problem(`${which} is not a wide drawing followed by a tall one`);
-      continue;
+  // The pictures: for each act and scene one with a tall and a wide form,
+  // whose files have the same name but for the form. head.js takes the ones
+  // whose template ends with -low for a low window: they have one form.
+  const pictureOf = (picture, isLow) => {
+    const names = new Set(), forms = new Set(), sources = elements(picture).filter((e) => e.properties?.srcSet || e.properties?.src);
+    for (const item of sources.flatMap((e) => String(e.properties.srcSet ?? e.properties.src).split(','))) {
+      const href = item.trim().split(' ')[0], at = path.join(dist, href);
+      const [, kind, form, name, width = 'part', type] = /\/([a-z]+\d?)-(phone|short|bare|pc)(?:-([a-z]+|\d))?(?:-(\d{3,}))?\.[^/]*\.(avif|webp)$/.exec(href) ?? [];
+      names.add(name ? `${kind} ${name}` : kind);
+      forms.add(form);
+      const kilobytes = fs.existsSync(at) ? fs.statSync(at).size / 1000 : Infinity, most = PICTURE[type]?.[width];
+      if (!(kilobytes <= most)) problem(`${href} has ${kilobytes.toFixed(1)} kB, over ${most ?? 'an unknown limit'} (site/DESIGN.md, "The weight of the home page")`);
     }
-    if (hasClass(pair[0], 'gather')) {
-      if (pair.some((e) => String(e.properties.ariaHidden) !== 'true' || names(e).length)) problem('the lines above the prompt must be hidden from screen readers and hold no word');
-      continue;
+    if (names.size !== 1 || (isLow ? forms.size !== 1 : !forms.has('phone') || !forms.has('pc'))) problem(`a picture has the forms ${[...forms].join(', ')} of ${[...names].join(', ')}: it needs ${isLow ? 'one' : 'a tall and a wide one'} of the same`);
+    if (sources.at(-1)?.tagName !== 'img') problem(`the picture ${[...names].join()} shows nothing in a window that has none of its forms`);
+    return [...names].join();
+  };
+  const picturesIn = (node, isLow = false) => elements(node).filter((e) => e.tagName === 'picture').map((e) => pictureOf(e, isLow));
+  const expect = (what, got, want) => {
+    if (got.join() !== want.join()) problem(`${what} has the pictures ${got.join(', ')}, expected ${want.join(', ')}`);
+  };
+  const [firstScheme, ...schemes] = Object.keys(t.schemes), still = scenes.map((_, i) => `decide ${i + 1}`);
+  const templates = elements(home).filter((e) => e.tagName === 'template');
+  expect('the page without scripts', nodes.filter((e) => e.tagName === 'picture').map((e) => pictureOf(e)), [`see ${firstScheme}`, ...still, 'hand full']);
+  expect('the page of pictures', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), [...still, 'hand full']);
+  expect('the cover', templates.filter((e) => e.properties.dataLayers !== undefined).flatMap((e) => picturesIn(e)), ['base', 'face', 'strip', 'beam'].map((layer) => `hand ${layer}`));
+  const waiting = new Map(templates.filter((e) => e.properties.dataPicture).map((e) => [String(e.properties.dataPicture), e]));
+  for (const [name, want] of [
+    ['dark', ['dark']], ['lights', [`see ${firstScheme}`, 'gem0', 'beam0', 'gem1']],
+    ...[firstScheme, ...schemes].map((scheme) => [`see-${scheme}`, [`see ${scheme}`]]),
+  ]) {
+    for (const [key, isLow] of [[name, false], [`${name}-low`, true]]) {
+      if (waiting.has(key)) expect(`the template ${key}`, picturesIn(waiting.get(key), isLow), want);
+      else problem(`the template ${key} is missing, which head.js looks for`);
+      waiting.delete(key);
     }
-    const [wide, tall] = pair.map((e) => String(e.properties.ariaLabel ?? '').trim());
-    if (pair.some((e) => e.properties.role !== 'img') || !wide || wide !== tall) problem(`${which} needs role="img" and the same aria-label on both drawings`);
-    if (names(pair[0]).join() !== names(pair[1]).join()) problem(`the drawings of ${which} hold different names: ${names(pair[0]).join(' ')} and ${names(pair[1]).join(' ')}`);
-    if (names(pair[0]).length > MAX_NAMES) problem(`${which} holds ${names(pair[0]).length} names, over ${MAX_NAMES}`);
+  }
+  if (waiting.size) problem(`no script looks for the templates ${[...waiting.keys()].join(', ')}`);
+  for (const [i, section] of sections.slice(0, 1 + scenes.length).entries()) {
+    const own = descriptions.filter((e) => elements(section).includes(e));
+    const wantText = i ? t.shows[scenes[i - 1]] : t.engine;
+    if (own.length !== 1 || textContent(own[0]) !== wantText) problem(`${order[i]} needs the one description of its picture for screen readers`);
   }
   // SMIL would run outside the rules of motion, and an image would load.
-  for (const e of art.flatMap((svg) => elements(svg))) if (/^(animate|animatemotion|animatetransform|set|image|foreignobject|filter)$/i.test(e.tagName)) problem(`a picture holds <${e.tagName}> (site/DESIGN.md, "The pictures of the home page")`);
+  for (const e of nodes.filter((node) => node.tagName === 'svg').flatMap((svg) => elements(svg))) if (/^(animate|animatemotion|animatetransform|set|image|foreignobject|filter)$/i.test(e.tagName)) problem(`a drawing holds <${e.tagName}> (site/DESIGN.md, "The pictures of the home page")`);
 
   const said = words(seen(home, () => false));
   const figure = PERFORMANCE.exec(said);
   if (figure) problem(`a performance figure: "${said.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/DESIGN.md, "The words of the home page")`);
   return counts;
+}
+
+// ---- What the page loads ----
+const zipped = (file) => zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;
+/** The bytes of a page, for the limits of WEIGHT */
+function weigh(html, dist) {
+  const source = fs.readFileSync(html, 'utf8'), file = (href) => path.join(dist, href.split(/[?#]/)[0]);
+  const sheets = [...source.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].filter(([tag]) => !/media="print"/.test(tag)).map(([tag]) => file(/href="([^"]+)"/.exec(tag)[1]));
+  const scripts = new Set(), later = new Set();
+  const follow = (at, into) => {
+    if (scripts.has(at) || later.has(at)) return;
+    into.add(at);
+    const code = fs.readFileSync(at, 'utf8');
+    for (const [, next] of code.matchAll(/(?:from|import)\s*["'](\.[^"']+\.js)["']/g)) follow(path.join(path.dirname(at), next), into);
+    for (const [, next] of code.matchAll(/import\([`"'](\.[^`"']+\.js)[`"']/g)) waiting.push(path.join(path.dirname(at), next));
+  };
+  const waiting = [];
+  for (const [, href] of source.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/g)) follow(file(href), scripts);
+  // What is loaded on the way down, but not the dialog of the search
+  while (waiting.length) {
+    const next = waiting.shift();
+    if (!/^ui-core\b/.test(path.basename(next))) follow(next, later);
+  }
+  const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');
+  const own = [...new Set([...css.matchAll(/url\(["']?([^"')]*(?:zen-kaku|ngx-mono|barlow)[^"')]*\.woff2)/g)].map((m) => path.basename(m[1])))].map((name) => path.join(dist, '_astro', name));
+  const title = own.filter((face) => /zen-kaku/.test(face));
+  const bytes = (files, measure) => files.reduce((sum, at) => sum + measure(at), 0), length = (at) => fs.statSync(at).size;
+  return {
+    start: zipped(html) + bytes(sheets, zipped) + bytes(title, length), first: bytes([...scripts], zipped),
+    scripts: bytes([...scripts, ...later], zipped), faces: bytes(own, length),
+  };
 }
 
 function checkExamples(tree, problem) {
@@ -219,18 +332,21 @@ function checkExamples(tree, problem) {
   }
 }
 
-function main() {
+async function main() {
   const opt = args();
   const problems = [];
   let guideLinks = 0;
   const release = latestReleaseTag(opt.repo);
   const prerelease = latestPrereleaseTag(opt.repo);
   const developing = !repoTags(opt.repo).includes('v3.0.0');
+  const stills = path.join(SITE, 'src/home-page/stills');
+  const pictures = fs.readdirSync(stills).reduce((sum, name) => sum + fs.statSync(path.join(stills, name)).size, 0);
+  if (pictures > PICTURES) problems.push(`the pictures of src/home-page/stills/ weigh ${pictures} bytes, over ${PICTURES} (site/DESIGN.md, "The weight of the home page")`);
   // The pages that the documentation index has to link: every guide,
   // reference and concept.
   const indexed = JSON.parse(fs.readFileSync(path.join(SITE, 'generated/pages.json'), 'utf8'))
     .filter((page) => page.lang === 'en' && /^(guides|reference|concepts)\//.test(page.route)).map((page) => `/${page.route}/`);
-  const counts = [];
+  const counts = [], weights = [];
   let indexOutline;
   for (const [i] of HOME_PAGES.entries()) {
     const lang = i === 0 ? 'en' : 'ja';
@@ -243,6 +359,12 @@ function main() {
     }
     const count = checkHome(readHtml(html), lang, { release, prerelease, developing, ...opt }, (message) => problems.push(`${where}: ${message}`));
     if (count) counts.push(`${where} ${count.pc.first} and ${count.pc.page} characters with ${count.pc.links} links (phone ${count.phone.first}, ${count.phone.page}, ${count.phone.links})`);
+    const weight = weigh(html, opt.dist);
+    for (const [part, bytes] of Object.entries(weight)) {
+      if (!bytes) problems.push(`${where}: nothing was weighed as ${part}`);
+      else if (bytes > WEIGHT[part]) problems.push(`${where}: ${part} weighs ${bytes} bytes, over ${WEIGHT[part]} (site/DESIGN.md, "The weight of the home page")`);
+    }
+    weights.push(`${where} ${Object.entries(weight).map(([part, bytes]) => `${part} ${(bytes / 1000).toFixed(1)}`).join(', ')}`);
     // Keep the same tasks in the same heading groups in both indexes, with
     // a link to every guide, reference and concept.
     const directory = byClass(readHtml(path.join(opt.dist, route, 'docs/index.html')), 'site-markdown-content');
@@ -288,12 +410,16 @@ function main() {
     }
     for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }
+  // The rendered pictures and the drawn engine take each other's place.
+  const rendered = JSON.parse(fs.readFileSync(path.join(SITE, 'src/home-page/stills/source.json'), 'utf8')).engine, engine = await engineNumber();
+  if (rendered !== engine) problems.push(`the pictures of src/home-page/stills/ show another engine (source.json: ${rendered}, src/home-page/engine/: ${engine}): render them again`);
+
   for (const p of problems) console.log(p);
   if (problems.length) {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
+  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; kB of ${weights.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
-main();
+await main();

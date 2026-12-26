@@ -1,0 +1,22 @@
+---
+// One rendered picture (stills.mjs). It has no words of its own for a screen
+// reader: Home.astro describes what it shows. A picture below the first
+// screen is loaded when the reader comes near it. `low` takes the form for a
+// low window.
+import { pictureOf } from './stills.mjs';
+
+interface Props {
+	name: string;
+	first?: boolean;
+	low?: boolean;
+	class?: string;
+}
+const { name, first = false, low = false, class: className } = Astro.props;
+const { sources, img } = pictureOf(name, low);
+const loading = first ? {} : { loading: 'lazy' };
+---
+
+<picture class={className}>
+	{sources.map((source) => <source {...source} />)}
+	<img {...img} alt="" decoding="async" {...loading} />
+</picture>

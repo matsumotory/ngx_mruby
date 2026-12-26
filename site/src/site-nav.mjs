@@ -23,8 +23,6 @@ const T = {
     menu: 'Menu',
     home: 'ngx_mruby home',
     site: 'Site information',
-    stable: 'Stable',
-    developing: 'In development',
     versions: 'Version information',
   },
   ja: {
@@ -38,8 +36,6 @@ const T = {
     menu: 'メニュー',
     home: 'ngx_mrubyのホーム',
     site: 'サイトの情報',
-    stable: '安定版',
-    developing: '開発中',
     versions: 'バージョンの案内',
   },
 };

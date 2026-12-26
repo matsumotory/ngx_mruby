@@ -81,11 +81,15 @@ fs.rmSync(path.join(siteDir, 'generated', 'markdown-v2'), { recursive: true, for
 fs.rmSync(stage, { recursive: true, force: true });
 const skip = new Set(['node_modules', 'dist', 'generated', '.astro', 'build-screenshots', 'offline-build.log']);
 const content = path.join(siteDir, 'src', 'content', 'docs');
+// The home pages: their two routes and the folder of what only they use.
+// The 2.x index is docs/README.md of DIR, through src/pages/[...slug].astro.
+const homeOnly = ['src/pages/index.astro', 'src/pages/ja/index.astro', 'src/home-page'].map((name) => path.join(siteDir, name));
+for (const file of homeOnly) if (!fs.existsSync(file)) fail(`${path.relative(siteDir, file)} of the home pages, which the 2.x build leaves out, is not there: name its new place here`);
 for (const name of fs.readdirSync(siteDir)) {
   if (skip.has(name)) continue;
   fs.cpSync(path.join(siteDir, name), path.join(stage, name), {
     recursive: true,
-    filter: (src) => !src.startsWith(`${content}${path.sep}`),
+    filter: (src) => !src.startsWith(`${content}${path.sep}`) && !homeOnly.includes(src),
   });
 }
 fs.mkdirSync(path.join(stage, 'src', 'content', 'docs'), { recursive: true });

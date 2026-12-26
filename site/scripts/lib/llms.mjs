@@ -24,7 +24,8 @@ const label = (text) => text.replace(/\s+/g, ' ').replace(/[\\[\]]/g, '\\$&');
 const TASKS = {
   v3: [
     ['Try it or install it', '手元で試す、入れる', [
-      ['start', 'an example that runs with Docker, with the requests to send and the output of each', 'Dockerで動く例と、送るリクエスト、それぞれの出力'],
+      ['guides/agent-proxy', 'an example that runs with Docker and mock providers, with a request to send and the log line that names its provider, tokens and price', 'Dockerで動く例と、モックに送るリクエスト、転送先とトークン数と金額が残るログ'],
+      ['start', 'a smaller example, in which Ruby chooses one of two mock APIs, with the requests to send and the output of each', '2つのモックから転送先を選ぶ小さな例と、送るリクエスト、それぞれの出力'],
       ['guides/install', 'the requirements, the images, and the build from source or as a dynamic module', '必要な環境、イメージ、ソースからのビルド、動的モジュール'],
       ['reference/build', 'the configure options, the default mrbgems and the tested versions', 'configureのオプション、既定のmrbgem、テストしている版'],
     ]],

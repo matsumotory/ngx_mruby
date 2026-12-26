@@ -11,7 +11,8 @@
  * :root[data-theme="dark"][data-theme-script], which only the theme script
  * sets (src/components/ThemeProvider.astro): without JavaScript the OS
  * setting decides, with it the theme toggle does. The two dark blocks hold
- * the same values (contrast.py checks that).
+ * the same values (contrast.py checks that). A page with data-home on its
+ * html element has a palette of its own, the same in both themes.
  */
 :root {
   color-scheme: light;
@@ -32,10 +33,6 @@
   --color-code-string: #26653b;
   --color-code-number: #7d4d0b;
   --color-code-name: #5e3b9a;
-  /* The far side of the ring in the pictures of the home pages
-     (site/DESIGN.md, "The pictures of the home page"): the darker one of
-     the text and the page in each theme. */
-  --shade: var(--color-text-primary);
 }
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
@@ -57,7 +54,6 @@
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
   --color-code-name: #c6a8f0;
-  --shade: var(--color-bg-primary);
 }
 }
 :root[data-theme="dark"][data-theme-script] {
@@ -79,7 +75,50 @@
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
   --color-code-name: #c6a8f0;
-  --shade: var(--color-bg-primary);
+}
+/* A page with data-home on its html element: the black of a studio, a warm
+   white and one gray, whatever the theme is, in the same roles, so that the
+   header, the search and the menu take them without rules of their own. No
+   syntax colors: such a page has no highlighted code. The block has to win
+   over the forced dark one: it is as strong through data-theme, which every
+   page has, and stands after it. The sizes of its words are in home.css,
+   because they depend on the window.
+   The other pages do not load this block: the document of a page with
+   data-home imports it as `tokens.css?home`, after styles.mjs
+   (scripts/lib/postcss-home-tokens.mjs). */
+:root[data-home][data-theme] {
+  color-scheme: dark;
+  --color-bg-primary: #050608;
+  --color-bg-tertiary: #14161a;
+  --color-text-primary: #f3f1ec;
+  --color-text-muted: #a6a7ab;
+  --color-accent-text: #f3f1ec;
+  --color-accent: #f3f1ec;
+  --color-border-strong: #858991;
+  --color-border: #373a40;
+  --color-link-underline: #70737b;
+  --color-code-mark: #a01228;
+  --color-decision: #2c2f35;
+  --color-button-bg: #f3f1ec;
+  --color-button-text: #0b0b0d;
+  --color-bg-plate: #0c0e11;
+  --weight-home: 500;
+  /* For the painted layers of the pictures only: the light that passes over
+     the paint, the requests, the red light of the ruby from its middle to its
+     edge, the gold of a rim, the wall of the studio, and the cover before its
+     picture is there */
+  --light-white: #ffffff;
+  --light-band: #dcdcdc;
+  --light-gray: #c8c8c8;
+  --light-request: #cce6ff;
+  --light-red-pale: #ffc3cb;
+  --light-red-hot: #ff5a78;
+  --light-red: #ff2846;
+  --light-red-deep: #c80a28;
+  --light-gold: #dabe58;
+  --wall: #0c0c0d;
+  --wall-dark: #070707;
+  --cover: #120203;
 }
 /* Everything that does not depend on the theme */
 :root {
@@ -95,11 +134,7 @@
   /* English pages: --font-latin, then --font-sans (site/DESIGN.md, "Color and typography") */
   --font-body: var(--font-latin), var(--font-sans);
 
-  /* Type scale, English (the type scale of site/DESIGN.md, "Color and typography").
-     --text-home and --text-scene are the title and the scenes of the home
-     pages, in both languages. */
-  --text-home: clamp(2.375rem, 1.6rem + 3vw, 4rem);
-  --text-scene: clamp(1.5rem, 1.35rem + 0.7vw, 2rem);
+  /* Type scale, English (the type scale of site/DESIGN.md, "Color and typography"). */
   --text-h1: 1.875rem;
   --text-h2: 1.375rem;
   --text-h3: 1.1875rem;
@@ -107,8 +142,6 @@
   --text-nav: 0.9375rem;
   --text-caption: 0.875rem;
   --text-code: var(--text-nav); /* code uses the existing 15px step */
-  --leading-home: 1.25;
-  --leading-scene: 1.4;
   --leading-h1: 1.5;
   --leading-h2: 1.6;
   --leading-h3: 1.6;

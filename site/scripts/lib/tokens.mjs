@@ -13,14 +13,15 @@ const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SITE_ROOT = fs.existsSync(path.join(here, 'src/styles/tokens.css')) ? here : process.cwd();
 export const TOKENS_CSS = path.join(SITE_ROOT, 'src/styles/tokens.css');
 
-// The selector of each block of tokens.css, by theme. The two dark blocks
-// (the media query and the forced dark theme) must hold the same values;
-// contrast.py checks that. Every page, the home pages included, uses the
-// same palette.
+// The selector of each block of colors of tokens.css, by theme. The two dark
+// blocks (the media query and the forced dark theme) must hold the same
+// values; contrast.py checks that. The block `a-home` is the palette of a
+// page with data-home on its html element, in both themes.
 export const BLOCKS = {
   'a-light': { selector: ':root', media: false },
   'a-dark': { selector: ':root[data-theme="dark"][data-theme-script]', media: false },
   'a-dark-media': { selector: ':root:not([data-theme="light"])', media: true },
+  'a-home': { selector: ':root[data-home][data-theme]', media: false },
 };
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -44,7 +45,7 @@ export function readTokenBlocks(file = TOKENS_CSS) {
   return found;
 }
 
-/** The color tokens of a theme ('light' or 'dark'). */
+/** The color tokens of a theme ('light' or 'dark'), or of the palette 'home'. */
 export function themeColors(theme = 'light', file = TOKENS_CSS) {
   return { ...readTokenBlocks(file)[`a-${theme}`] };
 }
