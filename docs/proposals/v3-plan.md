@@ -28,8 +28,11 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: v3.0.0, after the check of "Before the tag" in
-`docs/releases/README.md`; then the steps of
+Next step: `v3.0.0-rc.6`, with the results of v2.8.3 that scripts need at the
+move to v3 (500 for `mruby_set` code that refuses a request with a call that
+raises there, and the methods in `mrbgems/core-ext`); then v3.0.0. Each comes
+after the check of "Before the tag" in `docs/releases/README.md`, and after
+v3.0.0 come the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
 `v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
 section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
@@ -39,9 +42,10 @@ that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
 signature verification API
 ([signature-verification.md](archive/signature-verification.md)).
 
-Waits for: two weeks of `v3.0.0-rc.5` without a report of a defect that
-blocks the release (items 19 and 20 of section 7), which end on 2027-01-09. A
-later release candidate that changes the binary starts them again.
+Waits for: v3.0.0 waits for two weeks of `v3.0.0-rc.6` without a report of a
+defect that blocks the release (items 19 and 20 of section 7). The two weeks
+of `v3.0.0-rc.5` do not count, because `v3.0.0-rc.6` changes the binary; a
+later release candidate that changes it starts them again.
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory

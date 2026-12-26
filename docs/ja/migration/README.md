@@ -50,7 +50,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   | `conf.gem github: 'mattn/mruby-onig-regexp'` | `conf.gem './mrbgems/mruby-onig-regexp'`と`conf.gem './mrbgems/onig-regexp-compat'` |
   | 無し | `conf.gem './mrbgems/core-ext'`と`conf.defines << 'MRB_SYMBOL_MAX=65536'` |
 
-  最後の行の2つが無くてもビルドは通ります。ただし、スクリプトの結果がデフォルトのビルドと違います。例えば、`Array.new`のブロックの中の待ちは`FiberError`になります。パスは、`build_config.rb`からの相対パスです。
+  最後の行の2つが無くてもビルドは通ります。ただし、スクリプトの結果がデフォルトのビルドと違います。例えば、`Array.new`のブロックの中の待ちは`FiberError`になります。`core-ext`は、コアのgemのすぐ後に書いてください。後に書いたgemが子クラスに定義する`[]`も対象になります。パスは、`build_config.rb`からの相対パスです。
 
   ngx_mrubyのデフォルトのビルドが入れるコアのgemを残すには、このリリースの`build_config.rb`から`NGX_MRUBY_CORE_GEMS`と`ngx_mruby_core_gems`をコピーし、そのファイルと同じように、gemboxの代わりに`ngx_mruby_core_gems(conf)`を呼んでください。gemを減らすビルドでは、`NGX_MRUBY_CORE_GEMS - %w[...]`を渡します。一覧に無いgemを加えるには、[コアのgem](../install/README.md#コアのgem)に従ってください。
 

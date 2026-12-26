@@ -101,8 +101,9 @@ ngx_mruby, not a complete list. mruby's own lists of user-visible changes are
 
   A build without the two lines of the last row completes, but a script then
   gets other results than with the default build, for example `FiberError` for
-  a wait in the block of `Array.new`. The paths are relative to
-  `build_config.rb`.
+  a wait in the block of `Array.new`. Name `core-ext` right after the core
+  gems: it knows the `[]` of the subclasses that the gems after it define. The
+  paths are relative to `build_config.rb`.
 
   To keep the core gems that the default build of ngx_mruby takes, copy
   `NGX_MRUBY_CORE_GEMS` and `ngx_mruby_core_gems` from the
