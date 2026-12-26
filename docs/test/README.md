@@ -94,6 +94,9 @@ can live in files of its own:
   `build/nginx/mruby_without_compat/`: a case for the behavior of mruby
   itself goes there, because the two builds of `build_config.rb` have the
   gem.
+  `mruby_utf8_string.rb` does the same with `test/mruby_utf8_string.rb`, which
+  has the core gems of the default build and `mrbgems/mruby3-compat` and
+  defines `MRB_UTF8_STRING`, under `build/nginx/mruby_utf8_string/`.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the

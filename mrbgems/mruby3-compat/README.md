@@ -85,6 +85,11 @@ Methods:
   and `String#concat` take any number of arguments, also none;
   `Hash#default_proc=` takes any object with a method `call`, and
   `Hash#default_proc` then returns a Proc that calls it.
+- In a build with `MRB_UTF8_STRING`, which mruby-encoding defines as well and
+  the default build does not, `String#strip` and `#rstrip` remove all the white
+  space at the end of a String with multibyte characters, `String#insert` takes
+  the index of a character, and `String#gsub` and `#sub` with a String as the
+  pattern replace characters as a whole, as in Ruby.
 - `Set` is the class of mruby 3.3: `to_a`, `each`, `first`, `join`, `inspect`
   and the others give the elements in the order in which they were added, where
   mruby 4.1 gives them in the order of its table. A subclass can have instance
@@ -205,6 +210,17 @@ When the script runs:
   of String as a String.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
+- In a build with `MRB_UTF8_STRING`, String has the results of Ruby where
+  mruby 3.3 had others:
+
+  | Code | mruby 3.3 | now, and Ruby |
+  |---|---|---|
+  | `"é".upcase`, and `downcase`, `capitalize`, `swapcase` and `casecmp?` with letters that are not ASCII | `"é"` | `"É"` |
+  | the same methods for a String with bytes that are not UTF-8, such as `"\xffabc".upcase` | `"\xffABC"` | `ArgumentError` |
+  | `"aあ".succ`, `"aあ".next` | `"bあ"` | `"aぃ"` |
+  | `"x\xe3\x81".size`: each byte of a character that is not whole is one element, also for `[]` and `each_char` | `2` | `3` |
+  | `"あい".byteindex("い", 1)`, and `byterindex`, with a position inside of a character | `3` | `IndexError` |
+  | `"\xed\xa0\x80".valid_encoding?` (a surrogate), and the same for a character above U+10FFFF or with more bytes than it needs | `true` | `false` |
 - `hash` of a String, a number, an Array and the like is another number, so
   `key.hash % n` picks another one of n servers. mruby can change it again. A
   number that stays the same in every version comes from a digest:
