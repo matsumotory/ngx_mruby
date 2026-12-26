@@ -1336,7 +1336,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
   motion of the first picture (`play.js`), which stands inline directly
   after the picture, so that it starts before the first paint. The band of
   versions above them is in `src/components/Banner.astro`. The rules are in
-  [The home page](site/DESIGN.md#the-home-page).
+  [The home page](site/DESIGN.md#the-home-page). A shader in this folder is
+  a template string marked `/* glsl */` in a `.js` file: the build takes its
+  comments and whitespace away (`scripts/lib/glsl.mjs`), and `npm test`
+  fails on a shader without the mark.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,

@@ -9,6 +9,7 @@ import { satteri, satteriHeadingIdsPlugin } from '@astrojs/markdown-satteri';
 import { satteriRtlCodeSupportPlugin, satteriAutolinkHeadingsPlugin } from './src/own/markdown.mjs';
 import { SITE_URL, SITE_VERSION } from './scripts/lib/site.mjs';
 import themeColors from './scripts/lib/postcss-theme-colors.mjs';
+import glsl from './scripts/lib/glsl.mjs';
 export default defineConfig({
   site: SITE_URL,
   scopedStyleStrategy: 'where',
@@ -17,6 +18,7 @@ export default defineConfig({
   i18n: { defaultLocale: 'en', locales: ['en', 'ja'], routing: { prefixDefaultLocale: false } },
   markdown: { processor: satteri({ hastPlugins: [satteriRtlCodeSupportPlugin(), satteriHeadingIdsPlugin(), satteriAutolinkHeadingsPlugin((_key,{title})=>`Section titled “${title}”`)] }) },
   vite: {
+    plugins: [glsl()],
     resolve: { alias: { 'virtual:site/Search': fileURLToPath(new URL('./src/own/Search.astro', import.meta.url)) } },
     css: { postcss: { plugins: [themeColors()] } },
   },
