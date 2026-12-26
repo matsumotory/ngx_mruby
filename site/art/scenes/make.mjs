@@ -1,7 +1,7 @@
 // Makes the pictures of the second act of the home page, the inside of the engine. The page draws it while the reader
 // scrolls (site/src/home-page/inside/), and these pictures come from the same modules:
 //   decide-*       its three scenes, each when the ruby has just refused a request, for a page that stands still and
-//                  for a browser that cannot draw the act
+//                  for a browser that cannot draw the act, or not yet
 //   seed-scene-*   small blurred pictures of the start of each scene, which stand in the HTML until the act is drawn
 //
 //   node site/art/scenes/make.mjs [STEP]

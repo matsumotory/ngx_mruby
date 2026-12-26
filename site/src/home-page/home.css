@@ -670,7 +670,9 @@
 [data-paint].inside-layer.dissolves {
   transition: opacity 200ms linear;
 }
-/* Until the act can be drawn, its scene as a small blurred picture from the HTML */
+/* Until the act can be drawn, its scene as a small blurred picture from the
+   HTML, and after 0.4 seconds as the finished one, over which the canvas
+   fades in */
 [data-paint] .waiting {
   position: absolute;
   inset: 0;
@@ -688,6 +690,9 @@
 }
 [data-paint] .board.shown {
   opacity: 1;
+}
+[data-paint].inside-layer .board.shown ~ canvas {
+  transition-duration: 260ms;
 }
 [data-paint] .board img {
   object-fit: cover;

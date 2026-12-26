@@ -639,6 +639,32 @@ const CASES = {
       await other.close();
     }
   },
+  async 'the drawn second act comes late'(context) {
+    const page = await open(context, { prepare: (tab) => comesLate(tab, /\/inside-canvas\./, 3000) });
+    const pictures = () => page.evaluate(() => [...document.querySelectorAll('.board.shown')].map(({ dataset }) => dataset.scene).join());
+    await goTo(page, ['p', 0.2], 3);
+    await page.waitForTimeout(150);
+    assert.equal(await pictures(), '', 'the finished picture waits for a moment');
+    await page.waitForFunction(() => document.querySelector('.board.shown[data-scene="0"]'), null, { timeout: 1500 });
+    await goTo(page, ['p', 0.6], 3);
+    await page.waitForFunction(() => document.querySelector('.board.shown[data-scene="1"]'), null, { timeout: 1000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(options.out, 'waiting.png') });
+    await hasDrawn(page, 'inside');
+    const [canvas, board] = await page.evaluate(() => ['canvas', '.board.shown'].map((q) => [...document.querySelector('.inside-layer').children].indexOf(document.querySelector(`.inside-layer > ${q}`))));
+    assert.ok(board >= 0 && board < canvas, 'the act comes over the whole picture');
+    await rests(page);
+    await page.waitForTimeout(800);
+    assert.equal(await pictures(), '', 'the picture goes when the act is there');
+    assert.ok(await page.evaluate(() => window.half) <= HALF);
+    const late = await page.screenshot(), fresh = await open(context);
+    await descend(fresh);
+    await goTo(fresh, ['p', 0.6]);
+    await rests(fresh);
+    const far = await differs(late, await fresh.screenshot());
+    assert.ok(far <= SAME, `the act that comes late is another one (${far.toFixed(2)} of 255, over ${SAME})`);
+    assert.equal(fresh.asked.filter((url) => /decide-/.test(url)).length, 0, 'where the act comes in time, no finished picture is loaded');
+  },
   async 'the prompt and the command are copied at the end of the way'(context) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await open(context);

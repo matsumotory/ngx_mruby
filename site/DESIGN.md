@@ -441,7 +441,9 @@ no library (`engine/`, `inside/`), from the time when a reader goes down or
 presses the engine. Where the two change places, their edges are at most half
 a pixel apart (`check-home-3d.mjs`). `stills/source.json` names the engine
 that the photographs show, and `check-home.mjs` fails when `engine/` has
-become another one: the photographs are then rendered again.
+become another one: the photographs are then rendered again. Where the inside
+cannot be drawn 0.4 seconds after a reader has come to it, the finished picture
+of the scene stands there, and the drawing fades in over it.
 
 **The finished picture says everything.** The page is complete as one of
 pictures: the lit engine, three scenes at the moment of the refusal, and the
