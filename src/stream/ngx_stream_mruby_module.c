@@ -36,14 +36,13 @@ static ngx_mrb_code_t *ngx_stream_mruby_mrb_code_from_file(ngx_pool_t *pool, ngx
 static ngx_mrb_code_t *ngx_stream_mruby_mrb_code_from_string(ngx_pool_t *pool, ngx_str_t *code_s);
 static ngx_int_t ngx_stream_mruby_shared_state_compile(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *code);
 static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ngx_mrb_code_t *code);
-// static ngx_int_t ngx_stream_mrb_run_conf(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *code);
+static ngx_int_t ngx_stream_mrb_run_conf(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *code);
 
 /* mruby raise functions */
 static void ngx_stream_mrb_raise_cycle_error(mrb_state *mrb, mrb_value obj, ngx_cycle_t *cycle);
-// static void ngx_stream_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf);
+static void ngx_stream_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf);
 
 /* ngx_mruby stream module init and exit handlers */
-static ngx_int_t ngx_stream_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_stream_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_stream_mruby_exit_worker(ngx_cycle_t *cycle);
 
@@ -123,7 +122,7 @@ ngx_module_t ngx_stream_mruby_module = {NGX_MODULE_V1,
                                         ngx_stream_mruby_commands,    /* module directives */
                                         NGX_STREAM_MODULE,            /* module type */
                                         NULL,                         /* init master */
-                                        ngx_stream_mruby_init_module, /* init module */
+                                        NULL,                         /* init module */
                                         ngx_stream_mruby_init_worker, /* init process */
                                         NULL,                         /* init thread */
                                         NULL,                         /* exit thread */
@@ -374,17 +373,13 @@ static void ngx_stream_mrb_raise_cycle_error(mrb_state *mrb, mrb_value obj, ngx_
   ngx_log_error(NGX_LOG_ERR, cycle->log, 0, "mrb_run failed. error: %*s", text.len, text.data);
 }
 
-static ngx_int_t ngx_stream_mruby_init_module(ngx_cycle_t *cycle)
+static void ngx_stream_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf)
 {
-  ngx_stream_mruby_main_conf_t *mmcf = ngx_stream_cycle_get_module_main_conf(cycle, ngx_stream_mruby_module);
+  u_char buf[NGX_STREAM_MRB_LOG_TEXT_MAX];
+  ngx_str_t text;
 
-  if (mmcf == NULL)
-    return NGX_OK;
-
-  if (mmcf->init_code != NGX_CONF_UNSET_PTR)
-    return ngx_stream_mrb_run_cycle(cycle, mmcf->ctx->mrb, mmcf->init_code);
-
-  return NGX_OK;
+  ngx_stream_mrb_exception_text(mrb, obj, buf, sizeof(buf), &text);
+  ngx_conf_log_error(NGX_LOG_ERR, cf, 0, "mrb_run failed. error: %*s", text.len, text.data);
 }
 
 static ngx_int_t ngx_stream_mruby_init_worker(ngx_cycle_t *cycle)
@@ -504,13 +499,13 @@ static ngx_int_t ngx_stream_mruby_shared_state_compile(ngx_conf_t *cf, mrb_state
   return NGX_OK;
 }
 
-static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ngx_mrb_code_t *code)
+/* The code of the init, init_worker and exit_worker hooks runs outside of any
+   session. */
+static void ngx_stream_mrb_run_hook(mrb_state *mrb, ngx_mrb_code_t *code)
 {
-  mrb_int ai = mrb_gc_arena_save(mrb);
   ngx_stream_mruby_internal_ctx_t *ictx = mrb->ud;
   ngx_stream_session_t *prev_s = NULL;
 
-  /* init_worker and exit_worker code runs outside of any session */
   if (ictx != NULL) {
     prev_s = ictx->s;
     ictx->s = NULL;
@@ -520,8 +515,30 @@ static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ng
   if (ictx != NULL) {
     ictx->s = prev_s;
   }
+}
+
+static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ngx_mrb_code_t *code)
+{
+  mrb_int ai = mrb_gc_arena_save(mrb);
+
+  ngx_stream_mrb_run_hook(mrb, code);
   if (mrb->exc) {
     ngx_stream_mrb_raise_cycle_error(mrb, mrb_obj_value(mrb->exc), cycle);
+    mrb_gc_arena_restore(mrb, ai);
+    return NGX_ERROR;
+  }
+
+  mrb_gc_arena_restore(mrb, ai);
+  return NGX_OK;
+}
+
+static ngx_int_t ngx_stream_mrb_run_conf(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *code)
+{
+  mrb_int ai = mrb_gc_arena_save(mrb);
+
+  ngx_stream_mrb_run_hook(mrb, code);
+  if (mrb->exc) {
+    ngx_stream_mrb_raise_conf_error(mrb, mrb_obj_value(mrb->exc), cf);
     mrb_gc_arena_restore(mrb, ai);
     return NGX_ERROR;
   }
@@ -783,32 +800,6 @@ static char *ngx_stream_mruby_build_code(ngx_conf_t *cf, ngx_command_t *cmd, voi
   return NGX_CONF_OK;
 }
 
-/*
-static void ngx_stream_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf)
-{
-  obj = mrb_funcall(mrb, obj, "inspect", 0);
-  if (mrb_type(obj) == MRB_TT_STRING) {
-    ngx_conf_log_error(NGX_LOG_ERR, cf, 0, "mrb_run failed. error: %*s", RSTRING_LEN(obj), RSTRING_PTR(obj));
-  }
-}
-
-static ngx_int_t ngx_stream_mrb_run_conf(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *code)
-{
-  int ai = mrb_gc_arena_save(mrb);
-
-  ngx_log_error(NGX_LOG_INFO, cf->log, 0, "%s INFO %s:%d: mrb_run", MODULE_NAME, __func__, __LINE__);
-  mrb_run(mrb, code->proc, mrb_top_self(mrb));
-  if (mrb->exc) {
-    ngx_stream_mrb_raise_conf_error(mrb, mrb_obj_value(mrb->exc), cf);
-    mrb_gc_arena_restore(mrb, ai);
-    return NGX_ERROR;
-  }
-
-  mrb_gc_arena_restore(mrb, ai);
-  return NGX_OK;
-}
-*/
-
 static ngx_int_t ngx_stream_mruby_handler(ngx_stream_session_t *s)
 {
   ngx_stream_mruby_srv_conf_t *mscf;
@@ -877,10 +868,11 @@ static ngx_int_t ngx_stream_mruby_handler(ngx_stream_session_t *s)
   return ictx->stream_status;
 }
 
-/* set mruby_handler to access phase */
+/* set mruby_handler to access phase and run the code of mruby_stream_init */
 static ngx_int_t ngx_stream_mruby_init(ngx_conf_t *cf)
 {
   ngx_stream_core_main_conf_t *cmcf = ngx_stream_conf_get_module_main_conf(cf, ngx_stream_core_module);
+  ngx_stream_mruby_main_conf_t *mmcf = ngx_stream_conf_get_module_main_conf(cf, ngx_stream_mruby_module);
 
 #if (nginx_version >= 1011005)
   ngx_stream_handler_pt *h;
@@ -894,6 +886,15 @@ static ngx_int_t ngx_stream_mruby_init(ngx_conf_t *cf)
 #else
   cmcf->access_handler = ngx_stream_mruby_handler;
 #endif
+
+  /* The code runs while nginx reads the configuration, as that of mruby_init
+     does, so that an exception refuses the configuration: nginx does not start
+     with it, or, in a reload, goes on with the one that it has. After the
+     init_module handlers begin, nginx can only exit. The process of "nginx -s"
+     reads the configuration to find the pid file and does not run the code. */
+  if (mmcf->init_code != NGX_CONF_UNSET_PTR && ngx_process != NGX_PROCESS_SIGNALLER) {
+    return ngx_stream_mrb_run_conf(cf, mmcf->ctx->mrb, mmcf->init_code);
+  }
 
   return NGX_OK;
 }
