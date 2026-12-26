@@ -1451,11 +1451,12 @@ static ngx_flag_t ngx_mrb_is_upstream_header(ngx_http_upstream_t *u, ngx_table_e
 }
 
 /*
- * For a response that takes the place of the one of the upstream, whose header
- * nginx has copied: the fields of the upstream go, and those that a script or
- * nginx has added stay. nginx copies a field with the pointer to its name, also
- * one whose value it changes (proxy_cookie_path), and a script that sets a field
- * puts one with a name of its own in the place of the others.
+ * For a response that takes the place of the one of the upstream, or of the one
+ * that the cache has from it, whose header nginx has copied: the fields of the
+ * upstream go, and those that a script or nginx has added stay. nginx copies a
+ * field with the pointer to its name, also one whose value it changes
+ * (proxy_cookie_path), and a script that sets a field puts one with a name of its
+ * own in the place of the others.
  */
 void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
 {
@@ -1466,6 +1467,14 @@ void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
   ngx_table_elt_t *header, *h, **field;
   ngx_uint_t i = 0;
   size_t offset;
+  ngx_flag_t copied = u != NULL && u->header_sent;
+
+#if (NGX_HTTP_CACHE)
+  copied = copied || (u != NULL && r->cached);
+#endif
+  if (!copied) {
+    return;
+  }
 
   /* the fields that nginx knows, which are next to each other. One can point at a
    * field that a script has taken out of the list. */
