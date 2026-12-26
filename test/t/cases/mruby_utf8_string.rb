@@ -16,29 +16,61 @@ File.delete(mruby) if File.exist?(mruby)
 # links that rake makes to the commands of a build stay out of mruby/bin.
 build_env = "ASAN_OPTIONS=detect_leaks=0 INSTALL_DIR=#{mruby_dir}/bin MRUBY_BUILD_DIR=#{mruby_dir}"
 build_log = `cd mruby && #{build_env} MRUBY_CONFIG=../test/mruby_utf8_string.rb rake -r ../mrbgems/v2-build.rb 2>&1`
+puts build_log unless File.exist?(mruby)
 
-# U+3042 and U+3044 have three bytes each.
-script = <<'RUBY'
+mruby_with_utf8 = lambda do |script|
+  path = "#{mruby_dir}/utf8_string.rb"
+  File.open(path, 'w') { |f| f.write script }
+  out = `#{mruby} #{path} 2>&1`
+  out.split("\n")
+end
+
+# U+3042, U+3044, U+3046 and U+3048 have three bytes each.
+letters = <<'RUBY'
 a = "\xe3\x81\x82"
-s = "x#{a}\xe3\x81\x84"
-p [s.size, s.bytesize, s[1] == a, s.index("\xe3\x81\x84"), s.chars.size, s.reverse[2]]
+i = "\xe3\x81\x84"
+u = "\xe3\x81\x86"
+e = "\xe3\x81\x88"
+RUBY
+
+# What the mruby of 2.7.22 prints in such a build
+t.assert('mruby with MRB_UTF8_STRING', 'the characters of a String') do
+  out = mruby_with_utf8.call(letters + <<'RUBY')
+s = "x#{a}#{i}"
+p [s.size, s.bytesize, s[1] == a, s.index(i), s.chars.size, s.reverse[2]]
 # a whole character, and bytes that are none: 0xff, a character without its
 # last byte, and a byte of a character alone
 p ['', 'x', a, "\xff", "x\xe3\x81", "\x81"].map { |v| v.valid_encoding? }
 p ["\0#{a} ".strip.size, format('%s%', a).size, a.inspect == "\"#{a}\""]
 RUBY
-
-# What the mruby of 2.7.22 prints in such a build
-t.assert('mruby with MRB_UTF8_STRING', 'the characters of a String') do
-  path = "#{mruby_dir}/utf8_string.rb"
-  File.open(path, 'w') { |f| f.write script }
-  out = `#{mruby} #{path} 2>&1`
-  puts build_log unless File.exist?(mruby)
   t.assert_equal [
     '[3, 7, true, 2, 3, "x"]',
     '[true, true, true, false, false, false]',
     '[2, 2, true]'
-  ], out.split("\n")
+  ], out
+end
+
+# As the mruby of 2.7.22 in such a build. The other methods that remove white
+# space stand beside #strip and #rstrip.
+t.assert('mruby with MRB_UTF8_STRING', 'white space around multibyte characters') do
+  out = mruby_with_utf8.call(letters + <<'RUBY')
+p ["#{a} ".strip == a, " \t#{a}#{i}\r\n".strip == a + i, "\0#{a} \0".strip == "\0" + a, a.strip == a]
+p ["#{a} ".rstrip == a, " #{a}#{i}\0 \n".rstrip == " #{a}#{i}", "\0#{a} ".rstrip == "\0" + a, a.rstrip == a]
+p [" #{a} ".lstrip == a + ' ', "#{a} ".strip! == a, "#{a} ".rstrip! == a, " #{a}".lstrip! == a]
+# more bytes than a String holds in itself, and nothing but white space
+p ["#{a * 100}#{' ' * 100}".strip == a * 100, "#{a * 100}#{' ' * 100}".rstrip == a * 100]
+p [" \t\n".strip, " \0".rstrip, ''.strip, ''.rstrip, ' x '.strip, ' x '.rstrip]
+s = " #{a} "
+p [s.strip.size, s.rstrip.size, s == " #{a} "]
+RUBY
+  t.assert_equal [
+    '[true, true, true, true]',
+    '[true, true, true, true]',
+    '[true, true, true, true]',
+    '[true, true]',
+    '["", "", "", "", "x", " x"]',
+    '[1, 2, true]'
+  ], out
 end
 
 t.report
