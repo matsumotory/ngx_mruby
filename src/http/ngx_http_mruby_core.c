@@ -457,6 +457,11 @@ ngx_int_t ngx_mrb_end_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_k
   }
 
   r->write_event_handler = rc == NGX_DONE ? ngx_mrb_end_with_done : ngx_mrb_end_with_ok;
+  // the subrequests can have ended while the handler waited: nothing of them wakes the
+  // request then
+  if (ngx_http_post_request(r, NULL) != NGX_OK) {
+    return NGX_ERROR;
+  }
   if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
     // the checker of the content phase drops a reference for the NGX_DONE below
     r->main->count++;
