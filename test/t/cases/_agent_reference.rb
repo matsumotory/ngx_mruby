@@ -99,6 +99,22 @@ def reference_leave(port, path, headers, body, events)
   end
 end
 
+# Sends the header of a request whose body has size bytes and which waits for
+# 100 (Continue), and closes the connection without a body. Returns the first
+# line that nginx answers: 100 when it would read a body of this size.
+def reference_expect(port, path, headers, size)
+  TCPSocket.open('127.0.0.1', port) do |socket|
+    fields = headers.merge('host' => '127.0.0.1', 'content-length' => size, 'expect' => '100-continue')
+    socket.write("POST #{path} HTTP/1.1\r\n#{fields.map { |name, value| "#{name}: #{value}\r\n" }.join}\r\n")
+    got = +''
+    wait_until('the first line of the answer') do
+      got << socket.readpartial(4096)
+      got.include?("\r\n")
+    end
+    got.lines.first.chomp
+  end
+end
+
 # The lines of the access log that nginx has written to the end.
 def log_lines(log)
   return [] unless File.exist?(log)
@@ -288,6 +304,8 @@ def run_agent_reference(nginx)
   # a body whose model appears in another case as well
   send.call('variant_model', '/v1/messages', team, '{"model":"mock-claude-small","Model":"mock-claude-large"}')
   send.call('left_budget', '/v1/messages', left, MockLLM.request_body(256, model: 'mock-claude-large', stream: true))
+  # the largest request of the Messages API, 128 MB
+  out 'largest_body', reference_expect(port, '/v1/messages', team, 128_000_000)
 ensure
   mock&.stop
 end
