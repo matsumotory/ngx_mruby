@@ -86,7 +86,8 @@ ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 // The same holds for exit, which ended the worker on v2, and for the calls
 // that did nothing on v2 and raise on v3, Nginx::Filter#body and an assignment
 // that nginx does not take (ngx_mrb_var_assign): on v2 the code after them
-// could refuse the request.
+// could refuse the request. It holds as well when the exception of a search
+// that took too many steps ends the code (ngx_mrb_is_search_limit_error).
 */
 void ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_t *exec);
 ngx_flag_t ngx_http_mrb_fiber_set_refusal(ngx_http_mrb_fiber_t *record);

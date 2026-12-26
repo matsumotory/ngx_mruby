@@ -358,6 +358,21 @@ onig_steps_for(mrb_state* mrb, mrb_value str) {
   return limit == 0 ? ~0ULL : (unsigned long long)limit + (unsigned long long)RSTRING_LEN(str) * ONIG_STEPS_PER_BYTE;
 }
 
+// true for the error of a search that took more steps than its limit
+static mrb_bool
+onig_is_limit_error(int result) {
+#ifdef ONIG_HAVE_SEARCH_WITH_STEP_LIMIT
+  if (result == ONIGERR_SEARCH_STEP_LIMIT_OVER) { return TRUE; }
+#endif
+#ifdef ONIGERR_RETRY_LIMIT_IN_SEARCH_OVER
+  if (result == ONIGERR_RETRY_LIMIT_IN_SEARCH_OVER) { return TRUE; }
+#endif
+#ifdef ONIGERR_RETRY_LIMIT_IN_MATCH_OVER
+  if (result == ONIGERR_RETRY_LIMIT_IN_MATCH_OVER) { return TRUE; }
+#endif
+  return FALSE;
+}
+
 // Searches str from the byte position pos, and subtracts the steps that the
 // search took from *steps. It sets region, and neither Regexp.last_match nor
 // the global variables.
@@ -380,7 +395,10 @@ onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigR
   if (result != ONIG_MISMATCH && result < 0) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
     onig_error_code_to_str((OnigUChar*)err, result);
-    mrb_raise(mrb, E_REGEXP_ERROR, err);
+    mrb_value const exc = mrb_exc_new(mrb, E_REGEXP_ERROR, err, strlen(err));
+    // for the end of an mruby_set handler (ngx_mrb_is_search_limit_error)
+    if (onig_is_limit_error(result)) { mrb_iv_set(mrb, exc, MRB_SYM(search_limit), mrb_true_value()); }
+    mrb_exc_raise(mrb, exc);
   }
   // When str ends inside of a character, onigmo can take the whole length of
   // the character and end a match after the end of str.

@@ -82,6 +82,11 @@ void ngx_mrb_raise_error(mrb_state *mrb, mrb_value exc, ngx_http_request_t *r)
                         "mrb_run failed: return 500 HTTP status code to client: error: ");
 }
 
+ngx_flag_t ngx_mrb_is_search_limit_error(mrb_state *mrb, mrb_value exc)
+{
+  return mrb_test(mrb_iv_get(mrb, exc, mrb_intern_lit(mrb, "search_limit")));
+}
+
 /*
  * Whether a content handler would leave the client without a response if
  * ngx_mrb_finalize_rputs returned the status: when it ended without output,

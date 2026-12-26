@@ -331,8 +331,11 @@ static void ngx_http_mrb_fiber_log_raise(mrb_state *mrb, mrb_value exc, void *da
   ngx_mrb_exec_t *exec = data;
 
   ngx_mrb_exec_pop(mrb, exec);
-  // exit ended the worker on v2, with the requests that it served
-  if (exec->kind == NGX_HTTP_MRUBY_HANDLER_SET && ngx_http_mrb_exception_is_exit(mrb, exc)) {
+  // exit ended the worker on v2, with the requests that it served. Whether a
+  // search with a regular expression takes too many steps depends on the value
+  // that the code looks at, so a client could keep the code from its answer.
+  if (exec->kind == NGX_HTTP_MRUBY_HANDLER_SET &&
+      (ngx_http_mrb_exception_is_exit(mrb, exc) || ngx_mrb_is_search_limit_error(mrb, exc))) {
     ngx_http_mrb_fiber_mark_set_refusal(exec);
   }
   ngx_mrb_raise_error(mrb, exc, exec->on);

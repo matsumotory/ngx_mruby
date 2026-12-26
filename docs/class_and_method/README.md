@@ -274,7 +274,8 @@ of one call of `String#gsub`, `#scan` or `#split` share the limit.
 - `match`, `match?`, `=~`, `===`, `String#[]`, `#index`, `#sub`, `#gsub`,
   `#scan` and `#split` raise it. It is not `nil` or `false`, because a handler
   that refuses the requests that match, or that do not match, would take the
-  error for an answer. A handler that does not rescue it answers 500.
+  error for an answer. A handler that does not rescue it answers 500, one of
+  `mruby_set` included.
 - `Regexp.step_limit = n` sets another limit in place of the 100,000,000: 0
   for no limit, and `nil` for the default. `Regexp.step_limit` returns it. It
   belongs to the mrb_state, so set it once, in `mruby_init_code` for the
