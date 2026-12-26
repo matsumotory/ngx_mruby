@@ -228,6 +228,23 @@ for (const picture of PICTURES) {
   });
 }
 
+// From one window to one that is a little wider, no picture jumps.
+for (const [layout, from, to] of [['tall', 0.40, 0.80], ['wide', 0.80, 2.40]]) {
+  for (const p of [0, 0.02, ...CUES.hold, 1]) {
+    let before = null;
+    for (let aspect = from; aspect <= to; aspect += 0.002) {
+      const { shift, unit } = insideCamera({ p, layout, ax: AX, ay: 0.4, aspect });
+      const label = wordsAt(momentAt({ p, layout }), unit, aspect).find(({ kind }) => kind !== undefined);
+      const now = { picture: [shift[0] / 2, shift[1] / 2], name: label ? [Math.log(label.height * unit)] : [] };
+      for (const [what, values] of Object.entries(now)) values.forEach((value, k) => {
+        const far = before ? Math.abs(value - before[what][k]) : 0;
+        assert.ok(far < 0.01, `${layout}, p ${p}: the ${what} jumps by ${(far * 100).toFixed(1)}% at ${aspect.toFixed(3)}`);
+      });
+      before = now;
+    }
+  }
+}
+
 // ---- The solid shape ----
 
 // Cutting the triangles leaves a solid closed, as large as before, and with its front outside.
