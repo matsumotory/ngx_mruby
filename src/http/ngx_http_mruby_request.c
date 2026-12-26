@@ -1434,6 +1434,64 @@ static ngx_int_t ngx_mrb_remove_request_headers(ngx_http_request_t *r, ngx_list_
   return NGX_OK;
 }
 
+/*
+ * For a response that takes the place of the one of the upstream, whose header
+ * nginx has copied: the fields of the upstream go, and those that a script or
+ * nginx has added stay. nginx copies a field with the pointer to its name, also
+ * one whose value it changes (proxy_cookie_path), and a script that sets a field
+ * puts one with a name of its own in the place of the others.
+ */
+void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
+{
+  static u_char none[] = "";
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_http_headers_out_t *out = &r->headers_out;
+  ngx_list_part_t *part, *from;
+  ngx_table_elt_t *header, *h, **field;
+  ngx_uint_t i, k;
+  size_t offset;
+
+  part = &out->headers.part;
+  i = 0;
+  while ((header = ngx_mrb_next_header(&part, &i)) != NULL) {
+    from = &u->headers_in.headers.part;
+    k = 0;
+    while ((h = ngx_mrb_next_header(&from, &k)) != NULL) {
+      if (h->key.data == header->key.data) {
+        header->hash = 0;
+        header->key.len = 0;
+        header->key.data = none;
+        break;
+      }
+    }
+  }
+
+  /* the fields that nginx knows, which are next to each other */
+  for (offset = offsetof(ngx_http_headers_out_t, server); offset <= offsetof(ngx_http_headers_out_t, etag);
+       offset += sizeof(ngx_table_elt_t *)) {
+    field = (ngx_table_elt_t **)((u_char *)out + offset);
+    if (*field != NULL && (*field)->key.data == none) {
+      *field = NULL;
+    }
+  }
+  ngx_memzero(&out->cache_control, sizeof(out->cache_control));
+  ngx_memzero(&out->link, sizeof(out->link));
+
+  /* a field without a name does not go out, also when this fails */
+  (void)ngx_mrb_remove_request_headers(r, &out->headers, none, 0, NULL);
+
+  h = u->headers_in.content_type;
+  if (h != NULL && out->content_type.data == h->value.data) {
+    ngx_str_null(&out->content_type);
+    ngx_str_null(&out->charset);
+    out->content_type_len = 0;
+    out->content_type_hash = 0;
+    out->content_type_lowcase = NULL;
+  }
+  out->status_line.len = 0;
+  out->last_modified_time = -1;
+}
+
 /* The first header of the list that says how long a body is, or NULL. */
 static ngx_table_elt_t *ngx_mrb_find_body_length_header(ngx_list_t *headers)
 {

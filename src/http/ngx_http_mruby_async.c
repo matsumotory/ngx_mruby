@@ -1018,6 +1018,12 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
 
   ngx_mrb_async_stop_request(r);
 
+  // A body filter holds the header of the upstream, which the page of a status takes
+  // the place of.
+  if (!closes && r->upstream != NULL && r->upstream->header_sent) {
+    ngx_mrb_drop_upstream_header(r);
+  }
+
   // nginx does not wait any more for the body that a filter reads. The filter starts
   // again for the page of a status.
   if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
