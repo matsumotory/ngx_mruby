@@ -80,12 +80,12 @@ module MRuby
       end
       private :ngx_mruby_repository
 
-      # What an earlier line of the build_config.rb gave the gem in dir, the
-      # directory of the clones or mrbgems/. mruby ignores a later line when the
-      # earlier one has `canonical: true` or names the same version, and stops
-      # at another version.
-      define_method(:ngx_mruby_earlier_gem) do |repository, dir|
-        (@gem_checkouts || {})[File.join(dir, File.basename(repository))]
+      # What an earlier line of the build_config.rb gave the gem of url. mruby
+      # ignores a later line when the earlier one has `canonical: true` or names
+      # the same version, and stops at another version. The key is that of
+      # mruby, the directory of the clone.
+      define_method(:ngx_mruby_earlier_gem) do |url|
+        (@gem_checkouts || {})["#{gem_clone_dir}/#{url[/([-\w]+)(\.[-\w]+|)$/, 1]}"]
       end
       private :ngx_mruby_earlier_gem
 
@@ -107,7 +107,7 @@ module MRuby
         return src.merge(checksum_hash: earlier_commit) if earlier_named == named
 
         # A second line leaves the clone and the lock of the first one alone.
-        second = ngx_mruby_earlier_gem(repository, gem_clone_dir)
+        second = ngx_mruby_earlier_gem(url)
         lock = locks[url] if lock_enabled? && !second
         if src[:branch] && !src[:checksum_hash]
           ngx_mruby_branch(repository, url, src[:branch], lock) unless second
@@ -346,15 +346,23 @@ module MRuby
         copied = ngx_mruby_repository(src, copied_gems)
         if copied
           copy_dir = File.join(mrbgems_dir, File.basename(copied))
-          return nil if ngx_mruby_earlier_gem(copied, mrbgems_dir)&.canonical?
+          clone_dir = "#{gem_clone_dir}/#{File.basename(copied)}"
+          earlier = (@gem_checkouts ||= {})[clone_dir]
+          return nil if earlier&.canonical?
 
           # Of two lines, the one that names a version counts.
           if src[:checksum_hash] || src[:branch]
             gems.reject! { |spec| spec.dir == copy_dir }
+            @gem_checkouts.delete(clone_dir) if earlier&.gemdir == copy_dir
           else
-            return nil if ngx_mruby_earlier_gem(copied, gem_clone_dir)
+            return nil if earlier
 
-            return super({ gemdir: copy_dir, canonical: src[:canonical] || false }, &block)
+            spec = super({ gemdir: copy_dir }, &block)
+            # For mruby, the copy is in the place of the clone: it ignores a
+            # later line for a fork after `canonical: true`, and stops at it
+            # otherwise.
+            @gem_checkouts[clone_dir] = LoadGems::GemCheckout.new(copy_dir, nil, nil, nil, src[:canonical] || false)
+            return spec
           end
         end
 
