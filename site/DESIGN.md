@@ -639,7 +639,9 @@ plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
 hover. At 640px and below the header holds the logo, Docs and search beside
 the menu button (`check-styles.mjs`), and at 359px and below Docs is in the
-menu only. The menu lists the language link first, then Docs, Releases,
+menu only. That width counts in the reader's text size, so at 402px it is so
+from 130% text on, and at 320px with 200% text the logo stands without the
+name (`check-home-interaction.mjs`). The menu lists the language link first, then Docs, Releases,
 Security, Contributing and GitHub, and the theme button with its name; on
 the pages with a sidebar it is the head of the sidebar until 50em. Icons are
 drawn with one line of 1.75. The search button has no visible label or

@@ -313,6 +313,7 @@ header.header {
   background-color: var(--color-bg-primary);
   border-bottom: 1px solid var(--color-border);
   padding: var(--space-2) var(--gutter);
+  container: site-header / inline-size;
 }
 .site-header {
   max-width: var(--content-width-home);
@@ -475,9 +476,23 @@ button.site-menu-button:hover {
   }
 }
 /* The menu has the link to the documentation as well. The width counts in
-   the reader's text size: 359 px, or 718 px with text at 200%. */
+   the reader's text size: 359 px, or 718 px with text at 200%. A media query
+   knows only the size that the browser is set to; the second rule, which has
+   the same width without the gutters, also follows a size that is set on the
+   page. */
 @media (max-width: 22.4375em) {
   .site-header > .docs-link {
+    display: none;
+  }
+}
+@container site-header (max-width: 19.9375rem) {
+  .site-header > .docs-link {
+    display: none;
+  }
+}
+/* Beside the logo there is no room for the name: 320 px with text at 200%. */
+@container site-header (max-width: 10rem) {
+  .site-title span {
     display: none;
   }
 }

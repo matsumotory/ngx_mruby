@@ -1589,7 +1589,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home-interaction.mjs`: the home page in both
     engines, in the two patterns and seven more windows: the title, the
     buttons, the versions and the ruby in the first screen, none over
-    another, also at 200% text; the height of the page; the lights after the
+    another, also at 200% text; the header at 320 and 402 px with 200% text,
+    here and on a page of the documentation; the first act without its
+    photographs; the height of the page; the lights after the
     load, which run once, end within five seconds in the finished photograph
     and move nothing but painted layers; the page of pictures, under reduced
     motion, in print, without JavaScript and without a graphics processor,

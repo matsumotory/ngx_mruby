@@ -38,7 +38,7 @@ export const HOME = {
     description: 'An AI gateway built on nginx. Ruby inside nginx routes by model, stops at the token budget and chooses which MCP tools pass.',
     gatewayFrom: 'AI gateway, from v3:', inDevelopment: ' (pre-release)', stable: 'Stable:',
     prompt: `Read ${SITE_URL}/llms.txt and help me use ngx_mruby. First ask me what I want to do. Show me what you will do before you run or change anything.`,
-    copy: 'Copy the setup prompt for your agent', copied: 'Copied', failed: 'Failed',
+    copy: 'Copy the setup prompt for~your~agent', copied: 'Copied', failed: 'Failed',
     select: 'Could not copy. Copy the selected text.', promptTitle: 'The prompt for your agent',
     docker: 'Try with Docker', dockerTitle: 'Try with Docker (v3, in development)', copyCommand: 'Copy command',
     next: 'Next: send a request', nextAnchor: 'send-a-request',
