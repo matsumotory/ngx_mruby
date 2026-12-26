@@ -52,6 +52,9 @@ static ngx_flag_t ngx_http_mruby_body_filter_used;
 // ngx_http_mruby_condition_filter stands before the first header filter.
 static ngx_http_output_header_filter_pt ngx_http_mruby_top_header_filter;
 static ngx_http_output_body_filter_pt ngx_http_mruby_top_body_filter;
+// The slice module of that nginx, or NULL: ngx_http_mruby_init_module sets it,
+// ngx_http_mruby_condition_filter reads it.
+static ngx_module_t *ngx_http_mruby_slice_module;
 
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
@@ -752,6 +755,7 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
   static ngx_str_t realip = ngx_string("realip_remote_addr");
   ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_core_main_conf_t *cmcf;
+  ngx_uint_t i;
 
   mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
 
@@ -763,6 +767,12 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
   ngx_http_mruby_top_header_filter = ngx_http_top_header_filter;
   ngx_http_mruby_top_body_filter = ngx_http_top_body_filter;
   ngx_http_top_header_filter = ngx_http_mruby_condition_filter;
+  ngx_http_mruby_slice_module = NULL;
+  for (i = 0; cycle->modules[i] != NULL; i++) {
+    if (ngx_strcmp(cycle->modules[i]->name, "ngx_http_slice_filter_module") == 0) {
+      ngx_http_mruby_slice_module = cycle->modules[i];
+    }
+  }
 
   cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
   mmcf->body_variables =
@@ -2594,12 +2604,20 @@ static ngx_flag_t ngx_http_mruby_etag_matches(ngx_http_request_t *r)
  * not go out any more. Here the 412 is the result of ngx_http_send_header instead,
  * as the 416 of nginx's range filter is, and the request ends with it as with
  * another status. The connection closes after it, as it does after nginx's.
+ *
+ * The slice filter, which runs after this one, makes a 200 of the 206 for the first
+ * part of a response, and nginx reads the conditions after that.
  */
 static ngx_int_t ngx_http_mruby_condition_filter(ngx_http_request_t *r)
 {
   ngx_http_headers_in_t *in = &r->headers_in;
+  ngx_uint_t status = r->headers_out.status;
 
-  if (r->connection->data == r || r != r->main || r->headers_out.status != NGX_HTTP_OK || r->disable_not_modified) {
+  if (r->connection->data == r || r != r->main || r->disable_not_modified) {
+    return ngx_http_mruby_top_header_filter(r);
+  }
+  if (status != NGX_HTTP_OK && (status != NGX_HTTP_PARTIAL_CONTENT || ngx_http_mruby_slice_module == NULL ||
+                                ngx_http_get_module_ctx(r, (*ngx_http_mruby_slice_module)) == NULL)) {
     return ngx_http_mruby_top_header_filter(r);
   }
 
