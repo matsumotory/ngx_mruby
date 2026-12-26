@@ -1,6 +1,8 @@
 // Base/head browser geometry and computed-style acceptance of "Astro without Starlight" in the archived site proposal, docs/proposals/archive/site.md.
-// node scripts/check-layout-parity.mjs --base DIR --head DIR --out DIR [--ja-face noto] [--pages /,/ja/]
+// node scripts/check-layout-parity.mjs --base DIR --head DIR --out DIR [--ja-face noto] [--pages /,/ja/] [--dark]
 // Only Chromium 1440px and WebKit 402px. Requires their installed browsers.
+// The dark theme is compared on the pages of evidenceRoutes; with --dark, on
+// every page, for a change of how the stylesheets are split or ordered.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -52,11 +54,12 @@ const routeOf = file => '/' + file.replaceAll(path.sep, '/').replace(/index\.htm
 const evidenceRoutes = new Set(['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/', '/ja/reference/directives/']);
 
 // Interaction coverage is independent of representative screenshot selection.
-export function statesFor(engine, representative) {
+// dark: the page is compared in the dark theme too.
+export function statesFor(engine, dark) {
   assert.ok(['chromium', 'webkit'].includes(engine), `unknown engine: ${engine}`);
   const states = [{ theme: 'light', state: 'page' },
     { theme: 'light', state: engine === 'webkit' ? 'menu' : 'search' }];
-  if (representative) states.push({ theme: 'dark', state: 'page' });
+  if (dark) states.push({ theme: 'dark', state: 'page' });
   return states;
 }
 
@@ -134,7 +137,7 @@ export async function compareLayouts(base, head, out, options = {}) {
       try {
         for (const file of files) {
           const route = routeOf(file), selected = evidenceRoutes.has(route);
-          const states = statesFor(engine, selected);
+          const states = statesFor(engine, selected || options.dark);
           for (const { theme, state } of states) {
             const contexts = await Promise.all(servers.map(() => browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce' })));
             const label = `${engine}-${width}-${route.replaceAll('/', '_')}-${theme}-${state}`;
@@ -167,5 +170,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const noto = args.includes('--ja-face');
   if (noto) assert.equal(get('--ja-face'), 'noto', 'only --ja-face noto is supported');
   const pages = args.includes('--pages') ? get('--pages').split(',').filter(Boolean) : null;
-  await compareLayouts(...['--base', '--head', '--out'].map(k => path.resolve(get(k))), { noto, pages });
+  await compareLayouts(...['--base', '--head', '--out'].map(k => path.resolve(get(k))), { noto, pages, dark: args.includes('--dark') });
 }

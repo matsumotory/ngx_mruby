@@ -30,4 +30,4 @@ assert.deepEqual(statesFor('chromium', false), [{ theme: 'light', state: 'page' 
 for (const engine of ['chromium', 'webkit']) {
   assert.deepEqual(statesFor(engine, true), [...statesFor(engine, false), { theme: 'dark', state: 'page' }]);
 }
-console.log('test-layout-parity: every page gets pattern-specific interaction coverage; dark is representative-only');
+console.log('test-layout-parity: every page gets pattern-specific interaction coverage; dark is representative-only without --dark');
