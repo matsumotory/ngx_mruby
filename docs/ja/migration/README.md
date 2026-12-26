@@ -128,6 +128,8 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
 
   `stream {}`のブロックに1つ、`server {}`に1つ書いたディレクティブは、これまでどおり使えます。そのserverは、自分のコードを動かします。ファイルを読めないstreamのディレクティブの`mrb_string(...) load failed`の行に合わせたアラートは、`mrb_file(`にも合うようにしてください。そのような行は、v3.0.0では、HTTPのディレクティブと同じく`mrb_file(PATH) open failed`になります。
 
+- [`mruby_stream_init`のコードの例外が、その設定だけを失敗させ、コードはnginxがポートを開く前に動く](../../releases/v3.0.0.ja.md#mruby_stream_initのコードの例外がその設定だけを失敗させコードはnginxがポートを開く前に動く)：`mruby_stream_init`と`mruby_stream_init_code`に、同じnginxのポートに接続するコードがないかを確かめ、あれば`mruby_stream_init_worker`に移してください。v2.8.4にも同じ変更があります。
+
 - [`Nginx::Server#add_listener`が、渡されたIPv6のアドレスと`unix:`のパスで待ち受ける](../../releases/v3.0.0.ja.md#nginxserveradd_listenerが渡されたipv6のアドレスとunixのパスで待ち受ける)：`mruby_server_context_handler_code`で`add_listener`を探してください。IPv6のアドレスと`unix:`のパスが、`listen`ディレクティブと同じように使えます。nginxがパスから作っていた名前でUNIXドメインソケットに接続しているクライアントがあれば、設定に書いたパスに接続するように変えてください。v2.8.3も同じです。
 
 - [`http`か`server`のレベル、またはlocationに書いた出力フィルタが、その下のlocationで動く](../../releases/v3.0.0.ja.md#httpかserverのレベルまたはlocationに書いた出力フィルタがその下のlocationで動く835)：フィルタのディレクティブを探し、
@@ -193,6 +195,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   }
   ```
 - [出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても、接続を次のリクエストに使える](../../releases/v3.0.0.ja.md#出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても接続を次のリクエストに使える)：必要な変更はありません。v2.8.3も同じです。
+- [`image_filter_buffer`より大きい画像は、出力ボディフィルタがあっても415になる](../../releases/v3.0.0.ja.md#image_filter_bufferより大きい画像は出力ボディフィルタがあっても415になる)：`mruby_output_body_filter`か`mruby_output_body_filter_code`のあるlocationで、`image_filter`を探してください。コードは415のHTMLでも動くので、ボディを画像として読む前に、レスポンスの種類を確かめてください。v2.8.4も同じです。
 - [失敗したリロードの後に起動したワーカーでも、nginxが使い続ける設定の出力フィルタが動く](../../releases/v3.0.0.ja.md#失敗したリロードの後に起動したワーカーでもnginxが使い続ける設定の出力フィルタが動く)：変えるものはありません。v2.8.3も同じです。v2.8.2までは、リロードが失敗したら、設定を直してもう一度リロードするか、nginxを再起動してください。
 - [`mruby_upstream_keepalive`のあるupstreamブロックで、`least_time header inflight`がレスポンスのヘッダを受け取るまでの時間を集計する](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveのあるupstreamブロックでleast_time-header-inflightがレスポンスのヘッダを受け取るまでの時間を集計する)：`least_time header inflight`と`mruby_upstream_keepalive`の両方がある`upstream {}`のブロックを探してください。
 
@@ -214,6 +217,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   ```
 
   `proxy_ssl_certificate`、`proxy_ssl_verify`、`proxy_ssl_name`、`proxy_http_version`がlocationごとに違うときは、`shared`を書かないでください。
+- [`mruby_upstream_keepalive`は、終了する途中のワーカーで接続を残さない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveは終了する途中のワーカーで接続を残さない)：変えるものはありません。v2.8.4も同じです。
 - [変数を展開する引数を持つ`mruby_set`と`mruby_set_code`で、ワーカープロセスが終わらず、レスポンスが返る](../../releases/v3.0.0.ja.md#変数を展開する引数を持つmruby_setとmruby_set_codeでワーカープロセスが終わらずレスポンスが返る921-923)：設定で変えるものはありません。nginx 1.31.3、1.30.4、1.30.5でモジュールをビルドする場合は、ディレクティブを探し、
 
   ```sh
@@ -1003,6 +1007,19 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   "ab\xF0".split(/[^a-b]+/, 2)   # v2: ["ab", nil]     v3.0.0: ["ab", ""]
   "a\0b,c".split(/,/)            # v2: ArgumentError   v3.0.0: ["a\0b", "c"]
   ```
+- [`JSON.generate`と`to_json`が、63ビットを超える整数を数で書く](../../releases/v3.0.0.ja.md#jsongenerateとto_jsonが63ビットを超える整数を数で書く)：`JSON.generate`、`JSON.dump`、`to_json`のうち、この大きさになりうるIDやカウンタ、クライアントの数字を書くものを探してください。受け取る側が文字列を求めるときと、全部の桁を渡す必要があるときは、`to_s`を書いてください。v2.8.4も同じです。
+
+  ```ruby
+  JSON.generate({ "id" => 2**64 })        # up to v2.8.3: {"id":"18446744073709551616"}   v3.0.0: {"id":18446744073709551616}
+  JSON.generate({ "id" => (2**64).to_s }) # {"id":"18446744073709551616"} on both
+  ```
+- [`String#match`と`String#match?`が、文字列を正規表現として受け取る](../../releases/v3.0.0.ja.md#stringmatchとstringmatchが文字列を正規表現として受け取る)：クライアントの値を引数にした`.match(`と`.match?(`を探して、値をエスケープしてください。v2.8.4も同じです。
+
+  ```ruby
+  "order-42".match?('\d+')            # up to v2.8.3: TypeError   v3.0.0: true
+  path.match?(Regexp.escape(value))   # the text of the value, on v3.0.0
+  path.include?(value)                # the same on both
+  ```
 - [`Nginx::Request#uri_args`と`#post_args`で、`=`の無い引数の値が`""`になる](../../releases/v3.0.0.ja.md#nginxrequesturi_argsとpost_argsでの無い引数の値がになる)：上の検索で、`uri_args`と`post_args`が見つかります。`=`の無い引数があるかどうかは、`key?`で調べるか、値を`""`と比べてください。v2.8.3も同じです。
 
   ```ruby
@@ -1042,6 +1059,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
 
   `\(RuntimeError\)$`のようなパターンは、`#<RuntimeError: `に書き換えます。
 - [`--with-debug`のビルドでは、例外を出したstreamのセッションとフックも、例外のbacktraceを書く](../../releases/v3.0.0.ja.md#--with-debugのビルドでは例外を出したstreamのセッションとフックも例外のbacktraceを書く796)：ほとんどのビルドでは、変えるものはありません。`--with-debug`でビルドしたnginxでは、次のコードで発生した例外の後にも、HTTPと同じようにbacktraceが続くようになります。対象は、`mruby_stream`、`mruby_stream_init`、`mruby_stream_init_worker`、`mruby_stream_exit_worker`とそれぞれの`_code`の形、`mruby_stream_server_context_code`です。backtraceは、フレームごとに1行ずつ`error`のレベルで書きます。行の例は`/path/to/handler.rb:10:in bar`です。セッションのコードでは、各行にセッションのクライアントとサーバーが付きます。`mrb_run failed`の行は、文言もレベルも変わりません。`build.sh`の既定のビルドのように`--with-debug`を付けないビルドは、backtraceを書きません。`error`のレベルの行で例外を数えるアラートやログの解析では、代わりに`mrb_run failed`の行を数えてください。
+- [nginxが`server_name`でserverを選ぶために動かない`mruby_stream`のコードに、nginxが警告を出す](../../releases/v3.0.0.ja.md#nginxがserver_nameでserverを選ぶために動かないmruby_streamのコードにnginxが警告を出す)：`nginx -t`を実行し、`does not run for connections to`の行を探してください。コードをそのアドレスのデフォルトサーバーに移すか、その名前に別の`listen`のアドレスを用意してください。
 - [`inspect`が例外を出すかString以外を返す例外は、クラス名で`error.log`に書く](../../releases/v3.0.0.ja.md#inspectが例外を出すかstring以外を返す例外はクラス名でerrorlogに書く799)：変えるものはありません。例外のクラスの`inspect`を定義し直し、例外を出すか、String以外を返すようにしたスクリプトでは、そのような例外ごとに、`error.log`に行が書かれるようになります。v2系は、この行を書いていませんでした。この行のレベルと、例外の前の文言は、ほかの`mrb_run failed`の行と同じです。レベルは`error`で、`mruby_stream_server_context_code`では`emerg`です。この行は、例外の`inspect`の代わりに、例外のクラスを示します。
 
   ```

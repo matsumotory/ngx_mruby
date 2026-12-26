@@ -281,6 +281,11 @@ repository. Builds with `build.sh` do not change.
   cannot be read matches `mrb_file(` as well: such a line is now
   `mrb_file(PATH) open failed`, as for the HTTP directives.
 
+- [An exception in the code of `mruby_stream_init` refuses the configuration, and the code runs before nginx opens its ports](../releases/v3.0.0.md#an-exception-in-the-code-of-mruby_stream_init-refuses-the-configuration-and-the-code-runs-before-nginx-opens-its-ports):
+  look for code in `mruby_stream_init` and `mruby_stream_init_code` that
+  connects to a port of the same nginx, and move it to
+  `mruby_stream_init_worker`. v2.8.4 has this change as well.
+
 - [`Nginx::Server#add_listener` listens on the IPv6 address or the `unix:` path that it gets](../releases/v3.0.0.md#nginxserveradd_listener-listens-on-the-ipv6-address-or-the-unix-path-that-it-gets):
   look for `add_listener` in `mruby_server_context_handler_code`. An IPv6
   address and a `unix:` path work there, as with the `listen` directive. If a
@@ -412,6 +417,11 @@ repository. Builds with `build.sh` do not change.
   ```
 - [A response through an output body filter keeps the connection when a later filter of nginx makes it chunked](../releases/v3.0.0.md#a-response-through-an-output-body-filter-keeps-the-connection-when-a-later-filter-of-nginx-makes-it-chunked):
   nothing to change. v2.8.3 does the same.
+- [An image larger than `image_filter_buffer` gets 415 through an output body filter](../releases/v3.0.0.md#an-image-larger-than-image_filter_buffer-gets-415-through-an-output-body-filter):
+  look for `image_filter` in locations with `mruby_output_body_filter` or
+  `mruby_output_body_filter_code`. The code also runs on the HTML of the 415,
+  so test the type of the response before you read the body as an image.
+  v2.8.4 does the same.
 - [A worker that starts after a failed reload runs the output filters of the configuration that nginx kept](../releases/v3.0.0.md#a-worker-that-starts-after-a-failed-reload-runs-the-output-filters-of-the-configuration-that-nginx-kept):
   nothing to change. v2.8.3 does the same. Up to v2.8.2, after a reload that
   failed, correct the configuration and reload again, or restart nginx.
@@ -458,6 +468,8 @@ repository. Builds with `build.sh` do not change.
 
   Leave out `shared` when the locations differ in `proxy_ssl_certificate`,
   `proxy_ssl_verify`, `proxy_ssl_name` or `proxy_http_version`.
+- [`mruby_upstream_keepalive` keeps no connection in a worker that is ending](../releases/v3.0.0.md#mruby_upstream_keepalive-keeps-no-connection-in-a-worker-that-is-ending):
+  nothing to change. v2.8.4 does the same.
 - [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker or leaves the request without a response](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-or-leaves-the-request-without-a-response-921-923):
   nothing to change in a configuration. If you build the module on nginx
   1.31.3, 1.30.4 or 1.30.5, find the directives,
@@ -1847,6 +1859,24 @@ not enough, and show the change.
   "ab\xF0".split(/[^a-b]+/, 2)   # v2: ["ab", nil]     v3.0.0: ["ab", ""]
   "a\0b,c".split(/,/)            # v2: ArgumentError   v3.0.0: ["a\0b", "c"]
   ```
+- [`JSON.generate` and `to_json` write an integer of more than 63 bits as a number](../releases/v3.0.0.md#jsongenerate-and-to_json-write-an-integer-of-more-than-63-bits-as-a-number):
+  look for `JSON.generate`, `JSON.dump` and `to_json` with ids, counters or
+  numbers of a client that can be that large. Write `to_s` where the receiver
+  expects a string, or has to get all the digits. v2.8.4 does the same:
+
+  ```ruby
+  JSON.generate({ "id" => 2**64 })        # up to v2.8.3: {"id":"18446744073709551616"}   v3.0.0: {"id":18446744073709551616}
+  JSON.generate({ "id" => (2**64).to_s }) # {"id":"18446744073709551616"} on both
+  ```
+- [`String#match` and `String#match?` take a String as a regular expression](../releases/v3.0.0.md#stringmatch-and-stringmatch-take-a-string-as-a-regular-expression):
+  look for `.match(` and `.match?(` with a value of the client as the argument,
+  and escape it. v2.8.4 does the same:
+
+  ```ruby
+  "order-42".match?('\d+')            # up to v2.8.3: TypeError   v3.0.0: true
+  path.match?(Regexp.escape(value))   # the text of the value, on v3.0.0
+  path.include?(value)                # the same on both
+  ```
 - [`Nginx::Request#uri_args` and `#post_args` give an argument without `=` the value `""`](../releases/v3.0.0.md#nginxrequesturi_args-and-post_args-give-an-argument-without--the-value-):
   the search above finds `uri_args` and `post_args`. Test whether an argument
   without `=` is there with `key?`, or for the value `""`. v2.8.3 does the same:
@@ -1922,6 +1952,10 @@ first two leave out `.` and `..` (see [New features](../releases/v3.0.0.md#new-f
   which `build.sh` makes by default, writes no backtrace. An alert or a
   log parser that counts exceptions by the lines at the `error` level
   counts the `mrb_run failed` lines instead.
+- [nginx warns about the `mruby_stream` code of a server that does not run because nginx chooses the server by `server_name`](../releases/v3.0.0.md#nginx-warns-about-the-mruby_stream-code-of-a-server-that-does-not-run-because-nginx-chooses-the-server-by-server_name):
+  run `nginx -t` and look for `does not run for connections to`. Move the
+  code to the default server of the address, or give the name a `listen`
+  address of its own.
 - [An exception whose `inspect` raises or does not return a String is logged with the name of its class](../releases/v3.0.0.md#an-exception-whose-inspect-raises-or-does-not-return-a-string-is-logged-with-the-name-of-its-class-799):
   nothing to change. For a script that redefines `inspect` of an exception
   class so that it raises or returns an object that is not a String,
