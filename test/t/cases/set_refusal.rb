@@ -195,8 +195,8 @@ t.assert('set refusal', 'sub_request with a query that has the key :method answe
   t.assert_include set_refusal_raised(errors)[0].to_s, SET_REFUSAL_MESSAGES['sub_request']
 end
 
-# Calls that end the worker (exit) or do nothing on v2 and raise on v3, so that
-# code after them does not refuse the request
+# Calls that end the worker (exit), work or do nothing on v2 and raise on v3,
+# so that code after them does not refuse the request
 [
   ['exit', 'exit', 'error: SystemExit,'],
   ['filter_body', 'Nginx::Filter#body', 'Nginx::Filter#body can only be used in an output body filter'],
@@ -206,6 +206,12 @@ end
   ['assign_without_place', 'an assignment to a variable that the configuration does not refer to',
    '$var_assign_mapped cannot be assigned by a script'],
   ['assign_then_other', 'such an assignment and another exception', 'set refusal: in the ensure'],
+  ['server_name', 'Nginx::Upstream#server= with a host name', 'upstream server localhost:18126 is not an IP address'],
+  ['server_short_address', 'Nginx::Upstream#server= with an address that only the system resolver reads',
+   'upstream server 127.1:18126 is not an IP address'],
+  ['server_then_other', 'Nginx::Upstream#server= with a host name and another exception', 'set refusal: in the ensure'],
+  ['content_length', 'a Content-Length that is not a number', 'Content-Length must be a non-negative integer'],
+  ['content_length_array', 'a Content-Length of two values', 'Content-Length takes one non-negative integer'],
 ].each do |what, title, logged|
   t.assert('set refusal', "#{title} answers 500, and the request does not go on") do
     line, _headers, body, errors = set_refusal_get("/end/#{what}")
@@ -216,10 +222,16 @@ end
   end
 end
 
-t.assert('set refusal', 'the request goes on when the code rescues the exception of an assignment') do
-  line, _headers, body, errors = set_refusal_get('/end/assign_rescued')
-  t.assert_equal ['HTTP/1.1 200 OK', 'value=nothing'], [line, body]
-  t.assert_equal [], set_refusal_raised(errors)
+[
+  ['assign_rescued', 'an assignment'],
+  ['server_rescued', 'Nginx::Upstream#server= with a host name'],
+  ['content_length_rescued', 'a Content-Length that is not a number'],
+].each do |what, title|
+  t.assert('set refusal', "the request goes on when the code rescues the exception of #{title}") do
+    line, _headers, body, errors = set_refusal_get("/end/#{what}")
+    t.assert_equal ['HTTP/1.1 200 OK', 'value=nothing'], [line, body]
+    t.assert_equal [], set_refusal_raised(errors)
+  end
 end
 
 t.assert('set refusal', 'an access handler refuses the request with a redirect, or lets it go on') do
@@ -241,7 +253,7 @@ t.assert('set refusal', 'an access handler refuses the request after a subreques
 end
 
 t.assert('set refusal', 'an exception of the code leaves the variable empty, and the request goes on') do
-  %w[ordinary ordinary_type].each do |what|
+  %w[ordinary ordinary_type server_not_a_server].each do |what|
     line, _headers, body, errors = set_refusal_get("/end/#{what}")
     t.assert_equal 'HTTP/1.1 200 OK', line
     t.assert_equal 'value=', body
