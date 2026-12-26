@@ -147,9 +147,10 @@
     run on v3.0.0-rc.5 as well, and the results compared (nginx 1.31.11, the
     static module, linux/arm64). `mruby_set` code that an exception ends after
     a call that could answer or end the request on v2 and raises on v3
-    answers 500 ("Decisions", 2026-12-26), and `mrbgems/core-ext` corrects the arguments of `Array#concat`,
-    `Hash#merge`, `Array#fill` and others, the names of `Proc#parameters`,
-    and the methods that called a `[]` of a subclass. The other differences
+    answers 500 ("Decisions", 2026-12-26), and `mrbgems/core-ext` corrects
+    the arguments of `Array#concat`, `Hash#merge`, `Array#fill` and others,
+    the names of `Proc#parameters`, and the methods that called a `[]` of a
+    subclass. The other differences
     that were missing or wrong in the notes and the migration guide are
     written there.
   - JSON and regular expressions: `JSON.generate` writes an integer of more
