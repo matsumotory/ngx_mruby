@@ -42,6 +42,8 @@ end
   'multiple' => ['multiples of 2**32', 8192],
   'wide' => ['Integers of 63 bits', 8192],
   'float' => ['Floats', 2048],
+  'nan' => ['Floats that are NaN', 4096],
+  'nan_array' => ['Arrays of a NaN', 4096],
   'large' => ['Integers of more than 64 bits', 2048],
   'array' => ['Arrays of such an Integer', 2048],
 }.each do |kind, (what, size)|
@@ -61,6 +63,12 @@ t.assert('hash-many-names', 'a number is found by a number that is equal to it, 
   status, body = hash_many_names_get('/number_values')
   t.assert_equal 'EOF', status
   t.assert_equal '0,1,2,3,4,5,6,7,8,9,10,11,12,13;zero;915;14;true;915;false,false,false,false;14;3371865536,2122348292,206980928,4189603220', body
+end
+
+t.assert('hash-many-names', 'a NaN is found by itself, and by no other NaN') do
+  status, body = hash_many_names_get('/nan_values')
+  t.assert_equal 'EOF', status
+  t.assert_equal '600;0;300;0;600;600;1', body
 end
 
 t.assert('hash-many-names', 'Symbol keys take as long as String keys') do

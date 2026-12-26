@@ -45,12 +45,26 @@ floats = lambda do
   [same, (1..same.size).map { |i| i / 8.0 }]
 end
 
+# Two groups of 4096 Floats, or of Arrays of one: NaNs, which hold the same
+# bytes, and others. A NaN is the same key as itself and no other, and so is an
+# Array that holds one, so the keys are read back by the same objects.
+nans = lambda do |wrap|
+  groups = nil
+  lambda do
+    groups ||= [['000000000000f87f' * 4096].pack('H*').unpack('E*'), (1..4096).map { |i| i / 8.0 }].map do |numbers|
+      wrap ? numbers.map { |number| [number] } : numbers
+    end
+  end
+end
+
 make = {
   # multiples of 2**32
   'multiple' => lambda { [(1..8192).map { |i| i * 2**32 }, (1..8192).to_a] },
   # numbers of 63 bits
   'wide' => lambda { [(1..8192).map { |i| 2**62 + i }, (1..8192).to_a] },
   'float' => floats,
+  'nan' => nans.call(false),
+  'nan_array' => nans.call(true),
   'large' => large,
   'array' => lambda { large.call.map { |numbers| numbers.map { |number| [number] } } },
 }[Nginx::Var.new.args]
