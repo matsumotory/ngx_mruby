@@ -810,7 +810,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 18238, 18240-18242, 18244-18250, 18255, 18258-18269, 18273, 18275-18276, 18280, 18290-18293, 18295, 18299-18301, 18303-18305, 18310-18317, 18319-18349, 18351-18357, 18360-18384, 18392-18399, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
-  and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
+  and upstreams of `test/t/cases/_udp_wait_session.rb` and
+  `test/t/cases/_udp_wait_reload.rb`, 18202 to 18204 to the nginx
   of `test/t/cases/_upstream_notify.rb`, 18244 to the client server of
   `test/conf/conf.d/cert_verify.conf`, 18245 to 18247 and 18249 to 18250 to the
   TLS origins that `test/t/cases/_cert_verify.rb` starts (18245 to 18247 as
