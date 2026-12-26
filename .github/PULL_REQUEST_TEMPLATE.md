@@ -25,7 +25,8 @@ them: `sh test/check_added_files.sh`; when `sh test/ci/changes.sh` gives `build`
 `full`, the suite with the static and the dynamic module, the sanitizers and valgrind, and the
 suite with the static module on the oldest nginx of the build matrix, which the four cells of a PR
 do not run; the callgrind comparison and the check of the mock LLM, `test/gem_heads.sh`
-when the change touches `build_config.rb`, `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`,
+when the change touches `build_config.rb`, `mrbgems/v2-build.rb`, a `README.md` or an `mrbgem.rake`
+of `mrbgems/`, `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`,
 the checks of the 2.x pages, zizmor, and `python3 .github/scripts/check_public_text.py origin/<base>
 HEAD --body-file <this body>` for every PR). Two checks stay in CI ("Branches and pull requests" in
 AGENTS.md): CodeQL, and the auto-ssl case for a change outside `mrbgems/auto-ssl/`, the

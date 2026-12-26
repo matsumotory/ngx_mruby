@@ -5,11 +5,146 @@
 # MRuby::Command, before mruby defines them. A build_config.rb that names what
 # it needs, such as the one of this repository, is read as it is written; the
 # changes apply to names whose meaning changed between mruby 3.3 and 4.1.
+#
+# It also has the commits of the gems that the default build clones, so that a
+# version of ngx_mruby builds the same gems whenever it is built.
 
 module MRuby
   module LoadGems
+    # Fetches a commit, a branch or a tag of url into the clone dir. A clone at
+    # depth 1 gets the commits that lead to it as well. git refuses a clone of
+    # another user unless it gets the clone with --git-dir, as mruby gives it.
+    def self.ngx_mruby_fetch(git, url, dir, name)
+      $stderr.puts "ngx_mruby: fetching #{name} of #{url}"
+      return if system(git.command, '--git-dir', File.join(dir, '.git'), 'fetch', '--no-tags', url, name)
+
+      fail "ngx_mruby: #{dir}, a clone of an earlier build, does not have #{name} of #{url}, and git could not " \
+           'fetch it. With a connection to that address, build again, or remove mruby/build (rm -rf mruby/build) ' \
+           'first so that the build clones the gems again. Without one, put a clone that has it in the place of ' \
+           'that directory.'
+    end
+
+    class GemLoader
+      prepend(Module.new do
+        private
+
+        # mruby checks the commit out in the clone of an earlier build, and does
+        # not fetch it. That clone can be of an earlier day, and it is at depth 1
+        # when it was made without a commit.
+        def git_clone_dependency(url, repo_dir, commit, branch)
+          super
+          return unless commit.to_s =~ /\A\h{40}\z/
+          return if system(@build.git.command, '--git-dir', File.join(repo_dir, '.git'), 'cat-file', '-e',
+                           "#{commit}^{commit}", err: File::NULL)
+
+          LoadGems.ngx_mruby_fetch(@build.git, url, repo_dir, commit)
+        end
+      end)
+    end
+
     prepend(Module.new do
       mrbgems_dir = File.expand_path(__dir__)
+
+      # The commits of the gems of matsumotory that the default build clones. A
+      # build_config.rb and the dependency of a gem get them when they name the
+      # gem without `checksum_hash:` and `branch:`. test/gem_heads.sh and
+      # test/perf/compare.sh read these lines.
+      gem_commits = {
+        'matsumotory/mruby-localmemcache' => 'b262d53c71bcb03bd25c58247544a2e7dce0f74f',
+        'matsumotory/mruby-mutex' => '032a06887523b5c4d1ee6ba7914e98aa3474288d',
+        'matsumotory/mruby-pointer' => '8b46506dfdb12a79a16be1d1172ef3c9324bef96',
+        'matsumotory/mruby-redis' => '71622cbcc39e5d4fc2be1dc8ffbc2bbd5b0653c7',
+        'matsumotory/mruby-simpletest' => 'dbc7605ea83260a0a014101faa51bfb953100a13',
+        'matsumotory/mruby-uname' => 'b8476a95a4b9f2bb9453495ea808fdd47ad601a6',
+        'matsumotory/mruby-userdata' => '622542b134f8927700dd94163325154160f6109c',
+        'matsumotory/mruby-vedis' => '5b822f61d50bcf0131f8908a9bcc5f2a4990c0cd'
+      }.freeze
+
+      # Gems whose copy under mrbgems/ is built in their place, unless
+      # `checksum_hash:` or `branch:` names another version.
+      copied_gems = %w[
+        ksss/mruby-stringio mattn/mruby-base64 monochromegane/mruby-secure-random
+        takahashim/mruby-forwardable
+      ].freeze
+
+      # The one of the repositories that a build_config.rb names with `github:`,
+      # `git:` or `mgem:`. mruby looks for `mgem: 'redis'` as mruby-redis too.
+      define_method(:ngx_mruby_repository) do |src, repositories|
+        if src[:mgem]
+          names = [src[:mgem].to_s, "mruby-#{src[:mgem]}"]
+          return repositories.find { |repository| names.include?(File.basename(repository)) }
+        end
+        name = src[:github] ||
+               src[:git].to_s[%r{\A(?:\w+://)?(?:[^/@]+@)?(?:www\.)?github\.com(?::\d+/|[:/])/*([^/]+/[^/]+)/*\z}i, 1]
+        repositories.find { |repository| repository.casecmp?(name.to_s.sub(/\.git\z/, '')) }
+      end
+      private :ngx_mruby_repository
+
+      # What an earlier line of the build_config.rb gave the gem of url. mruby
+      # ignores a later line when the earlier one has `canonical: true` or names
+      # the same version, and stops at another version. The key is that of
+      # mruby, the directory of the clone.
+      define_method(:ngx_mruby_earlier_gem) do |url|
+        (@gem_checkouts || {})["#{gem_clone_dir}/#{url[/([-\w]+)(\.[-\w]+|)$/, 1]}"]
+      end
+      private :ngx_mruby_earlier_gem
+
+      # The arguments of `conf.gem` with the commit of gem_commits. A gem of
+      # copied_gems gets here with a version of its own.
+      define_method(:ngx_mruby_gem_at_commit) do |src|
+        repository = ngx_mruby_repository(src, gem_commits.keys + copied_gems)
+        return src unless repository
+
+        # mruby/mgem-list has the same repositories, and is not cloned for them.
+        src = src.reject { |key, _| key == :mgem }.merge(github: repository) if src[:mgem]
+        url = src[:git] || "https://github.com/#{src[:github]}.git"
+
+        # mruby ignores a second line for the same version of a gem. A line
+        # without a branch and one with `branch: 'master'` are such lines.
+        named = [src[:branch] || 'master', src[:checksum_hash]]
+        @ngx_mruby_gem_versions ||= {}
+        earlier_named, earlier_commit = @ngx_mruby_gem_versions[url]
+        return src.merge(checksum_hash: earlier_commit) if earlier_named == named
+
+        # A second line leaves the clone and the lock of the first one alone.
+        second = ngx_mruby_earlier_gem(url)
+        lock = locks[url] if lock_enabled? && !second
+        if src[:branch] && !src[:checksum_hash]
+          ngx_mruby_branch(repository, url, src[:branch], lock) unless second
+        elsif !src[:checksum_hash]
+          commit = gem_commits[repository]
+          if lock && lock['commit'] != commit
+            ngx_mruby_notice("#{repository} is built at #{commit[0, 12]}, the commit of this version of ngx_mruby, " \
+                             "not at #{lock['commit'].to_s[0, 12]} of build_config.rb.lock. To build that one, write " \
+                             "conf.gem github: '#{repository}', checksum_hash: '#{lock['commit']}'")
+          end
+          src = src.merge(checksum_hash: commit)
+        end
+        @ngx_mruby_gem_versions[url] = [named, src[:checksum_hash]]
+        src
+      end
+      private :ngx_mruby_gem_at_commit
+
+      # mruby builds the commit of build_config.rb.lock, also when the
+      # build_config.rb names another branch than the build that wrote it. For
+      # the same branch, it keeps the commit of the earlier build.
+      define_method(:ngx_mruby_branch) do |repository, url, branch, lock|
+        dir = File.join(gem_clone_dir, File.basename(url, '.git'))
+        clone = File.exist?(File.join(dir, '.git'))
+        if lock && lock['branch'] != branch
+          locks.delete(url)
+          next unless clone
+
+          LoadGems.ngx_mruby_fetch(git, url, dir, branch)
+          git.run_checkout_detach(dir, 'FETCH_HEAD')
+        elsif lock || clone
+          commit = lock ? lock['commit'] : git.commit_hash(dir)
+          ngx_mruby_notice("#{repository} with branch: '#{branch}' stays at #{commit.to_s[0, 12]}, the commit of an " \
+                           'earlier build. To build the head of the branch, remove mruby/build and the entry of the ' \
+                           'gem in build_config.rb.lock (or the whole file) first')
+        end
+      end
+      private :ngx_mruby_branch
 
       # Core gems of mruby 4.1 that mruby 3.3 did not have. The gemboxes of
       # mruby 4.1 take some of them, which would replace classes and methods
@@ -171,18 +306,18 @@ module MRuby
 
         repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
         if src[:mgem] == 'mruby-digest' || repo[%r{(?:\A|[/:])iij/mruby-digest\z}]
-          # mrbgems/mruby-digest vendors the gem with the fixes that its
-          # README.md lists. A fork of another owner is built as it is named.
+          # mrbgems/mruby-digest is a copy of the gem with changes of this
+          # repository. A fork of another owner is built as it is named.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-digest') }, &block)
         end
         if src[:mgem] == 'mruby-acme-client' || repo[%r{(?:\A|[/:])pyama86/mruby-acme-client\z}]
-          # mrbgems/auto-ssl depends on it. mrbgems/mruby-acme-client vendors
-          # the gem with the fixes that its README.md lists.
+          # mrbgems/auto-ssl depends on it. mrbgems/mruby-acme-client is a copy
+          # of the gem with changes of this repository.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-acme-client') }, &block)
         end
         if src[:mgem] == 'mruby-tempfile' || repo[%r{(?:\A|[/:])iij/mruby-tempfile\z}]
-          # mruby-acme-client depends on it. mrbgems/mruby-tempfile vendors the
-          # gem with the fixes that its README.md lists.
+          # mruby-acme-client depends on it. mrbgems/mruby-tempfile is a copy of
+          # the gem with changes of this repository.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-tempfile') }, &block)
         end
         if src[:mgem] == 'mruby-http' || repo.end_with?('/mruby-http')
@@ -204,10 +339,33 @@ module MRuby
           return spec
         end
         if src[:mgem] == 'mruby-json' || repo[%r{(?:\A|[/:])mattn/mruby-json\z}]
-          # mrbgems/mruby-json vendors the gem with the fixes that its
-          # README.md lists. A fork of another owner is built as it is named.
+          # mrbgems/mruby-json is a copy of the gem with changes of this
+          # repository. A fork of another owner is built as it is named.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-json') }, &block)
         end
+        copied = ngx_mruby_repository(src, copied_gems)
+        if copied
+          copy_dir = File.join(mrbgems_dir, File.basename(copied))
+          clone_dir = "#{gem_clone_dir}/#{File.basename(copied)}"
+          earlier = (@gem_checkouts ||= {})[clone_dir]
+          return nil if earlier&.canonical?
+
+          # Of two lines, the one that names a version counts.
+          if src[:checksum_hash] || src[:branch]
+            gems.reject! { |spec| spec.dir == copy_dir }
+            @gem_checkouts.delete(clone_dir) if earlier&.gemdir == copy_dir
+          else
+            return nil if earlier
+
+            spec = super({ gemdir: copy_dir }, &block)
+            # For mruby, the copy is in the place of the clone: it ignores a
+            # later line for a fork after `canonical: true`, and stops at it
+            # otherwise.
+            @gem_checkouts[clone_dir] = LoadGems::GemCheckout.new(copy_dir, nil, nil, nil, src[:canonical] || false)
+            return spec
+          end
+        end
+
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
           ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
@@ -218,7 +376,7 @@ module MRuby
 
         ngx_mruby_compat_gem if dir && File.basename(dir) == 'ngx_mruby_mrblib'
 
-        super(src, &block)
+        super(ngx_mruby_gem_at_commit(src), &block)
       end
     end)
   end
