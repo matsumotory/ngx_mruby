@@ -3,8 +3,9 @@
 One local endpoint for agent clients, in front of three providers:
 nginx with ngx_mruby checks the client's key, the model and the key's budget,
 sends the request to the provider of the model with the provider's own
-credential, relays the stream as it arrives, reads the token usage from the
-stream, the tokens of prompt caching included, and charges it to the key.
+credential, relays the response as it arrives, reads the token usage from
+the stream or from an answer without a stream, the tokens of prompt caching
+included, and charges it to the key.
 When the provider of a Claude model answers 529 (overloaded), the request
 goes to another provider of the Messages API. Each request leaves one JSON
 line in the access log.
@@ -135,6 +136,18 @@ $ docker compose logs --no-log-prefix nginx | grep '"req-cache"'
 {"id":"req-cache","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"1231","output_tokens":"2","micro_usd":"1173"}
 ```
 
+Without `"stream": true`, the provider answers with one JSON object. The body
+reader of `nginx.conf` keeps a copy of the response while it passes, and at
+its end `AgentProxy.read_answer` reads the usage from it. The request is
+charged like a stream, here 27 × 3 + 6 × 15 millionths of a dollar:
+
+```console
+$ curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-answer' -d '{"model": "mock-claude-large", "max_tokens": 1024, "messages": [{"role": "user", "content": "Say hello."}]}'
+{"id":"msg_mock","type":"message","role":"assistant","model":"mock-claude-large","content":[{"type":"text","text":"Hello from the mock LLM."}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":27,"output_tokens":6}}
+$ docker compose logs --no-log-prefix nginx | grep '"req-answer"'
+{"id":"req-answer","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"27","output_tokens":"6","micro_usd":"171"}
+```
+
 The provider got its own key, not the client's. The mock answers with the
 port it listens on and the credential it received:
 
@@ -194,7 +207,7 @@ $ curl -K team.conf localhost:8080/v1/messages -d '{"model":' -w '\n%{http_code}
 The key of `trial` may use 200 tokens an hour, with `mock-claude-small` on
 the Messages API and `mock-gpt` on the Responses API. The proxy checks the
 counters of the key before it sends a request on, and charges the usage
-after the stream, so one request may go above the budget: after the 17
+after the response, so one request may go above the budget: after the 17
 tokens of the request above, this one uses 12 input and 200 output
 tokens. The counters are in the shared dictionary
 `agent_usage`, which both worker processes of nginx read and write.
@@ -260,16 +273,27 @@ $ docker compose up -d --wait --no-deps provider-a
 
 ## What the example leaves out
 
-- A response without a stream (`"stream": false`) goes through, but its
-  usage is not charged: the event filter reads only server-sent events.
-- A stream that ends before the event with its usage, as the client closes
-  the connection or the provider fails, is charged by an estimate: one output
-  token for each event that passed, and, for the Responses API, one input
-  token for each four bytes of the request. An event can hold several tokens,
-  so the provider may count more.
-- The proxy asks the providers for uncompressed streams (it clears
-  `Accept-Encoding`), so that the event filter can read them, and the
-  clients get them uncompressed too.
+- A response whose usage the proxy cannot read is charged by an estimate:
+  - A stream that ends before the event with its usage, as the client closes
+    the connection or the provider fails: one output token for each event
+    that passed.
+  - An answer without a stream that is longer than 4 MB (`max_size` of the
+    body reader), that ends early or that has no usage: one output token for
+    each four bytes that the provider sent. When the provider compressed the
+    answer although the proxy did not ask for it: one for each byte.
+  - A request that the provider got and did not answer, as the client closed
+    the connection before the response or the provider sent no response
+    header in time: its input tokens.
+
+  The input tokens are those that the stream reported, or one for each four
+  bytes of the request. An event can hold several tokens, so the provider may
+  count more. A request that the provider answers with an error is not
+  charged.
+- The body reader keeps a copy of each response, a stream included, until
+  its end, up to 4 MB in the memory of the worker.
+- The proxy asks the providers for uncompressed responses (it clears
+  `Accept-Encoding`), so that the event filter and the body reader can read
+  them, and the clients get them uncompressed too.
 - The token budget counts every input token, cache reads included.
 - Each model has one price for each kind of token: prices that depend on
   the length of the prompt or on the processing tier are not expressed.
@@ -306,8 +330,8 @@ first. Keep the provider keys out of the files of the repository.
 2. In `nginx.conf`, point the upstream blocks at the providers
    (`server api.anthropic.com:443;`, `server api.openai.com:443;`), and add,
    in the `server` block, the server name and the check of the certificate.
-   Keep `proxy_set_header Accept-Encoding "";`: the event filter does not
-   read a compressed stream.
+   Keep `proxy_set_header Accept-Encoding "";`: the proxy cannot read the
+   usage of a compressed response.
 
    ```nginx
    proxy_ssl_server_name on;
@@ -463,22 +487,25 @@ http {
         client_max_body_size 32m;
         client_body_buffer_size 1m;
 
-        # Read the usage of a stream, then charge it and write the log line
-        # at the end of the request. They are given here so that they run in
-        # @fallback as well.
+        # Read the usage of a stream from its events, or that of an answer
+        # without a stream from its body, then charge it and write the log
+        # line at the end of the request. They are given here so that they run
+        # in @fallback as well. The body reader keeps a copy of each response,
+        # up to max_size, in the memory of the worker until its end.
         mruby_output_event_filter_code 'AgentProxy.read_usage(Nginx::Request.new)'
             events=message_start,message_delta,response.completed,response.incomplete,response.failed
             max_size=4m;
+        mruby_output_body_reader_code 'AgentProxy.read_answer(Nginx::Request.new)' max_size=4m;
         mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
 
         # The provider gets its own credential in place of the client's, and
         # its own Host. Every other request header goes on unchanged, except
-        # Accept-Encoding: the event filter reads the bytes of the stream as
-        # they arrive and does not decode Content-Encoding, so the usage of
-        # a compressed stream would not be charged. The clients get the
-        # stream uncompressed as well. A provider on https also needs its
-        # TLS server name and the check of its certificate ("Real providers"
-        # in README.md).
+        # Accept-Encoding: the event filter and the body reader read the bytes
+        # of the response as they arrive and do not decode Content-Encoding, so
+        # the usage of a compressed response could only be estimated. The
+        # clients get the response uncompressed as well. A provider on https
+        # also needs its TLS server name and the check of its certificate
+        # ("Real providers" in README.md).
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $agent_upstream_host;
@@ -663,10 +690,7 @@ module AgentProxy
       usage = e.json('message', 'usage')
       return unless usage
 
-      store = r.store
-      keep_messages(store, usage)
-      split = usage['cache_creation']
-      store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
+      keep_messages(r.store, usage)
     when 'message_delta'
       store = r.store
       store[:complete] = true
@@ -676,18 +700,31 @@ module AgentProxy
       store = r.store
       store[:complete] = true
       usage = e.json('response', 'usage')
-      return unless usage
-
-      store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
-      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
-      details = usage['input_tokens_details']
-      return unless details
-
-      store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
-      store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
-      split = details['cache_write_tokens_details']
-      store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+      keep_responses(store, usage) if usage
     end
+  end
+
+  # The body reader, which runs at the end of every response: keeps the usage
+  # of an answer without a stream, which is one JSON object with a usage field
+  # on both APIs. For a stream, read_usage has kept it. The body reader does
+  # not decode a compressed answer, and keeps only max_size of a longer one:
+  # the usage of these is estimated, as that of an answer without the field.
+  def read_answer(r)
+    store = r.store
+    return if !store[:model] || store[:complete]
+
+    b = Nginx::Filter::Body.new
+    return if b.truncated? || b.content_encoding
+
+    usage = begin
+      b.json('usage')
+    rescue Nginx::JSONError
+      nil
+    end
+    return unless usage.is_a?(Hash) && usage['output_tokens']
+
+    store[:complete] = true
+    MODELS[store[:model]]['api'] == '/v1/responses' ? keep_responses(store, usage) : keep_messages(store, usage)
   end
 
   # The fields of a usage object of the Messages API, whose input_tokens
@@ -697,27 +734,61 @@ module AgentProxy
     store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
     store[:cache_write] = usage['cache_creation_input_tokens'] if usage['cache_creation_input_tokens']
     store[:cache_read] = usage['cache_read_input_tokens'] if usage['cache_read_input_tokens']
+    split = usage['cache_creation']
+    store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
   end
 
-  # The usage of a stream that ended before the event with its output tokens,
-  # as the client closed the connection or the provider failed. The provider
-  # counts what it wrote until then, so the key is charged an estimate: one
-  # output token for each event that passed ($mruby_event_count), and, when no
-  # event had the input tokens, one for each four bytes of the request body. An
-  # answer without a stream has no events, and is not charged.
+  # The fields of a usage object of the Responses API, whose input_tokens
+  # includes the tokens written to the cache and read from it.
+  def keep_responses(store, usage)
+    store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
+    store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+    details = usage['input_tokens_details']
+    return unless details
+
+    store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
+    store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
+    split = details['cache_write_tokens_details']
+    store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+  end
+
+  # The usage of a response whose own usage the proxy did not read: a stream
+  # that ended before the event with its output tokens, as the client closed
+  # the connection or the provider failed, and an answer without a stream that
+  # ended early or that read_answer could not read. The provider counts what
+  # it wrote until then, so the key is charged an estimate: one input token
+  # for each four bytes of the request body, when no event had the input
+  # tokens, and one output token for each event that passed
+  # ($mruby_event_count), or, without events, for each four bytes that the
+  # provider sent, or for each byte of a compressed answer. A request that the
+  # provider got and did not answer is charged its input tokens; one that the
+  # provider answered with an error is not charged.
   def estimate(store)
     v = Nginx::Var.new
-    events = v.mruby_event_count.to_i
-    return if events.zero?
+    answered = last_try(v.upstream_header_time)
+    return unless answered ? v.status.to_s.start_with?('2') : last_try(v.upstream_connect_time)
 
+    output = v.mruby_event_count.to_i
+    if output.zero?
+      output = last_try(v.upstream_response_length).to_i
+      output = (output + 3) / 4 if ['', 'identity'].include?(v.upstream_http_content_encoding.to_s)
+    end
     store[:input_tokens] ||= (v.content_length.to_i + 3) / 4
-    store[:output_tokens] = events if store[:output_tokens].to_i < events
+    store[:output_tokens] = output if store[:output_tokens].to_i < output
+  end
+
+  # An $upstream_* variable has a value for each provider that the request went
+  # to, such as "0.012 : 0.008" after a fallback, and "-" where there is none:
+  # the value of the last provider, or nil.
+  def last_try(value)
+    last = value.to_s.split(' ')[-1]
+    last unless last == '-'
   end
 
   # The log handler, which runs before access_log: charges the usage that
-  # read_usage kept to the counters of the key, and assigns the tokens and
-  # the price to the variables of the log line. admit and route assigned the
-  # client, the model and the provider before the request went on.
+  # read_usage or read_answer kept to the counters of the key, and assigns the
+  # tokens and the price to the variables of the log line. admit and route
+  # assigned the client, the model and the provider before the request went on.
   #
   # The price is in picodollars (prices per million tokens in millionths of
   # a dollar, times tokens), rounded up to a whole millionth of a dollar, so

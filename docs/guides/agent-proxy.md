@@ -47,8 +47,9 @@ access handler `AgentProxy.admit` checks the key, the `model` of the body
 and the budgets of the key, and chooses the provider. The event filter
 hands the events with the usage (`message_start`, `message_delta` and the
 terminal `response.*` events) to `AgentProxy.read_usage` while the stream
-passes, and the log handler `AgentProxy.charge` charges the usage to the
-key before `access_log` writes the line:
+passes, and the body reader lets `AgentProxy.read_answer` read the usage of
+an answer without a stream at its end. The log handler `AgentProxy.charge`
+charges the usage to the key before `access_log` writes the line:
 
 ```nginx
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
@@ -58,11 +59,11 @@ proxy_set_header Authorization $agent_upstream_authorization;
 proxy_set_header Accept-Encoding "";
 ```
 
-The event filter does not decode a compressed stream, so the proxy clears
-`Accept-Encoding` before the request goes to the provider. `tables.rb`
-holds the keys, the models and the providers. A model names the path of
-its API, its provider, the provider of the same API that gets the request
-when the first answers 529, and the prices of its input, output and
+The event filter and the body reader do not decode a compressed response, so
+the proxy clears `Accept-Encoding` before the request goes to the provider.
+`tables.rb` holds the keys, the models and the providers. A model names the
+path of its API, its provider, the provider of the same API that gets the
+request when the first answers 529, and the prices of its input, output and
 prompt-cache tokens:
 
 ```ruby
@@ -217,12 +218,13 @@ compresses its stream clears `Accept-Encoding`.
 [The reference proxy](#run-the-reference-proxy) puts these parts together
 in one configuration for Claude Code and Codex: the token and money
 budgets of each key in a shared dictionary, charged by the log handler
-from the usage of the stream, the tokens of prompt caching included, the
+from the usage of the response, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. A stream that the client leaves before the event with
-the usage is charged by an estimate from the events that passed. It does not
-charge a response without a stream;
+upgrade to WebSocket. The usage comes from the events of a stream, or from
+the JSON of an answer without one. A response whose usage the proxy cannot
+read, such as a stream that the client leaves before the event with the
+usage, is charged by an estimate;
 [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
