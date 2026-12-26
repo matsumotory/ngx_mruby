@@ -145,4 +145,43 @@ RUBY
   ], out
 end
 
+# As in Ruby. The mruby of 2.7.22 took the position of the match and the length
+# of the pattern in characters for bytes in such a build, and split characters.
+t.assert('mruby with MRB_UTF8_STRING', 'String#sub with a String as the pattern') do
+  out = mruby_with_utf8.call(letters + <<'RUBY')
+s = a + i + u + i
+p [s.sub(i, 'x') == "#{a}x#{u}#{i}", s.sub(a, e) == e + i + u + i, s.sub(e, 'x') == s, s.sub(i + u + i, '') == a]
+p [s.sub(i) { |m| "<#{m}>" } == "#{a}<#{i}>#{u}#{i}", s.sub(u, '[\\`|\\&|\\\']') == "#{a}#{i}[#{a}#{i}|#{u}|#{i}]#{i}"]
+p [s.sub('', '-') == "-#{s}", s.sub('') { '-' } == "-#{s}", ''.sub('', '-'), s.sub(i, 'x') { 'y' } == "#{a}x#{u}#{i}"]
+# a pattern of one byte before, between and behind multibyte characters
+p ["a#{s}".sub('a', 'b') == "b#{s}", "#{s}a#{s}".sub('a', '') == s + s, "#{s}a".sub('a', 'b') == "#{s}b"]
+p ['a-b-c'.sub('-', '_'), 'abc'.sub('c', ''), 'abc'.sub('b') { |m| m.upcase }, 'abc'.sub('b') { 1 }]
+b = s.dup
+p [b.sub!(i, 'x').equal?(b), b == "#{a}x#{u}#{i}", b.sub!(i) { 'y' } == "#{a}x#{u}y", b.sub!(i, 'x')]
+# without a match, the result is another String
+p [s.sub(e, 'x').equal?(s), s == a + i + u + i]
+[[], ['a', 'b', 'c']].each do |args|
+  begin
+    s.sub(*args)
+  rescue ArgumentError => error
+    puts error.class
+  end
+end
+# bytes that are no character
+p ["\xff#{a}\xe3".sub(a, 'x') == "\xffx\xe3"]
+RUBY
+  t.assert_equal [
+    '[true, true, true, true]',
+    '[true, true]',
+    '[true, true, "-", true]',
+    '[true, true, true]',
+    '["a_b-c", "ab", "aBc", "a1c"]',
+    '[true, true, true, nil]',
+    '[false, true]',
+    'ArgumentError',
+    'ArgumentError',
+    '[true]'
+  ], out
+end
+
 t.report
