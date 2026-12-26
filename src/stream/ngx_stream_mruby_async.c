@@ -200,6 +200,35 @@ mrb_value ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_state *mrb, st
   return ngx_stream_mrb_run_fiber(mrb, fiber_proc, result);
 }
 
+/*
+ * A UDP session sends to its client through the listening socket, and a
+ * worker that shuts down has closed its listening sockets. When the code of
+ * a UDP session goes on after a wait in such a worker, what a later phase
+ * sends to the client is dropped. The session takes its phases as it does
+ * without the shutdown, and nothing counts as sent.
+ */
+static ngx_chain_t *ngx_stream_mrb_drop_send_chain(ngx_connection_t *c, ngx_chain_t *in, off_t limit)
+{
+  ngx_log_error(NGX_LOG_INFO, c->log, 0, "%s INFO %s:%d: no reply to the UDP client on shutdown", MODULE_NAME, __func__,
+                __LINE__);
+  return ngx_chain_update_sent(in, NGX_MAX_OFF_T_VALUE);
+}
+
+static ssize_t ngx_stream_mrb_drop_send(ngx_connection_t *c, u_char *buf, size_t size)
+{
+  ngx_log_error(NGX_LOG_INFO, c->log, 0, "%s INFO %s:%d: no reply to the UDP client on shutdown", MODULE_NAME, __func__,
+                __LINE__);
+  return size;
+}
+
+static void ngx_stream_mrb_drop_udp_reply_on_shutdown(ngx_connection_t *c)
+{
+  if (ngx_exiting && c->type == SOCK_DGRAM) {
+    c->send = ngx_stream_mrb_drop_send;
+    c->send_chain = ngx_stream_mrb_drop_send_chain;
+  }
+}
+
 static ngx_int_t ngx_stream_mrb_post_fiber(ngx_stream_mrb_reentrant_t *re, ngx_stream_mruby_ctx_t *ctx)
 {
   int ai;
@@ -253,6 +282,7 @@ static ngx_int_t ngx_stream_mrb_post_fiber(ngx_stream_mrb_reentrant_t *re, ngx_s
    * phases.
    */
   rc = ictx->stream_status;
+  ngx_stream_mrb_drop_udp_reply_on_shutdown(re->s->connection);
   if (rc == NGX_DECLINED) {
     re->s->phase_handler++;
     ngx_stream_core_run_phases(re->s);
