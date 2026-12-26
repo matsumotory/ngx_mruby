@@ -158,6 +158,12 @@ t.assert('set refusal', 'an exception of the code leaves the variable empty, and
   end
 end
 
+t.assert('set refusal', 'code that returns nil leaves the variable empty for proxy_pass') do
+  line, _headers, body, errors = set_refusal_get('/end/nil')
+  t.assert_equal ['HTTP/1.1 200 OK', 'value='], [line, body]
+  t.assert_equal [], set_refusal_raised(errors)
+end
+
 t.assert('set refusal', 'Nginx.redirect with a URL raises nothing, and the request goes on') do
   _line, _headers, body, errors = set_refusal_get('/end/url')
   t.assert_equal 'value=url', body

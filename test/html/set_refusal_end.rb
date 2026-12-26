@@ -65,6 +65,8 @@ when "ordinary"
   raise "set refusal: an exception of the code"
 when "ordinary_type"
   Nginx.redirect
+when "nil"
+  nil
 when "url"
   Nginx.redirect "http://example.com/"
   "url"
