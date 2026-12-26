@@ -826,7 +826,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/t/cases/mruby3_compat.rb`, 18173 and 18174 to the nginx that
   `test/t/cases/auto_ssl.rb` starts, 18303 and 18304 to the nginx and the
   upstream that `test/t/cases/_filter_redirect.rb` starts, 18319 to the raw
-  upstream of `test/t/cases/_response_framing_client.rb`, 18341 and 18342 to the
+  upstream of `test/t/cases/_response_framing_client.rb` and the FastCGI, uwsgi
+  and SCGI server of `test/t/cases/_output_filter_range_client.rb`, 18341 and 18342 to the
   upstream servers of `test/t/cases/_upstream_server_request.rb`, 18351 and 18352
   to those of `test/t/cases/_upstream_server_session.rb`, 18369 to the nginx with
   a master process that `test/t/cases/_workers.rb` starts, 18370 to 18379 to the
