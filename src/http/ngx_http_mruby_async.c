@@ -844,6 +844,99 @@ static void ngx_mrb_async_drop_file(ngx_http_request_t *r)
   }
 }
 
+/*
+ * Whether another response can still take the place of the one that the main request r
+ * has begun, because nothing of it has gone out:
+ * - an output body filter of ngx_mruby holds the header until it has the body; or
+ * - the body stands behind the subrequest that is the active request of the connection,
+ *   in r->postponed, and nginx's write filter has the header, which waits there for the
+ *   body (postpone_output). A header longer than that goes out, and so does each one of
+ *   HTTP/2 and HTTP/3.
+ * Another subrequest whose response goes to the client, such as a part of slice, would
+ * send the header, and a part of the response, with it.
+ */
+static ngx_flag_t ngx_mrb_async_response_waits(ngx_http_request_t *r)
+{
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  ngx_http_postponed_request_t *pr;
+  ngx_buf_t *b;
+
+  if (r != r->main || (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED)) {
+    return 0;
+  }
+  for (pr = r->postponed; pr != NULL; pr = pr->next) {
+    if (pr->request != NULL && !pr->request->subrequest_in_memory) {
+      return 0;
+    }
+  }
+  if (!r->header_sent) {
+    return mlcf->body_filter_handler != NULL;
+  }
+  if (r->http_version >= NGX_HTTP_VERSION_20 || r->out == NULL) {
+    return 0;
+  }
+
+  b = r->out->buf;
+  return r->header_size != 0 && b->pos == b->start && (size_t)(b->last - b->pos) == r->header_size;
+}
+
+// Drops what the request r has written behind its subrequests, which stay.
+static void ngx_mrb_async_drop_postponed(ngx_http_request_t *r)
+{
+  ngx_http_postponed_request_t **pr = &r->postponed;
+
+  while (*pr != NULL) {
+    if ((*pr)->request == NULL) {
+      *pr = (*pr)->next;
+    } else {
+      pr = &(*pr)->next;
+    }
+  }
+}
+
+/*
+ * Takes the response of ngx_mrb_async_response_waits back, but for the fields of its
+ * header (ngx_mrb_drop_response_header). The request is as it was before nginx has sent
+ * the header: the filters start again for the next response, and have no module context,
+ * as after an internal redirect. No thread reads a file for them any more.
+ */
+static void ngx_mrb_async_take_back(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_connection_t *c = r->connection;
+
+  ngx_memzero(r->ctx, sizeof(void *) * ngx_http_max_module);
+  ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
+  ctx->phase = NGX_HTTP_MRUBY_FILTER_START;
+  ctx->body = NULL;
+  ctx->last = NULL;
+  ctx->body_length = 0;
+  ctx->body_size = 0;
+  ctx->body_missing = 0;
+  ctx->body_replaced = 0;
+  ctx->header_passed = 0;
+  ctx->last_buf_due = 0;
+
+  r->out = NULL;
+  r->header_size = 0;
+  r->header_sent = 0;
+  r->err_status = 0;
+  r->chunked = 0;
+  r->expect_trailers = 0;
+  r->allow_ranges = 0;
+#if (NGX_HTTP_GZIP)
+  r->gzip_vary = 0;
+#endif
+  r->buffered = 0;
+  c->buffered &= ~(NGX_HTTP_WRITE_BUFFERED | NGX_HTTP_GZIP_BUFFERED);
+
+  // nginx has started send_timeout for this response, and the time of the subrequest is
+  // not a part of the sending (ngx_mrb_async_http_stop_send_timeout)
+  if (c->write->timer_set) {
+    ngx_del_timer(c->write);
+  }
+  c->write->timedout = 0;
+}
+
 // For a handler that ends the request with a status, for which nginx answers, and
 // for an mruby_set handler that ends it (ngx_mrb_async_end_request), whose output
 // is the response for NGX_HTTP_OK. The module context has both. A new context
@@ -855,10 +948,17 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   ngx_event_t *wev = r->connection->write;
   ngx_int_t rc = ctx != NULL ? ctx->async_ended_status : NGX_OK;
 
+  if (ctx != NULL && ctx->async_takes_back) {
+    ngx_mrb_async_drop_postponed(r);
+  }
   // nginx calls this again at the end of the subrequest, and when a thread has
   // read the file of a response in its cache
   if (ngx_mrb_async_waits_for_subrequests(r) || r->aio) {
     return;
+  }
+  if (ctx != NULL && ctx->async_takes_back) {
+    ctx->async_takes_back = 0;
+    ngx_mrb_async_take_back(r, ctx);
   }
   ngx_mrb_async_leave_client(r);
   ngx_mrb_async_drop_file(r);
@@ -960,9 +1060,9 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
 
 /*
  * Whether a response to the request r has started, so that the one for the result
- * rc does not take its place: its header is out, or nginx has the header of an
- * upstream, after which it sends no error page either
- * (ngx_http_upstream_finalize_request).
+ * rc takes its place only when nothing of it has gone out (ngx_mrb_async_response_waits):
+ * its header is out, or nginx has the header of an upstream, after which it sends no
+ * error page either (ngx_http_upstream_finalize_request).
  *
  * mruby_output_body_filter holds the header back until it has the body. As long as
  * it has nothing of the body, nothing is in the way of the page for a status. The
@@ -1078,13 +1178,16 @@ static void ngx_mrb_async_stop_request(ngx_http_request_t *r)
  *
  * ngx_mrb_async_status_event_handler makes the response: here after a sleep, and
  * otherwise when nginx has finalized the subrequest that resumed the handler.
- * When another response has started, and for an error, which has no response,
- * ngx_mrb_async_close_event_handler closes the connection instead, in the same way.
+ * When another response has started, its header before the code went on is in saved if
+ * nothing of it has gone out: the result takes its place. Without saved, for 444 and for
+ * an error, which has no response, ngx_mrb_async_close_event_handler closes the
+ * connection instead, in the same way.
  */
 static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_mrb_fiber_t *f,
-                                      ngx_int_t rc, ngx_flag_t after_sleep)
+                                      ngx_int_t rc, ngx_http_headers_out_t *saved, ngx_flag_t after_sleep)
 {
-  ngx_flag_t closes = rc == NGX_ERROR || ngx_mrb_async_response_started(r, ctx, rc);
+  ngx_flag_t started = ngx_mrb_async_response_started(r, ctx, rc);
+  ngx_flag_t closes = rc == NGX_ERROR || (started && (saved == NULL || rc == NGX_HTTP_CLOSE));
 
   if (rc != NGX_HTTP_OK) {
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
@@ -1102,6 +1205,10 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   // the place of.
   if (!closes) {
     ngx_mrb_drop_upstream_header(r);
+    if (started) {
+      ngx_mrb_drop_response_header(r, saved);
+      ctx->async_takes_back = 1;
+    }
     // nor is the page one of the parts from which the slice module puts a response
     // together: the filter would compare its length with that of a part
     ctx->body_slices = 0;
@@ -1151,6 +1258,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
   ngx_uint_t armed, status;
   ngx_flag_t alive, holds, sleep_pending, ignored = 0;
   ngx_http_request_t *r, *prev_r;
+  ngx_http_headers_out_t header, *saved = NULL;
   ngx_http_mruby_handler_kind_t kind = NGX_HTTP_MRUBY_HANDLER_NONE;
   mrb_value value, *fiber_proc;
   int ai;
@@ -1203,6 +1311,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       }
       ctx->rputs_chain = text;
       ctx->async_sleep_pending = 0;
+    }
+    if (f->detached && ngx_mrb_async_response_waits(re->r) && ngx_mrb_save_response_header(re->r, &header) == NGX_OK) {
+      saved = &header;
     }
     alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, f->result));
     if (!holds) {
@@ -1347,9 +1458,10 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       if (r->done && r != r->main && !r->background && f->ctx->async_ended_status == 0) {
         r = r->main;
         ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+        saved = NULL;
       }
       if (!r->done && ctx != NULL) {
-        ngx_mrb_async_end_request(r, ctx, f, rc, re->sr == NULL || r != re->r);
+        ngx_mrb_async_end_request(r, ctx, f, rc, saved, re->sr == NULL || r != re->r);
       }
       return NGX_DECLINED;
     }

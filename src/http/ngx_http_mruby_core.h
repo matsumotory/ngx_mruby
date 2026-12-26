@@ -174,6 +174,9 @@ typedef struct ngx_http_mruby_ctx_t {
   // request (ngx_mrb_async_end_request): what the handlers of this context
   // still wait for does not resume them
   unsigned async_request_ended : 1;
+  // set with async_request_ended when the location has begun a response of which
+  // nothing has gone out, until it is taken back (ngx_mrb_async_take_back)
+  unsigned async_takes_back : 1;
   // set when ngx_mrb_close_unanswered has changed r->keepalive
   unsigned closes_unanswered : 1;
   // the write event handler of the request while

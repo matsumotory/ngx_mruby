@@ -60,6 +60,11 @@ ngx_flag_t ngx_mrb_ends_with(ngx_http_request_t *r, ngx_http_post_subrequest_pt 
  * of it, out of it. */
 void ngx_mrb_drop_upstream_header(ngx_http_request_t *r);
 
+/* What the header of the response r has at one time, and takes it out of it later: the
+ * fields that a script has set since then stay. */
+ngx_int_t ngx_mrb_save_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved);
+void ngx_mrb_drop_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved);
+
 void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class);
 
 #endif // NGX_HTTP_MRUBY_REQUEST_H

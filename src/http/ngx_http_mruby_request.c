@@ -1639,10 +1639,10 @@ static ngx_int_t ngx_mrb_remove_request_headers(ngx_http_request_t *r, ngx_list_
   return NGX_OK;
 }
 
-/* Whether the field of the response is one that nginx has copied from the upstream. */
-static ngx_flag_t ngx_mrb_is_upstream_header(ngx_http_upstream_t *u, ngx_table_elt_t *header)
+/* Whether the field of the response is one of the list that begins with part: nginx
+ * copies a field of an upstream with the pointer to its name. */
+static ngx_flag_t ngx_mrb_is_listed_header(ngx_list_part_t *part, ngx_table_elt_t *header)
 {
-  ngx_list_part_t *part = &u->headers_in.headers.part;
   ngx_table_elt_t *h;
   ngx_uint_t i = 0;
 
@@ -1655,6 +1655,41 @@ static ngx_flag_t ngx_mrb_is_upstream_header(ngx_http_upstream_t *u, ngx_table_e
   return 0;
 }
 
+/* Takes the fields of the list that begins with listed out of the header of the
+ * response. */
+static void ngx_mrb_drop_listed_headers(ngx_http_request_t *r, ngx_list_part_t *listed)
+{
+  static u_char none[] = "";
+  ngx_http_headers_out_t *out = &r->headers_out;
+  ngx_list_part_t *part = &out->headers.part;
+  ngx_table_elt_t *header, **field;
+  ngx_uint_t i = 0;
+  size_t offset;
+
+  /* the fields that nginx knows, which are next to each other. One can point at a
+   * field that a script has taken out of the list. */
+  for (offset = offsetof(ngx_http_headers_out_t, server); offset <= offsetof(ngx_http_headers_out_t, etag);
+       offset += sizeof(ngx_table_elt_t *)) {
+    field = (ngx_table_elt_t **)((u_char *)out + offset);
+    if (*field != NULL && ngx_mrb_is_listed_header(listed, *field)) {
+      *field = NULL;
+    }
+  }
+  out->override_charset = NULL;
+  ngx_memzero(&out->cache_control, sizeof(out->cache_control));
+  ngx_memzero(&out->link, sizeof(out->link));
+
+  while ((header = ngx_mrb_next_header(&part, &i)) != NULL) {
+    if (ngx_mrb_is_listed_header(listed, header)) {
+      header->hash = 0;
+      header->key.len = 0;
+      header->key.data = none;
+    }
+  }
+  /* a field without a name does not go out, also when this fails */
+  (void)ngx_mrb_remove_request_headers(r, &out->headers, none, 0, NULL);
+}
+
 /*
  * For a response that takes the place of the one of the upstream, or of the one
  * that the cache has from it, whose header nginx has copied: the fields of the
@@ -1665,13 +1700,9 @@ static ngx_flag_t ngx_mrb_is_upstream_header(ngx_http_upstream_t *u, ngx_table_e
  */
 void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
 {
-  static u_char none[] = "";
   ngx_http_upstream_t *u = r->upstream;
   ngx_http_headers_out_t *out = &r->headers_out;
-  ngx_list_part_t *part = &out->headers.part;
-  ngx_table_elt_t *header, *h, **field;
-  ngx_uint_t i = 0;
-  size_t offset;
+  ngx_table_elt_t *h;
   ngx_flag_t copied = u != NULL && u->header_sent;
 
 #if (NGX_HTTP_CACHE)
@@ -1681,28 +1712,7 @@ void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
     return;
   }
 
-  /* the fields that nginx knows, which are next to each other. One can point at a
-   * field that a script has taken out of the list. */
-  for (offset = offsetof(ngx_http_headers_out_t, server); offset <= offsetof(ngx_http_headers_out_t, etag);
-       offset += sizeof(ngx_table_elt_t *)) {
-    field = (ngx_table_elt_t **)((u_char *)out + offset);
-    if (*field != NULL && ngx_mrb_is_upstream_header(u, *field)) {
-      *field = NULL;
-    }
-  }
-  out->override_charset = NULL;
-  ngx_memzero(&out->cache_control, sizeof(out->cache_control));
-  ngx_memzero(&out->link, sizeof(out->link));
-
-  while ((header = ngx_mrb_next_header(&part, &i)) != NULL) {
-    if (ngx_mrb_is_upstream_header(u, header)) {
-      header->hash = 0;
-      header->key.len = 0;
-      header->key.data = none;
-    }
-  }
-  /* a field without a name does not go out, also when this fails */
-  (void)ngx_mrb_remove_request_headers(r, &out->headers, none, 0, NULL);
+  ngx_mrb_drop_listed_headers(r, &u->headers_in.headers.part);
 
   h = u->headers_in.content_type;
   if (h != NULL && out->content_type.data == h->value.data) {
@@ -1713,6 +1723,44 @@ void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
     out->content_type_lowcase = NULL;
   }
   out->status_line.len = 0;
+  out->last_modified_time = -1;
+}
+
+/* The parts of the list are copied, and the fields in them stay where they are when a
+ * script changes the list. */
+ngx_int_t ngx_mrb_save_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved)
+{
+  *saved = r->headers_out;
+  return ngx_mrb_copy_list_parts(&saved->headers);
+}
+
+/*
+ * For a response that takes the place of another one, whose header nginx has made.
+ * As nginx does in this case (ngx_http_clean_header), this takes all fields away, also
+ * those that a script has set before that header.
+ */
+void ngx_mrb_drop_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved)
+{
+  ngx_http_headers_out_t *out = &r->headers_out;
+
+  ngx_mrb_drop_listed_headers(r, &saved->headers.part);
+
+  out->trailers.part.nelts = 0;
+  out->trailers.part.next = NULL;
+  out->trailers.last = &out->trailers.part;
+
+  if (out->content_type.data == saved->content_type.data) {
+    ngx_str_null(&out->content_type);
+    out->content_type_len = 0;
+    out->content_type_hash = 0;
+    out->content_type_lowcase = NULL;
+  }
+  if (out->charset.data == saved->charset.data) {
+    ngx_str_null(&out->charset);
+  }
+  out->status_line.len = 0;
+  out->content_length_n = -1;
+  out->content_offset = 0;
   out->last_modified_time = -1;
 }
 
