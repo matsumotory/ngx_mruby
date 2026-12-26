@@ -58,6 +58,13 @@ export const SCHEMES = {
   },
 };
 
+/** The two colors of the sample of each scheme on the page */
+export const SAMPLES = {
+  midnight: ['#22396a', '#d3b14e'],
+  gunmetal: ['#8b8f98', '#c07440'],
+  candy: ['#c72c18', '#1d3a86'],
+};
+
 // On the engine, the paints are a little different, so that it takes the
 // place of its rendered picture without a jump: there, light also goes from
 // one part to the other. `light` multiplies the color, and the rest replaces

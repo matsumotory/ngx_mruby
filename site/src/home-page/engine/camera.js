@@ -1,6 +1,6 @@
-// The camera of the engine. The page lays the rendered picture, the engine
-// and the mechanism over each other with the same formulas, so nothing here
-// touches the graphics processor.
+// The camera of the engine. The page lays the photograph, the engine and the
+// second act over each other with the same formulas, so nothing here touches
+// the graphics processor.
 //
 // A view:
 //   yaw, pitch   the direction from the engine to the camera (radians)
@@ -15,6 +15,8 @@
 import { OUTLET, RUBY } from './engine.js';
 import { M4, cross, mix, smooth, unit } from './mesh.js';
 
+/** The depth on the axis to which the way in leads: the ruby */
+export const STONE = 0.34;
 const RADIUS_NEAR = { wide: 0.1033, tall: 0.0684 };
 
 /**
@@ -46,7 +48,7 @@ export function aim(view, approach, width, height) {
   // Equal steps of the way in make the picture grow by equal factors.
   const distance = Math.exp(mix(Math.log(view.distance), Math.log(RUBY.radius / (2 * lens * radius)), k));
   const yaw = mix(view.yaw, near.yaw, k), pitch = mix(view.pitch, near.pitch, k);
-  const target = [0, 0, mix(OUTLET[2], 0.34, k)];
+  const target = [0, 0, mix(OUTLET[2], STONE, k)];
   const back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
   const forward = back.map((x) => -x), right = unit([-forward[2], 0, forward[0]]), up = cross(right, forward);
   return {

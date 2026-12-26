@@ -12,6 +12,8 @@ export const REST = { load: 1, fire: 0.3, beam: 1, requests: 0, pulse: 0, run: 0
 // The ruby is brightest at BRIGHT seconds of a run, and takes COOL seconds to
 // calm down again, longer than the engine runs.
 const BRIGHT = 0.82, COOL = 2.0;
+/** When everything that a press moves is at rest again, in seconds */
+export const CALM = BRIGHT + COOL;
 // How far the shaft turns in one run (radians): the teeth and the holes of
 // the wheels are then where they were, so the last picture is the first one.
 const TURN = Math.PI * 2.5;
@@ -84,7 +86,7 @@ export function createDirector(stage, { paint = 'midnight' } = {}) {
         axis.at += axis.speed * passed;
       }
     }
-    if (litAt !== null && t - litAt >= BRIGHT + COOL) litAt = null;
+    if (litAt !== null && t - litAt >= CALM) litAt = null;
     if (ranAt !== null && t - ranAt >= RUN) {
       crank = (crank + TURN) % (Math.PI * 4);
       litAt = ranAt;
