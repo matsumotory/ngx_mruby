@@ -938,7 +938,8 @@ runs after many HTTP tests of `test/t/ngx_mruby.rb` have passed. The ports that
 in the same loop as well, and are not checked.
 
 `NGINX_HEATTIME` is the upper bound, in seconds, of each of the two waits,
-and of the waits of `test/t/cases/_workers.rb` and of a connection of
+and of the waits of `test/t/cases/_workers.rb` and
+`test/t/cases/_udp_wait_session.rb` and of a connection of
 `test/t/cases/_tcp_client.rb` (`tcp_client` of the case files). The default
 is 60. CI sets 180 for the cells under valgrind, where the request with
 512000 digits of `test/t/cases/number_strings.rb` took from 45 to 85 seconds
