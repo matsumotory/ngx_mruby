@@ -73,6 +73,19 @@ value =
     [part, Regexp.escape(part)].map do |source|
       regexp_raised { Regexp.new(source) =~ whole }
     end.join(' ')
+  when 'group-name'
+    # The name of a group, which is a part of a longer String, and names that
+    # are longer than the one of the group
+    name = 'n' * 40
+    match = /a(?<#{name}>b)/.match('ab')
+    part = "#{name}-x".split(/-/).first
+    [regexp_raised { match[part] }, regexp_raised { match.begin(part) }, regexp_raised { match.offset(part) },
+     regexp_raised { match[name + '-x'] }, regexp_raised { match[name + "\0"] }].join(' ')
+  when 'options'
+    # The options of an expression as a String, which is a part of a longer one:
+    # "n" is none, and "ixm" is after its end
+    options = "#{'n' * 40}-ixm".split(/-/).first
+    [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| regexp.options & 7 }.join(' ')
   when 'incomplete-character'
     # Texts with the first bytes of a character of 3 bytes, without the others,
     # and expressions with that character that do not look at the case

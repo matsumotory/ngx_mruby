@@ -64,8 +64,16 @@ t.assert('mruby with MRB_UTF8_STRING', 'a String and its parts change on their o
   t.assert_equal ['[true, true, true, false]', '[true, true]', '[20, 1]'], regexp_out[7, 3]
 end
 
+t.assert('mruby with MRB_UTF8_STRING', 'the name of a group from a part of a String') do
+  t.assert_equal '["b", 1, 2, [1, 2]]', regexp_out[10]
+end
+
+t.assert('mruby with MRB_UTF8_STRING', 'the options of an expression from a part of a String') do
+  t.assert_equal '[0, 1]', regexp_out[11]
+end
+
 t.assert('mruby with MRB_UTF8_STRING', 'the time and the memory of a method with many matches') do
-  lines = regexp_out[10..-1] || []
+  lines = regexp_out[12..-1] || []
   t.assert_equal 22, lines.size
   t.assert_equal([], lines.reject { |line| line.end_with?(': in proportion"') })
 end
