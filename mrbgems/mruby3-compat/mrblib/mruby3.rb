@@ -204,11 +204,6 @@ class String
       self
     end
 
-    # mruby-onig-regexp keeps the method for a pattern that is a String under
-    # the first name, when the build names it before this gem.
-    name = instance_methods(false).include?(:string_gsub) ? :string_gsub : :gsub
-    alias_method :__core_gsub, name
-
     # All positions are in bytes, and an empty pattern matches between two
     # characters.
     def __gsub(*args, &block)
@@ -232,7 +227,31 @@ class String
       result << byteslice(offset, bytesize - offset) if offset < bytesize
       result.join
     end
-    alias_method name, :__gsub
+
+    def __sub(*args, &block)
+      pattern, replace = args
+      return __core_sub(*args, &block) unless String === pattern && (args.size == 2 || (block && args.size == 1))
+
+      found = byteindex(pattern)
+      return dup unless found
+
+      block = nil if args.size == 2
+      result = [byteslice(0, found)]
+      offset = found + pattern.bytesize
+      result << (block ? block.call(pattern).to_s : __sub_replace(replace, pattern, found))
+      result << byteslice(offset, bytesize - offset) if offset < bytesize
+      result.join
+    end
+
+    # mruby-onig-regexp keeps the methods for a pattern that is a String under
+    # the names string_gsub and string_sub, when the build names it before this
+    # gem.
+    [:gsub, :sub].each do |name|
+      kept = :"string_#{name}"
+      kept = name unless instance_methods(false).include?(kept)
+      alias_method :"__core_#{name}", kept
+      alias_method kept, :"__#{name}"
+    end
   end
 end
 

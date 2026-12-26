@@ -88,8 +88,8 @@ Methods:
 - In a build with `MRB_UTF8_STRING`, which mruby-encoding defines as well and
   the default build does not, `String#strip` and `#rstrip` remove all the white
   space at the end of a String with multibyte characters, `String#insert` takes
-  the index of a character, and `String#gsub` with a String as the pattern
-  replaces characters as a whole, as in Ruby.
+  the index of a character, and `String#gsub` and `#sub` with a String as the
+  pattern replace characters as a whole, as in Ruby.
 - `Set` is the class of mruby 3.3: `to_a`, `each`, `first`, `join`, `inspect`
   and the others give the elements in the order in which they were added, where
   mruby 4.1 gives them in the order of its table. A subclass can have instance
