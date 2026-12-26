@@ -130,6 +130,13 @@ can live in files of its own:
   `_source_download.sh` is the shell script with which `source_download.rb`
   runs `build.sh` and `test.sh` up to nginx's configure, with a tarball of its
   own and no network.
+  `mruby_utf8_string.rb` builds the bundled mruby again, from
+  `test/mruby_utf8_string.rb`, under `build/nginx/mruby_utf8_string/`
+  (`build_dynamic/` with the dynamic module): this mruby has
+  `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, which the build of
+  `build_config.rb` does not. `_regexp_utf8.rb` is the script that the case
+  runs with it: it prints results, and whether the time and the memory of each
+  method stay in proportion to the length of the text.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
