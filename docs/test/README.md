@@ -769,6 +769,10 @@ that are not on the action's repository), and fails on any finding. The
 vendored `mruby/` tree has workflows of its own, which ngx_mruby does not
 run; they are not audited. The version of zizmor is pinned in the workflow
 (`version:`): Dependabot updates the pin of the action but not that input.
+Since 2026-12-26, the settings of the repository also require a full commit
+SHA in every `uses:` of an action, those inside an action that a workflow
+uses included, and GitHub fails a run that names an action by a tag or a
+branch.
 
 A finding is fixed in the workflow, or accepted with its reason: by a
 `# zizmor: ignore[<audit>]` comment on a line of the finding, with the

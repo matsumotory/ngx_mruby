@@ -1081,8 +1081,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   what counts as an error and the suppressions).
 - `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18246, 18250-18257, 18270-18302, 18305-18321, 18339-18349, 18351-18359, 18369-18383, 18385-18391, 18393-18395, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
-  `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12379
-  and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
+  `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12357,
+  12379 and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
   12393-12396 to the independent nginx and echo upstream of
   `test/t/cases/_udp_wait_session.rb` (the cases run sequentially), 18202 to 18204
   to the nginx of `test/t/cases/_upstream_notify.rb`, 18205 to the nginx and 18206

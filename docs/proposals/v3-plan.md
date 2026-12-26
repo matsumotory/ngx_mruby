@@ -30,9 +30,10 @@ Queue.
 
 Next step: `v3.0.0-rc.6`, with the results of v2.8.3 that scripts need at the
 move to v3 (500 for `mruby_set` code that refuses a request with a call that
-raises there, and the methods in `mrbgems/core-ext`); then v3.0.0. Each comes
-after the check of "Before the tag" in `docs/releases/README.md`, and after
-v3.0.0 come the steps of
+raises there, and the methods in `mrbgems/core-ext`) and the other
+corrections of its notes ([v3.0.0.md](../releases/v3.0.0.md)); then v3.0.0.
+Each comes after the check of "Before the tag" in `docs/releases/README.md`,
+and after v3.0.0 come the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
 `v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
 section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
