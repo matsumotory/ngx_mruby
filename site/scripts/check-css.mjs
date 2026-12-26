@@ -22,6 +22,10 @@
 //   repeat, on screens without reduced motion; gradients as masks only
 //   there, and SVG gradients only in the drawings, on every built page. The motion of the first picture is a script, whose limits
 //   check-home-interaction.mjs checks in the browsers;
+// - the order of the cascade in every page: the order of the layers stands
+//   before the first stylesheet and names every layer (src/own/Head.astro),
+//   and all pages of a version start with the same stylesheet, that of
+//   src/own/styles.mjs, so that a route cannot change the look of another;
 // - no element with the class is-terminal on any page (site/DESIGN.md, "Components and interactions");
 // - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography").
 //
@@ -111,8 +115,21 @@ function main() {
   const sheets = walk(path.join(opt.dist, '_astro'), /\.css$/).map((f) => ({ name: path.relative(opt.dist, f), css: fs.readFileSync(f, 'utf8') }));
   const pages = walk(opt.dist, /\.html$/);
   const inline = new Map();
+  const layerOrders = new Map();
+  const firstSheets = new Map();
   for (const p of pages) {
     const html = fs.readFileSync(p, 'utf8');
+    const links = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)];
+    if (links.length) {
+      const file = path.relative(opt.dist, p);
+      const order = /<style>\s*@layer ([^;{}]+);\s*<\/style>/.exec(html);
+      if (!order || order.index > links[0].index) problems.push(`${file}: no order of the cascade layers before the first stylesheet (src/own/Head.astro)`);
+      else if (!layerOrders.has(order[1])) layerOrders.set(order[1], file);
+      const version = file.startsWith(`v2${path.sep}`) ? 'v2' : 'v3';
+      const first = /\bhref="([^"]*)"/.exec(links.find(([tag]) => !/\bmedia="print"/.test(tag))?.[0] ?? '')?.[1];
+      if (!firstSheets.has(version)) firstSheets.set(version, new Map());
+      if (!firstSheets.get(version).has(first)) firstSheets.get(version).set(first, file);
+    }
     for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) if (!inline.has(m[1])) inline.set(m[1], path.relative(opt.dist, p));
     if (/class="[^"]*\bis-terminal\b/.test(html)) problems.push(`${path.relative(opt.dist, p)}: an element with the class is-terminal (a terminal frame; site/DESIGN.md, "Components and interactions")`);
     for (const m of html.matchAll(/<link\b[^>]*>/g)) {
@@ -123,6 +140,9 @@ function main() {
     if (/Gradient\b/.test(html)) for (const id of strayGradients(readHtml(p))) problems.push(`${path.relative(opt.dist, p)}: the SVG gradient "${id}" outside the pictures of the home pages (site/DESIGN.md, "The pictures of the home page")`);
   }
   for (const [css, page] of inline) sheets.push({ name: `<style> of ${page}`, css });
+  if (layerOrders.size > 1) problems.push(`the pages name different orders of the cascade layers: ${[...layerOrders].map(([order, file]) => `${order} (${file})`).join('; ')}`);
+  for (const [version, first] of firstSheets) if (first.size > 1) problems.push(`the ${version} pages start with different stylesheets, so their rules have different places: ${[...first].map(([href, file]) => `${href} (${file})`).join(', ')}; import src/own/styles.mjs first in the document of each kind of page`);
+  const layers = new Set([...layerOrders.keys()].flatMap((order) => order.split(',').map((name) => name.trim())));
 
   let timelines = 0;
   let following = 0;
@@ -136,6 +156,9 @@ function main() {
     });
     root.walkAtRules('import', (r) => {
       if (/(https?:)?\/\//.test(r.params)) problems.push(`${name}: @import from another host: ${r.params}`);
+    });
+    root.walkAtRules('layer', (r) => {
+      for (const layer of r.params.split(',').map((name) => name.trim())) if (!layers.has(layer)) problems.push(`${name}: @layer ${layer || '(without a name)'}, which the order of the layers does not name (src/own/Head.astro)`);
     });
     root.walkAtRules(/keyframes$/, (r) => {
       r.walkDecls((d) => {

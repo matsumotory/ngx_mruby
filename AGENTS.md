@@ -1415,7 +1415,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     transition properties and durations, the SVG gradients, which only the
     pictures of the home page may have, and the animations of the scenes
     of the home page, which follow the scroll position, move three
-    properties only and stop under reduced motion. It rejects terminal
+    properties only and stop under reduced motion. Every page names the
+    order of the cascade layers before its first stylesheet, and that
+    stylesheet is the same on all pages. It rejects terminal
     frames and external fonts.
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence

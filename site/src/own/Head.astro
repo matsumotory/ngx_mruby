@@ -11,5 +11,9 @@ const head = route.head ?? getHead(route, Astro);
 ---
 {head.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
 
+{/* The order of the cascade layers, from the weakest, before any stylesheet
+    of the page. A layer otherwise takes its place where the first rule of it
+    appears, and the build decides which stylesheet that is (styles.mjs). */}
+<style is:inline>@layer site.base, site.reset, site.core, site.content, site.components, site.utils;</style>
 <link rel="describedby" type="text/plain" href={llms} />
 {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
