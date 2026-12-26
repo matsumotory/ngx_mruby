@@ -83,11 +83,11 @@ can live in files of its own:
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx, and 12357, 12379 and 12393 by the nginx
-  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
-  upstream, in a separate, sequential case). Every port from 12345 to 12399
-  has a user on one of the branches, so a new stream fragment takes a free
-  one of the other range, as `stream/54-match-state.conf` does (18251 to
-  18254). Write each port as five digits in these ranges, so that
+  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb`,
+  `_udp_wait_reload.rb` and their upstreams, in separate, sequential
+  cases). Every port from 12345 to 12399 has a user on one of the
+  branches, so a new stream fragment takes a free one of the other range,
+  as `stream/54-match-state.conf` does (18251 to 18254). Write each port as five digits in these ranges, so that
   `TEST_SH_PORT_OFFSET` moves it ("Ports" below). A case of `master`
   reaches `next` by the merge, so a new case takes a port that is free on
   both branches: `git grep` the number on `origin/master` and on
@@ -111,8 +111,8 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`,
-  `_upstream_earlyresp.rb` and `_sub_request_body.rb` are CRuby scripts that the prelude helpers and the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`,
+  `_udp_wait_reload.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb` and `_sub_request_body.rb` are CRuby scripts that the prelude helpers and the
   cases run with `ruby`, and `_wait_for_listen.rb` is the CRuby script that
   test.sh runs to wait for nginx (see "Waiting for nginx to listen" below).
   `_first_byte.rb` is the mode `first_byte` of `_workers.rb`, which loads it.
@@ -181,6 +181,23 @@ the pool that `main()` creates first, and its report would go to the test
 runner's `stderr.log`. `second_instance` returns the first sanitizer line of
 the second nginx's `error.log` or `stderr.log` as `sanitizer`, and the cases
 print the second nginx's `error.log` when the line is set.
+
+### Tests of waiting UDP sessions
+
+`test/t/cases/stream_async_sleep_udp_session.rb` checks sleeps that follow
+one another, the exact bytes of a binary payload and the shutdown within
+its time limit. Its CRuby helper `_udp_wait_session.rb` runs an nginx and an
+upstream that sends back what it receives on ports 12393 to 12396.
+
+`test/t/cases/stream_async_sleep_udp_reload.rb` reloads the configuration
+while UDP and TCP sessions wait, and checks what the clients and the
+upstreams receive, the access log and the exit of the workers. Its helper
+`_udp_wait_reload.rb` uses the same ports.
+
+The cases run one after another: both helpers stop their nginx before the
+case `workers`, which uses port 12393, starts. The cases start the helpers
+through `suite_path`, so the ports that `TEST_SH_PORT_OFFSET` moves work
+as well.
 
 ## Required status check
 
@@ -1309,8 +1326,8 @@ to 18399: the `listen` directives of `test/conf/`, the addresses of
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 18185, 18288, 18289, 18302, 18369, 12357, 12379 and 12393, in `test/conf/workers/`), the independent UDP
-session helper `_udp_wait_session.rb` (12393-12396, including its echo
-upstream; it finishes before the workers case starts), the
+session helpers `_udp_wait_session.rb` and `_udp_wait_reload.rb`
+(12393-12396, including their upstreams; they finish before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
 `test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
 (18213), that of `test/t/cases/_event_change_client.rb` (18296), the raw

@@ -149,6 +149,35 @@ static void ngx_stream_mrb_timer_handler(ngx_event_t *ev)
   ngx_stream_core_run_phases(re->s);
 }
 
+/*
+ * A UDP session sends to its client through the listening socket, and a
+ * worker that shuts down has closed its listening sockets. When the code of
+ * a UDP session goes on after a wait in such a worker, what a later phase
+ * sends to the client is dropped. The session takes its phases as it does
+ * without the shutdown, and nothing counts as sent.
+ */
+static ngx_chain_t *ngx_stream_mrb_drop_send_chain(ngx_connection_t *c, ngx_chain_t *in, off_t limit)
+{
+  ngx_log_error(NGX_LOG_INFO, c->log, 0, "%s INFO %s:%d: no reply to the UDP client on shutdown", MODULE_NAME, __func__,
+                __LINE__);
+  return ngx_chain_update_sent(in, NGX_MAX_OFF_T_VALUE);
+}
+
+static ssize_t ngx_stream_mrb_drop_send(ngx_connection_t *c, u_char *buf, size_t size)
+{
+  ngx_log_error(NGX_LOG_INFO, c->log, 0, "%s INFO %s:%d: no reply to the UDP client on shutdown", MODULE_NAME, __func__,
+                __LINE__);
+  return size;
+}
+
+static void ngx_stream_mrb_drop_udp_reply_on_shutdown(ngx_connection_t *c)
+{
+  if (ngx_exiting && c->type == SOCK_DGRAM) {
+    c->send = ngx_stream_mrb_drop_send;
+    c->send_chain = ngx_stream_mrb_drop_send_chain;
+  }
+}
+
 ngx_int_t ngx_stream_mrb_fiber_call_again(ngx_stream_session_t *s, ngx_stream_mruby_ctx_t *ctx, mrb_value *result,
                                           ngx_mrb_fiber_outcome_t *outcome)
 {
@@ -202,6 +231,7 @@ ngx_int_t ngx_stream_mrb_fiber_call_again(ngx_stream_session_t *s, ngx_stream_mr
     ictx = f->base.mrb->ud;
     ictx->stream_status = f->sleep.stream_status;
     *outcome = ngx_stream_mrb_run_fiber(f->base.mrb, &f->base.fiber, result);
+    ngx_stream_mrb_drop_udp_reply_on_shutdown(s->connection);
     return NGX_OK;
 
   default:

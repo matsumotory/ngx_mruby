@@ -4547,6 +4547,8 @@ Once the code has resumed and the session reaches `proxy_pass`, nginx handles su
 
 When `worker_shutdown_timeout` expires in a worker that shuts down, a session whose code waits ends: the code after the sleep does not run, and `error.log` gets `shutdown timeout` at the `info` level (since v3.0.0). In v2, a TCP session ends during the wait since v2.7.4, and a UDP session since v2.7.5; the TCP path logs `the session ends during the wait of its code` instead. See the entries ["A UDP stream session runs its code once"](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727) and ["A stream session that waits when `worker_shutdown_timeout` expires ends then"](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727) of the release notes of v3.0.0, and [the v2.7.5 release notes](../releases/v2.7.5.md).
 
+When nginx reloads its configuration or stops with `QUIT` while the code of a UDP session sleeps, the code and the later phases go on after the sleep, but the client gets no reply (since v3.0.0-rc.6 and v2.8.4): the worker that shuts down has closed its listening sockets, and a UDP session has no socket of its own. The text of `return` is not sent, and nginx ends a session that reaches `proxy_pass` before it sends anything to the upstream. In the access log, both have the status 200 and 0 bytes sent. A session that ends with another status, such as one that the code sets or that of an exception, keeps it. A client that sends its datagram again reaches a new worker. A TCP session goes on as it does without the reload.
+
 ```ruby
 # sleep 3000 millisec
 Nginx::Stream::Async.sleep 3000
