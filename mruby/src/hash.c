@@ -530,10 +530,14 @@ word_key_code(mrb_state *mrb, uint64_t m)
 
 #ifndef MRB_NO_FLOAT
 static uint64_t
-float_word(mrb_float f)
+float_word(mrb_value v)
 {
+  mrb_float f = mrb_float(v);
   uint64_t m = 0;
 
+  /* A NaN is the same key as itself only (see obj_eql()), so the object gives
+     its place: many of them can hold the same bytes. */
+  if (f != f) return (uint64_t)mrb_obj_id(v);
   if (f == 0.0) f = 0.0;  /* normalize -0.0 to 0.0 */
   memcpy(&m, &f, sizeof(f));
   return m;
@@ -631,7 +635,7 @@ key_sip_add_value(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct k
       else if (tt == MRB_TT_SYMBOL) m = mrb_symbol(v);
       else if (tt == MRB_TT_FALSE) m = mrb_nil_p(v);
 #ifndef MRB_NO_FLOAT
-      else if (tt == MRB_TT_FLOAT) m = float_word(mrb_float(v));
+      else if (tt == MRB_TT_FLOAT) m = float_word(v);
 #endif
       key_sip_add_head(s, tt, 0);
       key_sip_add(s, m);
@@ -767,7 +771,7 @@ other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
     break;
 #ifndef MRB_NO_FLOAT
   case MRB_TT_FLOAT:
-    if (placep) return word_key_code(mrb, float_word(mrb_float(key)));
+    if (placep) return word_key_code(mrb, float_word(key));
     hash_code = float_hash_code(mrb_float(key));
     break;
 #endif
