@@ -510,14 +510,16 @@ a response when it writes no output and returns a status below 300 other than
 `Nginx::HTTP_OK`, `Nginx::HTTP_CREATED` and `Nginx::HTTP_NO_CONTENT`, such as
 `Nginx::HTTP_ACCEPTED`. So does a server rewrite or rewrite handler that returns
 `Nginx::AGAIN`, or `Nginx::OK` after output, and a content handler that returns
-`Nginx::AGAIN` or `Nginx::DONE`, or that calls `Fiber.yield` itself. nginx then
-closes the connection of the client, also when the client asked to keep it
-alive, and does not handle a request that the client has already sent after this
-one on the same connection. With HTTP/2 and HTTP/3, only the stream of the
-request ends. Since v3.0.0-rc.6; up to v3.0.0-rc.5 a kept-alive connection
-stayed open. To let the request go on, end the handler with
-`Nginx.return Nginx::DECLINED`; to answer it, write the response with
-`Nginx.rputs`, or return a status that nginx answers, such as
+`Nginx::AGAIN` or `Nginx::DONE`, or that calls `Fiber.yield` itself, and any of
+these handlers that returns `Nginx::ERROR`, or `Nginx::HTTP_REQUEST_TIME_OUT` or
+`Nginx::HTTP_CLIENT_CLOSED_REQUEST` without output. nginx then closes the
+connection of the client, also when the client asked to keep it alive, and does
+not handle a request that the client has already sent after this one on the same
+connection. With HTTP/2 and HTTP/3, only the stream of the request ends. Since
+v3.0.0-rc.6; up to v3.0.0-rc.5 a kept-alive connection stayed open, after the
+last three values only in a location with a `post_action`. To let the request go
+on, end the handler with `Nginx.return Nginx::DECLINED`; to answer it, write the
+response with `Nginx.rputs`, or return a status that nginx answers, such as
 `Nginx::HTTP_NO_CONTENT`.
 
 On the v2 line, a content handler that ends without output and with no
