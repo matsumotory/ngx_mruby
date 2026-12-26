@@ -1,4 +1,4 @@
-# ngx_mruby 2.7 documentation
+# ngx_mruby 2.x documentation
 
 ngx_mruby embeds mruby in nginx so that operators can write request handling,
 access rules, upstream selection, response filters and TCP/UDP handlers in Ruby.
@@ -47,7 +47,7 @@ switching to v3 when `master` changes, use `v2.x`; see
 
 - [Developing ngx_mruby](DEVELOPMENT.md): contribution and maintenance procedures.
 - [3.x documentation](https://ngx.mruby.org/docs/): the separate v3 development
-  line on `next`. Its new APIs, proxy recipes and planned features are not 2.7
+  line on `next`. Its new APIs, proxy recipes and planned features are not 2.x
   contracts; do not copy them into a 2.x deployment without checking support.
 - [Historical introduction and benchmarks](#historical-introduction-and-benchmarks):
   older examples and the original design paper, retained for context rather than
