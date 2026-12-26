@@ -109,7 +109,7 @@ def reference_leave_answer(port, mock, path, headers, body, bytes)
     socket.write("POST #{path} HTTP/1.1\r\n#{fields.map { |name, value| "#{name}: #{value}\r\n" }.join}\r\n#{body}")
     got = +''
     wait_until("#{bytes} bytes of the answer") do
-      got << socket.readpartial(65_536) if bytes.positive?
+      got << socket.readpartial(65_536) if got.split("\r\n\r\n", 2)[1].to_s.bytesize < bytes
       mock.stats[:held] == 1 && got.split("\r\n\r\n", 2)[1].to_s.bytesize >= bytes
     end
   end
