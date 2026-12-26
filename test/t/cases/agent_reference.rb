@@ -261,6 +261,19 @@ t.assert('agent reference', 'the budget of a key counts the requests of both API
   t.assert_equal reference_line('shared_messages', 'shared', '-', '-', 429, ''), reference_log('shared_messages')
 end
 
+t.assert('agent reference', 'a background response of the Responses API gets 400 and does not reach the provider') do
+  %w[background background_stream background_twice background_case background_text].each do |id|
+    t.assert_equal '400|{"error":{"message":"background responses are not supported",' \
+                   '"type":"invalid_request_error","param":null,"code":null}}', reference(id)
+    t.assert_equal reference_line(id, 'team', '-', '-', 400, ''), reference_log(id)
+  end
+  # 60 and 59 bytes: 15 * 2 + 6 * 8
+  %w[background_false background_null].each do |id|
+    t.assert_equal 'true', reference("#{id}_same")
+    t.assert_equal reference_line(id, 'team', 'mock-gpt', 'b', 200, '200', '15', '6', '78'), reference_log(id)
+  end
+end
+
 t.assert('agent reference', 'the access log has one line for each request') do
   t.assert_equal (29 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
 end

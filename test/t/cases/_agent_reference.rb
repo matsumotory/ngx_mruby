@@ -354,6 +354,17 @@ def run_agent_reference(nginx)
   charged.call('answer_budget')
   send.call('answer_over_budget', '/v1/messages', answers, body)
 
+  # background responses of the Responses API, whose answer comes before the
+  # work and without its usage; the last two do not ask for one
+  { 'background' => '"background":true', 'background_stream' => '"stream":true,"background":true',
+    'background_twice' => '"background":false,"background":true', 'background_case' => '"Background":true',
+    'background_text' => '"background":"true"', 'background_false' => '"background":false',
+    'background_null' => '"background":null' }.each do |key, member|
+    body = "{\"model\":\"mock-gpt\",#{member},\"input\":\"Say hello.\"}"
+    send.call(key, '/v1/responses', bearer, body, expected: MockLLM.response_body(body))
+    charged.call(key)
+  end
+
   # a body whose model appears in another case as well
   send.call('variant_model', '/v1/messages', team, '{"model":"mock-claude-small","Model":"mock-claude-large"}')
   send.call('left_budget', '/v1/messages', left, MockLLM.request_body(256, model: 'mock-claude-large', stream: true))
