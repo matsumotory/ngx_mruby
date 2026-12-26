@@ -1358,6 +1358,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   needs before the drawn part is loaded, `scenes.js` says what happens at one
   moment, `places.js` where everything is in a wide and in a tall picture,
   `set.js` builds the solid shape, and `stage.js` draws one picture.
+  `scripts/test-home-inside.mjs` (`npm test`) checks the order of the
+  timetable, that each status can be read, the way of everything that moves,
+  the triangles, the words, and the values that the shaders get.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
