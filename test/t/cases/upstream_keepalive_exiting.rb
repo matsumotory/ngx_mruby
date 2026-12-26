@@ -1,6 +1,6 @@
 # mruby_upstream_keepalive in a worker that is ending, after a reload or
-# SIGQUIT: the worker answers the requests that it has, and then ends. It
-# keeps no connection to an upstream, for which no request would come.
+# SIGQUIT: the worker accepts no new connection, answers the requests that it
+# has, and then ends. It keeps no connection to an upstream.
 # test/t/cases/_workers.rb starts that nginx and is its upstream; this file
 # checks what it prints. Config: test/conf/workers/upstream_exiting.conf
 # (ports 18369 and 18204). workers_nginx is in test/t/cases/_prelude.rb.

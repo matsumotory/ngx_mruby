@@ -371,7 +371,7 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
     goto invalid;
   }
 
-  /* no later request comes to a worker that is ending */
+  /* a worker that is ending accepts no new connection */
   if (ngx_terminate || ngx_exiting) {
     goto invalid;
   }
