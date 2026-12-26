@@ -45,8 +45,8 @@ route(r, spec['provider'])
 An invalid JSON body or missing string-valued model gets 400. A model that is unknown, belongs to another API path or is not allowed for the key gets 403. nginx forwards an accepted request using the credentials configured for the upstream instead of the incoming client key.
 
 <nav class="example-sources" aria-label="Routing sources">
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L118-L122">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L83">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L121-L125">nginx configuration</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L85">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 
@@ -106,11 +106,11 @@ dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
 dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 ```
 
-Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events: a stream that ends before the event with its usage is charged by an estimate from the events that passed. Requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
+Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on the usage that the provider reports, in the events of a stream or in an answer without one: a response whose usage the proxy cannot read, such as a stream that ends before the event with it, is charged by an estimate. Requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
 
 <nav class="example-sources" aria-label="Accounting sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L219-L222">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L279-L282">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 

@@ -33,7 +33,7 @@ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 
 nginxは`/v1/messages`と`/v1/responses`のレスポンスを、ストリームのイベントが届くたびに中継します。Rubyはプロバイダの認証情報を選びます。
 
-この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
+この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。ストリームでないレスポンスでは、`mruby_output_body_reader_code`が、レスポンスの終わりに`AgentProxy.read_answer`を呼び、ボディから使用量を読みます。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 
 ```nginx
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
@@ -43,7 +43,7 @@ proxy_set_header Authorization $agent_upstream_authorization;
 proxy_set_header Accept-Encoding "";
 ```
 
-イベントフィルタは圧縮されたストリームをデコードしないので、プロキシはリクエストをプロバイダへ送る前に`Accept-Encoding`を消します。`tables.rb`には、キー、モデル、プロバイダを書きます。モデルごとに、APIのパス、プロバイダ、最初のプロバイダが529を返したときにリクエストを送り直す同じAPIの別のプロバイダ、入力と出力とプロンプトキャッシュのトークンの価格を書きます。
+`mruby_output_event_filter_code`も`mruby_output_body_reader_code`も、圧縮されたレスポンスをデコードしません。このため、プロキシはリクエストをプロバイダへ送る前に`Accept-Encoding`を消します。`tables.rb`には、キー、モデル、プロバイダを書きます。モデルごとに、APIのパス、プロバイダ、最初のプロバイダが529を返したときにリクエストを送り直す同じAPIの別のプロバイダ、入力と出力とプロンプトキャッシュのトークンの価格を書きます。
 
 ```ruby
 MODELS = {
@@ -144,7 +144,7 @@ location = /v1/messages {
 
 ### プロキシの構成
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。使用量のイベントが届く前にクライアントが切断したストリームは、通ったイベントの数から見積もった使用量を計上します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。レスポンスから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストと、Responses APIの`background: true`のリクエストには400を返します。`background: true`のレスポンスは、処理が終わる前に、使用量の無いまま返るので、キーに計上できません。使用量は、ストリームではイベントから、ストリームでないレスポンスではJSONから読みます。使用量のイベントが届く前にクライアントが切断したストリームなど、使用量を読めないレスポンスには、見積もった使用量を計上します。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
@@ -189,6 +189,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、クエリは`proxy_pass`の`$is_args$args`で送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
+- autoモードのClaude Codeは、ツールの呼び出しの確認をプロバイダに頼むことがあります。そのとき、`anthropic-beta`の値と一緒に、ボディの`safeguards`を送ります。確認の結果は、ストリームでは最後の`message_delta`の、ストリームでないレスポンスでは最上位の`safeguard_results`に入ります(2026年12月26日の公式ドキュメントより)。プロキシは、ヘッダ、ボディ、レスポンスを1バイトも変えずに通します。両方の形のレスポンスを、`agent_reference.rb`で確かめています。`change`を付けたイベントフィルタも、コードがそのイベントのデータを置き換えないかぎり、この欄を変えません。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
 - `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeはそのリクエストを再試行しません。
 - プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。529以外のエラーは、プロキシが変えずにそのままClaude Codeへ届けます。

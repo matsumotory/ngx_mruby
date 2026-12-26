@@ -246,7 +246,38 @@ begin
   check('x-mock-gzip: on: an error is not compressed', [status, headers['content-encoding'], answer],
         [529, nil, MockLLM.error_body(529, 'mock: status 529')])
   status, _headers, answer, = post(port, { 'x-mock-gzip' => 'yes' }, c_body)
-  check('x-mock-gzip: yes', [status, answer], [400, MockLLM.error_body(400, 'mock: x-mock-gzip must be on or off, not "yes"')])
+  check('x-mock-gzip: yes', [status, answer], [400, MockLLM.error_body(400, 'mock: x-mock-gzip must be on, off or always, not "yes"')])
+  message = MockLLM.request_body(400, model: 'mock-model-a')
+  status, headers, answer, = post(port, { 'x-mock-gzip' => 'always' }, message)
+  check('x-mock-gzip: always without accept-encoding', [status, headers['content-encoding'], Zlib.gunzip(answer)],
+        [200, 'gzip', MockLLM.message_body(message)])
+
+  # x-mock-text-bytes and x-mock-hold-bytes: an answer without a stream.
+  status, _headers, answer, = post(port, { 'x-mock-text-bytes' => '100000' }, message)
+  check('x-mock-text-bytes', [status, answer, JSON.parse(answer)['content'][0]['text'].size],
+        [200, MockLLM.message_body(message, text: 'x' * 100_000), 100_000])
+  { '0' => nil, '10' => MockLLM.message_body(message)[0, 10] }.each_with_index do |(bytes, part), i|
+    socket = TCPSocket.new('127.0.0.1', port)
+    socket.write("POST /v1/messages HTTP/1.1\r\nx-mock-hold-bytes: #{bytes}\r\ncontent-length: #{message.bytesize}\r\n\r\n#{message}")
+    check("x-mock-hold-bytes: #{bytes}: held", wait_for(server, :held, 1), 1)
+    socket.close_write
+    check("x-mock-hold-bytes: #{bytes}", socket.read.split("\r\n\r\n", 2)[1], part)
+    socket.close
+    check("x-mock-hold-bytes: #{bytes}: closed by the client", wait_for(server, :held_closed, i + 1), i + 1)
+  end
+
+  # safeguard_results in the answer to a Messages request with safeguards.
+  [true, false].each do |streamed|
+    request = { model: 'mock-model-a', stream: streamed, safeguards: { b: 1, a: 2 }, messages: [] }.to_json
+    status, _headers, answer, = post(port, { 'anthropic-beta' => 'x-1,y-2' }, request)
+    expected = streamed ? MockLLM.stream_body(request, events: 2, beta: 'x-1,y-2') : MockLLM.message_body(request, beta: 'x-1,y-2')
+    check("safeguards, stream #{streamed}", [status, answer], [200, expected])
+    json = streamed ? answer[/^event: message_delta\ndata: (.*)$/, 1] : answer
+    results = JSON.parse(json)['safeguard_results']
+    check("safeguard_results, stream #{streamed}", results,
+          { 'z_first' => 1.5, 'request_sha256' => Digest::SHA256.hexdigest(request), 'anthropic_beta' => 'x-1,y-2',
+            'a_last' => ["\u00e9/", nil, 100.0, { 'b' => true, 'a' => {} }] })
+  end
 
   # The cache fields of the Messages API, with and without the long part.
   events_of = lambda do |text|
@@ -266,7 +297,6 @@ begin
   status, _headers, answer, = post(port, { 'x-mock-cache-read' => '50' }, c_body)
   check('Messages cache: without the long part', events_of.call(answer)['message_start']['message']['usage'],
         { 'input_tokens' => 100, 'cache_creation_input_tokens' => 0, 'cache_read_input_tokens' => 50, 'output_tokens' => 1 })
-  message = MockLLM.request_body(400, model: 'mock-model-a')
   status, _headers, answer, = post(port, { 'x-mock-cache-write' => '10' }, message)
   check('Messages cache: an answer without a stream', [status, JSON.parse(answer)['usage']],
         [200, { 'input_tokens' => 100, 'cache_creation_input_tokens' => 10, 'cache_read_input_tokens' => 0, 'output_tokens' => 6 }])
