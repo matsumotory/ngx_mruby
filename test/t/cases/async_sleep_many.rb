@@ -6,8 +6,8 @@
 t = SimpleTest.new "ngx_mruby test: many sleeps in one HTTP handler"
 
 def sleep_many_response(path)
-  # The shared CRuby client bounds each exchange at 60 seconds, including
-  # under valgrind, and waits for EOF before the next request is sent.
+  # The shared CRuby client bounds each exchange (60 seconds by default,
+  # _tcp_client.rb) and waits for EOF before the next request is sent.
   status, raw = tcp_client(18188, "GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
   head, body = raw.split("\r\n\r\n", 2)
   [status, head.to_s.split("\r\n")[0].to_s, body.to_s]

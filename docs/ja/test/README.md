@@ -391,7 +391,7 @@ valgrindは、`test.sh`の最後にnginxが終了するときに、レポート�
 
 ```console
 $ rm -rf build/valgrind && mkdir -p build/valgrind
-$ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
+$ NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
@@ -431,7 +431,7 @@ $ TEST_SH_PART=2/2 sh test.sh
 
 対象のポートは、`http {}`のサーバーのポートです。具体的には、下の「ポート」で説明するコピーの`test/conf/nginx.conf`と`test/conf/conf.d/*.conf`にある、すべての`listen`ディレクティブのポートを、`TEST_SH_PORT_OFFSET`でずらしたものです。2026年10月30日の時点で、`next`には57個あります。nginxは、設定をすべて読んだ後に、listenするソケットをすべて1つのループで開きます。このループは`ngx_open_listening_sockets()`です。そのため、1つのポートが開いていれば、ほとんどの場合、ほかのポートも開いています。それでも、1つのポートにかかるのは1回の接続で、1ミリ秒を大きく下回ります。すべてのポートを調べると、最初のソケットと最後のソケットの間に隙間が残りません。また、インストールした設定に届かなかった`conf.d`のフラグメントも見つけられます。`test/conf/nginx.stream.conf`と`test/conf/conf.d/stream/`にある、`stream {}`のポートは対象から外します。streamのサーバーに接続すると、そのサーバーのセッションのコードが動くからです。たとえば、12352のサーバーの`Nginx::Stream::Async.sleep 3000`が動きます。そして、ケースは、そのコードが`error.log`に書くものを読みます。nginxは、streamのソケットを同じループで、`http {}`のソケットの直後に開きます。また、streamのポートに接続する最初のテストは、`test/t/ngx_mruby.rb`の多くのHTTPのテストが通った後に動きます。`Nginx::Server#add_listener`と`Nginx::Stream.add_listener`が加えるポートも、同じループで開きます。これらのポートは調べません。
 
-`NGINX_HEATTIME`は、2つの待ちのそれぞれの上限で、単位は秒です。デフォルトは60で、CIはこの変数を設定しません。`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`のように設定したコマンドは、最大でその秒数まで待ちます。nginxがlistenすると、実行はすぐに先へ進みます。10秒で失敗するのは、そのときまでにnginxがlistenしていない場合だけです。その場合、その時点で最初のリクエストを送っていたら、そのリクエストは拒否され、`Errno::ECONNREFUSED`になっていたはずです。
+`NGINX_HEATTIME`は、2つの待ちのそれぞれの上限で、単位は秒です。`test/t/cases/_workers.rb`の待ちと、`test/t/cases/_tcp_client.rb`(ケースのファイルの`tcp_client`)の1つの接続の上限でもあります。デフォルトは60です。CIは、valgrindの下のセルで180に設定します。`test/t/cases/number_strings.rb`の512000桁のリクエストが、x86-64のrunnerのvalgrindの下で、45秒から85秒かかったからです(2026年12月25日の夜間の実行)。どの待ちも、nginxがlistenするか応答すると、すぐに終わります。そのため、値を大きくして時間が余計にかかるのは、失敗する実行だけです。`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`のように小さい値を設定したコマンドは、10秒たってもnginxがlistenしていないと失敗します。その時点で最初のリクエストを送っていたら、そのリクエストは拒否され、`Errno::ECONNREFUSED`になっていたはずです。valgrindの下の`number_strings.rb`のように、1つのリクエストにその値より長くかかるときも失敗します。
 
 デフォルトの値は、次の測定に基づきます。2026年10月19日に、`master`の03aad7031からビルドしたテストのnginxを、`test.sh`と同じ方法で起動しました。nginxは1.31.6で、ngx_mrubyは静的なモジュールです。環境は、Ubuntu 22.04のコンテナです。コンテナを動かしたaarch64のホストにはCPUが11個あり、ほかのビルドのためにロードアベレージが約15でした。そして、上のスクリプトを使って、すべてのポートが接続を受け付けるまでの時間を測りました。
 
@@ -625,16 +625,18 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルは2つのジョブで実行します。
 
-valgrindの下のセルは、次のオプションでnginxを動かします。
+valgrindの下のセルは、`NGINX_HEATTIME=180`を付けて`test.sh`を流し、次のオプションでnginxを動かします。この値は[nginxがlistenするまで待つ](#nginxがlistenするまで待つ)で説明しています。
 
 ```sh
-valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
+valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
 ```
+
+`--keep-debuginfo=yes`は、動的モジュールの関数の名前をレポートに残します。nginxは、valgrindがレポートを書く前に動的モジュールを外します。このオプションが無いと、リークのレポートにあるngx_mruby、mruby、gemのフレームは`???`になり、`test/valgrind.supp`のエントリーで名前を指定できません。
 
 `test/ci/changes.sh`が`build`を`standard`か`full`と判定したら(標準の4セルと同じく、コードかテストを変えるとき)、作者がPRをreadyにする前に、このオプションでvalgrindの下のテストスイートを手元で流します。valgrindのセルは、同じ検査をx86-64のrunnerでもう一度流します。手元では、専用のチェックアウトで流してください。たとえば`git archive HEAD | tar -x -C DIR`で作ります。同じチェックアウトでsanitizerのビルドをすると、別のフラグでビルドしたmrubyが残るからです。valgrindにはLinuxが要ります。macOSでは、そのチェックアウトの最上位のディレクトリで、Linuxのコンテナを使って流します。
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip valgrind >/dev/null && mkdir -p build/valgrind && NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip valgrind >/dev/null && mkdir -p build/valgrind && NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
 ```
 
 Linuxでは、パッケージを入れた後の、引用符の中のコマンドを流します。最後のコマンドは、`ERROR SUMMARY`の行を種類ごとに、その行を持つログの数とともに出力します。下のステップ「Check the valgrind reports」と同じく、どの行もエラーの数が0で、少なくとも1つのログにその行がなければなりません。`--init`を付けると、テストが残したプロセスを、コンテナのinitのプロセスが回収します。
@@ -651,11 +653,11 @@ possibly lostのブロックは、スタックとともに出力されますが�
 
 ## 2つのsanitizerでテストする
 
-`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら(標準の4セルと同じく、コードかテストを変えるとき)、作者がPRをreadyにする前に、AddressSanitizerとUndefinedBehaviorSanitizerを有効にする`-fsanitize=address,undefined`でビルドしたテストスイートを、手元で流します。CIのマトリクスのsanitizerのセルは、同じフラグでビルドし、x86-64のrunnerでもう一度流します。セルが使うのはOpenSSL 3.5.10です([CIのvalgrind](#ciのvalgrind)のdockerのコマンドの後の説明を参照してください)。手元では、専用のチェックアウトで流してください。たとえば`git archive HEAD | tar -x -C DIR`で作ります。フラグだけを変えても、既存のmrubyのビルドは作り直されないからです。Linuxでは、gccかclangを使い、次のようにします。
+`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら(標準の4セルと同じく、コードかテストを変えるとき)、作者がPRをreadyにする前に、AddressSanitizerとUndefinedBehaviorSanitizerを有効にする`-fsanitize=address,undefined`でビルドしたテストスイートを、手元で流します。CIのマトリクスのsanitizerのセルは、同じフラグでビルドし、x86-64のrunnerでもう一度流します。ただし、`-DNGX_HAVE_NONALIGNED=1`は付けません。x86-64では、nginxの設定がこのマクロを定義するからです(下で説明します)。セルが使うのはOpenSSL 3.5.10です([CIのvalgrind](#ciのvalgrind)のdockerのコマンドの後の説明を参照してください)。手元では、専用のチェックアウトで流してください。たとえば`git archive HEAD | tar -x -C DIR`で作ります。フラグだけを変えても、既存のmrubyのビルドは作り直されないからです。Linuxでは、gccかclangを使い、次のようにします。
 
 ```console
 $ sudo sysctl -w vm.mmap_rnd_bits=28     # ASan and the kernel's high-entropy ASLR do not mix
-$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC"
+$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1"
 $ export NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined"
 $ export NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 $ export NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined"
@@ -675,7 +677,7 @@ $ docker run --rm ubuntu:22.04 cat /proc/sys/vm/mmap_rnd_bits
 28以下なら、何もしなくて構いません。28より大きければ、そのカーネルが動くところ(コンテナのランタイムのLinuxのVM)で28に設定します。CIのsanitizerのセルも、ビルドの前に`sudo sysctl -w vm.mmap_rnd_bits=28`を実行します。これより大きいと、ASanのシャドウメモリの配置が失敗するからです。
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
 ```
 
 このコマンドは、`test.sh`が通り、`grep`がレポートを1行も見つけなかったときに0で終わります。コンテナのコンパイラは、sanitizerのセルと同じく、Ubuntu 22.04のgcc 11です。
@@ -691,7 +693,11 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 
 `test.sh`がケースのファイルより前で止まったときは、`build/nginx/second_instance/`がありません。そのときステップは、ほかのファイルを読み、このディレクトリが無いことを出力します。このステップは、`*.log.bak`のファイルを読みません。`test.sh`は、前の実行のログを、同じディレクトリのこれらのファイルに残します。テストのnginxが`error.log`を開く前に出したレポートは、次の段落にあるように、端末に出ます。CIでは、`script`のステップの出力に出ます。
 
-`NGINX_EXTRA_CC_OPT`と`NGINX_EXTRA_LD_OPT`は、nginxの`--with-cc-opt`と`--with-ld-opt`の後ろに足されます。`NGX_MRUBY_CFLAGS`と`NGX_MRUBY_LDFLAGS`は、mrubyのビルドに渡ります。sanitizerとvalgrindを一緒に使わないでください。nginxは、設定を読み込んだ後に、stderrを`error.log`へ送ります。そのため、nginxが設定をパースする間に動くコードのレポートは、`error.log`でなく端末に出ます。そのようなコードは、ディレクティブのハンドラ、スクリプトのコンパイル、`mruby_init_code`です。両方を読んでください。`test/ubsan.supp`には、nginx自身から出るレポートと、mruby-onig-regexpの`Regexp`のエンジンであるOnigmoから出るレポートが、それぞれの理由とともに挙げてあります。その中には、nginxのHTTP/2のモジュールとQUICのコード(`src/http/v2/`、`src/event/quic/`)の`alignment`のレポートもあります。nginxが`NGX_HAVE_NONALIGNED`を定義するx86では、このコードは、フレームとパケットの16ビットと32ビットの数を、どのオフセットでも1回のloadかstoreで読み書きします。`test/t/cases/http2_http3.rb`のHTTP/2とHTTP/3のリクエストが、このコードを通ります。Onigmoの`regexec.c`も、x86では、コンパイルした正規表現のオペランドを同じように読みます。`test/t/cases/regexp_match_variables.rb`は、nginxの中で正規表現のマッチを行います。arm64では、どちらもこれらの数を1バイトずつコピーします。そのため、linux/arm64のコンテナで手元で流しても、CIのx86-64のセルで出る`alignment`のレポートは出ません。`--platform linux/amd64`を付けて流すと出ます。`test/lsan.supp`には、LeakSanitizerについて同じものが挙げてあります。nginxは、`cycle->connections`と、`ngx_event_process_init`で確保する2つのイベントの配列を解放しません。終了時にLeakSanitizerがこれらをレポートするかどうかは、これらの外にまだこれらを指すものがあるかどうかで決まります。そのため、抑制が無いと、nginx自身が確保したメモリのために実行が失敗することがあります。CIが使うgcc 11のランタイムでは、抑制したブロックはほかのものを隠しません。LLVMのランタイムとgcc 12以降は、抑制したブロックをルートとしても扱います。そのため、これらのランタイムでは、これらの配列からしかたどれないブロックまで、レポートされなくなります。
+`NGINX_EXTRA_CC_OPT`と`NGINX_EXTRA_LD_OPT`は、nginxの`--with-cc-opt`と`--with-ld-opt`の後ろに足されます。`NGX_MRUBY_CFLAGS`と`NGX_MRUBY_LDFLAGS`は、mrubyのビルドに渡ります。sanitizerとvalgrindを一緒に使わないでください。nginxは、設定を読み込んだ後に、stderrを`error.log`へ送ります。そのため、nginxが設定をパースする間に動くコードのレポートは、`error.log`でなく端末に出ます。そのようなコードは、ディレクティブのハンドラ、スクリプトのコンパイル、`mruby_init_code`です。両方を読んでください。`test/ubsan.supp`には、nginx自身から出るレポートと、mruby-onig-regexpの`Regexp`のエンジンであるOnigmoから出るレポートが、それぞれの理由とともに挙げてあります。その中には、nginxのリクエスト行のパーサ(`src/http/ngx_http_parse.c`)、HTTP/2のモジュール、QUICのコード(`src/http/v2/`、`src/event/quic/`)の`alignment`のレポートもあります。nginxの設定が`NGX_HAVE_NONALIGNED`を定義するx86では、これらのコードは、メソッドの4文字を読むときと、フレームとパケットの16ビットと32ビットの数を読み書きするときに、どのオフセットでも1回のloadかstoreを使います。後の2つのコードは、`test/t/cases/http2_http3.rb`のHTTP/2とHTTP/3のリクエストが通ります。arm64のnginxは、`NGX_HAVE_NONALIGNED`の定義が無ければ、1バイトずつ扱います。上のコマンドはこのマクロを定義するので、arm64で流しても、CIのx86-64のセルと同じくこれらのレポートが出ます。Onigmoの`regexec.c`も、コンパイルした正規表現のオペランドを同じように読みますが、x86のときだけです。`test/t/cases/regexp_match_variables.rb`は、nginxの中で正規表現のマッチを行います。このレポートは、`--platform linux/amd64`を付けて流すと出ます。
+
+この一覧は`UBSAN_OPTIONS`で効きます。ワーカープロセスでは、`test/ubsan_options.c`で効きます。UBSanのランタイムは、プロセスの最初のレポートのときに、起動時の環境変数が入っているメモリから`UBSAN_OPTIONS`を読みます。nginxは、そのメモリの上にワーカーのプロセス名を書きます。そのため、`NGINX_EXTRA_LD_OPT`に`undefined`を含む`-fsanitize=`があると、`test.sh`は、このファイルをコンパイルしてnginxにリンクします。このファイルの関数`__ubsan_default_options()`は、`print_stacktrace=1`と`test/ubsan.supp`のパスを返します。ランタイムは、どのプロセスでも、`UBSAN_OPTIONS`より先にこの文字列を読みます。マスタープロセスのあるnginxを起動するテストが、このために自分で用意するものはありません。
+
+`test/lsan.supp`は、起動時にオプションを読むLeakSanitizerのための一覧です。nginxは、`cycle->connections`と、`ngx_event_process_init`で確保する2つのイベントの配列を解放しません。終了時にLeakSanitizerがこれらをレポートするかどうかは、これらの外にまだこれらを指すものがあるかどうかで決まります。そのため、抑制が無いと、nginx自身が確保したメモリのために実行が失敗することがあります。CIが使うgcc 11のランタイムでは、抑制したブロックはほかのものを隠しません。LLVMのランタイムとgcc 12以降は、抑制したブロックをルートとしても扱います。そのため、これらのランタイムでは、これらの配列からしかたどれないブロックまで、レポートされなくなります。
 
 `NGX_DEBUG_PALLOC`と`NGX_DEBUG_MALLOC`は、nginxのマクロです。`NGX_DEBUG_PALLOC`が無いと、nginxのプールは、1回の`malloc`でブロックを確保し、小さい領域をそのブロックの中に隣り合わせに割り当てます。1つの領域から隣の領域へはみ出すアクセスは、ブロックの中に収まるので、ASanはレポートしません。このマクロを付けると、`ngx_palloc()`と`ngx_pnalloc()`は、割り当てのたびに`malloc`を呼びます。そのため、ASanは、割り当てた領域の終わりを越えるアクセスをレポートします。`ngx_pfree()`も小さい領域を解放するようになるので、ASanは、解放した後のアクセスもレポートします。`ngx_pnalloc()`は、アラインメントをそろえずにバイト列の領域を返す関数ですが、このマクロを付けると、`malloc`のそろった領域を返します。そのため、この領域を構造体や整数として使うコードがあっても、UBSanは、そのアラインメントの誤りをレポートしません。UBSanを使うセルは、ほかにありません。`NGX_DEBUG_MALLOC`を付けると、スラブアロケータは、共有メモリのゾーンを初期化するときにゾーンのメモリを0xA5で埋め、チャンクを解放するときにそのチャンクを0xA5で埋めます。ASanは、共有メモリのゾーンの中の割り当てと解放を監視しません。その代わり、解放したチャンクを読むと0xA5のバイトが返るので、読んだ値を見るテストで気づけます。2つのマクロを渡すのは、nginxのビルドだけです。ngx_mrubyも、nginxのビルドの中でコンパイルされます。ほかのセルは、この2つのマクロを付けません。そのため、valgrindの下で動かすセルのプールは、マクロ無しでビルドしたnginxと同じように動きます。
 

@@ -496,8 +496,6 @@ jobs:
           # The test of the observability guide: the same condition as the
           # step "Install the build tools of ngx_otel_module" above.
           TEST_SH_OTEL: ${{ needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.9' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == '' && '1' || '' }}
-          # NGINX_HEATTIME is left to the default of test.sh: the upper bound of
-          # the wait for nginx to listen, which ends as soon as nginx does.
         run: |
           if [ -n "${VALGRIND}" ]; then
             # docs/test/README.md, "valgrind in CI". A memory error (an
@@ -507,12 +505,21 @@ jobs:
             # Possibly lost blocks are printed with their stacks, but are
             # not errors: their number changes from run to run with the
             # connections that are still open when nginx exits.
+            # --keep-debuginfo keeps the names of the functions of the dynamic
+            # module, which nginx unloads before valgrind writes its report.
             # --error-exitcode makes valgrind exit with 99 when it counted
             # an error; test.sh prints the exit status of nginx but does not
             # keep it in its own, so the next step reads the ERROR SUMMARY of
             # the log, which is the same count. One log per process (%p).
             mkdir -p "${RUNNER_TEMP}/valgrind"
-            export NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=${PWD}/test/valgrind.supp --log-file=${RUNNER_TEMP}/valgrind/valgrind.%p.log"
+            export NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=${PWD}/test/valgrind.supp --log-file=${RUNNER_TEMP}/valgrind/valgrind.%p.log"
+            # The upper bound, in seconds, of the wait for nginx to listen, of
+            # the waits of test/t/cases/_workers.rb and of a request of
+            # test/t/cases/_tcp_client.rb. Each ends as soon as nginx listens
+            # or answers. The other cells keep the default of 60: the longest
+            # request (512000 digits in number_strings.rb) takes from 45 to 85
+            # seconds under valgrind here.
+            export NGINX_HEATTIME=180
           else
             export NGINX_RUNNER=exec
           fi
