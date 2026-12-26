@@ -30,11 +30,12 @@ typedef struct {
   ngx_http_request_t *r;
 } ngx_mrb_reentrant_t;
 
-// The data of the post handler of a subrequest: the record that waits for it
-// (record), and done once the first call of the post handler copied the
-// response
+// The data of the post handler of a subrequest: the subrequest (sr), the
+// record that waits for it (record), and done once the first call of the post
+// handler copied the response
 typedef struct {
   ngx_str_t *uri;
+  ngx_http_request_t *sr;
   ngx_http_mrb_fiber_t *record;
   unsigned done : 1;
 } ngx_mrb_async_http_ctx_t;
@@ -259,6 +260,42 @@ static void ngx_http_mrb_fiber_owner_cleanup(void *data)
 }
 
 /*
+ * Takes the record from the subrequest whose wait did not begin, and lets that
+ * subrequest run to its end in the background, as the copy that the mirror module
+ * makes. nginx has not run it yet: its call is one of the handler that runs now.
+ * In r->postponed, as nginx made it, it would come before the response of the
+ * request, and it could be the active request of the connection, which gets the
+ * events of the client; at its end, nginx would wake the request, whose handler
+ * does not wait for it.
+ */
+static void ngx_http_mrb_fiber_leave_subrequest(ngx_http_mrb_fiber_t *f)
+{
+  ngx_http_request_t *sr, *r;
+  ngx_http_postponed_request_t **p;
+
+  if (f->sub_request == NULL) {
+    return;
+  }
+  sr = f->sub_request->sr;
+  f->sub_request = NULL;
+  if (sr == NULL || sr->background) {
+    return;
+  }
+
+  r = sr->parent;
+  for (p = &r->postponed; *p != NULL; p = &(*p)->next) {
+    if ((*p)->request == sr) {
+      *p = (*p)->next;
+      break;
+    }
+  }
+  if (r->connection->data == sr) {
+    r->connection->data = r;
+  }
+  sr->background = 1;
+}
+
+/*
  * Prepares the first and every later wait of the fiber that runs now, before
  * the wait is armed: the owner hook once, then the slot in the GC root
  * holder. Returns the record, or raises without arming anything.
@@ -304,7 +341,7 @@ static ngx_http_mrb_fiber_t *ngx_http_mrb_fiber_prepare_wait(mrb_state *mrb, ngx
   // raises calls __abandon_wait): its timer, and its subrequest, whose post
   // handler then leaves the record alone
   ngx_mrb_fiber_delete_timer(&f->base);
-  f->sub_request = NULL;
+  ngx_http_mrb_fiber_leave_subrequest(f);
 
   return f;
 }
@@ -954,7 +991,8 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
  * Nginx::Async.__abandon_wait, which Nginx::Async.sleep and
  * Nginx::Async::HTTP.sub_request call when their Fiber.yield raises: the wait
  * that they armed did not begin. Its timer is deleted, and the record no
- * longer waits for its subrequest, which nginx runs to its end; the flags
+ * longer waits for its subrequest, which nginx runs to its end in the
+ * background (ngx_http_mrb_fiber_leave_subrequest); the flags
  * that tell ngx_mrb_run_request that the fiber yields to a timer or to a
  * subrequest are cleared, so that a later Fiber.yield outside a wait is
  * handled as one without that wait. It does nothing outside the fiber of a
@@ -976,7 +1014,7 @@ static mrb_value ngx_mrb_async_abandon_wait(mrb_state *mrb, mrb_value self)
   }
 
   ngx_mrb_fiber_delete_timer(&f->base);
-  f->sub_request = NULL;
+  ngx_http_mrb_fiber_leave_subrequest(f);
   ctx->async_sleep_pending = 0;
   ctx->sub_response_more = 0;
 
@@ -1588,6 +1626,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   f = ngx_http_mrb_fiber_prepare_wait(mrb, r, ctx);
 
   actx->uri = uri;
+  actx->sr = NULL;
   actx->record = f;
   actx->done = 0;
   f->has_response = 0;
@@ -1611,6 +1650,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   if (ngx_http_subrequest(r, actx->uri, args, &sr, no_body.post_subrequest, flags) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
+  actx->sr = sr;
 
   if (argc > 2) {
     ngx_mrb_async_http_set_options(sr, &options);

@@ -551,9 +551,10 @@ post_read, server rewrite, rewrite or access handler, of a subrequest as well,
 nginx leaves the request as it is: the client gets no response, and its
 connection stays open. A content handler ends the request, as above. The value
 means the same with and without a wait in `Nginx::Async` before it, and so does a
-`Fiber.yield` that the code calls itself. When a subrequest of the handler still
-runs, because `Nginx::Async::HTTP.sub_request` raised in a block that a method
-written in C calls and the code went on, the request ends after it.
+`Fiber.yield` that the code calls itself. A subrequest of the handler can still
+run then, because `Nginx::Async::HTTP.sub_request` raised in a block that a
+method written in C calls and the code went on. The handler does not run again at
+its end, and nginx closes the connection of a request that has ended after it.
 
 On the v2 line, a content handler that ends without output and with no
 status or a status from 200 to 299 that nginx does not answer by itself
@@ -4122,7 +4123,7 @@ An `mruby_set*` handler that sleeps sets its variable when the code returns, and
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since v2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to v2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the v2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A handler of the location that `Nginx.redirect` sends the request to can sleep like any handler, since v3.0.0: the redirect takes effect when the calling handler ends (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)). On v2 a content handler there ended the request at the sleep.
 After the sleep, a content handler can wait for `Nginx::Async::HTTP.sub_request` as well (since v3.0.0; v2.7.3 raises a `RuntimeError` there).
-In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method, so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block, or in one that can wait: for `sort`, use `sort_by` and wait in its block.
+In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method (the response of the request does not wait for that subrequest either, but the next request of the connection does), so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block, or in one that can wait: for `sort`, use `sort_by` and wait in its block.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since v3.0.0 and v2.7.5; up to v2.7.4 the request went on with the status 500, see [the v2.7.5 release notes](../releases/v2.7.5.md)).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),

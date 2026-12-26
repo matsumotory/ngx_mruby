@@ -337,50 +337,6 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 }
 
 /*
- * The write event handler of a request that ends without a response, with rc, while
- * subrequests of it still run: it ends the request when the last one has ended. nginx
- * runs the subrequests of a request one after the other as the active request of the
- * connection. The filter that makes the next one active runs only for output, which
- * this request does not have, so this function does it.
- */
-static void ngx_mrb_end_after_subrequests(ngx_http_request_t *r, ngx_int_t rc)
-{
-  ngx_connection_t *c = r->connection;
-  ngx_http_postponed_request_t *pr = r->postponed;
-
-  if (c->data != r) {
-    return;
-  }
-
-  while (pr != NULL && pr->request == NULL) {
-    pr = pr->next;
-  }
-
-  if (pr != NULL) {
-    r->postponed = pr->next;
-    c->data = pr->request;
-    if (ngx_http_post_request(pr->request, NULL) != NGX_OK) {
-      ngx_http_finalize_request(r, NGX_ERROR);
-    }
-    return;
-  }
-
-  r->postponed = NULL;
-  r->write_event_handler = ngx_http_request_empty_handler;
-  ngx_http_finalize_request(r, rc);
-}
-
-static void ngx_mrb_end_with_done(ngx_http_request_t *r)
-{
-  ngx_mrb_end_after_subrequests(r, NGX_DONE);
-}
-
-static void ngx_mrb_end_with_ok(ngx_http_request_t *r)
-{
-  ngx_mrb_end_after_subrequests(r, NGX_OK);
-}
-
-/*
  * Returns the result for the checker of the phase, for the result rc of a handler of
  * the kind that has sent no response, and closes the connection of the client when
  * nginx ends the request with it.
@@ -396,10 +352,11 @@ static void ngx_mrb_end_with_ok(ngx_http_request_t *r)
  * as it is for NGX_DONE, and for NGX_AGAIN there. In the content phase, every
  * result other than NGX_DECLINED ends the request.
  *
- * A subrequest can still run when the code ends: that of a sub_request whose
- * Fiber.yield raised, in a block that a method written in C calls. nginx wakes the
- * request at its end. A request that nginx leaves as it is does nothing then, so that
- * its handler does not run again, and one that ends waits for it.
+ * A subrequest can still run in the background when the code ends: that of a
+ * sub_request whose Fiber.yield raised (ngx_http_mrb_fiber_leave_subrequest). It has a
+ * reference to the request, which stays until then. With NGX_DONE, and with NGX_AGAIN
+ * where nginx leaves the request as it is, an event of the connection would run the
+ * phases, and the handler, again: the request does nothing for it.
  *
  * A subrequest has no connection of its own, and the request that made it answers. For
  * NGX_DONE, the checker of the content phase only drops a reference to the main
@@ -412,6 +369,9 @@ ngx_int_t ngx_mrb_end_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_k
   case NGX_HTTP_MRUBY_HANDLER_CONTENT:
     if (r != r->main) {
       return rc == NGX_DONE ? NGX_OK : rc;
+    }
+    if (rc == NGX_DONE) {
+      r->write_event_handler = ngx_http_request_empty_handler;
     }
     break;
   case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
@@ -436,38 +396,20 @@ ngx_int_t ngx_mrb_end_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_k
   }
 
   // The request of a post_action has sent its response before.
-  if (r != r->main || (r->header_sent && (rc != NGX_DONE || r->postponed == NULL))) {
+  if (r != r->main || r->header_sent) {
     return rc;
   }
 
-  if (!r->header_sent) {
-    // nginx answers these statuses (ngx_http_finalize_request). For 408 and 499 it
-    // closes the connection, but not after a post_action.
-    if (rc == NGX_DECLINED || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT ||
-        (rc >= NGX_HTTP_SPECIAL_RESPONSE && rc != NGX_HTTP_REQUEST_TIME_OUT && rc != NGX_HTTP_CLIENT_CLOSED_REQUEST)) {
-      return rc;
-    }
-
-    r->keepalive = 0;
-
-    // nginx ends the request at once for an error and for these two statuses
-    if (r->postponed == NULL || rc == NGX_ERROR || rc >= NGX_HTTP_SPECIAL_RESPONSE) {
-      return rc;
-    }
+  // nginx answers these statuses (ngx_http_finalize_request). For 408 and 499 it
+  // closes the connection, but not after a post_action.
+  if (rc == NGX_DECLINED || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT ||
+      (rc >= NGX_HTTP_SPECIAL_RESPONSE && rc != NGX_HTTP_REQUEST_TIME_OUT && rc != NGX_HTTP_CLIENT_CLOSED_REQUEST)) {
+    return rc;
   }
 
-  r->write_event_handler = rc == NGX_DONE ? ngx_mrb_end_with_done : ngx_mrb_end_with_ok;
-  // the subrequests can have ended while the handler waited: nothing of them wakes the
-  // request then
-  if (ngx_http_post_request(r, NULL) != NGX_OK) {
-    return NGX_ERROR;
-  }
-  if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
-    // the checker of the content phase drops a reference for the NGX_DONE below
-    r->main->count++;
-  }
+  r->keepalive = 0;
 
-  return NGX_DONE;
+  return rc;
 }
 
 /*
