@@ -1348,7 +1348,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   WebGL 2 and no library: `engine.js` has its solid shape, `decals.js` the
   words and the panel lines on it, `paint.js` every color, `stage.js` draws
   one picture from one state, and `director.js` is the only file that knows
-  the time.
+  the time. `scripts/test-home-engine.mjs` (`npm test`) checks, without a
+  graphics processor, the camera, the triangles, the places of the decals,
+  the values that the shaders get, and the motion.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
