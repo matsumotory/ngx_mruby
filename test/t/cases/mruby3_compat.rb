@@ -262,6 +262,47 @@ t.assert('mruby 3.3', 'no method of Array, Hash and String calls the [] of a sub
   t.assert_equal [], lines[0..-2]
 end
 
+# A hook or a [] that a script gives its name with `alias`. Each code runs in a
+# process of its own, and prints what the mruby of 2.7.22 printed, except for
+# `obj[key]` in the last one, which gives what the [] of the script returns.
+[
+  ['method_added', <<-'RUBY', ['[["M3AliasA", :a], ["M3AliasA", :[]], ["M3AliasH", :b], ["M3AliasS", :c]]', '[1, 2]']],
+    class Module; def m3_log(n); $m3 << [to_s, n] if $m3; end; alias method_added m3_log; end
+    $m3 = []
+    class M3AliasA < Array; def a; end; def [](i); :x; end; end
+    class M3AliasH < Hash; def b; end; end
+    class M3AliasS < String; def c; end; end
+    p $m3, M3AliasA.new([1, 2]).map { |x| x }
+  RUBY
+  ['singleton_method_added', <<-'RUBY', ['[["M3AliasB", :e], ["Array", :b], ["Array", :[]], ["Hash", :c], ["String", :d]]', '[1]']],
+    $m3 = []
+    class Object; def m3_log(n); $m3 << [is_a?(Module) ? to_s : self.class.to_s, n]; end; alias singleton_method_added m3_log; end
+    class M3AliasB < Array; def self.e; end; end
+    a = [1]; def a.b; end; def a.[](i); :x; end
+    h = {}; def h.c; end
+    s = "x".dup; def s.d; end
+    p $m3, a.map { |x| x }
+  RUBY
+  ['method_added of a subclass', <<-'RUBY', ['[:a, :[]]', '[1]']],
+    $m3 = []
+    class M3AliasC < Array
+      class << self; def m3_log(n); $m3 << n; end; alias method_added m3_log; end
+      def a; end
+      def [](i); :x; end
+    end
+    p $m3, M3AliasC.new([1]).map { |x| x }
+  RUBY
+  ['[]', <<-'RUBY', ['"m3_at 0"', '"m3_at 5"', '[1, 2]']]
+    class M3AliasD < Array; def m3_at(i = 0); "#{__method__} #{i}"; end; alias [] m3_at; alias to_s []; end
+    d = M3AliasD.new([1, 2])
+    p "#{d}", d[5], d.map { |x| x }
+  RUBY
+].each do |name, code, expected|
+  t.assert('mruby 3.3', "an alias as #{name}") do
+    t.assert_equal expected, `./mruby/build/test/bin/mruby -e '#{code}' 2>&1`.split("\n")
+  end
+end
+
 # The compiler stops at 256 levels. nginx -t runs in a process of its own.
 t.assert('mruby 3.3', 'an expression with 100000 operators or calls') do
   ["x = #{'1 + ' * 100_000}1", "x = [1]#{'.dup' * 100_000}"].each do |code|
