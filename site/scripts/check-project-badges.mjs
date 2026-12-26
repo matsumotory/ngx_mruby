@@ -67,7 +67,8 @@ for (const file of pages) {
   ], `${file}: the links of the footer`);
   assert.ok(footerLinks.some(el => hasClass(el, 'version-link') && el.properties.href === (ref === 'next' ? `/v2${prefix}/` : `${prefix}/docs/`)), `${file}: the footer links the other version in the current language`);
   assert.equal(textContent(footerLinks.at(-1)), 'MIT', `${file}: real MIT license link`);
-  assert.match(textContent(footer), /© 2014 ngx_mruby developers/, `${file}: the copyright`);
+  // The LICENSE file has the copyright and its years.
+  assert.ok(!/©|developers/.test(textContent(footer)), `${file}: a copyright beside the link to the license`);
   // The header holds five things, the same on every page, and the menu the
   // section links with what a phone's header leaves out. The version link
   // stands in the footer only (check-v2.mjs checks its target).
@@ -79,7 +80,9 @@ for (const file of pages) {
   assert.deepEqual(linksOf(header), [lang === 'ja' ? '/ja/' : '/', docs, 'language', github], `${file}: the links of the header`);
   assert.deepEqual(linksOf(menu), ['language', docs, `${base}${prefix}/releases/`, `${base}${prefix}/security/`, `${base}${prefix}/contributing/`, github], `${file}: the links of the menu`);
   assert.equal(elements(header).filter(el => el.properties.dataOpenModal !== undefined).length, 1, `${file}: search in the header`);
-  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'ngx-theme-toggle').length, 1, `${file}: the theme button in the ${name}`);
+  // The home pages have one palette, so there is no theme to choose.
+  const themes = ['index.html', 'ja/index.html'].includes(file) ? 0 : 1;
+  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'ngx-theme-toggle').length, themes, `${file}: the theme button in the ${name}`);
   const rows = all.filter(el => hasClass(el, 'project-badges'));
   if (!INDEX_PAGES.includes(file)) {
     assert.equal(rows.length, 0, `${file}: the strip belongs to the v2 index pages only`);

@@ -14,6 +14,7 @@ import { livePagesFor } from './lib/live-pages.mjs';
 import { serve } from './lib/serve.mjs';
 import { readOnlyContext } from './lib/read-only-browser.mjs';
 import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
+import { loadPictures } from './lib/home-stills.mjs';
 
 // Right after a deploy, GitHub Pages answers some files of the site with
 // 503 for a short time. From 2026-10-29 to 2026-11-16, 8 of the 14 runs of
@@ -77,7 +78,8 @@ let browser;
 let complete = false;
 
 async function visitContext(engine, width, height, lang, pages) {
-  const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1 }, BADGE_FIXTURES);
+  // Less motion: the home page shows its finished pictures on every machine.
+  const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1, reducedMotion: 'reduce' }, BADGE_FIXTURES);
   const errors = [], issues = [], visited = [];
   let closing = false, htmlDiffers = null, closeFailed = false, closeError, failure;
   try {
@@ -114,12 +116,12 @@ async function visitContext(engine, width, height, lang, pages) {
         }, [selector, count]);
         await page.locator(selector).evaluateAll(images => Promise.all(images.map(image => image.decode())));
       }
+      if (id === 'home') assert.equal(await loadPictures(page), 5, 'the home page has a picture for each act and scene');
       await page.screenshot({ path: path.join(out, `${base}-first.png`) });
       await page.locator('.site-footer').scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        assert.equal(await page.locator('.home .art:visible').count(), 5, 'every picture of the home page is visible');
         assert.equal(await page.locator('.home button[data-copy]:visible').count(), 3, 'the three copy buttons are visible');
         await page.locator('#docker').screenshot({ path: path.join(out, `${base}-quickstart.png`) });
       }

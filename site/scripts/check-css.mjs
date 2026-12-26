@@ -7,9 +7,12 @@
 // - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography"),
 //   but for the paints of the machine on the home pages, which are in
 //   src/home-page/engine/paint.js and in no other file of the machine;
+// - no gradient, as a color or as a mask, and no SVG gradient on any page
+//   (site/DESIGN.md, "Color and typography");
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
-//   the labels of diagrams and the prompts that a page hands to an agent
+//   the labels of diagrams, the prompts that a page hands to an agent, the
+//   button that copies one, and the title and the versions of the home page
 //   (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
@@ -17,13 +20,15 @@
 // - transitions only of color, background color, border color, opacity
 //   and transform, for 200 ms or less, no transition-property: all, and no
 //   animation of top, left, width or height (site/DESIGN.md, "Components and interactions");
-// - the one exception, the pictures of the home pages (site/DESIGN.md, "The
-//   pictures of the home page"): animations that follow the scroll position,
-//   only in rules of the scenes and of the lines above the prompt, only of
-//   transform, opacity and stroke-dashoffset, without a duration or a
-//   repeat, on screens without reduced motion; gradients as masks only
-//   there, and SVG gradients only in the drawings, on every built page. The motion of the first picture is a script, whose limits
-//   check-home-interaction.mjs checks in the browsers;
+// - the one exception, the painted layers of the home pages (site/DESIGN.md,
+//   "The pictures of the home page"), whose rules name [data-paint] in every
+//   selector: gradients and masks, one picture that takes the place of
+//   another within 750 ms, and the lights after the load, which are
+//   animations of transform, opacity, clip-path and mask-position that run
+//   once and end within five seconds, on screens without reduced motion. No
+//   animation follows the scroll position. check-home.mjs checks that such a
+//   layer holds no word and no control, and check-home-interaction.mjs the
+//   lights in the browsers;
 // - the order of the cascade in every page: the order of the layers stands
 //   before the first stylesheet and names every layer (src/own/Head.astro),
 //   and all pages of a version start with the same stylesheet, that of
@@ -37,7 +42,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
-import { hasClass, readHtml } from './lib/html.mjs';
 import { TOKENS_CSS, SITE_ROOT } from './lib/tokens.mjs';
 
 function args() {
@@ -72,24 +76,17 @@ const EXEMPT = [
   },
 ];
 
-// The rules of src/home-page/motion.css: the scenes and the lines above the prompt
-const HOME_MOTION = /^\s*(:where\()?\.(scene|home-agent|gather)\b/;
-const HOME_KEYFRAMES = /^scene-/;
-const HOME_MOVING = new Set(['transform', 'opacity', 'stroke-dashoffset']);
+// The painted layers of the home pages (src/home-page/home.css): every
+// selector of a rule names the mark, so that this check needs no browser.
+const selectorsOf = (d) => (d.parent.type === 'rule' ? d.parent.selector : '').split(/,(?![^(]*\))/);
+const isPainted = (d) => selectorsOf(d).every((selector) => /\[data-paint\]/.test(selector));
+const LIGHTS = /^light-/, LIGHTS_END = 5000, DISSOLVE = 750;
+const LIGHTS_MOVE = new Set(['transform', 'opacity', 'clip-path', 'mask-position', '-webkit-mask-position']);
 // The @media conditions around a node, joined
 function mediaOf(node) {
   const found = [];
   for (let p = node.parent; p; p = p.parent) if (p.type === 'atrule' && p.name === 'media') found.push(p.params);
   return found.join(' and ').replace(/\s+/g, ' ');
-}
-
-// The SVG gradients of a page that are not in a picture of the home page
-function strayGradients(node, home = false, art = false) {
-  return (node.children ?? []).filter((e) => e.type === 'element').flatMap((e) => {
-    if (/^(linear|radial)gradient$/i.test(e.tagName)) return art ? [] : [e.properties?.id ?? 'without an id'];
-    const inHome = home || hasClass(e, 'home');
-    return strayGradients(e, inHome, art || (inHome && e.tagName === 'svg' && hasClass(e, 'art')));
-  });
 }
 
 function walk(dir, ext, out = []) {
@@ -153,15 +150,14 @@ function main() {
       if (/rel="(stylesheet|preload|preconnect|dns-prefetch)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) problems.push(`${path.relative(opt.dist, p)}: a link to another host: ${tag}`);
     }
     if (/fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/.test(html)) problems.push(`${path.relative(opt.dist, p)}: names a hosted font service`);
-    if (/Gradient\b/.test(html)) for (const id of strayGradients(readHtml(p))) problems.push(`${path.relative(opt.dist, p)}: the SVG gradient "${id}" outside the pictures of the home pages (site/DESIGN.md, "The pictures of the home page")`);
+    for (const [tag] of html.matchAll(/<(linear|radial)Gradient\b[^>]*>/gi)) problems.push(`${path.relative(opt.dist, p)}: an SVG gradient: ${tag} (site/DESIGN.md, "Color and typography")`);
   }
   for (const [css, page] of inline) sheets.push({ name: `<style> of ${page}`, css });
   if (layerOrders.size > 1) problems.push(`the pages name different orders of the cascade layers: ${[...layerOrders].map(([order, file]) => `${order} (${file})`).join('; ')}`);
   for (const [version, first] of firstSheets) if (first.size > 1) problems.push(`the ${version} pages start with different stylesheets, so their rules have different places: ${[...first].map(([href, file]) => `${href} (${file})`).join(', ')}; import src/own/styles.mjs first in the document of each kind of page`);
   const layers = new Set([...layerOrders.keys()].flatMap((order) => order.split(',').map((name) => name.trim())));
 
-  let timelines = 0;
-  let following = 0;
+  let lights = 0;
   for (const { name, css } of sheets) {
     const ec = /^_astro\/ec\.[^/]+\.css$/.test(name);
     const root = postcss.parse(css);
@@ -178,7 +174,8 @@ function main() {
     });
     root.walkAtRules(/keyframes$/, (r) => {
       r.walkDecls((d) => {
-        if (HOME_KEYFRAMES.test(r.params) ? !HOME_MOVING.has(d.prop) : /^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "${HOME_KEYFRAMES.test(r.params) ? 'The pictures of the home page' : 'Components and interactions'}")`);
+        const isLight = LIGHTS.test(r.params);
+        if (isLight ? !LIGHTS_MOVE.has(d.prop) : /^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "${isLight ? 'The pictures of the home page' : 'Components and interactions'}")`);
       });
     });
     root.walkDecls((d) => {
@@ -197,8 +194,8 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*\.(action-text|home-prompt)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the shown prompts (site/DESIGN.md, "Color and typography")`);
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.home \.button|\.home h1 \.phrase|\.home-versions span|\.action-text|\.home-prompt)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels, the shown prompts, their button, and the title and the versions of the home page (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
@@ -210,27 +207,27 @@ function main() {
           else if (!MOVING.has(prop)) report(`transition of ${prop}, not one of color, background color, border color, opacity and transform (site/DESIGN.md, "Components and interactions")`);
         }
       }
-      if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
-        const long = times(d.value).filter((t) => t > 200);
-        if (long.length) report(`${long[0]} ms, over 200 ms (site/DESIGN.md, "Components and interactions")`);
-      }
-      // The pictures of the home pages
-      const scenes = d.parent.type === 'rule' && sel.split(/,(?![^(]*\))/).every((s) => HOME_MOTION.test(s));
-      const timeline = /^(animation|scroll|view)-timeline/.test(d.prop) || (d.prop === 'animation-name' && HOME_KEYFRAMES.test(d.value));
-      if (timeline || (scenes && /^animation/.test(d.prop))) {
-        timelines++;
-        if (d.prop === 'animation-timeline') following++;
-        if (!scenes) report('an animation that follows the scroll position outside the scenes of the home pages (site/DESIGN.md, "The pictures of the home page")');
-        const media = mediaOf(d.parent);
+      const isLight = isPainted(d) && /^animation(-name)?$/.test(d.prop) && /\blight-/.test(d.value);
+      if (isLight) {
+        // The time of an animation comes first and its delay second.
+        lights++;
+        const [length = 0, delay = 0] = times(d.value), media = mediaOf(d.parent);
+        if (length + delay > LIGHTS_END) report(`${length + delay} ms, over the ${LIGHTS_END} of the lights after the load (site/DESIGN.md, "The pictures of the home page")`);
+        if (/\b(infinite|alternate(-reverse)?)\b/.test(d.value) || (d.prop === 'animation' && /(?<![\w.(-])(?!1\b)\d+(\.\d+)?(?![\w.%)])/.test(d.value.replace(/\([^)]*\)/g, '')))) report('a light that runs more than once (site/DESIGN.md, "The pictures of the home page")');
         if (!/\bscreen\b/.test(media) || !/prefers-reduced-motion: ?no-preference/.test(media)) report('not inside @media screen and (prefers-reduced-motion: no-preference) (site/DESIGN.md, "The pictures of the home page")');
-        if (/^animation(-duration|-iteration-count|-delay)?$/.test(d.prop)) report('a clock or a repeat in the scenes, which follow the scroll position (site/DESIGN.md, "The pictures of the home page")');
+      } else if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
+        // A painted layer may dissolve: its duration and its delay count together.
+        const isDissolving = isPainted(d) && /^transition(-duration)?$/.test(d.prop), all = times(d.value);
+        const longest = isDissolving ? all.reduce((sum, t) => sum + t, 0) : Math.max(0, ...all), most = isDissolving ? DISSOLVE : 200;
+        if (longest > most) report(`${longest} ms, over ${most} ms (site/DESIGN.md, "Components and interactions")`);
       }
-      if (/^(-webkit-)?mask/.test(d.prop) && /gradient\(/.test(d.value) && !/^\.art\.gather$/.test(sel.trim())) report('a gradient as a mask outside the pictures of the home pages (site/DESIGN.md, "The pictures of the home page")');
+      if (/^(animation|scroll|view)-timeline/.test(d.prop) || (/^animation-(duration|delay|iteration-count)$/.test(d.prop) && isPainted(d))) report('an animation that follows the scroll position, or a light whose times are not in one `animation` (site/DESIGN.md, "The pictures of the home page")');
+      if (/\bgradient\(/.test(d.value) && !ec && !isPainted(d)) report('a gradient outside the painted layers of the home pages (site/DESIGN.md, "The pictures of the home page")');
     });
   }
 
-  // The minifier of the build once dropped the timeline of these rules.
-  if (!following) problems.push('the built CSS has no animation-timeline of the scenes of the home pages (src/home-page/motion.css)');
+  // A minifier once dropped declarations of a motion that it did not know.
+  if (lights < 10) problems.push(`the built CSS has ${lights} lights of the first act of the home pages, not the 10 of src/home-page/home.css`);
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
   // The machine on the home pages has its colors in one file.
@@ -256,7 +253,7 @@ function main() {
     console.log(`check-css: ${problems.length} problem(s); ${sheets.length} stylesheets and ${pages.length} pages checked`);
     process.exit(1);
   }
-  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt, ${timelines} declarations of the scenes of the home pages follow the scroll position`);
+  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt, ${lights} lights of the home pages go on after the load`);
 }
 
 main();

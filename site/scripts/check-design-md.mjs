@@ -17,15 +17,14 @@
 //   of --font-latin, --font-ja-faces or --font-mono-face, without
 //   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
 //   400);
-// - typography.home: the title, the headings of the scenes and the prompt
-//   of a page with data-home are --text-home, --text-scene and
-//   --text-prompt with their --leading-*, and --weight-home, of its block,
-//   in both languages; typography.home-pictures: the title and the scenes
-//   of the home pages without data-home are the same roles of :root, with
-//   --weight-heading;
-// - motion: state-change is --duration-short, and first-picture is the
-//   length that src/home-page/play.js gives the motion of the first picture;
-// - pictures.ring-far-side: the colors that --shade takes in both themes.
+// - typography.home: the sizes of the words of the home pages are those that
+//   src/home-page/home.css gives them in a window of 1440 px, and their
+//   weight is --weight-home of the block of a page with data-home;
+// - motion: state-change is --duration-short, first-act the time until the
+//   last light of src/home-page/home.css is at its end, and rev and repaint
+//   the times of src/home-page/engine/director.js;
+// - pictures.paint: the two colors of each sample of paint are those of
+//   src/home-page/engine/paint.js.
 //
 //   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
 //
@@ -35,6 +34,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
+import { CALM, REPAINT } from '../src/home-page/engine/director.js';
+import { SAMPLES } from '../src/home-page/engine/paint.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -165,32 +166,36 @@ compared += 2;
 same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
 same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
 
-// The home pages: a page with data-home, and the pages of pictures without it
-for (const [group, decls, weight, roles] of [
-  ['home', block(HOME), '--weight-home', [['title', 'home'], ['scene', 'scene'], ['prompt', 'prompt']]],
-  ['home-pictures', root, '--weight-heading', [['title', 'home'], ['scene', 'scene']]],
-]) {
-  for (const [role, name] of roles) {
-    const t = design.typography?.[group]?.[role] ?? {};
-    compared += 3;
-    same(`typography.${group}.${role}.fontSize`, t.fontSize, decls[`--text-${name}`]);
-    same(`typography.${group}.${role}.lineHeight`, t.lineHeight, decls[`--leading-${name}`]);
-    same(`typography.${group}.${role}.fontWeight`, t.fontWeight, decls[weight]);
-    for (const prop of [`--text-${name}`, `--leading-${name}`]) if (prop in ja) problems.push(`${prop}: one value for both languages, but the block of Japanese has ${ja[prop]}`);
-  }
-  for (const role of Object.keys(design.typography?.[group] ?? {})) if (!roles.some(([known]) => known === role)) problems.push(`typography.${group}.${role}: not a role that this check compares`);
+// The home pages, whose sizes depend on the window: home.css sets them again
+// at each width at which the layout changes, in em of 16 px.
+const PC_EM = 1440 / 16, sizes = {};
+for (const [key, decls] of tokenBlocks(path.join(SITE, 'src/home-page/home.css'))) {
+  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)$/.exec(media);
+  if (selector === ':root[data-home]' && (!media || (from && Number(from[1]) <= PC_EM))) Object.assign(sizes, decls);
 }
-for (const [theme, selector] of [['light', ':root'], ['dark', DARK]]) {
+const HOME_ROLES = ['title', 'heading', 'ruby', 'prompt', 'button', 'command', 'small'];
+for (const role of HOME_ROLES) {
+  const t = design.typography?.home?.[role] ?? {};
+  compared += 2;
+  same(`typography.home.${role}.fontSize`, t.fontSize, sizes[`--${role}`]);
+  same(`typography.home.${role}.fontWeight`, t.fontWeight, block(HOME)['--weight-home']);
+}
+for (const role of Object.keys(design.typography?.home ?? {})) if (!HOME_ROLES.includes(role)) problems.push(`typography.home.${role}: not a role that this check compares`);
+// The samples of paint, and the paints that they stand for
+for (const [scheme, colors] of Object.entries(SAMPLES)) {
   compared++;
-  const [, group, color] = /^\{colors\.(\w+)\.([\w-]+)\}$/.exec(design.pictures?.['ring-far-side']?.[theme] ?? '') ?? [];
-  same(`pictures.ring-far-side.${theme}`, group === theme ? `var(--color-${color})` : undefined, block(selector)['--shade']);
+  const got = Object.values(design.pictures?.paint?.[scheme] ?? {}).join(' ');
+  if (got !== colors.join(' ')) problems.push(`pictures.paint.${scheme}: DESIGN.md says ${got || '(nothing)'}, src/home-page/engine/paint.js has ${colors.join(' ')}`);
 }
 
-// Motion
-compared += 2;
-same('motion.state-change.duration', design.motion?.['state-change']?.duration, root['--duration-short']);
-const length = /const END = (\d+);/.exec(fs.readFileSync(path.join(SITE, 'src/home-page/play.js'), 'utf8'))?.[1];
-same('motion.first-picture.duration', design.motion?.['first-picture']?.duration, length && `${length}ms`);
+// Motion: a change of state, the lights of the first act, from the last of
+// their animations to end, a run of the engine and a new paint
+const lights = [...fs.readFileSync(path.join(SITE, 'src/home-page/home.css'), 'utf8').matchAll(/animation: light-\S+ ([\d.]+)s .*?([\d.]+)s both;/g)].map((m) => Number(m[1]) + Number(m[2]));
+const milliseconds = (seconds) => `${Math.round(seconds * 1000)}ms`;
+for (const [name, got] of [['state-change', root['--duration-short']], ['first-act', milliseconds(Math.max(...lights))], ['rev', milliseconds(CALM)], ['repaint', milliseconds(REPAINT)]]) {
+  compared++;
+  same(`motion.${name}.duration`, design.motion?.[name]?.duration, got);
+}
 
 for (const p of problems) console.log(p);
 if (problems.length) {
