@@ -573,13 +573,16 @@ Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
 with the request by itself", and nothing in a script does that. After a
 post-read, server rewrite, rewrite or access handler, and after an `mruby_set*`
 handler that nginx has waited for, nginx leaves the request as it is: the client
-gets no response, and its connection stays open. A content handler ends the
-request without a response, and the connection closes, as above, unless an
-`mruby_set*` handler for which nginx does not wait still waits for a subrequest
-and answers after it. In a subrequest, a content handler that ends so ends the
-subrequest without a response body, and so does a handler of another phase after
-a subrequest of its own; `auth_request` answers 500 then. Since 2.8.4, the value
-means the same with and without a wait in `Nginx::Async` before it.
+gets no response, and its connection stays open. The handler does not run again,
+also when a subrequest still runs that it does not wait for, because
+`Nginx::Async::HTTP.sub_request` raised in a block that a method written in C
+calls and the code went on. A content handler ends the request without a
+response, and the connection closes, as above, unless an `mruby_set*` handler
+for which nginx does not wait still waits for a subrequest and answers after it.
+In a subrequest, a content handler that ends so ends the subrequest without a
+response body, and so does a handler of another phase after a subrequest of its
+own; `auth_request` answers 500 then. Since 2.8.4, the value means the same with
+and without a wait in `Nginx::Async` before it.
 
 In a subrequest (`Nginx::Async::HTTP.sub_request`, an SSI include,
 `auth_request`), only `Nginx::HTTP_OK` without output answers 500. A content
