@@ -1644,6 +1644,10 @@ models, the streaming mode and the two token counts) with
 `test/html/guide_observability.expected`. The request has the header
 `X-Mock-Cache-Read: 100`, for which the stand-in reports 100 input tokens
 read from the cache beside its 25 `input_tokens`: the attribute has 125.
+Six more requests send the message of `message_start` in the header
+`X-Mock-Message`: without `input_tokens`, the attribute stays `-`, and a
+value that cannot be read (the model twice, a cache count that is no
+number) does not lose the ones that can.
 
 In CI. The case runs only in the runs of the full matrix (the nightly
 run, the check before a tag, the label `full-matrix` and "Run workflow"

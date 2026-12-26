@@ -12,14 +12,15 @@ v3系では、次の3つを組み合わせます。
 
 ## サンプル
 
-locationは、使用量を`message_start`と`message_delta`のイベントで返すモデルAPIのストリームを中継し、リクエストごとにトレースを送ります。リファレンス実装のプロキシが中継するAPIとその出典は、[モデルAPIの中継のガイド](agent-proxy.md)にあります。`gen_ai.*`の属性の名前と値は、OpenTelemetryの生成AIのセマンティック規約の[バージョン0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/tree/v0.1.0/docs/gen-ai)に合わせています。この規約のステータスは「Development」です。
+locationは、使用量を`message_start`と`message_delta`のイベントで返すモデルAPIのストリームを中継し、リクエストごとにトレースを送ります。リファレンス実装のプロキシが中継するAPIとその出典は、[モデルAPIの中継のガイド](agent-proxy.md)にあります。`gen_ai.*`の属性の名前と値は、OpenTelemetryの生成AIのセマンティック規約の[バージョン0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/tree/v0.1.0/docs/gen-ai)に合わせています。この規約のステータスは「Development」です。規約と違う点は、[気をつけること](#気をつけること)にあります。
 
-accessハンドラは、リクエストボディからモデルと`stream`を読みます。イベントフィルタは、`message_start`から応答したモデルと入力トークン数を、`message_delta`から出力トークン数を読んで、storeに置きます。logハンドラは、それらを、spanの属性が読む変数に代入します。どちらかのイベントが届く前にストリームが終わると、届かなかったイベントの値を入れる変数は、既定値の`-`のままです。locationは、トレースのIDの`$otel_trace_id`を、レスポンスヘッダ`X-Trace-Id`でクライアントに返します。テストでは、イベントフィルタのガイドにある、ポート18226のserverがモデルAPIの代わりに応答し、テストのOTLPレシーバーがコレクターの代わりにポート18229で待ち受けます。
+accessハンドラは、リクエストボディからモデルと`stream`を読みます。イベントフィルタは、`message_start`から応答したモデルと入力トークン数を、`message_delta`から出力トークン数を読んで、storeに置きます。logハンドラは、それらを、spanの属性が読む変数に代入します。どちらかのイベントが届く前にストリームが終わったときと、イベントにその値が無いときは、その値を入れる変数は、既定値の`-`のままです。locationは、トレースのIDの`$otel_trace_id`を、レスポンスヘッダ`X-Trace-Id`でクライアントに返します。テストでは、イベントフィルタのガイドにある、ポート18226のserverがモデルAPIの代わりに応答し、テストのOTLPレシーバーがコレクターの代わりにポート18229で待ち受けます。
 
 ```sample
 label: development
 case: test/t/cases/guide_observability.rb
 conf: test/conf/conf.d/101-guide-observability.conf
+script: test/html/guide_observability_request.rb
 script: test/html/guide_observability_events.rb
 script: test/html/guide_observability_log.rb
 compared: test/html/guide_observability.expected
@@ -36,7 +37,7 @@ ci: full-matrix
 | `gen_ai.usage.input_tokens` | 推奨 | キャッシュに書いたトークンとキャッシュから読んだトークンを含む、すべての入力トークン数 |
 | `gen_ai.usage.output_tokens` | 推奨 | レスポンス全体の出力トークン数 |
 
-テストケースは、リクエストを1回送り、代わりのserverが返した4つのイベントを、クライアントがそのまま受け取ることを確かめます。次に、`X-Trace-Id`からトレースのIDを取り、そのトレースのspanがOTLPレシーバーに届くのを待ち、spanの値を、上に載せた値と比べます。代わりのserverは、`input_tokens`を25、それとは別に`cache_read_input_tokens`を100と返すので、属性の値は合計の125です。`service.name`は`otel_service_name`の値で、`http.status_code`は、このモジュールがすべてのspanに付ける属性の1つです。このテストには、ngx_mrubyに入っていないこのモジュールが必要です。そのためCIは、このテストをプルリクエストごとの実行では動かしません。動かすのは、マトリクスのすべてのセルをビルドする実行、つまり毎晩の実行とリリース前の確認だけです。詳しくは、[テストのドキュメントのOpenTelemetryの節](../../test/README.md#opentelemetry)にあります。
+上に載せた値を確かめるために、テストケースは、リクエストを1回送り、代わりのserverが返した4つのイベントを、クライアントがそのまま受け取ることを確かめます。次に、`X-Trace-Id`からトレースのIDを取り、そのトレースのspanがOTLPレシーバーに届くのを待ち、spanの値と比べます。代わりのserverは、`input_tokens`を25、それとは別に`cache_read_input_tokens`を100と返すので、属性の値は合計の125です。`service.name`は`otel_service_name`の値で、`http.status_code`は、このモジュールがすべてのspanに付ける属性の1つです。このテストには、ngx_mrubyに入っていないこのモジュールが必要です。そのためCIは、このテストをプルリクエストごとの実行では動かしません。動かすのは、マトリクスのすべてのセルをビルドする実行、つまり毎晩の実行とリリース前の確認だけです。詳しくは、[テストのドキュメントのOpenTelemetryの節](../../test/README.md#opentelemetry)にあります。
 
 ## 使うnginxに<wbr>合わせて<wbr>モジュールを<wbr>ビルドする
 
@@ -111,7 +112,7 @@ CIはCollectorを起動しません。この確認の手順は、[テストの�
 - このモジュールが送れるのはOTLP/gRPCだけで、OTLP/HTTPでは送れません。ワーカーごとにスレッドを1つ起動し、そのスレッドがバッチをコレクターへ送ります。
 - ワーカーのすべてのバッチが埋まっているか送信中のときは、このモジュールは次のリクエストのspanを捨てます。バッチは`batch_count`個あり、それぞれに`batch_size`個のspanが入ります。既定値は4と512です。捨てたときは、ワーカーの起動から捨てたspanの数を`OTel dropped records:`としてエラーログにレベル`notice`で書きます。書くのは1秒に1回までで、ほかに捨てたspanを数えるものはありません。コレクターが遅いか遠いサーバーでは、この2つの値を大きくします。`OTel dropped records:`の行が出るのは、`error_log`のレベルが`notice`、`info`、`debug`のどれかのときだけです。既定のレベルの`error`では出ません。
 - `otel_span_attr`は、どの値も文字列として送ります。トークン数は、生成AIのセマンティック規約にある整数ではなく、`"125"`のような文字列としてコレクターに届きます。`gen_ai.request.stream`も、真偽値ではなく文字列の`"true"`です。`gen_ai.response.finish_reasons`のように値がリストの属性は送れません。
-- このモジュールは、locationに書いた属性を、そのリクエストで値が無いものも含めてすべて送ります。モデルやトークン数が無いときは`-`が届きます。規約は、`error.type`を失敗した操作だけに付けるよう求めているので、このサンプルには入れていません。ステータスは`http.status_code`にあります。
+- このモジュールは、locationに書いた属性を、そのリクエストで値が無いものも含めてすべて送ります。モデルやトークン数が無いときは`-`が届きます。規約では、`gen_ai.request.stream`を付けるのはストリーミングのリクエストだけで、この属性が無ければ、ストリーミングではないリクエストという意味になります。このサンプルは、そのリクエストに`false`を送ります。規約は、`error.type`を失敗した操作だけに付けるよう求めているので、このサンプルには入れていません。ステータスは`http.status_code`にあります。
 - 送るのは、nginxが処理したHTTPリクエストのspanです。種類はserverで、名前はlocationの名前です。規約が決めているのは、モデルを呼び出すクライアントのspanで、その種類はclientです。名前を変えるには、`otel_span_name`に値を書きます。
 - 属性の変数を読むのは、リクエストの終わりの1回だけです。[モデルAPIの中継のガイド](agent-proxy.md#opentelemetryでリクエストを追跡する)にある、accessフェーズで設定する`$agent_model`のように、先に動くハンドラが代入した値もspanに入ります。
 - このモジュールは、ngx_mrubyにも、v3.0.0のイメージにも入っていません。ngx_mrubyは、このモジュールを入れたイメージも公開しません。上の手順のように、読み込むnginxに合わせてビルドしてください。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`を配布していますが、そのnginxにngx_mrubyは入っていません。

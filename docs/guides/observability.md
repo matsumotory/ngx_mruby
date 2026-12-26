@@ -38,22 +38,24 @@ the events `message_start` and `message_delta`, and traces each request;
 proxy relays, with their sources. The names and values of the `gen_ai.*`
 attributes follow [version 0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/tree/v0.1.0/docs/gen-ai)
 of the OpenTelemetry semantic conventions for generative AI, whose status
-is "Development".
+is "Development"; [What to keep in mind](#what-to-keep-in-mind) has the
+differences.
 
 The access handler reads the model and `stream` from the request body. The
 event filter keeps the model that answered and the input tokens of
 `message_start`, and the output tokens of `message_delta`, in the store;
 the log handler assigns them to the variables that the span attributes
-read. A stream that ended before one of the events keeps the default `-` of
-its variables. `X-Trace-Id` gives the client the id of the trace
-(`$otel_trace_id`). In the test, the server of the event filter guide on
-port 18226 answers in place of the model API, and a receiver of the test
-listens on port 18229 in place of a collector.
+read. A stream that ended before one of the events, or an event without the
+value, keeps the default `-` of the variable. `X-Trace-Id` gives the client
+the id of the trace (`$otel_trace_id`). In the test, the server of the event
+filter guide on port 18226 answers in place of the model API, and a receiver
+of the test listens on port 18229 in place of a collector.
 
 ```sample
 label: development
 case: test/t/cases/guide_observability.rb
 conf: test/conf/conf.d/101-guide-observability.conf
+script: test/html/guide_observability_request.rb
 script: test/html/guide_observability_events.rb
 script: test/html/guide_observability_log.rb
 compared: test/html/guide_observability.expected
@@ -70,10 +72,10 @@ ci: full-matrix
 | `gen_ai.usage.input_tokens` | recommended | all input tokens, those written to the cache and read from it included |
 | `gen_ai.usage.output_tokens` | recommended | the output tokens of the whole answer |
 
-The case sends one request, checks that the client gets the four events
-of the stand-in unchanged, takes the trace id from `X-Trace-Id`, waits for
-the span of that trace at the receiver, and compares the values above. The
-stand-in reports 25 `input_tokens` and, beside them, 100
+For the values above, the case sends one request, checks that the client
+gets the four events of the stand-in unchanged, takes the trace id from
+`X-Trace-Id`, waits for the span of that trace at the receiver, and compares
+them. The stand-in reports 25 `input_tokens` and, beside them, 100
 `cache_read_input_tokens`: the attribute has their sum, 125.
 `service.name` comes from `otel_service_name`, and `http.status_code` is
 one of the attributes that the module adds to every span. This test needs
@@ -192,6 +194,9 @@ this check.
   `gen_ai.response.finish_reasons`, cannot be sent.
 - The module sends every attribute of the location, also one without a
   value for this request: a missing model or token count arrives as `-`.
+  The conventions set `gen_ai.request.stream` only on a streamed request, and
+  its absence means that the request is not streamed; the sample sends
+  `false` for such a request.
   The conventions want `error.type` only on a failed operation, so the
   sample leaves it out; `http.status_code` has the status.
 - The span is the one of the HTTP request that nginx served: its kind is
