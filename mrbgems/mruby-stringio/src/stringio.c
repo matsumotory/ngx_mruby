@@ -72,10 +72,38 @@ get_strio(mrb_state *mrb, mrb_value self)
   return ptr;
 }
 
-static void
-check_modifiable(mrb_state *mrb, mrb_value self)
+/* The String that is read and written. StringIO.open lets go of it after its
+   block. */
+static mrb_value
+get_string(mrb_state *mrb, mrb_value self)
 {
   mrb_value string = stringio_iv_get(string);
+  if (!mrb_string_p(string)) {
+    mrb_raise(mrb, E_IOERROR, "not opened");
+  }
+  return string;
+}
+
+static mrb_value
+get_readable_string(mrb_state *mrb, mrb_value self)
+{
+  if ((mrb_fixnum(stringio_iv_get(flags)) & FMODE_READABLE) == 0) {
+    mrb_raise(mrb, E_IOERROR, "not opened for reading");
+  }
+  return get_string(mrb, self);
+}
+
+static void
+check_writable(mrb_state *mrb, mrb_value self)
+{
+  if ((mrb_fixnum(stringio_iv_get(flags)) & FMODE_WRITABLE) == 0) {
+    mrb_raise(mrb, E_IOERROR, "not opened for writing");
+  }
+}
+
+static void
+check_modifiable(mrb_state *mrb, mrb_value string)
+{
   if (MRB_FROZEN_P(mrb_str_ptr(string))) {
     mrb_raise(mrb, E_IOERROR, "not modifiable string");
   }
@@ -130,11 +158,13 @@ bm_search(const char *little, long llen, const char *big, long blen, const long 
 }
 
 static mrb_int
-modestr_fmode(mrb_state *mrb, const char *modestr)
+modestr_fmode(mrb_state *mrb, mrb_value mode)
 {
   mrb_int fmode = 0;
-  const char *m = modestr;
+  const char *m = RSTRING_PTR(mode);
+  const char *e = m + RSTRING_LEN(mode);
 
+  if (m == e) goto error;
   switch (*m++) {
     case 'r':
       fmode |= FMODE_READABLE;
@@ -149,7 +179,7 @@ modestr_fmode(mrb_state *mrb, const char *modestr)
       goto error;
   }
 
-  while (*m) {
+  while (m < e) {
     switch (*m++) {
       case '+':
         fmode |= FMODE_READWRITE;
@@ -161,14 +191,13 @@ modestr_fmode(mrb_state *mrb, const char *modestr)
   return fmode;
 
 error:
-  mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid access mode %S", mrb_str_new_static(mrb, modestr, strlen(modestr)));
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid access mode %S", mode);
   return -1;
 }
 
 static mrb_value
-strio_substr(mrb_state *mrb, mrb_value self, long pos, long len)
+strio_substr(mrb_state *mrb, mrb_value str, long pos, long len)
 {
-  mrb_value str = stringio_iv_get(string);
   long rlen = RSTRING_LEN(str) - pos;
 
   if (len > rlen) len = rlen;
@@ -178,10 +207,9 @@ strio_substr(mrb_state *mrb, mrb_value self, long pos, long len)
 }
 
 static void
-strio_extend(mrb_state *mrb, mrb_value self, mrb_int pos, mrb_int len)
+strio_extend(mrb_state *mrb, mrb_value string, mrb_int pos, mrb_int len)
 {
   mrb_int olen;
-  mrb_value string = stringio_iv_get(string);
 
   olen = RSTRING_LEN(string);
   if (len > MRB_INT_MAX - pos) {
@@ -203,6 +231,7 @@ strio_init(mrb_state *mrb, mrb_value self, mrb_int argc, mrb_value *argv)
   struct StringIO *ptr;
   mrb_value string = mrb_nil_value();
   mrb_value mode = mrb_nil_value();
+  mrb_value old;
   switch (argc) {
     case 0:
       break;
@@ -214,16 +243,17 @@ strio_init(mrb_state *mrb, mrb_value self, mrb_int argc, mrb_value *argv)
       mode = argv[1];
       break;
     default:
-      mrb_raisef(mrb, E_ARGUMENT_ERROR, "wrong number of arguments (given %S, expected 1..2)", argc);
+      mrb_raisef(mrb, E_ARGUMENT_ERROR, "wrong number of arguments (given %S, expected 0..2)", mrb_fixnum_value(argc));
       break;
   }
   if (mrb_nil_p(string)) {
     string = mrb_str_new(mrb, 0, 0);
   }
+  string = mrb_string_type(mrb, string);
   if (mrb_nil_p(mode)) {
     flags = MRB_FROZEN_P(mrb_str_ptr(string)) ? FMODE_READABLE : FMODE_READWRITE;
   } else {
-    flags = modestr_fmode(mrb, RSTRING_PTR(mrb_string_type(mrb, mode)));
+    flags = modestr_fmode(mrb, mrb_string_type(mrb, mode));
   }
 
   if (argc == 2 && (flags & FMODE_WRITABLE) && MRB_FROZEN_P(mrb_str_ptr(string))) {
@@ -235,19 +265,22 @@ strio_init(mrb_state *mrb, mrb_value self, mrb_int argc, mrb_value *argv)
     flags &= ~FMODE_TRUNC;
   }
 
-  ptr = (struct StringIO*)DATA_PTR(self);
-  if (ptr) {
+  old = mrb_iv_get(mrb, self, MRB_IVSYM(string));
+  if (DATA_PTR(self) && mrb_string_p(old)) {
     /* reopen */
-    mrb_funcall(mrb, mrb_iv_get(mrb, self, MRB_IVSYM(string)), "replace", 1, string);
+    mrb_funcall(mrb, old, "replace", 1, string);
   } else {
-    /* initialize */
-    ptr = stringio_alloc(mrb);
+    /* initialize, or reopen after StringIO.open let go of the string */
     mrb_iv_set(mrb, self, MRB_IVSYM(string), string);
+  }
+  mrb_iv_set(mrb, self, MRB_IVSYM(flags), mrb_fixnum_value(flags));
+  ptr = (struct StringIO*)DATA_PTR(self);
+  if (!ptr) {
+    ptr = stringio_alloc(mrb);
+    mrb_data_init(self, ptr, &mrb_stringio_type);
   }
   ptr->lineno = 0;
   ptr->pos = 0;
-  mrb_iv_set(mrb, self, MRB_IVSYM(flags), mrb_fixnum_value(flags));
-  mrb_data_init(self, ptr, &mrb_stringio_type);
 }
 
 static mrb_value
@@ -268,17 +301,13 @@ stringio_initialize(mrb_state *mrb, mrb_value self)
 static mrb_value
 stringio_copy(mrb_state *mrb, mrb_value copy, mrb_value orig)
 {
-  struct StringIO *ptr;
+  struct StringIO *ptr, *old;
   mrb_value flags;
   mrb_value string;
 
   orig = mrb_convert_type(mrb, orig, MRB_TT_DATA, "StringIO", "to_strio");
-  if (&copy == &orig) return copy;
   ptr = StringIO(orig);
-  if (mrb_data_check_get_ptr(mrb, copy, &mrb_stringio_type)) {
-    stringio_free(mrb, DATA_PTR(copy));
-  }
-  mrb_data_init(copy, ptr, &mrb_stringio_type);
+  if (mrb_ptr(copy) == mrb_ptr(orig)) return copy;
 
   string = mrb_iv_get(mrb, orig, MRB_IVSYM(string));
   mrb_iv_set(mrb, copy, MRB_IVSYM(string), string);
@@ -286,7 +315,11 @@ stringio_copy(mrb_state *mrb, mrb_value copy, mrb_value orig)
   flags = mrb_iv_get(mrb, orig, MRB_IVSYM(flags));
   mrb_iv_set(mrb, copy, MRB_IVSYM(flags), flags);
 
+  /* count the new owner first: a copy of a dup has the same struct */
   ++ptr->count;
+  old = (struct StringIO *)mrb_data_check_get_ptr(mrb, copy, &mrb_stringio_type);
+  mrb_data_init(copy, ptr, &mrb_stringio_type);
+  if (old) stringio_free(mrb, old);
   return copy;
 }
 
@@ -378,11 +411,7 @@ stringio_read(mrb_state *mrb, mrb_value self)
   struct StringIO *ptr = StringIO(self);
   mrb_value rlen = mrb_nil_value();
   mrb_value rstr = mrb_nil_value();
-  mrb_value string = stringio_iv_get(string);
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
-
-  if ((flags & FMODE_READABLE) != FMODE_READABLE)
-    mrb_raise(mrb, E_IOERROR, "not opened for reading");
+  mrb_value string = get_readable_string(mrb, self);
 
   argc = mrb_get_args(mrb, "|oo", &rlen, &rstr);
   switch (argc) {
@@ -426,12 +455,20 @@ stringio_read(mrb_state *mrb, mrb_value self)
       break;
   }
   if (mrb_nil_p(rstr)) {
-    rstr = strio_substr(mrb, self, ptr->pos, clen);
+    rstr = strio_substr(mrb, string, ptr->pos, clen);
   } else {
-    long rest = RSTRING_LEN(string) - ptr->pos;
+    /* after the end, a length of 0 gives "", as in Ruby 4.0 */
+    mrb_int rest = RSTRING_LEN(string) - ptr->pos;
+    if (rest < 0) rest = 0;
     if (clen > rest) clen = rest;
-    mrb_str_resize(mrb, rstr, clen);
-    memcpy(RSTRING_PTR(rstr), RSTRING_PTR(string) + ptr->pos, sizeof(char) * clen);
+    if (mrb_ptr(rstr) == mrb_ptr(string)) {
+      /* the bytes are in the buffer itself: move them before it is cut */
+      if (clen > 0) memmove(RSTRING_PTR(rstr), RSTRING_PTR(rstr) + ptr->pos, clen);
+      mrb_str_resize(mrb, rstr, clen);
+    } else {
+      mrb_str_resize(mrb, rstr, clen);
+      if (clen > 0) memcpy(RSTRING_PTR(rstr), RSTRING_PTR(string) + ptr->pos, clen);
+    }
   }
   ptr->pos += RSTRING_LEN(rstr);
   return rstr;
@@ -442,18 +479,15 @@ stringio_truncate(mrb_state *mrb, mrb_value self)
 {
   mrb_int len, olen;
   mrb_value string;
-  mrb_int flags;
 
   StringIO(self);
   mrb_get_args(mrb, "i", &len);
-  flags = mrb_fixnum(stringio_iv_get(flags));
-  if ((flags & FMODE_WRITABLE) != FMODE_WRITABLE)
-    mrb_raise(mrb, E_IOERROR, "not opened for writing");
+  check_writable(mrb, self);
   if (len < 0) {
     mrb_syserr_fail(mrb, EINVAL, "negative length");
   }
-  check_modifiable(mrb, self);
-  string = stringio_iv_get(string);
+  string = get_string(mrb, self);
+  check_modifiable(mrb, string);
   olen = RSTRING_LEN(string);
   mrb_str_resize(mrb, string, len);
   if (len > olen) {
@@ -483,14 +517,13 @@ stringio_putc(mrb_state *mrb, mrb_value self)
 static mrb_value
 stringio_write(mrb_state *mrb, mrb_value self)
 {
-  struct StringIO *ptr = StringIO(self);
+  struct StringIO *ptr;
   mrb_int len, olen;
   mrb_value str = mrb_nil_value();
-  mrb_value string = stringio_iv_get(string);
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
+  mrb_value string;
 
-  if ((flags & FMODE_WRITABLE) != FMODE_WRITABLE)
-    mrb_raise(mrb, E_IOERROR, "not opened for writing");
+  StringIO(self);
+  check_writable(mrb, self);
 
   mrb_get_args(mrb, "o", &str);
 
@@ -500,15 +533,18 @@ stringio_write(mrb_state *mrb, mrb_value self)
   len = RSTRING_LEN(str);
   if (len == 0)
     return mrb_fixnum_value(0);
-  check_modifiable(mrb, self);
+  /* to_s of the object can have changed the position and the string */
+  ptr = StringIO(self);
+  string = get_string(mrb, self);
+  check_modifiable(mrb, string);
   olen = RSTRING_LEN(string);
-  if (flags & FMODE_APPEND) {
+  if (mrb_fixnum(stringio_iv_get(flags)) & FMODE_APPEND) {
     ptr->pos = olen;
   }
   if (ptr->pos == olen) {
     mrb_str_append(mrb, string, str);
   } else {
-    strio_extend(mrb, self, ptr->pos, len);
+    strio_extend(mrb, string, ptr->pos, len);
     memmove(RSTRING_PTR(string) + ptr->pos, RSTRING_PTR(str), len);
   }
   ptr->pos += len;
@@ -539,12 +575,8 @@ static mrb_value
 stringio_getc(mrb_state *mrb, mrb_value self)
 {
   struct StringIO *ptr = StringIO(self);
-  mrb_value string = stringio_iv_get(string);
+  mrb_value string = get_readable_string(mrb, self);
   mrb_value ret;
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
-
-  if ((flags & FMODE_READABLE) == 0)
-    mrb_raise(mrb, E_IOERROR, "not opened for reading");
 
   if (ptr->pos >= RSTRING_LEN(string)) {
     return mrb_nil_value();
@@ -563,12 +595,9 @@ static mrb_value
 stringio_getbyte(mrb_state *mrb, mrb_value self)
 {
   struct StringIO *ptr = StringIO(self);
-  mrb_value string = stringio_iv_get(string);
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
+  mrb_value string = get_readable_string(mrb, self);
   unsigned char c;
 
-  if ((flags & FMODE_READABLE) == 0)
-    mrb_raise(mrb, E_IOERROR, "not opened for reading");
   if (ptr->pos >= RSTRING_LEN(string)) {
     return mrb_nil_value();
   }
@@ -579,94 +608,91 @@ stringio_getbyte(mrb_state *mrb, mrb_value self)
 
 /* Pushes back a byte (an Integer) or the bytes of a String, which the
    next read reads first: the bytes before the position are overwritten,
-   and the string grows at its start when there are fewer of them. */
+   and the string grows at its start when there are fewer of them. After the
+   end, the string is filled up to the position with NUL. */
 static mrb_value
 stringio_ungetbyte(mrb_state *mrb, mrb_value self)
 {
   struct StringIO *ptr = StringIO(self);
   mrb_value obj, string;
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
-  const char *buf;
   char c;
   mrb_int len, slen, pos;
 
   mrb_get_args(mrb, "o", &obj);
   if (mrb_nil_p(obj)) return mrb_nil_value();
-  if ((flags & FMODE_READABLE) == 0)
-    mrb_raise(mrb, E_IOERROR, "not opened for reading");
-  check_modifiable(mrb, self);
+  string = get_readable_string(mrb, self);
+  check_modifiable(mrb, string);
   if (mrb_fixnum_p(obj)) {
     c = (char)(mrb_fixnum(obj) & 0xff);
-    buf = &c;
-    len = 1;
+    obj = mrb_str_new(mrb, &c, 1);
   }
-  else {
-    obj = mrb_string_type(mrb, obj);
-    buf = RSTRING_PTR(obj);
-    len = RSTRING_LEN(obj);
-  }
+  obj = mrb_string_type(mrb, obj);
+  len = RSTRING_LEN(obj);
   if (len == 0) return mrb_nil_value();
-  string = stringio_iv_get(string);
   slen = RSTRING_LEN(string);
   pos = ptr->pos;
-  if (pos > slen) pos = slen;
-  mrb_str_modify(mrb, mrb_str_ptr(string));
   if (len <= pos) {
-    memcpy(RSTRING_PTR(string) + pos - len, buf, len);
+    strio_extend(mrb, string, pos, 0);
+    /* obj can be the string itself */
+    memmove(RSTRING_PTR(string) + pos - len, RSTRING_PTR(obj), len);
     ptr->pos = pos - len;
   }
   else {
-    mrb_value bytes = mrb_str_new(mrb, buf, len);
-    mrb_str_resize(mrb, string, slen - pos + len);
-    memmove(RSTRING_PTR(string) + len, RSTRING_PTR(string) + pos, slen - pos);
+    mrb_value bytes = mrb_str_new(mrb, RSTRING_PTR(obj), len);
+    mrb_int rest = slen > pos ? slen - pos : 0;
+    if (rest > MRB_INT_MAX - len) {
+      mrb_raise(mrb, E_ARGUMENT_ERROR, "string size too big");
+    }
+    mrb_str_resize(mrb, string, rest + len);
+    if (rest > 0) memmove(RSTRING_PTR(string) + len, RSTRING_PTR(string) + pos, rest);
     memcpy(RSTRING_PTR(string), RSTRING_PTR(bytes), len);
     ptr->pos = 0;
   }
   return mrb_nil_value();
 }
 
+/* The arguments of gets: a separator, a limit or both.
+   Without a limit, *limit is -1. */
+static void
+getline_args(mrb_state *mrb, mrb_int argc, const mrb_value *argv, mrb_value *sep, mrb_int *limit)
+{
+  *limit = -1;
+  switch (argc) {
+    case 0:
+      *sep = mrb_str_new_lit(mrb, "\n");
+      break;
+    case 1:
+      *sep = argv[0];
+      if (!mrb_nil_p(*sep) && !mrb_string_p(*sep)) {
+        *limit = mrb_as_int(mrb, *sep);
+        *sep = mrb_str_new_lit(mrb, "\n");
+      }
+      break;
+    case 2:
+      *sep = argv[0];
+      if (!mrb_nil_p(*sep)) *sep = mrb_string_type(mrb, *sep);
+      if (!mrb_nil_p(argv[1])) *limit = mrb_as_int(mrb, argv[1]);
+      break;
+    default:
+      mrb_raisef(mrb, E_ARGUMENT_ERROR, "wrong number of arguments (given %S, expected 0..2)", mrb_fixnum_value(argc));
+      break;
+  }
+}
+
 static mrb_value
 stringio_gets(mrb_state *mrb, mrb_value self)
 {
   struct StringIO *ptr = StringIO(self);
-  mrb_value string = stringio_iv_get(string);
-  mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
-  mrb_int argc;
+  mrb_value string = get_readable_string(mrb, self);
+  mrb_int argc, limit;
   mrb_value *argv;
-  mrb_value mrb_rs = mrb_str_new_lit(mrb, "\n");
-  mrb_value str = mrb_nil_value();
-  mrb_value lim = mrb_nil_value();
+  mrb_value str;
   const char *s, *e, *p;
-  long n, limit = 0;
-
-  if ((flags & FMODE_READABLE) != FMODE_READABLE)
-    mrb_raise(mrb, E_IOERROR, "not opened for reading");
+  long n;
 
   mrb_get_args(mrb, "*", &argv, &argc);
-  switch (argc) {
-    case 0:
-      str = mrb_rs;
-      break;
-    case 1:
-      str = argv[0];
-      if (!mrb_nil_p(str) && !mrb_string_p(str)) {
-        mrb_value tmp = mrb_check_string_type(mrb, str);
-        if (mrb_nil_p(tmp)) {
-          limit = mrb_fixnum(str);
-          if (limit == 0) return mrb_str_new(mrb, 0, 0);
-          str = mrb_rs;
-        } else {
-          str = tmp;
-        }
-      }
-      break;
-    case 2:
-      str = argv[0];
-      lim = argv[1];
-      if (!mrb_nil_p(str)) str = mrb_string_type(mrb, str);
-      if (!mrb_nil_p(lim)) limit = mrb_fixnum(lim);
-      break;
-  }
+  getline_args(mrb, argc, argv, &str, &limit);
+  if (argc == 1 && limit == 0) return mrb_str_new(mrb, 0, 0);
 
   if (ptr->pos >= (n = RSTRING_LEN(string))) {
     return mrb_nil_value();
@@ -674,14 +700,14 @@ stringio_gets(mrb_state *mrb, mrb_value self)
   s = RSTRING_PTR(string);
   e = s + RSTRING_LEN(string);
   s += ptr->pos;
-  if (limit > 0 && s + limit < e) {
+  if (limit > 0 && limit < e - s) {
     const char *end = e;
     e = s + limit;
     /* the whole of the character the limit falls in */
     while (e < end && ((unsigned char)*e & 0xc0) == 0x80) e++;
   }
   if (mrb_nil_p(str)) {
-    str = strio_substr(mrb, self, ptr->pos, e - s);
+    str = strio_substr(mrb, string, ptr->pos, e - s);
   }
   else if ((n = RSTRING_LEN(str)) == 0) {
     p = s;
@@ -692,18 +718,18 @@ stringio_gets(mrb_state *mrb, mrb_value self)
     }
     s = p;
     while ((p = memchr(p, '\n', e - p)) && (p != e)) {
-      if (*++p == '\n') {
+      if (++p < e && *p == '\n') {
         e = p + 1;
         break;
       }
     }
-    str = strio_substr(mrb, self, s - RSTRING_PTR(string), e - s);
+    str = strio_substr(mrb, string, s - RSTRING_PTR(string), e - s);
   }
   else if (n == 1) {
     if ((p = memchr(s, RSTRING_PTR(str)[0], e - s)) != 0) {
       e = p + 1;
     }
-    str = strio_substr(mrb, self, ptr->pos, e - s);
+    str = strio_substr(mrb, string, ptr->pos, e - s);
   }
   else {
     if (n < e - s) {
@@ -723,7 +749,7 @@ stringio_gets(mrb_state *mrb, mrb_value self)
         }
       }
     }
-    str = strio_substr(mrb, self, ptr->pos, e - s);
+    str = strio_substr(mrb, string, ptr->pos, e - s);
   }
   ptr->pos = e - RSTRING_PTR(string);
   /* wraps as CRuby's does; a signed overflow is undefined in C */
@@ -737,7 +763,6 @@ stringio_seek(mrb_state *mrb, mrb_value self)
   struct StringIO *ptr = StringIO(self);
   mrb_value whence = mrb_nil_value();
   mrb_int offset = 0, base = 0;
-  mrb_value string = stringio_iv_get(string);
   mrb_int flags = mrb_fixnum(stringio_iv_get(flags));
 
   mrb_get_args(mrb, "i|o", &offset, &whence);
@@ -754,7 +779,7 @@ stringio_seek(mrb_state *mrb, mrb_value self)
       base = ptr->pos;
       break;
     case SEEK_END:
-      base = RSTRING_LEN(string);
+      base = RSTRING_LEN(get_string(mrb, self));
       break;
     default:
       mrb_syserr_fail(mrb, EINVAL, "invalid whence");
@@ -773,18 +798,14 @@ stringio_seek(mrb_state *mrb, mrb_value self)
 static mrb_value
 stringio_size(mrb_state *mrb, mrb_value self)
 {
-  mrb_value string = stringio_iv_get(string);
-  if (mrb_nil_p(string)) {
-    mrb_raise(mrb, E_IOERROR, "not opened");
-  }
-  return mrb_fixnum_value(RSTRING_LEN(string));
+  return mrb_fixnum_value(RSTRING_LEN(get_string(mrb, self)));
 }
 
 static mrb_value
 stringio_eof_p(mrb_state *mrb, mrb_value self)
 {
-  mrb_value string = stringio_iv_get(string);
   struct StringIO *ptr = StringIO(self);
+  mrb_value string = get_readable_string(mrb, self);
   return (RSTRING_LEN(string) <= ptr->pos) ? mrb_true_value() : mrb_false_value();
 }
 

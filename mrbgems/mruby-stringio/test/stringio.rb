@@ -694,3 +694,236 @@ assert 'StringIO#lineno at the largest Integer' do
   assert_equal "b\n", strio.gets
   assert_kind_of Integer, strio.lineno
 end
+
+# Raises when gets is called more than nine times, so that a loop that would
+# not end fails the test instead.
+class StringIOForTenCalls < StringIO
+  def __gets(*args)
+    @calls = (@calls || 0) + 1
+    raise "gets was called #{@calls} times" if @calls > 9
+    super(*args)
+  end
+end
+
+# Calls the block for the String of the object.
+class StringIOTestToS
+  def initialize(&block)
+    @block = block
+  end
+
+  def to_s
+    @block.call
+  end
+end
+
+assert 'StringIO#each and #readlines with the limit 0' do
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").each(0) {} }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").each_line(0) {} }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").each_line(0, chomp: true) {} }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").each_line(",", 0) {} }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").each_line(0.5) {} }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").readlines(0) }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab\nc").readlines(nil, 0) }
+  # also when nothing is left to read
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("").readlines(0) }
+  strio = StringIO.new("ab")
+  strio.close
+  assert_raise(IOError) { strio.each(0) {} }
+
+  # gets checks the separator and the number of the arguments first
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").each(1, 0) {} }
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").each_line(:a, 0.5) {} }
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").readlines([","], 0) }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab").each(1, 2, 0) {} }
+
+  strio = StringIO.new("ab\nc")
+  assert_equal "", strio.gets(0)
+  assert_equal ["ab\n", "c"], strio.readlines(-1)
+end
+
+assert 'StringIO#gets with a limit of another type' do
+  strio = StringIO.new("abc\nd")
+  ["1", :a, [1], Object.new, true].each do |limit|
+    assert_raise(TypeError) { strio.gets("\n", limit) }
+    assert_raise(TypeError) { strio.readline("\n", limit) }
+    assert_raise(TypeError) { strio.each_line("\n", limit) {} }
+  end
+  [:a, [1], Object.new, true].each do |limit|
+    assert_raise(TypeError) { strio.gets(limit) }
+    assert_raise(TypeError) { strio.readlines(limit) }
+  end
+  # a number that is no mrb_int
+  assert_raise(RangeError) { strio.gets(1e30) }
+  assert_raise(RangeError) { strio.each_line("\n", 1e30) {} }
+  assert_raise(ArgumentError) { strio.gets("\n", 1, 2) }
+  assert_equal 0, strio.pos
+  assert_equal "ab", strio.gets("\n", 2.9)
+  assert_equal "c", strio.gets(1.5, chomp: true)
+  assert_equal "\n", strio.gets("\n", nil)
+end
+
+assert 'StringIO#gets of a paragraph with a limit' do
+  strio = StringIO.new("a\n\nb")
+  assert_equal "a\n", strio.gets("", 2)
+  assert_equal 2, strio.pos
+  assert_equal "b", strio.gets("", 2)
+  assert_equal ["a\n\n", "b\n"], StringIO.new("\na\n\n\nb\n").readlines("")
+end
+
+assert 'StringIO#read with a buffer after the end' do
+  strio = StringIO.new("abc")
+  strio.pos = 5
+  buf = "zz"
+  assert_equal "", strio.read(0, buf)
+  assert_equal "", buf
+  assert_equal "", strio.read(0)
+  assert_equal 5, strio.pos
+end
+
+assert 'StringIO#read into its own string' do
+  s = "0123456789" * 2
+  strio = StringIO.new(s)
+  strio.pos = 15
+  assert_equal "567", strio.read(3, s)
+  assert_equal "567", s
+  assert_equal 18, strio.pos
+
+  s = "0123456789"
+  strio = StringIO.new(s)
+  strio.pos = 4
+  assert_equal "456789", strio.read(nil, s)
+  assert_equal "456789", s
+
+  s = "0123456789" * 2000
+  strio = StringIO.new(s)
+  strio.pos = 19990
+  assert_equal "0123456789", strio.sysread(20, s)
+  assert_nil strio.read(1, s)
+  assert_equal "", s
+end
+
+assert 'StringIO#eof? of an object that does not read' do
+  strio = StringIO.new("ab")
+  strio.close_read
+  assert_raise(IOError) { strio.eof? }
+  strio = StringIO.new("ab")
+  strio.close
+  assert_raise(IOError) { strio.eof }
+  assert_raise(IOError) { StringIO.new("ab", "a").eof? }
+  assert_raise(StandardError) { StringIO.allocate.eof? }
+end
+
+assert 'StringIO#ungetbyte after the end' do
+  strio = StringIO.new("bc")
+  strio.pos = 5
+  strio.ungetbyte(65)
+  assert_equal "bc\0\0A", strio.string
+  assert_equal 4, strio.pos
+  strio = StringIO.new("b")
+  strio.pos = 2
+  strio.ungetbyte("xyz")
+  assert_equal "xyz", strio.string
+  assert_equal 0, strio.pos
+end
+
+assert 'StringIO#ungetbyte with its own string' do
+  s = "0123456789"
+  strio = StringIO.new(s)
+  strio.pos = 10
+  strio.ungetbyte(s)
+  assert_equal "0123456789", s
+  assert_equal 0, strio.pos
+  strio.pos = 3
+  strio.ungetbyte(s)
+  assert_equal "01234567893456789", s
+end
+
+assert 'StringIO#ungetc of a character' do
+  s = "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x86b"
+  strio = StringIO.new(s.dup)
+  c = strio.getc
+  strio.ungetc(c)
+  assert_equal 0, strio.pos
+  assert_equal s, strio.string
+  strio.pos = 6
+  assert_nil strio.ungetc("\xE3\x81\x84")
+  assert_equal 3, strio.pos
+  assert_equal s, strio.string
+end
+
+assert 'StringIO.new with a mode that has a NUL' do
+  assert_raise(ArgumentError) { StringIO.new("ab", "r\0x") }
+  assert_raise(ArgumentError) { StringIO.new("ab", "") }
+end
+
+assert 'StringIO#write of an object whose to_s uses the StringIO' do
+  before = "a" * 200
+  strio = StringIO.new(before)
+  o = StringIOTestToS.new do
+    strio.string = "x" * 40
+    strio.pos = 30
+    "yy"
+  end
+  assert_equal 2, strio.write(o)
+  assert_equal "x" * 30 + "yy" + "x" * 8, strio.string
+  assert_equal "a" * 200, before
+  assert_equal 32, strio.pos
+
+  strio = StringIO.new("a" * 200)
+  copy = strio.dup
+  other = StringIO.new("z" * 40)
+  other.pos = 5
+  o = StringIOTestToS.new do
+    strio.reopen(other)
+    "yy"
+  end
+  strio.write(o)
+  assert_equal "z" * 5 + "yy" + "z" * 33, strio.string
+  assert_equal 7, strio.pos
+  assert_equal 0, copy.pos
+end
+
+assert 'StringIO after the block of StringIO.open' do
+  strio = nil
+  StringIO.open("ab\ncd") { |io| strio = io }
+  assert_raise(IOError) { strio.read }
+  assert_raise(IOError) { strio.gets }
+  assert_raise(IOError) { strio.getc }
+  assert_raise(IOError) { strio.each(0) {} }
+  assert_raise(IOError) { strio.ungetbyte(65) }
+  assert_raise(IOError) { strio.write("x") }
+  assert_raise(IOError) { strio.truncate(0) }
+  assert_raise(IOError) { strio.seek(0, IO::SEEK_END) }
+  assert_raise(IOError) { strio.size }
+  copy = strio.dup
+  strio.reopen("ef")
+  assert_false strio.closed?
+  assert_equal "ef", strio.read
+  assert_raise(IOError) { copy.eof? }
+end
+
+assert 'StringIO#reopen with itself' do
+  strio = StringIO.new("ab\ncd")
+  strio.gets
+  assert_true strio.reopen(strio).equal?(strio)
+  other = StringIO.new("zz")
+  assert_equal 3, strio.pos
+  assert_equal 1, strio.lineno
+  assert_equal "cd", strio.read
+  assert_equal "zz", other.read
+
+  strio = StringIO.new("ab\ncd")
+  copy = strio.dup
+  strio.reopen(copy)
+  strio.gets
+  assert_equal 3, copy.pos
+end
+
+assert 'StringIO#reopen with arguments of another type or number' do
+  strio = StringIO.new("ab")
+  assert_raise(TypeError) { strio.reopen(12345678, "r+") }
+  assert_raise(TypeError) { strio.reopen([], "w") }
+  assert_raise(TypeError) { strio.reopen("cd", 1) }
+  assert_raise(ArgumentError) { strio.reopen(1, 2, 3, 4, 5, 6, 7, 8) }
+  assert_equal "ab", strio.read
+end
