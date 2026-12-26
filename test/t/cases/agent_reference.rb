@@ -117,6 +117,13 @@ t.assert('agent reference', 'an answer without a stream that the client leaves i
                  reference_log('answer_unseen')
 end
 
+t.assert('agent reference', 'a stream whose last event has no usage is charged by its events') do
+  t.assert_equal 'true', reference('stream_failed_same')
+  # 1024 bytes: 256 input tokens; 8 events, 3 of them with text: 256 * 2 + 8 * 8
+  t.assert_equal reference_line('stream_failed', 'team', 'mock-gpt', 'b', 200, '200', '256', '8', '576'),
+                 reference_log('stream_failed')
+end
+
 t.assert('agent reference', 'an answer without a stream counts for the budget of the key') do
   t.assert_equal 'true', reference('answer_budget_same')
   # 134 tokens of the 100 of the key

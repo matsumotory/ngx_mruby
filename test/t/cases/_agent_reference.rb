@@ -348,6 +348,11 @@ def run_agent_reference(nginx)
     reference_leave_answer(port, mock, '/v1/messages', team.merge('x-request-id' => key), body, bytes)
     charged.call(key)
   end
+  # a stream whose last event has no usage: response.failed with "usage": null
+  failed = MockLLM.request_body(1024, model: 'mock-gpt', stream: true, api: :responses)
+  send.call('stream_failed', '/v1/responses', bearer.merge('x-mock-events' => '3', 'x-mock-terminal' => 'failed'), failed,
+            expected: MockLLM.stream_body(failed, api: :responses, events: 3, terminal: 'failed'))
+  charged.call('stream_failed')
   # one answer uses up the 100 tokens of the key
   answers = { 'x-api-key' => 'local-key-answers' }
   send.call('answer_budget', '/v1/messages', answers, body, expected: MockLLM.message_body(body))
