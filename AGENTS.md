@@ -1262,9 +1262,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `scripts/lib/page-actions.mjs`; a page of a new group needs its kind in
   `promptKind` there, or the build stops.
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
-  `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`; the home
-  pages `/` and `/ja/` are the committed `src/content/docs/index.mdx` and
-  `ja/index.mdx`. A page takes the route of its path under `docs/`, except
+  `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`, and
+  `src/pages/[...slug].astro` renders them; the home pages `/` and `/ja/`
+  have routes of their own (below), and the committed
+  `src/content/docs/index.mdx` and `ja/index.mdx` hold their titles and
+  descriptions. A page takes the route of its path under `docs/`, except
   the pages of `SOURCE_ROUTES` in `scripts/lib/site.mjs`, which sort the
   existing files into the four kinds of page of "Kinds of page and routes" in `site/README.md`
   (`docs/install/README.md` is `/guides/install/`,
@@ -1323,14 +1325,28 @@ npm run preview           # serves dist/ at http://localhost:4321/
   first, and `check-css.mjs`, which walks the HTML of `dist/v2/` as well
   but reads the stylesheets of `dist/_astro/` only (those of
   `dist/v2/_astro/` come from the same sources).
-- The home pages. `src/components/Home.astro` builds `/` and `/ja/` from
-  `src/home-page/`: the words (`text.mjs`), the pictures as inline SVG drawn at
+- The home pages. `/` and `/ja/` of 3.x have routes of their own
+  (`src/pages/index.astro`, `src/pages/ja/index.astro`), and everything
+  that only they use is in `src/home-page/`; `build-v2.mjs` leaves both
+  out. `HomePage.astro` puts the header, the menu, the search and the
+  footer of every page around `Home.astro`, which is built from the words
+  (`text.mjs`), the pictures as inline SVG drawn at
   build time (`art.mjs`, `geom.js`), their style and the motion that follows
   the scroll position (`home.css`, `motion.css`), and the script of the
   motion of the first picture (`play.js`), which stands inline directly
   after the picture, so that it starts before the first paint. The band of
   versions above them is in `src/components/Banner.astro`. The rules are in
   [The home page](site/DESIGN.md#the-home-page).
+- The order of the styles. The build splits the stylesheets by route. So
+  that a change of one route cannot move the text of another, the document
+  of each kind of page (`src/own/DocPage.astro`,
+  `src/home-page/HomePage.astro`) imports `src/own/styles.mjs`, the styles
+  that every page shares, before anything else, and `src/own/Head.astro`
+  names the order of the cascade layers before any stylesheet
+  (`check-css.mjs` fails without either). After a change of these files,
+  compare the builds of the base commit and the head with
+  `check-layout-parity.mjs --dark`, which covers every page in both
+  patterns and both themes.
 - Samples and diagrams ("Diagrams and samples" in `site/README.md`). A fenced block with the
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes

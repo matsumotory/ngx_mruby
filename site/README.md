@@ -59,7 +59,7 @@ OpenResty, and no place for an introduction video until one exists
 
 | Path | One line | Built from |
 |---|---|---|
-| `/` | what it is, who it is for, the ways in | `src/content/docs/index.mdx` and `ja/index.mdx` |
+| `/` | what it is, who it is for, the ways in | `src/home-page/`, with the title and the description of `src/content/docs/index.mdx` and `ja/index.mdx` |
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | `examples/start/README.md` |
 | `/guides/install/` | images and packages, dynamic module, build from source | [docs/install](../docs/install/README.md) |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP; a sample per page and per use case ([Samples](#samples)) | [docs/use_case](../docs/use_case/README.md), `docs/guides/`, `test/conf/` |
@@ -378,8 +378,9 @@ push to `next`.
 ## Repository layout and the generator
 
 - `site/` on `next`: `package.json`, `package-lock.json`,
-  `astro.config.mjs`, the home pages `src/content/docs/index.mdx` and
-  `ja/index.mdx`, site-owned layouts and components, `src/styles/tokens.css`, `public/`
+  `astro.config.mjs`, the home pages in `src/home-page/` (their titles and
+  descriptions are in `src/content/docs/index.mdx` and `ja/index.mdx`),
+  site-owned layouts and components, `src/styles/tokens.css`, `public/`
   (logo, favicon, the verification file that
   [Deployment and previews](#deployment-and-previews) keeps) and `scripts/`
   (generator and checks).
@@ -390,8 +391,8 @@ push to `next`.
 - **The generator** (`site/scripts/sync-docs.mjs`) runs before
   `astro build`. For each Markdown file under `docs/` except `proposals/`, it
   writes a page into `site/src/content/docs/`, at the folder of its route,
-  beside the committed home pages, which `.gitignore` keeps tracked while
-  it ignores the rest of the folder: the
+  beside the committed files of the home pages, which `.gitignore` keeps
+  tracked while it ignores the rest of the folder: the
   title from the first heading (a heading with HTML stops the build), `lastUpdated` from
   `git log -1 --format=%cs -- <file>` in the schema’s explicit date field, `README.md` as the folder index, relative
   links rewritten to site routes, links into `src/` or `test/` turned into

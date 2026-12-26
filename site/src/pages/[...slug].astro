@@ -2,10 +2,13 @@
 import { getCollection, render } from 'astro:content';
 import DocPage from '../own/DocPage.astro';
 import { makeRoute } from '../own/routes.mjs';
+import { HOME_PAGES } from '../../scripts/lib/site.mjs';
 export const prerender = true;
 export async function getStaticPaths() {
   const entries=(await getCollection('docs')).filter(e=>!e.data.draft).map(e=>({...e,id:e.id==='index'?'':e.id}));
-  const paths=entries.map(entry=>({params:{slug:entry.id||undefined},props:{entry,entries,fallback:false}}));
+  // The home pages have routes of their own: index.astro and ja/index.astro.
+  const home=HOME_PAGES.map(file=>file.replace(/\/?index\.mdx$/,''));
+  const paths=entries.filter(e=>!home.includes(e.id)).map(entry=>({params:{slug:entry.id||undefined},props:{entry,entries,fallback:false}}));
   const ids=new Set(entries.map(e=>e.id));
   for(const entry of entries.filter(e=>!e.id.startsWith('ja/')&&e.id!=='ja')){
     const id=entry.id?'ja/'+entry.id:'ja';

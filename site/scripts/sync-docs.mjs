@@ -483,8 +483,8 @@ for (const entry of fs.readdirSync(contentRoot, { withFileTypes: true })) {
 }
 fs.rmSync(path.dirname(manifestFile), { recursive: true, force: true });
 const manifest = pages.map(render);
-// The home pages are committed MDX files (site/README.md, "Repository layout and the generator"): the checks read them from
-// the list too.
+// The home pages have committed files with their titles and descriptions (site/README.md, "Repository layout and the generator"):
+// the checks read them from the list too.
 for (const [lang, rel, route] of [['en', HOME_PAGES[0], ''], ['ja', HOME_PAGES[1], 'ja']].filter(([, rel]) => rel)) {
   const file = path.join(contentRoot, rel);
   if (!fs.existsSync(file)) fail(`site/src/content/docs/${rel}, the home page of "Repository layout and the generator" in site/README.md, is missing`);

@@ -1,14 +1,14 @@
 ---
 // The home pages / and /ja/ (site/DESIGN.md, "The home page"): the title,
 // two buttons, four pictures, the prompt for an agent and one command. The
-// words are in src/home-page/text.mjs, the pictures in src/home-page/art.mjs. The
-// status of the versions is the band above (Banner.astro).
-import { hero, route, budget, tools, gather } from '../home-page/art.mjs';
-import { COMMAND, HOME } from '../home-page/text.mjs';
-import geom from '../home-page/geom.js?raw';
-import play from '../home-page/play.js?raw';
-import '../home-page/home.css';
-import '../home-page/motion.css';
+// words are in text.mjs, the pictures in art.mjs. The status of the versions
+// is the band above (Banner.astro), and HomePage.astro the document around.
+import { hero, route, budget, tools, gather } from './art.mjs';
+import { COMMAND, HOME } from './text.mjs';
+import geom from './geom.js?raw';
+import play from './play.js?raw';
+import './home.css';
+import './motion.css';
 
 const lang = Astro.props.lang === 'ja' ? 'ja' : 'en';
 const t = HOME[lang];
