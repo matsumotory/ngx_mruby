@@ -3053,8 +3053,9 @@ goes to the error log at the level `error`:
 - it has `result.tools`, and a repeated name, a lone surrogate escape, a number
   of more than 1024 bytes, in a stream a number that a Float cannot hold, or a
   nesting of more than 100 arrays and objects;
-- it has `result`, `tools` or the `name` of a tool in another case, or with a NUL
-  after it;
+- it has `result`, `tools` or the `name` of a tool in another case, also with a
+  character that some clients take for a letter, such as U+017F for `s`, or with
+  a NUL after it;
 - its `Content-Type` names another charset than `utf-8`, `us-ascii`,
   `iso-8859-1` and `windows-1252`;
 - `tools` is no array, or a tool has no `name`;

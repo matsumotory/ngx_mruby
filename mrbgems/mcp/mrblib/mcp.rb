@@ -74,9 +74,14 @@ class Nginx
 
     # The characters at which some clients end a line of an SSE stream besides
     # CR and LF, as String#splitlines of Python does: VT, FF, FS, GS, RS, NEL,
-    # LS and PS. NEL of ISO-8859-1 is one byte, which UTF-8 has inside others.
+    # LS and PS. NEL of ISO-8859-1 is one byte, which UTF-8 has inside others:
+    # String#b finds it there in a build whose Strings count characters too.
     LINE_ENDS = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"].freeze
-    LINE_ENDS_LATIN = (LINE_ENDS + ["\x85"]).freeze
+    LINE_ENDS_LATIN = (LINE_ENDS + ["\x85".b]).freeze
+
+    # The characters outside ASCII that some clients take for a letter of a
+    # name, and that letter (see fold).
+    LETTERS = { "\u017f".b => 's', "\u212a".b => 'k', "\u0130".b => 'i', "\u0131".b => 'i' }.freeze
 
     # The byte order mark of UTF-8, which an SSE stream may start with.
     BYTE_ORDER_MARK = "\xEF\xBB\xBF".freeze
@@ -561,7 +566,9 @@ class Nginx
       # (see fold).
       def case_variant?(hash, name)
         size = name.size
-        hash.keys.any? { |key| (key.size == size || key.include?("\0")) && key != name && fold(key) == fold(name) }
+        hash.keys.any? do |key|
+          (key.size == size || key.include?("\0") || !key.ascii_only?) && key != name && fold(key) == fold(name)
+        end
       end
 
       # name as a receiver could take it: with its case removed, also that of
@@ -570,7 +577,10 @@ class Nginx
       def fold(name)
         nul = name.index("\0")
         name = name[0, nul] if nul
-        name = name.gsub("\u017f", 's').gsub("\u212a", 'k').gsub("\u0130", 'i').gsub("\u0131", 'i') unless name.ascii_only?
+        unless name.ascii_only?
+          name = name.b
+          LETTERS.each { |character, letter| name = name.gsub(character, letter) }
+        end
         name.downcase
       end
 
