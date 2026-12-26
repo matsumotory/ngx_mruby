@@ -1,0 +1,96 @@
+# Handlers that end with Nginx::DONE. nginx reads it as "the handler goes on with the
+# request by itself": in the phases before the content phase, the request stays, and
+# the client gets nothing; the content phase ends the request, without a response. A
+# content handler that calls Fiber.yield itself ends the request in the same way. A
+# subrequest whose content handler ends so ends as well, and the request that made it
+# goes on. A subrequest that the handler does not wait for does not change this: the
+# handler does not run again, and a request that ends does so after the subrequest.
+# An mruby_set handler that waits has ended before the content handler runs.
+# The nginx is that of test/t/cases/_handler_done.rb (port 18370).
+
+t = SimpleTest.new "ngx_mruby test: a handler that ends with Nginx::DONE"
+
+r = {}
+`ruby #{suite_path('test/t/cases/_handler_done.rb')}`.split("\n").each do |line|
+  key, value = line.split('=', 2)
+  r[key] = value
+end
+puts r.inspect if r['error'] || r['sanitizer']
+
+waits = {
+  'none' => 'without a wait',
+  'sleep' => 'after Nginx::Async.sleep',
+  'sub_request' => 'after a subrequest',
+  'left' => 'while a subrequest that it does not wait for runs',
+  'two_left' => 'while two subrequests that it does not wait for run'
+}
+ends = {
+  'none' => 'Nginx::DONE without a wait',
+  'sleep' => 'Nginx::DONE after Nginx::Async.sleep',
+  'sub_request' => 'Nginx::DONE after a subrequest',
+  'left' => 'Nginx::DONE while a subrequest that it does not wait for runs',
+  'two_left' => 'Nginx::DONE while two subrequests that it does not wait for run',
+  'text' => 'Nginx::DONE after a text',
+  'yield' => 'a direct Fiber.yield',
+  'sleep_yield' => 'a direct Fiber.yield after Nginx::Async.sleep'
+}
+
+%w[post_read server_rewrite rewrite access].each do |handler|
+  waits.each do |wait, text|
+    t.assert('Nginx::DONE', "a #{handler} handler #{text}: the request stays") do
+      t.assert_equal 'waiting', r["phase #{handler} #{wait}"]
+    end
+  end
+end
+
+{
+  'include' => ['200 text, 200 next', 'an include'],
+  'mirror' => ['200 text, 200 next', 'the copy of the mirror module'],
+  'post_action' => ['200 text, 200 next', 'the location of a post_action'],
+  # nginx closes the connection after a 500
+  'auth_request' => ['500', 'the subrequest of auth_request, which allows nothing'],
+  'sub_request' => ['200 text, 200 next', 'the subrequest of a content handler']
+}.each do |request, (expected, name)|
+  ends.each do |ending, text|
+    t.assert('Nginx::DONE in a subrequest', "#{name} ends with #{text}") do
+      t.assert_equal expected, r["subrequest #{request} #{ending}"]
+      # nginx closes the connection after the response when the rest of a body has not come
+      later = r["subrequest #{request} #{ending} later"]
+      t.assert_true [expected, expected.sub(', 200 next', '')].include?(later), "the rest of the body comes later: #{later}"
+    end
+  end
+end
+
+{
+  'value' => 'waits and gives a value',
+  'status' => 'waits and sets a status',
+  'sub_request' => 'calls sub_request, which raises there'
+}.each do |set, name|
+  ends.each do |ending, text|
+    t.assert('Nginx::DONE after mruby_set', "an mruby_set handler #{name}, and the content handler ends with #{text}") do
+      t.assert_equal '', r["set #{set} #{ending}"]
+      t.assert_equal '', r["set #{set} #{ending} later"], 'the rest of the body comes later'
+    end
+  end
+end
+
+{
+  'rewrite' => 'a rewrite handler with the status 202',
+  'access' => 'an access handler with the status 202',
+  'content' => 'a content handler with Nginx::AGAIN'
+}.each do |handler, name|
+  t.assert('an end without a response', "#{name}, while two subrequests run") do
+    t.assert_equal '', r["status #{handler}"]
+    t.assert_equal '', r["status #{handler} later"], 'the rest of the body comes later'
+  end
+end
+
+t.assert('Nginx::DONE', 'nginx goes on with other requests') do
+  t.assert_equal 'HTTP/1.1 200 OK', r['next']
+  t.assert_equal '0', r['alerts']
+  t.assert_equal nil, r['error']
+  t.assert_equal nil, r['sanitizer']
+  t.assert_equal 'exited 0', r['exit']
+end
+
+t.report
