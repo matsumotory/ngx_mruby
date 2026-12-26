@@ -10,14 +10,14 @@
 // of Mesh.lathe, [radius, z, brightness, rounded], or of Mesh.loft, [inset,
 // z, brightness, rounded, material] (mesh.js).
 import {
-  Mesh, M4, TAU, bezier, circle, clamp, inset, mirrorX, plate, polygon, roundPlate, smooth,
+  Mesh, M4, TAU, bezier, circle, clamp, counterClockwise, inset, mirrorX, plate, polygon, roundPlate, smooth,
 } from './mesh.js';
 import { MATERIAL } from './paint.js';
 import { BAND_LENGTH, OUTLINES, PETAL, RING, placeOn } from './decals.js';
 
 const {
   armor: ARMOR, gold: GOLD, accent: ACCENT, frame: FRAME, copper: COPPER, silver: SILVER, black: BLACK, trim: TRIM,
-  rubber: RUBBER, pipe: PIPE,
+  red: RED, rubber: RUBBER, pipe: PIPE,
 } = MATERIAL;
 
 // ---- Places ----
@@ -37,15 +37,18 @@ const CYLINDERS = [135, 45, 225, 315].map((degrees) => degrees * Math.PI / 180);
 export const PART = { body: 0, wheel: 1, rotor: 2, petal: 3, bank: 12, stride: 6, count: 36 };
 // Of a cylinder, counted from its first part (0: the cylinder itself)
 const ROD = 1, TRUMPET = 3, THROTTLE = 4;
+/**
+ * The pieces of the cylinder itself, which go outwards one after the other
+ * when the engine comes apart: `foot` stays, and a `lead` goes from the foot
+ * to the head and gets longer. A vertex names its piece.
+ */
+export const PIECE = { barrel: 0, head: 1, foot: 2, lead: 3, gasket: 4 };
 
 const COVER_TILT = 0.15;                                 // how far the plates of a head lean back
 const COVER = [0, 1.165, 0.372], INTAKE = [0, 1.603, 0.045];
 const INTAKE_TILT = 0.61;                                // the trumpets lean 35 degrees to the reader
 const cylinderMatrix = (k) => M4.rotateZ(CYLINDERS[k] - Math.PI / 2);
 const intakeMatrix = M4.multiply(M4.move(...INTAKE), M4.rotateX(INTAKE_TILT - Math.PI / 2));
-const petalMatrix = (k) => M4.chain(
-  M4.rotateZ(-k * TAU / 8), M4.move(0, PETAL.hinge, 0.318), M4.rotateX(-PETAL.tilt),
-);
 /** The point on the axis of the intake of cylinder k, `distance` out from its foot */
 export const intakePoint = (k, distance) =>
   M4.point(M4.multiply(cylinderMatrix(k), intakeMatrix), [0, 0, distance]);
@@ -64,15 +67,19 @@ const aroundCircle = (count, radius, start, make) => {
 /**
  * The teeth of a gear, from z0 to z1, open behind: `outer` and `root` are the
  * radii of the teeth and of the gaps, `inner` that of the hole. `spread`
- * opens the flat front a little to both sides, for the light.
+ * opens the flat front a little to both sides, for the light. `corners` are
+ * those of one tooth, in teeth, and `chamfer` makes its edge flat instead of
+ * round.
  */
-function gear(m, teeth, outer, root, inner, z0, z1, edge, spread = 0) {
-  const count = teeth * 4, corners = [-0.40, -0.17, 0.17, 0.40]; // of one tooth, in teeth
+function gear(m, teeth, outer, root, inner, z0, z1, edge, options = {}) {
+  const { spread = 0, corners = [-0.40, -0.17, 0.17, 0.40], chamfer = false } = options, count = teeth * 4;
   const angle = (i) => ((Math.floor(i / 4) + corners[i % 4]) * TAU) / teeth;
   const ring = (radius) => Array.from({ length: count }, (_, i) =>
     [radius(i % 4) * Math.cos(angle(i)), radius(i % 4) * Math.sin(angle(i))]);
   const outline = ring((corner) => (corner === 1 || corner === 2 ? outer : root));
-  m.loft(outline, [[0, z0, 0.5], [0, z1 - edge, 0.7], [edge, z1, 1, 1]], { top: false });
+  m.loft(outline, [[0, z0, 0.5], [0, z1 - edge, 0.7], [edge, z1, 1, chamfer ? 0 : 1]], {
+    top: false, bend: chamfer ? 0.04 : undefined,
+  });
   const front = (points, bow, brightness) =>
     points.map(([x, y]) => m.vertex([x, y, z1], [x * bow, y * bow, 1], -1, -1, brightness));
   const outside = front(inset(outline, edge), spread, 0.8), inside = front(ring(() => inner), -spread, 0.5);
@@ -127,6 +134,69 @@ function plateWithHoles(m, count, outer, inner, center, hole, z, depth, start) {
   }
 }
 
+/** A polygon with round corners, four points each: [x, y, and the way outwards there] */
+function roundCorners(points, radius) {
+  const count = points.length, steps = 3;
+  return points.flatMap((p, i) => {
+    const wayTo = (q) => {
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return [(q[0] - p[0]) / length, (q[1] - p[1]) / length, length];
+    };
+    const a = wayTo(points[(i + count - 1) % count]), b = wayTo(points[(i + 1) % count]);
+    const half = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1)) / 2;
+    // The arc starts `from` the corner, but leaves a part of each side straight.
+    const from = Math.min(radius / Math.tan(half), a[2] * 0.45, b[2] * 0.45), r = from * Math.tan(half);
+    const x = a[0] + b[0], y = a[1] + b[1], length = Math.hypot(x, y);
+    const center = [p[0] + x / length * r / Math.sin(half), p[1] + y / length * r / Math.sin(half)];
+    const angleTo = (way) => Math.atan2(p[1] + way[1] * from - center[1], p[0] + way[0] * from - center[0]);
+    const start = angleTo(a);
+    let turn = angleTo(b) - start;
+    while (turn < 0) turn += TAU;
+    return Array.from({ length: steps + 1 }, (_, k) => {
+      const angle = start + turn * k / steps, c = Math.cos(angle), s = Math.sin(angle);
+      return [center[0] + r * c, center[1] + r * s, c, s];
+    });
+  });
+}
+
+/**
+ * A pocket in one cell of a ribbed plate: the polygon `cell` keeps a rib along
+ * its edge, `rib` wide and at the height `top`, and has a round hollow down to
+ * `floor` inside. The next cell starts where this one ends, without a gap.
+ */
+function pocket(m, cell, rib, radius, top, floor) {
+  const outline = counterClockwise(cell), sides = outline.length, perSide = 4, count = sides * perSide;
+  const up = () => [0, 0, 1], inwards = (z) => (p) => [-p[2], -p[3], z];
+  const ring = (distance, z, normal, brightness) =>
+    roundCorners(inset(outline, distance), Math.max(0.003, radius - (distance - rib) * 0.7))
+      .map((p) => m.vertex([p[0], p[1], z], normal(p), -1, -1, brightness));
+  const join = (outer, inner) => {
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % count;
+      m.quad(outer[i], outer[next], inner[next], inner[i]);
+    }
+  };
+  // The top of the rib, from the corners of the cell to the round edge
+  m.paint(FRAME);
+  const corners = outline.map((p) => m.vertex([p[0], p[1], top], [0, 0, 1], -1, -1, 0.9));
+  const mouth = ring(rib, top, up, 1);
+  for (let i = 0; i < sides; i++) {
+    const next = (i + 1) % sides, first = i * perSide, last = first + perSide - 1;
+    for (let k = first; k < last; k++) m.triangle(corners[i], mouth[k + 1], mouth[k]);
+    m.quad(corners[i], corners[next], mouth[next * perSide], mouth[last]);
+  }
+  // Its edge, its side, and the floor, which gets brighter inwards
+  const edge = 0.0032, foot = rib + 0.0050;
+  join(ring(rib, top, inwards(1), 1), ring(rib + edge, top - edge, inwards(1), 0.8));
+  join(ring(rib + edge, top - edge, inwards(0.1), 0.7), ring(foot, floor, inwards(0.1), 0.05));
+  m.paint(BLACK);
+  const outer = ring(foot, floor, up, 0.05), inner = ring(rib + 0.0170, floor, up, 0.7);
+  join(outer, inner);
+  const middle = [0, 1].map((axis) => outline.reduce((sum, p) => sum + p[axis], 0) / sides);
+  const center = m.vertex([...middle, floor], [0, 0, 1], -1, -1, 1);
+  for (let i = 0; i < count; i++) m.triangle(center, inner[i], inner[(i + 1) % count]);
+}
+
 // ---- One cylinder ----
 
 // Sixteen thin fins, wider towards the head, on a foot with four bolts
@@ -155,6 +225,27 @@ function barrel(m) {
       m.group(() => m.move(side * 0.215, 0, z).upright().bolt(0, 0, 0.597, 0.021, 0.018));
     }
   }
+}
+
+// What shows in the gaps when the engine comes apart: a copper sleeve and
+// four long bolts, which stay, and the copper gasket of the head
+function core(m) {
+  m.piece(PIECE.foot).group(() => {
+    m.upright();
+    m.paint(COPPER).lathe([[0.150, 0.56, 0.4], [0.150, 0.80, 0.8]], 24);
+    m.paint(SILVER);
+    for (const x of [-0.150, 0.150]) {
+      for (const z of [-0.150, 0.150]) {
+        m.group(() => m.move(x, z, 0).lathe([[0.0125, 0.56, 0.6], [0.0125, 1.30, 0.8]], 8));
+      }
+    }
+  });
+  m.piece(PIECE.gasket).group(() => {
+    m.move(0, 0, -0.035).upright();
+    m.paint(COPPER).loft(roundPlate(0.612, 0.552, 0.10, 3), [
+      [0, 1.1225, 0.7], [0, 1.1325, 1], [0.012, 1.1325, 0.9],
+    ], { top: false, bottom: true });
+  });
 }
 
 // The head: a core with seven fins, a lid, and a gold line under the lid
@@ -199,8 +290,8 @@ function frontPlates(m) {
     });
     m.paint(GOLD);
     for (const side of BOTH) {
-      m.bolt(side * 0.366, 0.352, 0.012, 0.0185, 0.016, 0.2);
-      m.bolt(side * 0.290, 0.112, 0.010, 0.0155, 0.014, 0.2);
+      m.bolt(side * 0.366, 0.352, 0.012, 0.0185, 0.016, { turn: 0.2 });
+      m.bolt(side * 0.290, 0.112, 0.010, 0.0155, 0.014, { turn: 0.2 });
     }
     for (const side of BOTH) m.socketScrew(side * 0.300, 0.3745, 0.0545, 0.0125, 0.008);
     m.paint(BLACK).slab(plate(0.392, 0.050, 0.014), -0.03, 0.022, 0.006, { grad: 0.012 });
@@ -254,8 +345,9 @@ function rockerCovers(m) {
 function ignitionLeads(m) {
   for (const side of BOTH) {
     const from = [side * 0.188, 0.622, 0.300], to = [side * 0.300, 1.182, 0.352];
-    m.paint(RUBBER).tube(bezier(from, [side * 0.300, 0.735, 0.455], [side * 0.470, 1.000, 0.600], to, 22), 0.0155, 9);
-    m.group(() => {
+    m.piece(PIECE.lead).paint(RUBBER);
+    m.tube(bezier(from, [side * 0.300, 0.735, 0.455], [side * 0.470, 1.000, 0.600], to, 22), 0.0155, 9);
+    m.piece(PIECE.head).group(() => {
       m.move(side * 0.300, 1.196, 0.330).rotateX(-0.62).rotateY(side * 0.30);
       m.paint(SILVER).loft(polygon(6, 0.034, 0.2), [[0, -0.075, 0.4], [0, -0.030, 1], [0.005, -0.025, 1, 1]]);
       m.paint(RUBBER).lathe([
@@ -264,7 +356,7 @@ function ignitionLeads(m) {
       ], 14);
     });
     m.group(() => {
-      m.move(side * 0.176, 0.606, 0.288).rotateX(-0.70).rotateY(side * 0.35);
+      m.piece(PIECE.foot).move(side * 0.176, 0.606, 0.288).rotateX(-0.70).rotateY(side * 0.35);
       m.paint(GOLD).lathe([
         [0.025, -0.02, 0.5], [0.025, 0.014, 1], [0.021, 0.020, 1, 1], [0.0185, 0.034, 1], [0.0165, 0.038, 1, 1],
       ], 14);
@@ -287,11 +379,12 @@ function pushRods(m) {
       [0.0165, length - 0.115, 0.5], [0.0225, length - 0.111, 1, 1], [0.0225, length - 0.055, 1],
       [0.0165, length - 0.050, 0.5, 1],
     ], 14);
-    m.part(PART.bank);
+    m.part(PART.bank).piece(PIECE.foot);
     m.paint(FRAME).loft(polygon(6, 0.036, 0.5), [
       [0, -0.035, 0.3], [0, 0.030, 1], [0.006, 0.036, 1, 1], [0.017, 0.036, 0.3],
     ], { top: false });
     m.paint(GOLD).lathe([[0.0265, 0.034, 0.4], [0.0265, 0.054, 1], [0.0225, 0.060, 1, 1], [0.0165, 0.060, 0.2]], 14);
+    m.piece(PIECE.head);
     m.loft(polygon(6, 0.030, 0.1), [[0, length - 0.040, 0.7], [0, length - 0.012, 1]], { top: false });
     m.lathe([[0.030, length - 0.012, 1], [0.0165, length - 0.012, 0.4]], 12);
   }));
@@ -346,16 +439,18 @@ function intake(m) {
 
 // A copper pipe that runs back behind the engine
 function exhaust(m) {
-  m.paint(PIPE).tube(
+  m.piece(PIECE.lead).paint(PIPE).tube(
     bezier([0.30, 1.36, -0.16], [0.74, 1.42, -0.20], [0.98, 0.78, -0.40], [0.72, 0.06, -0.44], 26), 0.039, 14);
-  m.paint(SILVER).group(() => m.move(0.44, 1.365, -0.172).rotateY(Math.PI / 2 + 0.1).lathe([
+  m.piece(PIECE.head).paint(SILVER).group(() => m.move(0.44, 1.365, -0.172).rotateY(Math.PI / 2 + 0.1).lathe([
     [0.044, -0.012, 0.4], [0.058, -0.010, 1, 1], [0.058, 0.010, 1], [0.044, 0.012, 0.4, 1],
   ], 18));
 }
 
 function cylinder(m) {
-  m.part(PART.bank);
+  m.part(PART.bank).piece(PIECE.barrel);
   barrel(m);
+  core(m);
+  m.piece(PIECE.head);
   head(m);
   frontPlates(m);
   cheeks(m);
@@ -383,11 +478,11 @@ function crankcase(m) {
   m.paint(SILVER);
   aroundCircle(24, 0.584, 0.5, (x, y, angle) => {
     const toCylinder = Math.abs(((angle / (TAU / 4) + 0.5) % 1) - 0.5);
-    if (toCylinder < 0.40) m.socketScrew(x, y, 0.238, 0.0125, 0.012);
+    if (toCylinder < 0.40) m.socketScrew(x, y, 0.238, 0.0125, 0.012, 12);
   });
   // The ring where the ignition leads meet
-  m.paint(COPPER).lathe(Array.from({ length: 11 }, (_, i) => {
-    const a = -Math.PI / 2 + i * TAU / 10;
+  m.paint(COPPER).lathe(Array.from({ length: 9 }, (_, i) => {
+    const a = -Math.PI / 2 + i * TAU / 8;
     return [0.648 + 0.0175 * Math.cos(a), 0.284 + 0.0175 * Math.sin(a), 1, 1];
   }), 96);
   m.paint(SILVER);
@@ -427,7 +522,7 @@ function covers(m) {
   });
 }
 
-// The nozzle of the red light, straight down
+// The nozzle of the red light, straight down: a red cup with a gold lip
 function outlet(m) {
   m.group(() => {
     m.move(0, -0.592, OUTLET[2]).rotateX(Math.PI / 2);
@@ -437,10 +532,15 @@ function outlet(m) {
     m.paint(GOLD).lathe([
       [0.100, 0.070, 0.3], [0.119, 0.076, 1, 1], [0.119, 0.098, 1], [0.110, 0.106, 1, 1], [0.084, 0.106, 0.6],
     ], 40);
-    m.paint(BLACK).lathe([
-      [0.084, 0.10, 0.3], [0.076, 0.146, 1], [0.070, 0.151, 1, 1], [0.050, 0.151, 0.7], [0.044, 0.140, 0.4, 1],
-      [0.034, 0.02, 0], [0, 0.02, 0],
+    m.paint(RED).lathe([
+      [0.086, 0.102, 0.2], [0.097, 0.112, 0.8, 1], [0.0995, 0.122, 1, 1], [0.0960, 0.134, 1],
+      [0.0905, 0.139, 0.5, 1], [0.0890, 0.1405, 0.3], [0.0865, 0.142, 0.9, 1], [0.0790, 0.1535, 1],
+      [0.0710, 0.1575, 1, 1], [0.0640, 0.1565, 0.9, 1],
+    ], 40);
+    m.paint(GOLD).lathe([
+      [0.0640, 0.1560, 0.4], [0.0610, 0.1590, 1, 1], [0.0555, 0.1590, 1, 1], [0.0520, 0.1550, 0.6, 1],
     ], 32);
+    m.paint(BLACK).lathe([[0.0520, 0.156, 0.4], [0.0440, 0.140, 0.3], [0.034, 0.02, 0], [0, 0.02, 0]], 28);
     m.paint(GOLD);
     aroundCircle(6, 0.127, 0.5, (x, y) => m.bolt(x, y, 0.040, 0.0105, 0.010));
   });
@@ -485,31 +585,54 @@ function petal(m, k) {
       slope: [0.0085, 0.0055], grad: 0.03, uv: placeOn('petal' + k), crown: 0.55, cy: -0.13,
     });
     m.paint(GOLD);
-    for (const side of BOTH) m.socketScrew(side * 0.150, -0.036, 0.0008, 0.0105, 0.0085);
-    // Its back, which shows when it is open: a frame, three ribs and rivets
+    for (const side of BOTH) m.socketScrew(side * 0.150, -0.036, 0.0008, 0.0105, 0.0085, 12);
+    petalBack(m);
+    // The hinge: a gold bearing between two silver seats
     m.group(() => {
-      const rib = (x, y, turn, width, length, height) => m.group(() =>
-        m.move(x, y, -0.007).rotateZ(turn).slab(plate(width, length, 0.002), 0, height, 0.002, { grad: 0.004 }));
-      m.move(0, 0, -0.024).rotateY(Math.PI);
-      m.paint(FRAME).loft(OUTLINES.petal, [
-        [0, 0, 0.6], [0.002, 0.005, 1, 1], [0.013, 0.005, 1], [0.015, 0.003, 0.6, 1], [0.015, -0.006, 0],
-      ], { top: false });
-      m.paint(BLACK).loft(inset(OUTLINES.petal, 0.014), [[0, -0.007, 0], [0, -0.006, 0.4]], { crown: 1.6, cy: -0.13 });
-      m.paint(FRAME);
-      for (const side of BOTH) rib(side * 0.072, -0.113, side * 0.20, 0.017, 0.206, 0.011);
-      rib(0, -0.080, 0, 0.290, 0.017, 0.009);
-      rib(0, -0.172, 0, 0.200, 0.014, 0.009);
+      m.move(0, 0.004, -0.020).rotateY(Math.PI / 2);
       m.paint(GOLD).lathe([
-        [0.030, -0.006, 0.3], [0.030, 0.003, 0.8], [0.0285, 0.0070, 1, 1], [0.0240, 0.0115, 1, 1],
-        [0.0165, 0.0150, 1, 1], [0.0085, 0.0165, 1, 1], [0, 0.0170, 1, 1],
-      ], 20);
+        [0.0105, -0.034, 0.4], [0.0150, -0.0315, 1, 1], [0.0150, 0.0315, 1], [0.0105, 0.034, 0.4, 1],
+      ], 14);
       m.paint(SILVER);
-      for (const [x, y] of [[0.140, -0.036], [-0.140, -0.036], [0.092, -0.199], [-0.092, -0.199]]) {
-        m.socketScrew(x, y, -0.006, 0.0085, 0.009);
+      for (const side of BOTH) {
+        const z = side * 0.058;
+        m.lathe([
+          [0.008, z - 0.022, 0.4], [0.0125, z - 0.0195, 1, 1], [0.0125, z + 0.0195, 1], [0.008, z + 0.022, 0.4, 1],
+        ], 12);
       }
     });
-    m.paint(SILVER).group(() =>
-      m.move(0, 0.004, -0.014).rotateY(Math.PI / 2).lathe([[0.0075, -0.055, 0.5], [0.0075, 0.055, 0.5]], 8));
+  });
+}
+
+// The back of a petal, which shows when it is open: a folded edge, thick
+// ribs that cross in a hub, five pockets between them, and bolts
+function petalBack(m) {
+  m.group(() => {
+    m.move(0, 0, -0.024).rotateY(Math.PI);
+    m.paint(FRAME).loft(OUTLINES.petal, [
+      [0, 0, 0.5], [0, 0.0095, 1], [0.0030, 0.0125, 1, 1], [0.0105, 0.0125, 1], [0.0135, 0.0095, 1, 1],
+      [0.0148, 0.002, 0.3],
+    ], { top: false });
+
+    // The six corners of the petal inside its edge, and the middles of the
+    // three sides where a rib ends
+    const [a, b, c, d, e, f] = counterClockwise(inset(OUTLINES.petal, 0.0125)), hub = [0, -0.108];
+    const halfway = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const right = halfway(c, d), left = halfway(e, f), end = halfway(d, e);
+    for (const cell of [
+      [a, b, hub], [b, c, right, hub], [right, d, end, hub], [end, e, left, hub], [left, f, a, hub],
+    ]) pocket(m, cell, 0.0118, 0.0110, 0.0062, -0.0150);
+
+    m.paint(FRAME).group(() => m.move(hub[0], hub[1], 0).lathe([
+      [0.0360, 0.000, 0.2], [0.0360, 0.0095, 1], [0.0335, 0.0120, 1, 1], [0.0235, 0.0120, 0.9],
+      [0.0215, 0.0100, 0.4, 1], [0.0, 0.0100, 0.5],
+    ], 22));
+    m.paint(GOLD).bolt(hub[0], hub[1], 0.0100, 0.0140, 0.0115, { washer: 1.3 });
+    for (const [x, y] of [[0.172, -0.026], [-0.172, -0.026], [0.111, -0.206], [-0.111, -0.206]]) {
+      m.paint(FRAME).group(() =>
+        m.move(x, y, 0).lathe([[0.0190, 0, 0.3], [0.0190, 0.0125, 1], [0.0170, 0.0145, 1, 1], [0, 0.0145, 0.7]], 12));
+      m.paint(GOLD).bolt(x, y, 0.0135, 0.0098, 0.0080, { washer: 0 });
+    }
   });
 }
 
@@ -517,7 +640,7 @@ function petal(m, k) {
 function rotor(m) {
   m.part(PART.rotor);
   m.paint(COPPER);
-  gear(m, 48, 0.379, 0.366, 0.329, 0.250, 0.272, 0.003, 0.55);
+  gear(m, 48, 0.379, 0.366, 0.329, 0.250, 0.272, 0.003, { spread: 0.55 });
   m.paint(SILVER);
   aroundCircle(8, 0.3475, 0.5, (x, y) => m.socketScrew(x, y, 0.272, 0.0085, 0.006));
 }
@@ -529,7 +652,9 @@ function flywheel(m) {
   m.group(() => {
     m.move(0, 0, -0.60);
     m.paint(FRAME);
-    gear(m, 104, 1.145, 1.098, 1.078, -0.06, 0.055, 0.006);
+    gear(m, 104, 1.149, 1.096, 1.078, -0.06, 0.055, 0.0125, {
+      spread: 0.10, corners: [-0.445, -0.235, 0.235, 0.445], chamfer: true,
+    });
     m.lathe([
       [1.078, 0.055, 0.7], [1.075, 0.050, 0.3, 1], [1.066, 0.050, 0.2], [1.063, 0.055, 0.8, 1], [1.046, 0.055, 1],
       [1.043, 0.051, 0.3, 1], [1.036, 0.051, 0.2], [1.033, 0.055, 0.8, 1], [1.003, 0.055, 0.6],
@@ -556,13 +681,13 @@ function stand(m) {
       m.paint(BLACK).group(() => m.move(0, -height / 2, 0).move(0, 0, -0.045)
         .slab(plate(0.098, height, 0.012), 0, 0.09, 0.010, { grad: 0.02, bottom: true, crown: 1.2 }));
       m.paint(SILVER);
-      for (const y of [-0.16, -0.30, height * -0.93]) m.socketScrew(0, y, 0.045, 0.019, 0.014);
+      for (const y of [-0.16, -0.30, height * -0.93]) m.socketScrew(0, y, 0.045, 0.019, 0.014, 12);
     });
     m.group(() => {
       m.move(side * 0.462, FLOOR + 0.004, -0.20).upright();
       m.paint(BLACK).slab(plate(0.150, 1.26, 0.03), 0, 0.058, 0.012, { grad: 0.03, crown: 0.5 });
       m.paint(SILVER);
-      for (const y of [-0.55, 0.55, -0.18]) m.socketScrew(0, y, 0.058, 0.021, 0.015);
+      for (const y of [-0.55, 0.55, -0.18]) m.socketScrew(0, y, 0.058, 0.021, 0.015, 12);
     });
   }
   m.paint(BLACK).group(() => m.move(0, FLOOR + 0.004, -0.74).upright()
@@ -589,24 +714,51 @@ export function buildEngine() {
   return { body: body.data(), bank: bank.data() };
 }
 
+// The engine can come apart along its axes, like in an exploded drawing:
+// heads, gaskets and barrels go outwards, the petals and the copper gear
+// towards the reader, and the wheel away from them. The ruby and its gold
+// ring stay. These are the longest ways; petals also go outwards.
+const APART = {
+  barrel: 0.145, head: 0.275, gasket: 0.212, rod: 0.165, trumpet: 0.090,
+  petal: { out: 0.050, up: 0.150 }, rotor: 0.050, wheel: -0.32,
+};
+// The pieces start one after the other. In the order of the cylinders, then
+// the time that the last piece needs
+const DELAYS = [0, 0.13, 0.19, 0.06], LAST = 0.36;
+/** How far a piece that starts after `delay` has come, 0 to 1 */
+const gone = (apart, delay) => smooth(0, 1, clamp(apart * (1 + LAST) - delay));
+/** The ways of the pieces of each cylinder, as the shader needs them: barrel, head, gasket */
+export const piecesApart = (apart) => new Float32Array(DELAYS.flatMap((delay) => [
+  APART.barrel * gone(apart, delay + 0.11), APART.head * gone(apart, delay),
+  APART.gasket * gone(apart, delay + 0.05), 0,
+]));
+
 /**
  * The matrices of all parts, one after the other.
  *   run        how fast the engine runs, 0 to 1: it shakes, and the rods move
  *   crank      how far the shaft has turned (radians)
  *   throttle   how far the throttles are open, 0 to 1 (as run if missing)
  *   open       how far the petals are open, 0 to 1
+ *   apart      how far the engine has come apart, 0 to 1
  */
-export function partMatrices({ run = 0, crank = 0, throttle = run, open = 0 }) {
+export function partMatrices({ run = 0, crank = 0, throttle = run, open = 0, apart = 0 }) {
   const out = new Float32Array(PART.count * 16);
   const put = (part, matrix) => out.set(matrix, part * 16);
   put(PART.body, M4.identity());
   // The wheels rest with a hole behind the red light, and not with a bolt.
-  put(PART.wheel, M4.rotateZ(Math.PI / 24 - crank));
-  put(PART.rotor, M4.rotateZ(crank * 0.5));
+  put(PART.wheel, M4.multiply(M4.move(0, 0, APART.wheel * gone(apart, 0)), M4.rotateZ(Math.PI / 24 - crank)));
+  put(PART.rotor, M4.multiply(
+    M4.move(0, 0, APART.rotor * gone(apart, 0.2) * (1 - open)), M4.rotateZ(crank * 0.5)));
   for (let k = 0; k < 8; k++) {
-    // Every second petal starts later, so that none runs into its neighbor.
-    const turned = smooth(0, 1, clamp(open * 1.28 - (k % 2 ? 0.28 : 0)));
-    put(PART.petal + k, M4.multiply(petalMatrix(k), M4.rotateX(-turned * 2.02)));
+    // Every second petal starts later and opens higher, so that none runs
+    // into its neighbor.
+    const isSecond = k % 2, turned = smooth(0, 1, clamp(open * 1.28 - (isSecond ? 0.28 : 0)));
+    const away = gone(apart, 0.10 + isSecond * 0.10 + k * 0.012) * (1 - turned), { out: outwards, up } = APART.petal;
+    put(PART.petal + k, M4.chain(
+      M4.rotateZ(-k * TAU / 8),
+      M4.move(0, PETAL.hinge + outwards * away, 0.318 + up * away + (isSecond ? 0.052 : 0.012) * turned),
+      M4.rotateX(-PETAL.tilt - turned * 2.02),
+    ));
   }
   const strength = Math.min(1, run * 1.4);
   for (let k = 0; k < 4; k++) {
@@ -619,10 +771,14 @@ export function partMatrices({ run = 0, crank = 0, throttle = run, open = 0 }) {
       M4.rotateZ(0.0018 * strength * Math.sin(crank * 12 + phase)),
     );
     const lift = (offset) => 0.042 * strength * (0.5 - 0.5 * Math.cos(crank * 8 + offset + phase));
-    const intakePlace = M4.multiply(place, intakeMatrix);
+    const rod = APART.rod * gone(apart, DELAYS[k] + 0.08);
+    const intakePlace = M4.chain(
+      place, M4.move(0, APART.head * gone(apart, DELAYS[k]), 0), intakeMatrix,
+      M4.move(0, 0, APART.trumpet * gone(apart, DELAYS[k] + 0.17)),
+    );
     put(first, place);
-    put(first + ROD, M4.multiply(place, M4.move(0, lift(0), 0)));
-    put(first + ROD + 1, M4.multiply(place, M4.move(0, lift(Math.PI), 0)));
+    put(first + ROD, M4.multiply(place, M4.move(0, lift(0) + rod, 0)));
+    put(first + ROD + 1, M4.multiply(place, M4.move(0, lift(Math.PI) + rod, 0)));
     put(first + TRUMPET, M4.multiply(intakePlace, M4.move(0, 0, 0.022 * throttle)));
     put(first + THROTTLE, M4.chain(intakePlace, M4.move(0, 0, 0.115), M4.rotateX(0.16 + 1.25 * throttle)));
     put(first + 5, place); // no part has this number

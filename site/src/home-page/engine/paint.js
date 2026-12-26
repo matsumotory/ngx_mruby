@@ -1,9 +1,9 @@
 // The paints of the machine and every other color in its drawn pictures. No
 // other file of the machine writes a color.
 
-/** The number of each material in the vertices. 8 and 10 are free. */
+/** The number of each material in the vertices. 8 is free. */
 export const MATERIAL = {
-  armor: 1, gold: 2, accent: 3, frame: 4, copper: 5, silver: 6, black: 7, trim: 9, rubber: 11, pipe: 12,
+  armor: 1, gold: 2, accent: 3, frame: 4, copper: 5, silver: 6, black: 7, trim: 9, red: 10, rubber: 11, pipe: 12,
 };
 export const MATERIALS = 13;
 
@@ -21,6 +21,8 @@ const COMMON = {
   copper: [0.54, 0.200, 0.072, 0.30, 0.35, 0.8, 0.4, 0.4],
   silver: [0.80, 0.80, 0.83, 0.20, 0.25, 0.8, 0.2, 0],
   black: [0.022, 0.023, 0.027, 0.36, 0.55, 0.9, 0.2, 0],
+  // Where the red light leaves the machine. It is red in every scheme.
+  red: [0.62, 0.022, 0.012, 0.30, 1.0, 1.0, 0.6, 2.7],
   rubber: [0.018, 0.018, 0.020, 0.46, 0.50, 1.0, 0, 0],
   pipe: [0.235, 0.098, 0.044, 0.33, 0.40, 0.8, 0.4, 0.3],
 };
@@ -49,9 +51,9 @@ export const SCHEMES = {
     ...COMMON,
     armor: [0.60, 0.021, 0.011, 0.32, 1.0, 0.44, 0.9, 2.8],
     gold: [0.72, 0.60, 0.170, 0.28, 0.5, 0.9, 0.4, 0.8],
-    accent: [0.018, 0.036, 0.62, 0.30, 1.0, 0.9, 0.8, 2.2],
+    accent: [0.008, 0.034, 0.190, 0.30, 1.0, 0.9, 1.0, 2.4],
     frame: [0.270, 0.250, 0.215, 0.34, 0.30, 0.85, 0.5, 0],
-    trim: [0.012, 0.026, 0.52, 0.30, 1.0, 0.62, 0.8, 2.4],
+    trim: [0.0060, 0.0235, 0.122, 0.30, 1.0, 0.80, 1.0, 2.4],
     inks: ['#f4f1ea', '#f0d780'],
   },
 };
@@ -118,17 +120,16 @@ const vec3 RIM = vec3(0.92, 0.96, 1.0);         // what draws the edges from beh
 const vec3 ROOM = vec3(0.985, 1.0, 1.03);       // the wall and the floor
 const vec3 RUBY_LIGHT = vec3(1.0, 0.045, 0.085);
 const vec3 RUBY_IN_GOLD = vec3(0.30, 0.012, 0.020);
-const vec3 REQUEST_LIGHT = vec3(0.10, 1.0, 0.36);
+const vec3 REQUEST_LIGHT = vec3(0.80, 0.90, 1.0);
 `;
 /** The same for the ruby: what a way of one radius in it takes away, and its light */
 export const RUBY_NAMES = /* glsl */`
-const vec3 DIMS_ROOM = vec3(0.26, 2.7, 2.0);
-const vec3 DIMS_HEART = vec3(0.18, 1.9, 1.5);
-const vec3 HEART = vec3(1.0, 0.18, 0.22);
-const vec3 BLOOM = vec3(1.0, 0.020, 0.050);
-const vec3 HAZE = vec3(1.0, 0.026, 0.066);
+const vec3 DIMS = vec3(0.26, 2.7, 2.0);
+const vec3 LIT_CUP = vec3(1.0, 0.13, 0.10);         // the gold that holds the stone, in its light
 const vec3 ROOM_IN_RUBY = vec3(1.0, 0.97, 0.95);
-const vec3 CUP_IN_RUBY = vec3(0.34, 0.105, 0.030);  // the gold that holds the stone
+const vec3 CUP_IN_RUBY = vec3(0.34, 0.105, 0.030);  // the same without it
+// A facet that shines, from the edge of the stone (0) to its point (1)
+vec3 litFacet(float deep) { return vec3(1.0, 0.05 + 0.40 * deep, 0.05 + 0.24 * deep); }
 `;
 /** And for the engine */
 export const ENGINE_NAMES = /* glsl */`
@@ -141,7 +142,10 @@ const vec3 RING_CARD = vec3(1.0, 0.97, 0.92);
 const vec3 FIN_GLOW = vec3(0.020, 0.0175, 0.015);
 `;
 
-/** The lines of light on the engine: a bright middle, and a glow around it */
+/**
+ * The lines of light on the engine: a bright middle, and a glow around it. A
+ * request is white, and only what the ruby lets through is red.
+ */
 export const BEAM = { middle: [1.0, 0.46, 0.50], glow: [0.95, 0.03, 0.10], mirrored: [1.0, 0.26, 0.37] };
 export const RUBY_GLOW = [0.85, 0.03, 0.08];
-export const REQUEST = { middle: [0.62, 1.0, 0.78], glow: [0.04, 0.80, 0.30] };
+export const REQUEST = { middle: [1, 1, 1], glow: [0.464, 0.522, 0.58] };

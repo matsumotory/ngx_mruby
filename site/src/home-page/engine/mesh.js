@@ -166,13 +166,16 @@ export const bezier = (a, b, c, d, segments = 20) => Array.from({ length: segmen
 // across them: along the outline, and across the steps of a profile.
 const BOW = 0.055, BEND = 0.11;
 
+/** The outline, going around against the clock */
+export const counterClockwise = (outline) => (signedArea(outline) < 0 ? outline.slice().reverse() : outline);
+
 /**
  * The points of an outline with what an inset and the light need: the way
  * inwards per unit of inset (mx, my), the normals of the edges before and
  * after the point, and whether it lies on a smooth curve.
  */
 function cornersOf(outline) {
-  const points = signedArea(outline) < 0 ? outline.slice().reverse() : outline, count = points.length;
+  const points = counterClockwise(outline), count = points.length;
   return points.map((p, i) => {
     if (p.length > 2) {
       const normal = [p[2], p[3]];
@@ -234,7 +237,8 @@ function triangulate(points) {
 
 /**
  * Numbers per vertex: position (3), normal (3), place on the sheet of decals
- * (2, -1 for none), material (paint.js), brightness, part, rounded edge.
+ * (2, -1 for none), material (paint.js), brightness, part, and 1 on a
+ * rounded edge plus twice the number of the piece (engine.js).
  * The brightness is 0 deep in a gap and 1 on an open face: it stands for the
  * paint that an airbrush leaves out near an edge.
  */
@@ -250,18 +254,19 @@ export class Mesh {
     this.numbers = [];
     this.indices = [];
     this.count = 0;
-    // What the next vertices get: their place, material and part
+    // What the next vertices get: their place, material, part and piece
     this.matrix = M4.identity();
     this.material = 1;
     this.partId = 0;
+    this.pieceId = 0;
     this.stack = [];
   }
 
-  /** Runs `make` and takes back what it changed of place, material and part. */
+  /** Runs `make` and takes back what it changed of place, material, part and piece. */
   group(make) {
-    this.stack.push([this.matrix, this.material, this.partId]);
+    this.stack.push([this.matrix, this.material, this.partId, this.pieceId]);
     make(this);
-    [this.matrix, this.material, this.partId] = this.stack.pop();
+    [this.matrix, this.material, this.partId, this.pieceId] = this.stack.pop();
     return this;
   }
   transform(matrix) {
@@ -282,11 +287,16 @@ export class Mesh {
     this.partId = id;
     return this;
   }
+  piece(id) {
+    this.pieceId = id;
+    return this;
+  }
 
   /** Adds a vertex and gives its number. */
   vertex(position, normal, u = -1, v = -1, brightness = 1, rounded = 0) {
     const p = M4.point(this.matrix, position), n = unit(M4.direction(this.matrix, normal));
-    this.numbers.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, this.material, brightness, this.partId, rounded);
+    const mark = rounded + 2 * this.pieceId;
+    this.numbers.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, this.material, brightness, this.partId, mark);
     return this.count++;
   }
   triangle(a, b, c) { this.indices.push(a, b, c); }
@@ -301,11 +311,11 @@ export class Mesh {
    * Options: `uv(x, y, end)` gives the place on the sheet of decals for the
    * faces that look up; `crown` bulges those faces around (0, cy); `top` and
    * `bottom` close the ends (only the top by default); `seam` gives the end
-   * of the way around its own vertices, where uv jumps; and `lathe` lets the
-   * inset pass the center.
+   * of the way around its own vertices, where uv jumps; `lathe` lets the
+   * inset pass the center; and `bend` is how much flat steps seem to bulge.
    */
   loft(outline, profile, options = {}) {
-    const { uv, crown = 0, cy = 0, top = true, bottom = false, seam, lathe } = options;
+    const { uv, crown = 0, cy = 0, top = true, bottom = false, seam, lathe, bend = BEND } = options;
     const corners = cornersOf(outline), steps = profile.length - 1, limit = lathe ? 1e9 : insetLimit(corners);
     const placed = (corner, distance) => {
       const d = Math.min(distance, limit);
@@ -325,7 +335,7 @@ export class Mesh {
     // the one before it at its start
     const bent = (j, atEnd) => {
       const own = facing[j], other = facing[atEnd ? j + 1 : j - 1] || own;
-      return halfway([own[0] * (1 - BEND), own[1] * (1 - BEND)], [other[0] * BEND, other[1] * BEND]);
+      return halfway([own[0] * (1 - bend), own[1] * (1 - bend)], [other[0] * bend, other[1] * bend]);
     };
     const startNormal = (j) => {
       if (!rounded(j)) return bent(j, false);
@@ -436,26 +446,29 @@ export class Mesh {
   }
 
   /**
-   * A bolt with a hexagonal head on a washer. The head is slightly round: a
-   * flat one would flash as a whole when the light meets its angle.
+   * A bolt with a hexagonal head on a washer, `washer` times as wide (0: no
+   * washer). The head is slightly round: a flat one would flash as a whole
+   * when the light meets its angle.
    */
-  bolt(x, y, z, radius = 0.02, height = 0.014, turn = 0.3) {
+  bolt(x, y, z, radius = 0.02, height = 0.014, { turn = 0.3, washer = 1.45 } = {}) {
     return this.group((m) => {
-      const washer = radius * 1.45;
+      const wide = radius * washer;
       m.move(x, y, z);
-      m.lathe([
-        [washer, 0, 0.6], [washer, height * 0.25, 0.8], [washer * 0.94, height * 0.34, 1, 1],
-        [radius * 0.8, height * 0.34, 0.5],
-      ], 14);
+      if (washer) {
+        m.lathe([
+          [wide, 0, 0.6], [wide, height * 0.25, 0.8], [wide * 0.94, height * 0.34, 1, 1],
+          [radius * 0.8, height * 0.34, 0.5],
+        ], 14);
+      }
       const head = [[0, height * 0.3, 0.7], [0, height, 1], [radius * 0.16, height * 1.16, 1, 1]];
       m.loft(polygon(6, radius, turn), head, { crown: 0.24 / radius });
     });
   }
 
-  /** A screw with a round head and a hexagonal hole */
-  socketScrew(x, y, z, radius = 0.02, height = 0.016) {
+  /** A screw with a round head of `count` sides and a hexagonal hole */
+  socketScrew(x, y, z, radius = 0.02, height = 0.016, count = 18) {
     return this.group((m) => {
-      const count = 18, edge = radius * 0.16, floor = height * 0.35, mouth = radius * 0.62;
+      const edge = radius * 0.16, floor = height * 0.35, mouth = radius * 0.62;
       m.move(x, y, z);
       m.lathe([[radius, 0, 0.6], [radius, height - edge, 1], [radius - edge, height, 1, 1], [mouth, height, 1]], count);
       const hexagon = Array.from({ length: count }, (_, i) => {

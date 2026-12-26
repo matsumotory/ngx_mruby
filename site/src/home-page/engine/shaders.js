@@ -4,8 +4,8 @@
 //
 // In all of them P is a point in the studio, N its normal, V the direction to
 // the eye, R that of the mirrored eye, and L that of a light.
-import { FLOOR, OUTLET, PART } from './engine.js';
-import { ENGINE_NAMES, MATERIALS } from './paint.js';
+import { FLOOR, OUTLET, PART, PIECE } from './engine.js';
+import { ENGINE_NAMES, MATERIAL, MATERIALS } from './paint.js';
 import { RUBY } from './ruby.js';
 import { STUDIO } from './studio.js';
 
@@ -19,9 +19,9 @@ const int WHEEL = ${PART.wheel}, BANK = ${PART.bank}, PETALS = ${PART.petal};
 `;
 
 // The vertices of all parts: position and normal, the place on the sheet of
-// decals, and material, brightness and part (mesh.js, VERTEX). A cylinder is
-// one shape that is drawn four times; uStride is the distance between the
-// parts of two cylinders, and 0 for everything else.
+// decals, and material, brightness, part and piece (mesh.js, VERTEX). A
+// cylinder is one shape that is drawn four times; uStride is the distance
+// between the parts of two cylinders, and 0 for everything else.
 const INPUT = /* glsl */`
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -48,6 +48,7 @@ uniform float uOpen;                  // how far the petals are open
 uniform float uSpin;                  // how fast the wheel turns
 uniform vec2 uHeads[4], uFaceEnd;     // where the words of each head are, and the end of the first ones
 uniform vec3 uMove;                   // the place of the second engine
+uniform vec4 uApart[4];               // how far out the pieces of each cylinder are (engine.js, piecesApart)
 out vec3 vPoint, vOwn;                // in the studio, and on the part itself
 centroid out vec3 vNormal;
 out vec2 vPlace;
@@ -65,6 +66,14 @@ void main() {
       p.xy *= mix(1.0, 1.122 / r, k);
       if (abs(normal.z) < 0.5) n = mix(normal, vec3(position.xy / r, 0.0), k);
     }
+  }
+  if (uStride > 0 && int(kind.z + 0.5) == BANK) {
+    // The engine comes apart. A lead gets longer, from its foot to the head.
+    int piece = int(kind.w * 0.5 + 0.01);
+    vec4 ways = uApart[gl_InstanceID];
+    float k = int(kind.x + 0.5) == ${MATERIAL.pipe} ? (position.y - 0.06) / 1.30 : (position.y - 0.60) / 0.60;
+    p.y += piece == ${PIECE.barrel} ? ways.x : piece == ${PIECE.head} ? ways.y
+      : piece == ${PIECE.lead} ? ways.y * clamp(k, 0.0, 1.0) : piece == ${PIECE.gasket} ? ways.z : 0.0;
   }
   vec4 world = M * vec4(p, 1.0);
   vPoint = world.xyz;
@@ -97,19 +106,14 @@ uniform vec2 uSize;          // of the picture, in pixels
 uniform float uFire;         // the light in the ruby
 uniform float uBeam;         // the red light: 0.5 at the floor, 1 with its mirror image
 uniform float uPulse;        // how strong the red light is
-uniform float uShade;        // the dark behind the title, at the lower left
-uniform float uDim;          // the brightness of the second engine, 0 for the first one
-uniform vec4 uRequests[4];   // the green lights that go into the intakes, with their strength
+uniform float uShade;        // the dark towards the title, at the lower left
+uniform float uDim;          // the brightness in a picture that is shown out of focus: up to 1 of the second
+                             // engine, above 1 of what stands behind in the first one; 0: not such a picture
+uniform vec4 uRequests[4];   // the white lights that go into the intakes, with their strength
 
-// What the dark behind the title leaves: x of the light on the cylinder at
-// the lower left, y of the light on the outline, only at the height of the
-// title
-vec2 darkness(vec3 P) {
-  float whole = 0.95 * smoothstep(0.10, 1.02, dot(P.xy, vec2(-0.72, -0.69)));
-  float title = (1.0 - smoothstep(-0.56, -0.32, P.x)) * smoothstep(-1.18, -1.04, P.y)
-    * (1.0 - smoothstep(-0.64, -0.46, P.y));
-  return 1.0 - uShade * vec2(max(whole, 0.975 * title), 0.965 * title);
-}
+// What the dark towards the title leaves of the light on the cylinder at the
+// lower left
+float darkness(vec3 P) { return 1.0 - uShade * 0.95 * smoothstep(0.10, 1.02, dot(P.xy, vec2(-0.72, -0.69))); }
 // The corners of the picture are a little darker.
 float vignette(vec2 pixel) {
   vec2 q = pixel / uSize - 0.5;
@@ -159,8 +163,8 @@ void main() {
   // The lamps go on, and a new paint arrives, from the upper left (s = 0) to
   // the lower right (s = 1).
   float s = (2.0 - (P.y - 0.20 * P.x)) / 4.0;
-  float lit = smoothstep(0.0, 0.09, uLoad * 1.34 - 0.17 - s), dark = darkness(P).x;
-  float rim = mix(0.62, 1.0, lit) * mix(1.0, dark, 0.82) * darkness(P).y;
+  float lit = smoothstep(0.0, 0.09, uLoad * 1.34 - 0.17 - s), dark = darkness(P);
+  float rim = mix(0.62, 1.0, lit) * mix(1.0, dark, 0.82);
   lit *= dark;
   shade = dark * dark;
   vec4 reach = max(vReach, 0.0);
@@ -213,7 +217,8 @@ void main() {
   vec2 open = vec2(cone(R, vOpenness, 0.62), cone(R, vOpenness, 0.26));
   open = mix(vec2(0.05, 0.02), vec2(1.0), open);
   // A petal that opens would mirror the lamps right into the eye.
-  if (part >= PETALS && part < PETALS + 8) open *= 1.0 - vec2(0.50, 0.74) * smoothstep(0.0, 0.10, uOpen);
+  bool isPetal = part >= PETALS && part < PETALS + 8;
+  if (isPetal) open *= 1.0 - (id == ARMOR ? vec2(0.50, 0.74) : vec2(0.10, 0.45)) * smoothstep(0.0, 0.10, uOpen);
   bool isBand = id == GOLD && vPlace.x >= 0.0;  // the band with the words is matte
   if (isBand) blur.x += 0.10;
   vec3 ground, gloss;
@@ -243,7 +248,19 @@ void main() {
     + 0.022 * openness
     // the glow around the tube of light that passes
     + shade * uTube.z * 0.13 * exp(-pow((s - uTube.w) / 0.030, 2.0)) * (0.35 + 0.65 * openness) * (0.5 + 0.5 * R.z);
+  // A weak wide light from below at the left, where the clear coat does not
+  // mirror it to the eye: only the grains of the paint give it back.
+  vec3 toLow = vec3(-4.2, -2.4, 4.6) - P;
+  float low = lit * (1.0 - 0.75 * near) * (id == COPPER ? 3.0 : isFin ? 6.0 : 12.0) / dot(toLow, toLow)
+    * max(dot(N, normalize(toLow)), 0.0) * (0.25 + 0.75 * vOpenness.w);
+  wide += WARM * low;
   if (id == ARMOR) wide += 2.2 * rim * lobe(R, normalize(vec3(-0.4, 4.15, -5.2) - P), 9.0);
+  // The front of the teeth is a little brighter than the wall behind them.
+  if (part == WHEEL) {
+    wide += (uDim > 1.0 ? 0.34 : 0.17) * rim * smoothstep(0.90, 1.0, N.z) * smoothstep(1.02, 1.10, length(P.xy));
+  }
+  // The back of an open petal looks down, and the floor lights it.
+  if (isPetal && id != ARMOR) wide += uOpen * (0.10 + 0.34 * max(-R.y, 0.0)) * vOpenness.w;
 
   // The layers of the paint: the ground through the color, the ink, and the
   // clear coat with its sharp reflection
@@ -263,7 +280,7 @@ void main() {
         36.0 / dot(toFront, toFront) * 0.95 * max(dot(N, normalize(toFront)), 0.0) * reach.w
         + 14.0 / dot(toTop, toTop) * 0.45 * max(dot(N, normalize(toTop)), 0.0) * reach.x
       )
-      + 0.03 * rim * openness
+      + 0.55 * low + 0.03 * rim * openness
     ) * 0.80, inked * printed);
   }
   float polish = 1.0 - max(0.85 * groove, id == GOLD ? 0.97 * inked : 0.0);
@@ -302,13 +319,16 @@ void main() {
     vec2 d = nh * nh * (rough2 - 1.0) + 1.0;
     vec2 shine = min(rough2 / (d * d) * (23.4 / dot(K, K)) * nl
       / (4.0 * max(nv, 0.12) * max(nl, 0.25) + 0.05), vec2(6.0, 9.0));
+    // On the wheel and the frame it is weaker, or they would get a white outline.
+    float share = id == ARMOR ? mix(0.10, 1.0, smoothstep(0.02, 0.14, turn))
+      : part == WHEEL ? (uDim > 1.0 ? 0.05 : 0.42) : id == FRAME ? 0.40 : 1.0;
     light += ((tint + (1.0 - tint) * fresnel) * shine.x * air + (0.05 + 0.95 * fresnel) * coat.x * shine.y * 0.5)
-      * (id == ARMOR ? mix(0.10, 1.0, smoothstep(0.02, 0.14, turn)) : 1.0) * RIM * rim * vOpenness.w * polish;
+      * share * RIM * rim * vOpenness.w * polish;
     // The edges of what stands behind are wider: they would be out of focus.
-    if (isBehind) {
+    if (isBehind && uDim <= 1.0) {
       light += RIM * rim * vOpenness.w * (part == WHEEL
-        ? 1.9 * smoothstep(0.45, 1.0, dot(normalize(P.xy), vec2(0.985, 0.174))) * smoothstep(0.98, 0.80, N.z) * 0.75
-          * smoothstep(-0.10, 0.60, dot(N.xy, vec2(0.95, 0.30))) * step(1.0, length(P.xy))
+        ? 0.13 * smoothstep(0.98, 0.80, N.z) * smoothstep(0.10, 0.70, dot(N.xy, vec2(0.98, 0.20)))
+          * step(1.0, length(P.xy))
         : 0.75 * smoothstep(0.62, 0.99, 1.0 - nv) * smoothstep(0.1, 0.8, dot(N, vec3(0.96, 0.1, -0.26))));
     }
   }
@@ -345,15 +365,16 @@ void main() {
       vec3 L = request.xyz - P;
       float d2 = dot(L, L);
       L *= inversesqrt(d2);
-      light += (tint * 0.9 + 0.06 * coat.x) * REQUEST_LIGHT * request.w
+      light += (tint * 0.9 + 0.06 * coat.x) * REQUEST_LIGHT * 1.10 * request.w
         * (0.45 * max(0.35 + 0.65 * dot(N, L), 0.0) + 1.3 * pow(max(dot(R, L), 0.0), 5.0))
         * 0.060 / (d2 + 0.012);
     }
   }
 
   if (uMirror > 0.5 || uDim > 0.0) {
-    // These pictures are made smaller, so that one broken number would spread.
-    pixel = vec4(mix(vec3(0.0), min(light, uDim > 0.0 ? 4.0 : 1.6), lessThan(abs(light), vec3(1e4)))
+    // These pictures are made smaller, so that one broken number would
+    // spread, and a glint on a tooth would become a bright disk.
+    pixel = vec4(mix(vec3(0.0), min(light, uDim > 1.0 ? 0.5 : uDim > 0.0 ? 4.0 : 1.6), lessThan(abs(light), vec3(1e4)))
       * (uDim > 0.0 ? uDim : 1.0), 1.0);
     return;
   }
@@ -410,12 +431,14 @@ uniform vec3 uForward, uRight, uUp;     // the camera
 uniform vec2 uShift, uLens;             // where it looks on the screen, and how wide
 uniform vec2 uWall;                     // the direction in which the wall is
 uniform vec3 uBand;                     // the band of light on it: place, width, strength
-uniform float uLoad;
+uniform float uLoad, uExposure;
 uniform sampler2D uMirrored;            // the machine as the floor shows it
 uniform float uMirrorMost;              // the most light that it gives back
+uniform float uMirrorSeen;              // how much of the machine it still shows on the way in
 uniform vec3 uFade;                     // the depth from which it fades, to which, and how much
-uniform sampler2D uSecond;              // the second engine
-uniform float uSecondBlur, uSecondSeen;
+uniform sampler2D uBehind;              // what is out of focus: the second engine, or the wheel and the pipes
+uniform vec2 uBehindBlur;               // the radius of the blur, and how much it grows to the right, away from us
+uniform float uBehindSeen;
 const float EDGE = -4.4;                // the far edge of the floor
 
 float wall(vec2 p) {
@@ -456,15 +479,17 @@ void main() {
       float y0 = uEye.y + d.y * (-dot(uEye, ahead) / dot(d, ahead)), h = max(FLOOR - y0, 0.0);
       float tall = 0.0008 + 0.010 * h, wide = (0.0005 + 0.0022 * h) * uSize.y / uSize.x;
       vec4 a = vec4(0.0);
-      float phase = grain(gl_FragCoord.xy) / 1.6 + 0.5, sum = 0.0;
-      float level = max(0.0, log2(max(tall / 9.0, wide) * uSize.y * 0.5));
-      for (int i = 0; i < 18; i++) {
-        float k = (float(i) + phase) / 9.0 - 1.0, w = exp(-2.2 * k * k);
-        a += w * textureLod(uMirrored, at + vec2(sin(float(i) * 2.4 + phase * 6.28) * wide, k * tall), level);
-        sum += w;
+      if (uMirrorSeen > 0.0) {
+        float phase = grain(gl_FragCoord.xy) / 1.6 + 0.5, sum = 0.0;
+        float level = max(0.0, log2(max(tall / 9.0, wide) * uSize.y * 0.5));
+        for (int i = 0; i < 18; i++) {
+          float k = (float(i) + phase) / 9.0 - 1.0, w = exp(-2.2 * k * k);
+          a += w * textureLod(uMirrored, at + vec2(sin(float(i) * 2.4 + phase * 6.28) * wide, k * tall), level);
+          sum += w;
+        }
+        a = mix(a / sum, textureLod(uMirrored, at, log2(uSize.y * 0.5 * (0.010 + 0.022 * h))), 0.26) * uMirrorSeen;
       }
-      a = mix(a / sum, textureLod(uMirrored, at, log2(uSize.y * 0.5 * (0.010 + 0.022 * h))), 0.26);
-      vec3 machine = a.rgb * 1.25 * F * mix(0.55, 1.0, free);
+      vec3 machine = a.rgb * uExposure * F * mix(0.55, 1.0, free);
       // In a tall picture the title stands on the floor, so the mirrored
       // machine has a limit there and fades towards the lower edge.
       ground = ground * (1.0 - a.a) + uMirrorMost * (1.0 - exp(-machine / uMirrorMost));
@@ -480,18 +505,19 @@ void main() {
       light = mix(light, ground, isFloor);
     }
   }
-  if (uSecondBlur > 0.0) {
-    // The second engine is out of focus: every point is a disk.
+  vec2 at = vScreen * 0.5 + 0.5;
+  // Where a small copy of the picture has nothing, there is nothing to blur.
+  if (uBehindBlur.x > 0.0 && textureLod(uBehind, at, 4.0).a > 0.0) {
+    // Out of focus, every point is a disk.
     vec4 a = vec4(0.0);
-    vec2 at = vScreen * 0.5 + 0.5;
-    float phase = (grain(gl_FragCoord.xy) / 1.6 + 0.5) * 6.2832;
-    float level = max(0.0, log2(uSecondBlur * uSize.y * 0.5 / 2.0));
+    float radius = uBehindBlur.x * max(0.15, 1.0 + uBehindBlur.y * (vScreen.x - uShift.x) * uLens.x);
+    float level = max(0.0, log2(radius * uSize.y * 0.25) + 0.5);
     for (int i = 0; i < 24; i++) {
-      float r = sqrt((float(i) + 0.5) / 24.0), w = phase + float(i) * 2.39996;
-      a += textureLod(uSecond, at + vec2(cos(w) * uSize.y / uSize.x, sin(w)) * r * uSecondBlur, level);
+      float r = sqrt((float(i) + 0.5) / 24.0), w = float(i) * 2.39996;
+      a += textureLod(uBehind, at + vec2(cos(w) * uSize.y / uSize.x, sin(w)) * r * radius, level);
     }
     a /= 24.0;
-    light = light * (1.0 - a.a * uSecondSeen) + a.rgb;
+    light = light * (1.0 - a.a * uBehindSeen) + a.rgb;
   }
   pixel = vec4(tone(light * vignette(gl_FragCoord.xy)) + grain(gl_FragCoord.xy) * 0.012, 1.0);
 }`;

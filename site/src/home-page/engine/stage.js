@@ -2,12 +2,12 @@
 // picture: nothing here knows the time (director.js) or the page.
 import { aim, viewMatrix } from './camera.js';
 import { CELLS, SHEET, drawDecals, wayTo } from './decals.js';
-import { FLOOR, OUTLET, PART, RUBY, buildEngine, intakePoint, partMatrices } from './engine.js';
+import { FLOOR, OUTLET, PART, RUBY, buildEngine, intakePoint, partMatrices, piecesApart } from './engine.js';
 import {
   compile, context, emptyTexture, link, meshArray, pictureTexture, prepared, shrink, surface,
 } from './gl.js';
-import { Mesh, clamp, mix, smooth } from './mesh.js';
-import { BEAM, REQUEST, RUBY_GLOW, enginePalette } from './paint.js';
+import { Mesh, VERTEX, clamp, mix, smooth } from './mesh.js';
+import { BEAM, MATERIAL, REQUEST, RUBY_GLOW, enginePalette } from './paint.js';
 import { addRuby, facets } from './ruby.js';
 import { SHADERS, TABLE } from './shaders.js';
 import { bake } from './bake.js';
@@ -22,11 +22,12 @@ const STATE = {
   fire: 0,           // the light in the ruby, 0 to 1.5
   beam: 0,           // how far the red light has come: 0.5 at the floor, 1 with its mirror image
   pulse: 0,          // how much brighter it is than at rest, 0 to 1
-  requests: 0,       // the four green lights on their way into the intakes, 0 to 1
+  requests: 0,       // the four white lights on their way into the intakes, 0 to 1
   run: 0,            // how fast the engine runs, 0 to 1
   crank: 0,          // how far its shaft has turned (radians)
   approach: 0,       // the way in, 0 to 1
   open: 0,           // how far the petals are open, 0 to 1
+  apart: 0,          // how far the engine has come apart along its axes, as in an exploded drawing, 0 to 1
   second: 0,         // how far the lamps reach the second engine, 0 to 1
   paint: 'midnight', // the scheme (paint.js)
   nextPaint: null,   // the one that takes its place
@@ -41,6 +42,10 @@ const WALL = [Math.sin(-0.35), Math.cos(-0.35)]; // the direction in which the w
 // The engine is brighter than the room around it, because in its rendered
 // picture light also goes from one part to the other.
 const EXPOSURE = 1.25;
+// Before the way in, the wheel and the pipes behind the engine are out of
+// focus, as in the rendered picture: the radius of the blur as a share of the
+// height of the picture, and how much brighter they are.
+const BEHIND = { blur: 0.0025, brighter: 1.25 };
 
 /** Resolves with the stage once the browser has prepared the shaders. */
 export async function loadStage(canvas, { onLost } = {}) {
@@ -60,15 +65,26 @@ function createStage(canvas, gl, programs) {
 
   // ---- Everything that stays ----
   const { body, bank } = buildEngine();
+  // Where in the triangles the vertices are whose number `at` is `value`
+  const rangeOf = ({ vertices, indices }, at, value) => {
+    const isOne = (i) => vertices[i * VERTEX + at] === value;
+    return [indices.findIndex(isOne), indices.findLastIndex(isOne) + 1];
+  };
   const shapes = [
-    { array: meshArray(gl, bank), first: body.count, vertices: bank.count, stride: PART.stride, times: 4 },
-    { array: meshArray(gl, body), first: 0, vertices: body.count, stride: 0, times: 1 },
+    {
+      array: meshArray(gl, bank), first: body.count, vertices: bank.count, stride: PART.stride, times: 4,
+      behind: rangeOf(bank, 8, MATERIAL.pipe),
+    },
+    {
+      array: meshArray(gl, body), first: 0, vertices: body.count, stride: 0, times: 1,
+      behind: rangeOf(body, 10, PART.wheel),
+    },
   ];
   const planes = facets(), stoneMesh = new Mesh();
   addRuby(stoneMesh, planes, RUBY.radius);
   const stone = meshArray(gl, stoneMesh.data()), nothing = gl.createVertexArray();
   programs.ruby.use({ uRuby: [0, 0, RUBY.z, RUBY.radius], uFacets: planes.flat() });
-  programs.machine.use({ uExposure: EXPOSURE });
+  for (const program of [programs.machine, programs.room]) program.use({ uExposure: EXPOSURE });
   const sheets = drawDecals();
   const uSheet = pictureTexture(gl, sheets.sheet, gl.RGBA8), uAir = pictureTexture(gl, sheets.air, gl.RGBA8);
 
@@ -78,13 +94,19 @@ function createStage(canvas, gl, programs) {
     gl.bindTexture(gl.TEXTURE_2D, uParts);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, PART.count, gl.RGBA, gl.FLOAT, partMatrices(state));
   };
-  const drawEngine = (program, values, asPoints = false) => {
+  // Draws the triangles, or the vertices as `points`. `only` leaves the wheel
+  // and the pipes out ('front') or everything else ('behind').
+  const drawEngine = (program, values, { points = false, only = null } = {}) => {
     program.use({ ...values, uParts });
-    for (const { array, first, vertices, stride, times } of shapes) {
+    for (const { array, first, vertices, stride, times, behind: [from, to] } of shapes) {
       program.use({ uFirst: first, uVertices: vertices, uStride: stride });
       array.bind();
-      if (asPoints) gl.drawArraysInstanced(gl.POINTS, 0, vertices, times);
-      else gl.drawElementsInstanced(gl.TRIANGLES, array.length, gl.UNSIGNED_INT, 0, times);
+      if (points) {
+        gl.drawArraysInstanced(gl.POINTS, 0, vertices, times);
+        continue;
+      }
+      const ranges = { front: [[0, from], [to, array.length]], behind: [[from, to]] }[only] ?? [[0, array.length]];
+      for (const [a, b] of ranges) gl.drawElementsInstanced(gl.TRIANGLES, b - a, gl.UNSIGNED_INT, a * 4, times);
     }
   };
   const uRows = Math.ceil((body.count + 4 * bank.count) / TABLE);
@@ -93,7 +115,7 @@ function createStage(canvas, gl, programs) {
   bake(gl, programs, { openness: uOpenness, reach: uReach, rows: uRows, setParts, draw: drawEngine });
 
   // ---- What depends on the size of the picture ----
-  let width = 0, height = 0, mirrored = null, second = null;
+  let width = 0, height = 0, mirrored = null, behind = null;
   /** A picture of half the size with smaller copies of itself */
   const halfPicture = () => {
     const w = Math.ceil(width / 2), h = Math.ceil(height / 2);
@@ -105,11 +127,11 @@ function createStage(canvas, gl, programs) {
     if (w === width && h === height) return;
     width = canvas.width = w;
     height = canvas.height = h;
-    for (const picture of [mirrored, second]) {
+    for (const picture of [mirrored, behind]) {
       picture?.dispose();
       if (picture) gl.deleteTexture(picture.texture);
     }
-    second = null;
+    behind = null;
     mirrored = halfPicture();
   }
 
@@ -121,7 +143,7 @@ function createStage(canvas, gl, programs) {
     if (nextPaint && repaint > 0 && repaint < 1) return repaint * 1.45 - 0.05;
     return load > 0 && load < 1 ? load * 1.34 - 0.13 : -1;
   };
-  // The green lights. Each comes from outside, goes into its intake and ends
+  // The requests. Each comes from outside, goes into its intake and ends
   // in it. `distance` is the way that is left, `strength` that of the light
   // itself, and `glow` what it gives to the walls of the trumpet.
   const requestsOf = ({ requests }) => [0, 1, 2, 3].map((k) => {
@@ -162,19 +184,17 @@ function createStage(canvas, gl, programs) {
       uLoad: state.load, uFire: own.fire, uBeam: own.beam, uPulse: 1 + 0.9 * pulse, uShade: own.shade,
     });
     // The ruby and the engine. The first one, its mirror image in the floor,
-    // and the second one differ in a few values.
-    const draw = ({ eye = camera.eye, isMirrored = false, isSecond = false, ...differences }) => {
+    // the second one and what stands behind differ in a few values.
+    const draw = ({ eye = camera.eye, isMirrored = false, isSecond = false, dim = 0, only, ...differences }) => {
       const own = { ...state, ...differences };
       const values = {
-        ...studio(own, eye),
-        uMirror: +isMirrored,
-        uMove: isSecond ? SECOND : [0, 0, 0],
-        uDim: isSecond ? 0.46 * state.second : 0,
+        ...studio(own, eye), uMirror: +isMirrored, uMove: isSecond ? SECOND : [0, 0, 0], uDim: dim,
       };
-      programs.ruby.use(values);
-      stone.bind();
-      gl.drawElements(gl.TRIANGLES, stone.length, gl.UNSIGNED_INT, 0);
-
+      if (only !== 'behind') {
+        programs.ruby.use(values);
+        stone.bind();
+        gl.drawElements(gl.TRIANGLES, stone.length, gl.UNSIGNED_INT, 0);
+      }
       const { x, y, width: faceWidth, height: faceHeight } = CELLS.face0;
       drawEngine(programs.machine, {
         ...values, ...colors, uSheet, uAir, uOpenness, uReach, uRows,
@@ -182,7 +202,8 @@ function createStage(canvas, gl, programs) {
         uRequests: requests.flatMap(({ at, glow }) => [...at, glow * (isMirrored && isTall ? 0.12 : 1)]),
         uFaceEnd: [(x + faceWidth + 2) / SHEET, (y + faceHeight + 2) / SHEET],
         uHeads: [isSecond ? 4 : 0, 1, 2, 3].flatMap((k) => wayTo('face0', 'face' + k)),
-      });
+        uApart: piecesApart(own.apart),
+      }, { only });
     };
     const clear = (alpha) => {
       gl.clearColor(0, 0, 0, alpha);
@@ -201,41 +222,56 @@ function createStage(canvas, gl, programs) {
       mirrored.bind();
       clear(0);
       gl.frontFace(gl.CW);
+      // In a tall picture the title stands on the floor.
+      const least = state.load < 1 ? 0.8 : isTall ? 0.9 : 0;
       draw({
         isMirrored: true, eye: [camera.eye[0], 2 * FLOOR - camera.eye[1], camera.eye[2]],
-        shade: state.load < 1 ? Math.max(state.shade, 0.8) : state.shade,
+        shade: Math.max(state.shade, least),
       });
       gl.frontFace(gl.CCW);
       shrink(gl, mirrored.texture);
     }
-    // 2. The second engine
-    if (state.second > 0) {
-      second ??= halfPicture();
-      second.bind();
+    // 2. What is out of focus: the second engine, or before the way in the
+    // wheel and the pipes of the first one. As the camera starts, they get
+    // sharp and go over into the picture itself.
+    const isSecondThere = state.second > 0, blurred = isSecondThere ? 0 : 1 - smooth(0, 0.12, approach);
+    if (isSecondThere || blurred > 0) {
+      behind ??= halfPicture();
+      behind.bind();
       clear(0);
-      draw({
-        isSecond: true, eye: camera.eye.map((x, i) => x - SECOND[i]),
-        pointer: [state.pointer[0] + 0.8, state.pointer[1]], shade: 0, beam: 0, fire: 0.05,
-      });
-      shrink(gl, second.texture);
+      if (isSecondThere) {
+        if (state.apart) setParts({ ...state, apart: 0 });
+        draw({
+          isSecond: true, dim: 0.46 * state.second, eye: camera.eye.map((x, i) => x - SECOND[i]),
+          pointer: [state.pointer[0] + 0.8, state.pointer[1]], shade: 0, beam: 0, fire: 0.05, apart: 0,
+        });
+        if (state.apart) setParts(state);
+      } else draw({ only: 'behind', dim: EXPOSURE * mix(1, BEHIND.brighter, blurred) });
+      shrink(gl, behind.texture);
     }
     // 3. The engine, and the room around it
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     clear(1);
-    draw({});
+    draw({ only: blurred > 0 ? 'front' : null });
+    if (blurred > 0 && blurred < 0.5) {
+      gl.enable(gl.SAMPLE_COVERAGE);
+      gl.sampleCoverage(1 - blurred * 2, false);
+      draw({ only: 'behind' });
+      gl.disable(gl.SAMPLE_COVERAGE);
+    }
     gl.disable(gl.CULL_FACE);
     programs.room.use({
       ...studio(state, camera.eye),
       uForward: camera.forward, uRight: camera.right, uUp: camera.up,
       uShift: camera.shift, uLens: [camera.lens * camera.aspect, camera.lens],
       uWall: WALL, uBand: state.band,
-      uMirrored: mirrored.texture, uMirrorMost: isTall ? 0.5 : 0.9,
+      uMirrored: mirrored.texture, uMirrorMost: isTall ? 0.5 : 0.9, uMirrorSeen: 1 - smooth(0.75, 0.90, approach),
       uFade: isTall ? [0.515, 1.60, 0.68] : [0, 1, 0],
-      uSecond: (state.second > 0 ? second : mirrored).texture,
-      uSecondBlur: state.second > 0 ? 0.0046 : 0,
-      // It comes out of the dark with its light, not as a black shape before.
-      uSecondSeen: smooth(0, 0.65, state.second),
+      uBehind: (behind ?? mirrored).texture,
+      uBehindBlur: isSecondThere ? [0.0046, 0] : [blurred > 0 ? BEHIND.blur * blurred + 0.0003 : 0, 3],
+      // The second engine comes out of the dark with its light, not as a black shape before.
+      uBehindSeen: isSecondThere ? smooth(0, 0.65, state.second) : 1,
     });
     gl.bindVertexArray(nothing);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -253,8 +289,10 @@ function createStage(canvas, gl, programs) {
     };
     requests.forEach(({ distance, strength }, k) => {
       if (strength <= 0) return;
+      // In a tall picture, the one at the lower left passes right above the title.
+      const own = strength * (isTall && k === 2 ? 0.55 : 1);
       line(intakePoint(k, distance), intakePoint(k, distance + 0.42), 0.105,
-        REQUEST.middle, REQUEST.glow, [110, 0.50, strength, 0]);
+        REQUEST.middle, REQUEST.glow, [110, 0.50, own, 0]);
     });
     if (beam > 0) {
       const at = (y) => [OUTLET[0], y, OUTLET[2]], stronger = 1 + 0.9 * pulse;

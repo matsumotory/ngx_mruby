@@ -106,39 +106,42 @@ vec3 surroundings(vec3 P, vec3 R, vec3 V, float lit) {
   return mix(cup, room, smoothstep(0.02, 0.24, R.z));
 }
 
+// How strongly a facet shines when the stone is lit: only three facets of
+// its point do, and all others show them.
+float shine(int facet) { return facet == 33 ? 1.0 : facet == 30 ? 0.70 : facet == 28 ? 0.42 : 0.0; }
+
 // The color of the ruby where a ray d meets its surface at o with the normal
 // n; P is that point in the studio. fire: how far the light in the stone is
 // on, lit: how far the lamps are.
 vec3 ruby(vec3 o, vec3 d, vec3 n, vec3 P, float fire, float lit) {
   float F = 0.077 + 0.923 * pow(1.0 - clamp(dot(-d, n), 0.0, 1.0), 5.0);  // what the surface reflects
-  vec3 color = vec3(glint(P, reflect(d, n), vec2(0.05, 0.012), lit, 0.22) * F * 0.85);
+  // The lamps on the table of the stone fade from its upper edge down.
+  vec3 color = vec3(glint(P, reflect(d, n), vec2(0.05, 0.012), lit, 0.22) * F * 0.92
+    * mix(0.12, 1.06, smoothstep(0.40, 0.93, dot(o.xy, vec2(-0.26, 0.965)))));
   vec3 r = refract(d, n, 1.0 / 1.77);
   vec3 left = vec3(1.0 - F);  // the light that is still on its way
   vec3 p = o - n * 1e-3;
-  float way = 0.0;
-  const vec3 heart = vec3(0.0, 0.0, -0.22);
-  // A strong light fills the whole stone, a weak one is a point deep in it.
-  float haze = pow(fire, 2.0), point = pow(fire, 0.75);
+  float way = 0.0, weak = pow(fire, 0.75), strong = fire * fire;
   for (int i = 0; i < 7; i++) {
     vec2 next = nextFacet(p, r);
     if (next.x > 1e8) break;
-    // The light in the stone, where the ray passes it. It shows in many facets.
-    float near = clamp(dot(heart - p, r), 0.0, next.x);
-    vec3 c = p + r * near - heart;
-    float d2 = dot(c, c);
-    color += left * exp(-DIMS_HEART * (way + near)) * (
-      HAZE * 0.145 * haze * exp(-d2 * 7.5)
-      + (BLOOM * 0.12 * exp(-d2 * 40.0) + HEART * 1.75 * exp(-d2 * 130.0)) * point
-    );
     way += next.x;
     p += r * next.x;
-    vec3 m = uFacets[int(next.y)].xyz;
-    vec3 kept = exp(-DIMS_ROOM * way);
+    int facet = int(next.y);
+    vec3 m = uFacets[facet].xyz;
+    vec3 kept = left * exp(-DIMS * way);
+    float deep = clamp(-p.z * 1.15, 0.0, 1.0);  // 0 at the edge of the stone, 1 at its point
+    deep *= deep;
+    color += kept * litFacet(deep) * shine(facet) * (0.16 + 0.84 * deep) * (2.2 * weak + 2.4 * strong);
     // What leaves the stone here shows its surroundings; the rest goes on.
     vec3 leaving = refract(r, -m, 1.77);
     if (dot(leaving, leaving) > 0.0) {
       float Fi = 0.08 + 0.92 * pow(1.0 - clamp(dot(leaving, m), 0.0, 1.0), 5.0);
-      color += left * kept * (1.0 - Fi) * surroundings(P, leaving, -d, lit) * 1.5;
+      color += kept * (1.0 - Fi) * (
+        surroundings(P, leaving, -d, lit) * 1.5
+        + LIT_CUP * 0.52 * strong * (0.25 + 0.75 * smoothstep(-0.5, 0.8, leaving.y + 0.4 * leaving.x))
+          * smoothstep(0.24, 0.02, leaving.z)
+      );
       left *= Fi;
     }
     r = reflect(r, m);

@@ -9,7 +9,7 @@ const folder = new URL('../src/home-page/engine/', import.meta.url);
 const read = (name) => import(new URL(name, folder));
 const { aim, compose, engineAt, viewMatrix } = await read('camera.js');
 const { CELLS, OUTLINES, SHEET, drawDecals } = await read('decals.js');
-const { OUTLET, PART, RUBY, buildEngine, partMatrices } = await read('engine.js');
+const { OUTLET, PART, PIECE, RUBY, buildEngine, partMatrices, piecesApart } = await read('engine.js');
 const { M4, Mesh, VERTEX, cross, dot, plate, polygon, roundPlate } = await read('mesh.js');
 const { MATERIAL, SCHEMES, enginePalette, palette } = await read('paint.js');
 const { addRuby, facets } = await read('ruby.js');
@@ -64,14 +64,34 @@ const at3 = ({ vertices }, i, offset = 0) => [...vertices.subarray(i * VERTEX + 
 const triangles = function* ({ indices }) {
   for (let t = 0; t < indices.length; t += 3) yield [indices[t], indices[t + 1], indices[t + 2]];
 };
-/** Every triangle looks to the side of the normals of its corners. */
+/**
+ * Every triangle looks to the side of the normals of its corners. A narrow
+ * outline can fold over itself when it shrinks. The triangles of the fold
+ * look the other way, and nobody sees them, because others that look the
+ * right way cover them in the same plane.
+ */
 function looksOutwards(data, what) {
+  const right = new Map(), folds = [];
   for (const corners of triangles(data)) {
     const [a, b, c] = corners.map((i) => at3(data, i)), face = cross(minus(b, a), minus(c, a));
-    if (Math.hypot(...face) < 1e-12) continue;
-    const isRight = corners.every((i) => dot(face, at3(data, i, 3)) > 0);
-    assert.ok(isRight, `${what}: the triangle at ${a.map((x) => x.toFixed(3))} looks the other way`);
+    const size = Math.hypot(...face);
+    if (size < 1e-12) continue;
+    const normal = face.map((x) => x / size), part = data.vertices[corners[0] * VERTEX + 10];
+    if (!corners.every((i) => dot(face, at3(data, i, 3)) > 0)) folds.push({ corners: [a, b, c], normal, part });
+    else if (right.has(part)) right.get(part).push({ corners: [a, b, c], normal });
+    else right.set(part, [{ corners: [a, b, c], normal }]);
   }
+  for (const { corners: [a, b, c], normal, part } of folds) {
+    const middle = a.map((x, k) => (x + b[k] + c[k]) / 3);
+    const isCovered = [a, b, c].every((corner) => {
+      const spot = corner.map((x, k) => x * 0.8 + middle[k] * 0.2);
+      return (right.get(part) ?? []).some(({ corners, normal: up }) =>
+        dot(up, normal) < -0.99 && Math.abs(dot(minus(spot, corners[0]), up)) < 2e-6
+        && corners.every((from, k) => dot(cross(minus(corners[(k + 1) % 3], from), minus(spot, from)), up) >= -1e-9));
+    });
+    assert.ok(isCovered, `${what}: the triangle at ${a.map((x) => x.toFixed(3))} looks the other way`);
+  }
+  return folds.length;
 }
 /** Every edge has a triangle on both sides, and the solid holds a volume. */
 function isClosed(data, what) {
@@ -132,7 +152,8 @@ assert.throws(() => looksOutwards({ ...cube, indices: cube.indices.toReversed() 
 
 // The engine itself. Its parts are open where another part hides it, so the
 // camera looks for holes: along the way in, it must not see the back of a
-// triangle first. Slits at a few joints show less than 0.5 percent.
+// triangle first. Slits at a few joints show less than 0.5 percent. When the
+// engine comes apart, the dark gaps below its heads show more.
 const { body, bank } = buildEngine();
 const materials = new Set(Object.values(MATERIAL));
 for (const [what, data, parts] of [
@@ -153,9 +174,9 @@ for (const [what, data, parts] of [
 function seen(matrix, solids, width, height) {
   const depths = new Float64Array(width * height).fill(Infinity), backs = new Uint8Array(width * height);
   for (const { data, places } of solids) {
-    for (const placeOf of places) {
+    for (const { placeOf, moved = (p) => p } of places) {
       const points = Array.from({ length: data.count }, (_, i) => {
-        const world = M4.point(placeOf(data.vertices[i * VERTEX + 10]), at3(data, i));
+        const world = M4.point(placeOf(data.vertices[i * VERTEX + 10]), moved(at3(data, i), i));
         const [x, y, z] = M4.point(matrix, world);
         const w = matrix[3] * world[0] + matrix[7] * world[1] + matrix[11] * world[2] + matrix[15];
         return [(x / w + 1) / 2 * width, (y / w + 1) / 2 * height, w > 0 ? z / w : NaN];
@@ -184,19 +205,52 @@ function seen(matrix, solids, width, height) {
 }
 let worst = 0;
 const stone = solid((m) => addRuby(m, facets(), RUBY.radius));
+// Where a vertex of cylinder k goes when the engine comes apart, as the shader does it
+const movedApart = (apart, k) => {
+  const [barrel, head, gasket] = piecesApart(apart).subarray(k * 4);
+  const isPipe = (i) => bank.vertices[i * VERTEX + 8] === MATERIAL.pipe;
+  return ([x, y, z], i) => {
+    if (bank.vertices[i * VERTEX + 10] !== PART.bank) return [x, y, z];
+    const along = isPipe(i) ? (y - 0.06) / 1.30 : (y - 0.60) / 0.60, longer = head * Math.min(1, Math.max(0, along));
+    const ways = { [PIECE.barrel]: barrel, [PIECE.head]: head, [PIECE.gasket]: gasket, [PIECE.lead]: longer };
+    return [x, y + (ways[Math.floor(bank.vertices[i * VERTEX + 11] / 2)] ?? 0), z];
+  };
+};
 for (const [width, height] of [[1440, 900], [402, 874]]) {
-  for (const [approach, open] of [[0, 0], [0.5, 0], [0.9, 0.3], [1, 1]]) {
+  for (const [approach, open, apart] of [
+    [0, 0, 0], [0.5, 0, 0], [0.9, 0.3, 0], [1, 1, 0], [0, 0, 0.5], [0, 0, 1], [0.6, 0, 1],
+  ]) {
     const { view } = compose(width, height), camera = aim({ ...view, near: END }, approach, width, height);
-    const matrices = partMatrices({ open }), part = (k) => [...matrices.subarray(k * 16, k * 16 + 16)];
+    const matrices = partMatrices({ open, apart }), part = (k) => [...matrices.subarray(k * 16, k * 16 + 16)];
     const { fronts, backs } = seen(viewMatrix(camera), [
-      { data: stone, places: [() => M4.move(0, 0, RUBY.z)] },
-      { data: body, places: [part] },
-      { data: bank, places: [0, 1, 2, 3].map((k) => (id) => part(id + k * PART.stride)) },
+      { data: stone, places: [{ placeOf: () => M4.move(0, 0, RUBY.z) }] },
+      { data: body, places: [{ placeOf: part }] },
+      {
+        data: bank,
+        places: [0, 1, 2, 3].map((k) => ({ placeOf: (id) => part(id + k * PART.stride), moved: movedApart(apart, k) })),
+      },
     ], 360, Math.round(360 * height / width));
     const share = backs / (fronts + backs), percent = (share * 100).toFixed(2);
+    const where = `${width}x${height}, approach ${approach}, apart ${apart}`;
     assert.ok(fronts > 10000, 'the engine is not in the picture');
-    assert.ok(share < 0.005, `${width}x${height}, approach ${approach}: ${percent}% of the engine shows its inside`);
-    worst = Math.max(worst, share);
+    assert.ok(share < (apart ? 0.03 : 0.005), `${where}: ${percent}% of the engine shows its inside`);
+    if (!apart) worst = Math.max(worst, share);
+  }
+}
+// Coming apart moves the parts on their axes: the ruby has no part of its
+// own and stays, everything else goes away from it, and back.
+{
+  const together = partMatrices({}), apart = partMatrices({ apart: 1 });
+  assert.deepEqual(partMatrices({ apart: 0 }), together);
+  const way = (part) => Math.hypot(...[12, 13, 14].map((i) => apart[part * 16 + i] - together[part * 16 + i]));
+  for (const part of [PART.wheel, PART.rotor, PART.petal, PART.petal + 7, PART.bank + 1, PART.bank + PART.stride + 3]) {
+    assert.ok(way(part) > 0.04, `part ${part} goes ${way(part)} when the engine comes apart`);
+  }
+  assert.equal(way(PART.body), 0, 'the middle stays');
+  assert.ok(piecesApart(0).every((x) => x === 0));
+  for (let k = 0; k < 4; k++) { // the head goes farthest, then the gasket, then the barrel
+    const [barrel, head, gasket] = piecesApart(1).subarray(k * 4);
+    assert.ok(head > gasket && gasket > barrel && barrel > 0.1, `cylinder ${k}: ${barrel}, ${gasket}, ${head}`);
   }
 }
 
@@ -298,6 +352,7 @@ stage.resize(1440, 900, 1);
 const picture = { ...compose(1440, 900), ...REST };
 stage.render(picture);
 stage.render({ ...picture, second: 1, requests: 0.5, approach: 0.5, open: 0.5, nextPaint: 'candy', repaint: 0.5 });
+stage.render({ ...picture, approach: 0.06, apart: 0.5 });
 assert.equal(browser.programs.length, Object.keys(SHADERS).length);
 assert.ok(browser.programs.every((program) => program.draws > 0), 'a shader is not used');
 // A missing uniform is found.

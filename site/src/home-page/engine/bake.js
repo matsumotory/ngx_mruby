@@ -22,7 +22,7 @@ const LAMPS = [
 /**
  * Fills the tables `openness` and `reach`, `rows` rows for closed petals and
  * as many for open ones. setParts({ open }) moves the petals, and
- * draw(program, values, asPoints) draws the engine.
+ * draw(program, values, { points }) draws the engine.
  */
 export function bake(gl, { depth, sight }, { openness, reach, rows, setParts, draw }) {
   const depthTexture = emptyTexture(gl, gl.DEPTH_COMPONENT24, DEPTHS, DEPTHS);
@@ -41,7 +41,7 @@ export function bake(gl, { depth, sight }, { openness, reach, rows, setParts, dr
     tables.bind();
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    draw(sight, { uView, uDepth: depthTexture, uTableSize: [TABLE, rows * 2], ...values }, true);
+    draw(sight, { uView, uDepth: depthTexture, uTableSize: [TABLE, rows * 2], ...values }, { points: true });
   };
 
   for (const { open, uRow, directions, points } of [

@@ -28,13 +28,13 @@ export function compose(width, height) {
   if (aspect > 1) {
     return {
       view: { yaw: -0.35, pitch: -0.055, distance: 9.6, fov: 22, x: 0.62, y: 0.46 },
-      shade: 1, band: [0.95, 2.15, 0.155],
+      shade: 0.20, band: [0.95, 2.15, 0.155],
     };
   }
   const fov = 2 * Math.atan(Math.max(0.1430 / aspect, 0.312)) * 180 / Math.PI;
   return {
     view: { yaw: -0.33, pitch: -0.05, distance: 9.4, fov, x: 0.62, y: 0.37 },
-    shade: 0.55, band: [0.2, 3.0, 0.11],
+    shade: 0.15, band: [0.2, 3.0, 0.11],
   };
 }
 
