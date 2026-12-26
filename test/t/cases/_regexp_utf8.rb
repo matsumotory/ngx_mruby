@@ -37,6 +37,20 @@ p [parts == [A * 20, I * 20], text == "z#{A * 19}-#{I * 20}x"]
 # The parts of a binary String have the characters of UTF-8.
 p "#{A * 20}-#{I}".b.scan(/[^-]+/).map { |part| part.size }
 
+# The name of a group, which is a part of a longer text
+name = 'n' * 40
+match = /a(?<#{name}>b)/.match('ab')
+part = "#{name}-#{A}".split(/-/).first
+begin
+  p [match[part], match.begin(part), match.end(part), match.offset(part)]
+rescue IndexError => e
+  p e.class
+end
+
+# The options of an expression, also a part of a longer text: "n" has no option
+options = "#{name}-ixm".split(/-/).first
+p [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| regexp.options & 7 }
+
 METHODS = {
   'gsub' => ->(text) { text.gsub(/ /, '') },
   'gsub with a group' => ->(text) { text.gsub(/( )/, '\1') },

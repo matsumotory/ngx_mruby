@@ -40,6 +40,14 @@ t.assert('regexp bounds', 'an expression that ends inside of a character') do
   t.assert_equal [200, 'nil nil'], regexp_bounds('truncated-pattern')
 end
 
+t.assert('regexp bounds', 'the name of a group from a part of a String') do
+  t.assert_equal [200, '"b" 1 [1, 2] IndexError IndexError'], regexp_bounds('group-name')
+end
+
+t.assert('regexp bounds', 'the options of an expression from a part of a String') do
+  t.assert_equal [200, '0 1'], regexp_bounds('options')
+end
+
 t.assert('regexp bounds', 'a text with a part of a character, in a search without case') do
   t.assert_equal [200, "nil nil nil 2 0 1\nnil nil nil nil 0 1\nnil nil nil nil 0 1"], regexp_bounds('incomplete-character')
 end
