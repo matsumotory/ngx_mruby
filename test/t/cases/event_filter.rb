@@ -98,7 +98,7 @@ t.assert('ngx_mruby - event filter', 'Nginx::Filter::Event#json') do
   t.assert_equal 'Integer:[7]|Hash:[{"input_tokens":5,"output_tokens":7}]|String:["two"]|NilClass:[null]|' \
                  'TrueClass:[true]|Float:[1.5]|String:["é"]|NilClass:[null]|NilClass:[null]|' \
                  '!ArgumentError:wrong number of arguments (given 0, expected 1..32)|' \
-                 'Integer:["123456789012345678901234567890"]|NilClass:[null];', cases['json']
+                 'Integer:[123456789012345678901234567890]|NilClass:[null];', cases['json']
   t.assert_equal '!Nginx::JSONError:the name "a" appears more than once in its object;' \
                  '!Nginx::JSONError:the event data is not valid JSON: unexpected end of the event data at byte 3;' \
                  '!Nginx::JSONError:the event data is not valid JSON: an unexpected character at byte 0;',
