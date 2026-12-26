@@ -125,6 +125,12 @@ can live in files of its own:
   own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
+- `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
+  test nginx. Its directive `test_status_filter STATUS [always];` (context
+  `location`) is a header filter that runs after the one of ngx_mruby and
+  answers with the status instead of sending the header, as the `image_filter`
+  of nginx does with 415, which needs libgd
+  (`test/t/cases/body_filter_status.rb`). No other build has it.
 
 `test.sh` copies the fragments, from its copy of the suite ("Ports" below),
 into the built nginx's `conf/conf.d/` with the same substitutions as
@@ -959,8 +965,8 @@ sh test.sh
 `--with-http_realip_module`, `--with-http_v2_module`,
 `--with-http_v3_module`, `--with-http_slice_module`,
 `--with-http_dav_module`, `--with-http_addition_module`,
-`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream` and
-`--with-stream_ssl_preread_module`
+`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream`,
+`--with-stream_ssl_preread_module` and the module of `test/nginx_module/`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`, and
 [HTTP/2 and HTTP/3](#http2-and-http3) for the OpenSSL that the http3 module
 needs), so the test
@@ -1363,8 +1369,9 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 `test/t/cases/mcp_gateway.rb` the mode `mcp_limit`,
 `test/t/cases/signature.rb` the mode `signature`,
 `test/t/cases/signature_remote_keys.rb` the mode `remote_keys`,
-`test/t/cases/content_length_no_filter.rb` the mode `content_length`, and
-`test/t/cases/failed_reload.rb` the mode `failed_reload`:
+`test/t/cases/content_length_no_filter.rb` the mode `content_length`,
+`test/t/cases/failed_reload.rb` the mode `failed_reload`, and
+`test/t/cases/upstream_keepalive_exiting.rb` the mode `upstream_exiting`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1379,6 +1386,7 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `remote_keys` | `test/conf/workers/remote_keys.conf` | 2 | 18180, 18181 | `Nginx::Signature::RemoteKeys`, whose set the workers share in a dictionary. `test/t/cases/_remote_keys_workers.rb` makes two keys and their tokens with the `openssl` command, and a key server on 18181 answers the set of a file after half a second and counts its requests. 20 requests at once, each on a connection of its own (`reuseport`), get 200 from both workers with one fetch. The key server adds the second key, and 20 requests at once with a token of it get 200 with one more fetch. After a reload, both new workers accept the token without a fetch. After a second reload with `max_age: 1`, a set that is older is fetched once and the token is accepted; then the key server withdraws the key, and both workers refuse the token after one more fetch. No step waits for `retry_after`: a location of the configuration ends it. |
 | `content_length` | `test/conf/workers/content_length.conf` | 1 | 18302 | `Content-Length` set with `Nginx::Headers_out` in a configuration without an mruby output filter. Each request and a `GET /next` go over one connection, and the case asserts on the response and on what follows it. |
 | `failed_reload` | `test/conf/workers/failed_reload.conf` | 1 | 18369 | The output filters of a worker that starts after a failed reload. The helper reloads nginx with five configurations, one after the other, that nginx cannot take: an unknown directive after an `http {}` block without an mruby output filter, the same with a header filter, two charsets without a `charset_map`, an `mruby_init_code` that raises, and a variable of `mruby_variable` that `map` defines. After each, it ends the worker, and the worker that the master starts in its place answers through the header filter, the body filter, the event filter and the body reader of the first configuration, a request with `Range` with 206, and a conditional one with 304. |
+| `upstream_exiting` | `test/conf/workers/upstream_exiting.conf` | 1 | 18369 | `mruby_upstream_keepalive` in a worker that is ending. The helper is the upstream, on 18204. Two requests come to it on one connection. It answers the third one after SIGQUIT, once the worker has logged `gracefully shutting down`: the client gets the response, nginx closes the connection to the upstream, and the worker ends without an `open socket` line at the level `alert`. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has

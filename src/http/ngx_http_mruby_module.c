@@ -2259,6 +2259,31 @@ static void ngx_http_mruby_filter_clean_header(ngx_http_request_t *r)
   r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
 }
 
+// Clears what describes the body in the header of a response that stays, and the
+// trailers.
+static void ngx_http_mruby_filter_clean_body_header(ngx_http_request_t *r)
+{
+  ngx_http_clear_content_length(r);
+  ngx_http_clear_accept_ranges(r);
+  ngx_http_clear_last_modified(r);
+  ngx_http_clear_etag(r);
+  if (r->headers_out.content_encoding != NULL) {
+    r->headers_out.content_encoding->hash = 0;
+    r->headers_out.content_encoding = NULL;
+  }
+  if (r->headers_out.content_range != NULL) {
+    r->headers_out.content_range->hash = 0;
+    r->headers_out.content_range = NULL;
+  }
+  r->headers_out.trailers.part.nelts = 0;
+  r->headers_out.trailers.part.next = NULL;
+  r->headers_out.trailers.last = &r->headers_out.trailers.part;
+  // the mark of the slice module, whose parts do not go on
+  r->subrequest_ranges = 0;
+  r->headers_out.status = 0;
+  r->headers_out.status_line.len = 0;
+}
+
 /*
  * Refuses a response whose output filter did not run to its end: the filter
  * has not checked or changed what the response holds, so neither its header
@@ -2290,9 +2315,39 @@ static void ngx_http_mruby_filter_stop(ngx_http_request_t *r, ngx_http_mruby_ctx
   ngx_http_mruby_filter_clean_header(r);
   ctx->content_length_action = 0;
   ctx->phase = NGX_HTTP_MRUBY_FILTER_STOP;
+  ctx->stop_status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+  // the code can have run on the response for the status of another filter
+  // (ngx_http_mruby_filter_answer): it does not run on the one for the 500
+  ctx->answered = 0;
 
   // the filter ran on the response of another header filter, such as the 412
   // of nginx: see ngx_mrb_end_replaced_response
+  if (r->filter_finalize) {
+    r->filter_finalize = 0;
+    r->internal = 1;
+  }
+}
+
+/*
+ * Ends a response in the same way when a filter of nginx answered with a status
+ * for the header that the body filter sent on, as the image filter does with
+ * 415. In a location without a body filter, the caller of ngx_http_send_header
+ * gets that status. The headers stay, as they do there, without those that
+ * describe the body. The filters of the location run on the response that nginx
+ * makes for the status (ngx_http_mruby_header_filter), and the module context
+ * of the filter that gave it stays, with which the image filter lets that
+ * response pass.
+ */
+static void ngx_http_mruby_filter_answer(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t status)
+{
+  ngx_http_mruby_filter_clean_body_header(r);
+  ctx->answered = 1;
+  ctx->content_length_action = 0;
+  ctx->phase = NGX_HTTP_MRUBY_FILTER_STOP;
+  ctx->stop_status = status;
+  // the run of the code can have dropped it
+  ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
+
   if (r->filter_finalize) {
     r->filter_finalize = 0;
     r->internal = 1;
@@ -2304,9 +2359,9 @@ static void ngx_http_mruby_filter_stop(ngx_http_request_t *r, ngx_http_mruby_ctx
  * are marked as sent, so that nginx goes on with the rest. The response of an
  * upstream ends first, so that nginx can keep the connection to it and a cache
  * gets the whole response: ngx_http_upstream_finalize_request then sends a
- * last buffer, and gives the 500 to ngx_http_finalize_request.
+ * last buffer, and gives the status to ngx_http_finalize_request.
  */
-static ngx_int_t ngx_http_mruby_filter_refuse_body(ngx_http_request_t *r, ngx_chain_t *in)
+static ngx_int_t ngx_http_mruby_filter_refuse_body(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_chain_t *in)
 {
   ngx_chain_t *cl;
 
@@ -2320,9 +2375,13 @@ static ngx_int_t ngx_http_mruby_filter_refuse_body(ngx_http_request_t *r, ngx_ch
   }
 
   // nginx added the trailers of the upstream when it was done with it
-  ngx_http_mruby_filter_clean_header(r);
+  if (ctx->answered) {
+    ngx_http_mruby_filter_clean_body_header(r);
+  } else {
+    ngx_http_mruby_filter_clean_header(r);
+  }
 
-  return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  return ctx->stop_status;
 }
 
 /*
@@ -2337,7 +2396,7 @@ static ngx_int_t ngx_http_mruby_refused_body_filter(ngx_http_request_t *r, ngx_c
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
 
   if (ctx != NULL && ctx->phase == NGX_HTTP_MRUBY_FILTER_STOP) {
-    return ngx_http_mruby_filter_refuse_body(r, in);
+    return ngx_http_mruby_filter_refuse_body(r, ctx, in);
   }
 
   return ngx_http_next_refused_body_filter(r, in);
@@ -2422,7 +2481,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
 
   if (rc != NGX_OK) {
     ngx_http_mruby_filter_stop(r, ctx);
-    return ngx_http_mruby_filter_refuse_body(r, in);
+    return ngx_http_mruby_filter_refuse_body(r, ctx, in);
   }
 
   // Nginx.rputs adds the length of its text, which is not in the body that
@@ -2435,6 +2494,11 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   }
 
   rc = ngx_mrb_finalize_body_filter(r, ctx);
+
+  if (rc >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent) {
+    ngx_http_mruby_filter_answer(r, ctx, rc);
+    return ngx_http_mruby_filter_refuse_body(r, ctx, in);
+  }
 
   ctx->last_buf_due = last_buf_due;
 
@@ -2909,10 +2973,20 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
                   __LINE__);
     return NGX_ERROR;
   }
-  // nginx's own response for one that the filters of the location refused
+  // nginx's own response for one that the filters of the location refused, or
+  // for the status of another filter
   if (ctx->phase == NGX_HTTP_MRUBY_FILTER_STOP) {
-    ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
-    return ngx_http_next_header_filter(r);
+    if (!ctx->answered) {
+      ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+      return ngx_http_next_header_filter(r);
+    }
+    ctx->phase = NGX_HTTP_MRUBY_FILTER_START;
+    ctx->body = NULL;
+    ctx->last = NULL;
+    ctx->body_size = 0;
+    ctx->body_missing = 0;
+    ctx->body_replaced = 0;
+    ctx->body_slices = 0;
   }
   /* once the body filter has a body buffer, body_length is that buffer's length */
   if (ctx->body == NULL) {
