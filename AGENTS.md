@@ -1604,9 +1604,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home-3d.mjs`: the way down through the home page in
     Chromium with a graphics processor: the drawn engine takes the place of
     its photograph without a jump, a scroll position gives the same picture
-    on the way down and up, nothing is drawn while nothing changes, the page
-    shows its pictures where drawing does not help or stops, and the words
-    keep their contrast. Without a graphics processor it says so and exits
+    on the way down and up, nothing is drawn while nothing changes, no pixel
+    is without a number for its light, the page shows its pictures where
+    drawing does not help, stops or comes late, the reader stays at the same
+    scene when the window turns, and the words keep their contrast. Without a graphics processor it says so and exits
     with 77, and `check-ci.sh` lists it as skipped;
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring

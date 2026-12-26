@@ -15,7 +15,7 @@ import { M4, Mesh, TAU, bezier, clamp, plate, roundPlate } from '../engine/mesh.
 import { ENAMEL, MATERIAL } from '../engine/paint.js';
 import { RUBY } from './camera.js';
 import {
-  HINGE_Z, LIST_ROWS, PART, PLACES, STUDIO, SURFACE, TO_SIGN, TUBE, directionOf, flapHeight, inTube, polar, signOf,
+  HINGE_Z, LIST_ROWS, PART, PLACES, STUDIO, SURFACE, TEETH, TO_SIGN, TUBE, directionOf, flapHeight, inTube, polar, signOf,
 } from './places.js';
 import { NAMES, cornersOf } from './sheet.js';
 import {
@@ -167,11 +167,15 @@ function pipes(m, { pipes: all, latePipe }) {
 function gauge(m, glass, { x, y, radius }, dial) {
   m.group(() => {
     m.move(x, y, 0).paint(GOLD);
-    m.group(() => turnedGear(m.part(PART.gauge),
-      42, radius + 0.0045, radius - 0.0075, radius - 0.040, -0.026, 0.004, 0.003, { spread: 0.35 }));
+    // On the line between the two axes, a tooth of one gear meets a gap of
+    // the other. The gear of the ruby has a tooth at the angle 0.
+    const toGauge = Math.atan2(y, x), toRuby = Math.atan2(-y, -x);
+    const teeth = (toGauge * TEETH.ruby + toRuby * TEETH.gauge) / TAU - 0.5;
+    m.group(() => turnedGear(m.rotateZ((teeth - Math.round(teeth)) * TAU / TEETH.gauge).part(PART.gauge),
+      TEETH.gauge, radius + 0.0045, radius - 0.0075, radius - 0.040, -0.026, 0.004, 0.003, { spread: 0.35 }));
     m.paint(BLACK).lathe([[radius + 0.012, -0.034, 0.2], [radius - 0.05, -0.034, 0.2]], 72);
     // Its bed is open towards the ruby, where the two gears meet.
-    const toRuby = Math.atan2(-y, -x), half = 2.18, steps = 44;
+    const half = 2.18, steps = 44;
     const arc = (r, sign) => Array.from({ length: steps + 1 }, (_, i) =>
       polar(r, toRuby + Math.PI - sign * half + sign * 2 * half * i / steps));
     m.paint(FRAME).slab([...arc(radius + 0.062, 1), ...arc(radius + 0.012, -1)], -0.14, 0.036, 0.006, { grad: 0.012 });

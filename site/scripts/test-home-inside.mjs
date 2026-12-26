@@ -13,13 +13,13 @@ import { readWoff2 } from './lib/woff2.mjs';
 
 const folder = new URL('../src/home-page/', import.meta.url);
 const read = (name) => import(new URL(name, folder));
-const { M4, VERTEX, plate, polygon } = await read('engine/mesh.js');
+const { M4, TAU, VERTEX, plate, polygon } = await read('engine/mesh.js');
 const { ENAMEL, MATERIAL, SCHEMES, insidePalette } = await read('engine/paint.js');
 const { addRuby, facets } = await read('engine/ruby.js');
 const { HEIGHT, RUBY, insideCamera } = await read('inside/camera.js');
 const { BUDGET, CUES, FALLS, FOLDS, LENGTH, MODELS, PANS, REFUSALS, TILT, TOOLS } = await read('inside/cues.js');
 const { lightsAt } = await read('inside/lights.js');
-const { HINGE_Z, PART, PLACES, SURFACE, flapHeight } = await read('inside/places.js');
+const { HINGE_Z, PART, PLACES, SURFACE, TEETH, flapHeight } = await read('inside/places.js');
 const { momentAt, partsAt } = await read('inside/scenes.js');
 const { buildSet } = await read('inside/set.js');
 const { LIGHTS, SHADERS } = await read('inside/shaders.js');
@@ -297,6 +297,24 @@ for (const layout of LAYOUTS) {
     assert.deepEqual([...found].sort((a, b) => a - b), parts, `${where}: its parts`);
   }
 
+  // The two gears mesh: on the line between their axes, a tooth of one is in a gap of the other.
+  const tooth = (part, teeth, middle, towards) => { // where the line is, in teeth from the middle of one
+    let [far, sin, cos] = [0, 0, 0];
+    for (const isSum of [false, true]) for (let at = 0; at < set.vertices.length; at += VERTEX) {
+      if (set.vertices[at + 10] !== part) continue;
+      const x = set.vertices[at] - middle[0], y = set.vertices[at + 1] - middle[1], radius = Math.hypot(x, y);
+      if (!isSum) far = Math.max(far, radius);
+      else if (radius > far - 1e-4) {
+        sin += Math.sin(teeth * Math.atan2(y, x));
+        cos += Math.cos(teeth * Math.atan2(y, x));
+      }
+    }
+    return towards * teeth / TAU - Math.atan2(sin, cos) / TAU;
+  };
+  const { x, y } = gauge, apart = tooth(PART.rotor, TEETH.ruby, [0, 0], Math.atan2(y, x))
+    + tooth(PART.gauge, TEETH.gauge, [x, y], Math.atan2(-y, -x));
+  near(Math.abs(apart - Math.round(apart)), 0.5, 1e-3, `${layout}: the gears of the ruby and of the gauge, in teeth`);
+
   // From nowhere on the way does the reader look out of the set, or see much
   // of the back of a triangle (the ends of fittings, and gaps between panels).
   const picture = PICTURES.find((one) => one.layout === layout), aspect = picture.width / picture.height;
@@ -320,8 +338,8 @@ for (const layout of LAYOUTS) {
     const matrix = partsAt({ p, layout }, momentAt({ p, layout })).matrices.subarray(part * 16);
     return Math.atan2(matrix[1], matrix[0]) * 180 / Math.PI;
   };
-  near((angleAt(1, PART.rotor) - angleAt(0, PART.rotor)) * 48 / 360, -1, 1e-4, `${layout}: the ring, in teeth`);
-  near((angleAt(1, PART.gauge) - angleAt(0, PART.gauge)) * 42 / 360, 1, 1e-4, `${layout}: the gauge, in teeth`);
+  near((angleAt(1, PART.rotor) - angleAt(0, PART.rotor)) * TEETH.ruby / 360, -1, 1e-4, `${layout}: the ring, in teeth`);
+  near((angleAt(1, PART.gauge) - angleAt(0, PART.gauge)) * TEETH.gauge / 360, 1, 1e-4, `${layout}: the gauge, in teeth`);
   // Of the flaps on one hinge, one is there.
   const { flaps } = PLACES[layout], hinges = [...new Set(flaps.map(({ x }) => x))];
   for (let i = 0; i <= 250; i++) {

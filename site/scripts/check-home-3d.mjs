@@ -13,7 +13,7 @@
 //   and after a jump, and two pictures never stay half transparent over each
 //   other.
 // - Nothing is drawn while nothing changes, under the cover, and in a hidden
-//   tab.
+//   tab, and the light of every pixel of the second act is a number.
 // - Where drawing would not help or stops, the page shows its finished
 //   pictures, and the reader stays at the same scene: reduced motion, saved
 //   data, a browser that imitates a graphics processor, a lost canvas, a slow
@@ -335,6 +335,46 @@ async function checkWords(name, options3d) {
   }
   notes.push(`${name} contrast ${least[0].toFixed(1)}`);
   await context.close();
+}
+
+// ---- The light of every pixel ----
+/**
+ * A formula of a shader that gives no number leaves a black dot, and which
+ * pixels get one depends on the processor. The second act is drawn from its
+ * sources, with a shader that marks them.
+ */
+async function checkNumbers() {
+  const root = path.join(site, 'src/home-page'), sources = await serve(root), page = await browser.newPage();
+  const shaders = fs.readFileSync(path.join(root, 'inside/shaders.js'), 'utf8'), last = '  pixel = vec4(tone(light * uExposure';
+  assert.equal(shaders.split(last).length, 2, 'the last line of the shader of the set');
+  const marked = shaders.replace(last, `  if (any(equal(floatBitsToUint(light) & 0x7f800000u, uvec3(0x7f800000u)))) {\n    pixel = vec4(1.0, 0.0, 1.0, 1.0);\n    return;\n  }\n${last}`);
+  try {
+    await page.route(`${sources.url}/`, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+    await page.route('**/inside/shaders.js', (route) => route.fulfill({ contentType: 'text/javascript', body: marked }));
+    await page.goto(sources.url);
+    const lost = await page.evaluate(async (hold) => {
+      const { loadInside } = await import('/inside/stage.js'), found = [];
+      for (const [layout, width, height] of [['wide', 1920, 1200], ['tall', 804, 1748]]) {
+        const canvas = () => Object.assign(document.createElement('canvas'), { width, height });
+        const drawn = canvas(), stage = await loadInside(drawn), context = canvas().getContext('2d', { willReadFrequently: true });
+        for (const p of [0, 0.1, 0.3, 0.4, 0.5, 0.7, 0.8, 1, ...hold]) {
+          stage.draw({ p, layout });
+          context.drawImage(drawn, 0, 0);
+          const { data } = context.getImageData(0, 0, width, height);
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] < 60 && data[i + 2] > 150) count++;
+          if (count) found.push(`${count} in the ${layout} picture at p ${p.toFixed(2)}`);
+        }
+        stage.dispose();
+      }
+      return found;
+    }, CUES.hold);
+    assert.deepEqual(lost, [], 'pixels of the second act without a number for their light');
+  } finally {
+    await page.close();
+    await sources.close();
+  }
+  notes.push('every pixel of the second act has a number');
 }
 
 // ---- What a reader does, and what can fail ----
@@ -720,6 +760,7 @@ try {
     for (const [name, own] of Object.entries({ PC, PHONE })) if (isAsked(`way ${name}`)) await checkWay(name, own);
     // A phone with the bars of its browser is lower, and its words stand higher on the engine.
     for (const [name, own] of Object.entries({ PC, PHONE, 'PHONE 402x664': window(402, 664, 2), LOW, 'TALL TABLET': WINDOWS['TALL TABLET'] })) if (isAsked(`words ${name}`)) await checkWords(name, own);
+    if (isAsked('numbers')) await checkNumbers();
     let cases = 0;
     for (const [name, run] of Object.entries(CASES)) {
       if (!isAsked(name)) continue;

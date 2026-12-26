@@ -13,10 +13,10 @@
 //   3  search_documents is on the list of the profile `documents` and goes to
 //      the MCP server. write_note is not: 403. Then the red line leaves the
 //      ruby for the third act.
-import { M4, clamp, mix, smooth } from '../engine/mesh.js';
+import { M4, TAU, clamp, mix, smooth } from '../engine/mesh.js';
 import { viewAt } from './camera.js';
 import { BUDGET, FALLS, FOLDS, LENGTH, MODELS, PANS, REFUSALS, TOOLS } from './cues.js';
-import { HINGE_Z, PART, PLACES, SCALE, flapHeight } from './places.js';
+import { HINGE_Z, PART, PLACES, SCALE, TEETH, flapHeight } from './places.js';
 
 const DEGREES = Math.PI / 180;
 
@@ -190,8 +190,8 @@ export const handAngle = ({ hand }) => (SCALE.zero - SCALE.sweep * hand) * DEGRE
 export function partsAt(state, { time, layout, flaps, turned, ...moment }) {
   const { gauge, wheels, flaps: places } = PLACES[layout], out = Array.from({ length: PART.count }, M4.identity);
   const around = (x, y, z, turn) => M4.chain(M4.move(x, y, z), turn, M4.move(-x, -y, -z));
-  out[PART.rotor] = M4.rotateZ(-7.5 * DEGREES * turned);                      // 48 teeth
-  out[PART.gauge] = around(gauge.x, gauge.y, 0, M4.rotateZ(360 / 42 * DEGREES * turned));
+  out[PART.rotor] = M4.rotateZ(-TAU / TEETH.ruby * turned);
+  out[PART.gauge] = around(gauge.x, gauge.y, 0, M4.rotateZ(TAU / TEETH.gauge * turned));
   out[PART.hand] = around(gauge.x, gauge.y, 0, M4.rotateZ(handAngle(moment)));
   wheels.forEach(([x, y, , radius], i) => {
     out[PART.wheel + i] = around(x, y, 0, M4.rotateZ((i % 2 ? -1 : 1) * 0.16 * time / radius));
