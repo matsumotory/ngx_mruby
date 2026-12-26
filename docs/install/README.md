@@ -166,7 +166,8 @@ one:
   ignores the second, also when the second line names a fork, and also for the
   four mrbgems with a copy in `mrbgems/`.
 - Without it, for these four, the line with `checksum_hash:` or `branch:` counts
-  when the other line has neither.
+  when the other line has neither. When the first line names a fork and the second
+  has neither, the build takes the fork.
 - Otherwise, the build stops with `Conflicting gem definitions` when the second
   line names another version or a fork. Two lines with the same `branch:` pass in
   the first build and stop in the next one. So do `branch: 'master'` and then a
