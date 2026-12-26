@@ -1641,6 +1641,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
         ngx_mrb_state_clean(r, state);
       }
       mrb_gc_arena_restore(state->mrb, ai);
+      ngx_mrb_close_unanswered(r, kind, rc);
       return rc;
     }
   }
@@ -1713,6 +1714,11 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       // subrequest the active request of the connection, would run the
       // phases, and this handler, again while the fiber waits.
       ngx_mrb_async_handler_waits(r, ctx, 0);
+    } else if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && !ctx->async_sleep_pending) {
+      // A direct Fiber.yield, which waits for nothing: the checker of the content
+      // phase ends the request.
+      ngx_mrb_close_unanswered(r, kind, NGX_DONE);
+      return ngx_mrb_async_content_done(r, ctx);
     }
 
     return NGX_DONE;
@@ -1911,6 +1917,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     ngx_int_t rc = ngx_mrb_finalize_rputs(r, ctx, kind);
     if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
       ngx_mrb_filter_settle_status(r, status);
+    }
+    if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && rc == NGX_DONE) {
+      return ngx_mrb_async_content_done(r, ctx);
     }
     return rc;
   }
@@ -3271,6 +3280,12 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
   ngx_int_t rc;
+
+  // The location can be another one than that of the filter that redirects: the
+  // response of an error_page comes here as well.
+  if (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED) {
+    return ngx_mrb_filter_redirect_drop_header(r);
+  }
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
 

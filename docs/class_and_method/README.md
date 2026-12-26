@@ -554,6 +554,32 @@ location /accepted {
 }
 ```
 
+A rewrite or server rewrite handler ends the request without a response when it
+sets no status and writes no output, or when it ends with `Nginx::OK` or a
+status below 300 other than `Nginx::HTTP_OK`, `Nginx::HTTP_CREATED` and
+`Nginx::HTTP_NO_CONTENT`, such as `Nginx::HTTP_ACCEPTED`, also after output. An
+access or post-read handler does so with such a status, and, after
+`Nginx::Async.sleep`, without a result or with `Nginx::OK`. nginx then closes
+the connection of the client, also when the client asked to keep it alive, and
+does not handle a request that the client has already sent after this one on
+the same connection. With HTTP/2 and HTTP/3, only the stream of the request
+ends. Since 2.8.4; up to 2.8.3 a kept-alive connection stayed open. To let the
+request go on, end the handler with `Nginx.return Nginx::DECLINED`; to answer
+it, write the response with `Nginx.rputs`, or return a status that nginx
+answers, such as `Nginx::HTTP_NO_CONTENT`.
+
+Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
+with the request by itself", and nothing in a script does that. After a
+post-read, server rewrite, rewrite or access handler, and after an `mruby_set*`
+handler that nginx has waited for, nginx leaves the request as it is: the client
+gets no response, and its connection stays open. A content handler ends the
+request without a response, and the connection closes, as above, unless an
+`mruby_set*` handler for which nginx does not wait still waits for a subrequest
+and answers after it. In a subrequest, a content handler that ends so ends the
+subrequest without a response body, and so does a handler of another phase after
+a subrequest of its own. Since 2.8.4, the value means the same with and without a
+wait in `Nginx::Async` before it.
+
 In a subrequest (`Nginx::Async::HTTP.sub_request`, an SSI include,
 `auth_request`), only `Nginx::HTTP_OK` without output answers 500. A content
 handler that writes nothing there and sets no status or another status below
@@ -767,7 +793,7 @@ nginx goes on with these directives while the code of an `mruby_set*` handler wa
 
 Choose the location in a rewrite or access handler, before nginx makes a response. In an output header or body filter, which runs while nginx sends one, the internal redirect waits until the code of the filter has ended and nginx has dropped that response (since 2.8.3): the client gets the response of the other location alone.
 In place of the 101 of an upstream, or of the 200 to `CONNECT`, that response has the status of the other location, and the connection closes after it, as after a status that a header filter sets there ([the directives](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)).
-The first call of a filter counts. The fields that describe the body of the dropped response (`Content-Length`, `Content-Encoding`, `Content-Range`, `ETag`, `Last-Modified`, `Accept-Ranges`) are not in the new response; its other fields are, and an HTTP/1.1 client still gets the status line of an upstream (`404 Not Found`), unless that is one for no body or a part of one (204, 206, 304).
+The first call of a filter counts, also when an `mruby_set*` handler for which nginx does not wait ends the request before the internal redirect: its text is not sent, and a status with which it ends the request is that of the response (since 2.8.4). The fields that describe the body of the dropped response (`Content-Length`, `Content-Encoding`, `Content-Range`, `ETag`, `Last-Modified`, `Accept-Ranges`) are not in the new response; its other fields are, and an HTTP/1.1 client still gets the status line of an upstream (`404 Not Found`), unless that is one for no body or a part of one (204, 206, 304).
 The other location gets the body of the request when nginx had read it before the filter ran, for `mruby_enable_read_request_body on` or for an upstream. nginx discards a body that nothing has read when a response starts, and the other location gets an empty one.
 With `proxy_request_buffering off` (`fastcgi_request_buffering` and the like), and with `grpc_pass`, nginx passes the body on to the first upstream without keeping it. An upstream of the other location can then wait for a body that does not come, and the client gets 504 after `proxy_read_timeout`, as after an `error_page` for a status of the first upstream. When a rewrite or access handler of the first location has read the body (`mruby_enable_read_request_body on`), the other location gets it.
 Up to 2.8.2 the redirect ran inside the call, while nginx was sending the first response. v3 raises a `RuntimeError` in a filter instead.
@@ -2116,7 +2142,7 @@ Output that the handler wrote before the sleep and the subrequest is the respons
 A rewrite or access handler that did not itself sleep is unaffected: when it issues a subrequest after a handler of an earlier phase of the same request slept, the subrequest starts at once (since 2.7.6). Up to 2.7.5 it started only when the next event of the client connection arrived, for example when the client closed it, and until then the client got no response.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since 2.7.5; up to 2.7.4 the request went on with the status 500, see [the 2.7.5 release notes](../releases/v2.7.5.md)).
 While the handler waits, its code does not start again (since 2.8.3). Up to 2.8.2, nginx could start the code of a set, post_read, rewrite or access handler again during the sleep when it had an event for the request.
-To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response. Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
+To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response, and nginx closes the connection (since 2.8.4 also a kept-alive one, see [Nginx.return](#nginxreturnnginx_status_code)). Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
 nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since 2.7.1; in 2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).

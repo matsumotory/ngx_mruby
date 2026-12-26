@@ -356,6 +356,64 @@ static ngx_int_t ngx_mrb_end_replaced_response(ngx_http_request_t *r, ngx_uint_t
   return NGX_OK;
 }
 
+/*
+ * Called with the result rc of a handler of the kind that has sent no response:
+ * closes the connection of the client when nginx ends the request with it.
+ *
+ * nginx sends nothing for NGX_OK, the other values of nginx and the statuses
+ * below 300 without a response of their own, and keeps a connection open that the
+ * client asked to keep alive. The client would wait there for a response that
+ * does not come. So nginx handles no other request on this connection, and closes
+ * it in its own way (lingering_close).
+ *
+ * nginx goes on with the request after NGX_OK of a post_read or access handler,
+ * and leaves it as it is for NGX_DONE, and for NGX_AGAIN there. In the content
+ * phase, and with ngx_http_finalize_request, every result ends the request:
+ * NGX_HTTP_MRUBY_HANDLER_CONTENT stands for both.
+ */
+void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc)
+{
+  ngx_http_mruby_ctx_t *ctx;
+
+  switch (kind) {
+  case NGX_HTTP_MRUBY_HANDLER_CONTENT:
+    break;
+  case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
+  case NGX_HTTP_MRUBY_HANDLER_REWRITE:
+    if (rc == NGX_DONE) {
+      return;
+    }
+    break;
+  case NGX_HTTP_MRUBY_HANDLER_POST_READ:
+  case NGX_HTTP_MRUBY_HANDLER_ACCESS:
+    if (rc == NGX_OK || rc == NGX_AGAIN || rc == NGX_DONE) {
+      return;
+    }
+    break;
+  default:
+    return;
+  }
+
+  // nginx answers these statuses (ngx_http_finalize_request). For 408 and 499 it
+  // closes the connection, but not after a post_action.
+  if (rc == NGX_DECLINED || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT ||
+      (rc >= NGX_HTTP_SPECIAL_RESPONSE && rc != NGX_HTTP_REQUEST_TIME_OUT && rc != NGX_HTTP_CLIENT_CLOSED_REQUEST)) {
+    return;
+  }
+  // r->buffered: the target of the Nginx.redirect of an output filter answers
+  // (ngx_mrb_filter_redirect_start)
+  if (r != r->main || r->header_sent || r->buffered || !r->keepalive) {
+    return;
+  }
+
+  r->keepalive = 0;
+  // an mruby_set handler can still answer the request (ngx_mrb_async_end_request)
+  ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  if (ctx != NULL) {
+    ctx->closes_unanswered = 1;
+  }
+}
+
 // TODO: Support rputs by multi directive
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind)
 {
@@ -379,6 +437,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     } else {
       rc = NGX_OK;
     }
+    ngx_mrb_close_unanswered(r, kind, rc);
   } else if (r->headers_out.status == NGX_HTTP_OK || !(*chain->last)->buf->last_buf ||
              ngx_mrb_content_ends_without_response(r, ctx, kind)) {
     // A status set after the output marks the last buffer. nginx answers 201,
@@ -431,6 +490,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
       ngx_mrb_rputs_chain_uncount(r, chain);
       ctx->rputs_chain = NULL;
+      ngx_mrb_close_unanswered(r, kind, rc);
       return rc;
     }
 
@@ -499,6 +559,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // the output does not go out with this status
     ngx_mrb_rputs_chain_uncount(r, chain);
     rc = r->headers_out.status;
+    ngx_mrb_close_unanswered(r, kind, rc);
   }
 
   return rc;
@@ -895,6 +956,28 @@ static void ngx_mrb_filter_redirect_cleanup(void *data)
   }
 }
 
+/*
+ * The redirect that the request r waits for. The module context has it only as
+ * long as the handler that made the response goes on: ngx_mrb_finalize_rputs and
+ * an error_page clear the context.
+ */
+static ngx_mrb_filter_redirect_t *ngx_mrb_filter_redirect_pending(ngx_http_request_t *r)
+{
+  ngx_mrb_filter_redirect_t *redirect;
+  ngx_pool_cleanup_t *cln;
+
+  for (cln = r->pool->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler == ngx_mrb_filter_redirect_cleanup) {
+      redirect = cln->data;
+      if (redirect->r == r && redirect->pending) {
+        return redirect;
+      }
+    }
+  }
+
+  return NULL;
+}
+
 // Makes the redirect, or the response for the status of
 // ngx_mrb_filter_answer_status, once nginx has ended the response that the
 // filter ran on.
@@ -917,6 +1000,7 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
 
   // ngx_http_finalize_request has kept the request for r->buffered, with the
   // handlers and the timer of a response that is being written
+  redirect->pending = 0;
   r->buffered &= ~NGX_HTTP_MRUBY_REDIRECT_BUFFERED;
   r->header_only = redirect->header_only;
   r->post_subrequest = redirect->post_subrequest;
@@ -978,6 +1062,45 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
 }
 
 /*
+ * The result with which a header or body filter ends the response in its place in
+ * the filters of nginx, for ngx_mrb_filter_redirect_start and
+ * ngx_mrb_filter_redirect_drop_header.
+ */
+static ngx_int_t ngx_mrb_filter_redirect_end_response(ngx_http_request_t *r, ngx_mrb_filter_redirect_t *redirect,
+                                                      ngx_http_mruby_handler_kind_t kind)
+{
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_int_t rc = NGX_OK;
+
+  if (r->filter_finalize) {
+    r->filter_finalize = 0;
+    rc = NGX_AGAIN;
+  }
+
+  if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || (rc == NGX_AGAIN && u != NULL && !u->header_sent)) {
+    r->header_only = 1;
+
+    // nginx would read the rest of a response that it caches or stores
+    if (u != NULL && u->cleanup != NULL) {
+      u->cacheable = 0;
+      u->store = 0;
+
+      // nginx would connect the client with the upstream after the 101, or the
+      // 200 to CONNECT. The target gives its own status in place of it, and the
+      // connection closes after its response, as in
+      // ngx_http_mruby_refuse_tunnel.
+      if (u->upgrade) {
+        u->upgrade = 0;
+        r->keepalive = 0;
+        redirect->status_line.len = 0;
+      }
+    }
+  }
+
+  return rc;
+}
+
+/*
  * Ends the response that an output filter runs on, whose code called
  * Nginx.redirect with a path: nothing of it goes to the client, and the
  * response of the target takes its place.
@@ -1008,37 +1131,14 @@ ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ct
                                         ngx_http_mruby_handler_kind_t kind)
 {
   ngx_mrb_filter_redirect_t *redirect = ctx->filter_redirect;
-  ngx_http_upstream_t *u = r->upstream;
-  ngx_int_t rc = NGX_OK;
-
-  if (r->filter_finalize) {
-    r->filter_finalize = 0;
-    rc = NGX_AGAIN;
-  }
+  ngx_int_t rc;
 
   // nginx sets header_only for some subrequests before they run
   // (auth_request)
   redirect->header_only = r->header_only;
+  redirect->pending = 1;
 
-  if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || (rc == NGX_AGAIN && u != NULL && !u->header_sent)) {
-    r->header_only = 1;
-
-    // nginx would read the rest of a response that it caches or stores
-    if (u != NULL && u->cleanup != NULL) {
-      u->cacheable = 0;
-      u->store = 0;
-
-      // nginx would connect the client with the upstream after the 101, or the
-      // 200 to CONNECT. The target gives its own status in place of it, and the
-      // connection closes after its response, as in
-      // ngx_http_mruby_refuse_tunnel.
-      if (u->upgrade) {
-        u->upgrade = 0;
-        r->keepalive = 0;
-        redirect->status_line.len = 0;
-      }
-    }
-  }
+  rc = ngx_mrb_filter_redirect_end_response(r, redirect, kind);
 
   r->buffered |= NGX_HTTP_MRUBY_REDIRECT_BUFFERED;
 
@@ -1057,19 +1157,43 @@ ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ct
   return rc;
 }
 
+/*
+ * The header of another response to a request that waits for the redirect: a
+ * handler for which nginx does not wait can end the request in the meantime, such
+ * as an mruby_set handler after a subrequest. Nothing of that response goes to the
+ * client either, and the request still gets one redirect. A second one would drop
+ * a reference that it does not have, and the header of this response would go out
+ * before the target answers. A status of the handler for which nginx answers is
+ * that of the target (r->err_status).
+ */
+ngx_int_t ngx_mrb_filter_redirect_drop_header(ngx_http_request_t *r)
+{
+  ngx_mrb_filter_redirect_t *redirect = ngx_mrb_filter_redirect_pending(r);
+
+  if (redirect == NULL) {
+    return NGX_ERROR;
+  }
+
+  // The event does nothing while an upstream goes on, and that of the first
+  // response can have ended for this one.
+  ngx_post_event(&redirect->event, &ngx_posted_events);
+
+  return ngx_mrb_filter_redirect_end_response(r, redirect, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
+}
+
 // The rest of a response that ngx_mrb_filter_redirect_start has ended: the
 // buffers are marked as sent.
 ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in)
 {
-  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_mrb_filter_redirect_t *redirect = ngx_mrb_filter_redirect_pending(r);
 
   for (; in != NULL; in = in->next) {
     in->buf->pos = in->buf->last;
     in->buf->file_pos = in->buf->file_last;
   }
 
-  if (ctx != NULL && ctx->filter_redirect != NULL) {
-    ngx_post_event(&ctx->filter_redirect->event, &ngx_posted_events);
+  if (redirect != NULL) {
+    ngx_post_event(&redirect->event, &ngx_posted_events);
   }
 
   return NGX_OK;

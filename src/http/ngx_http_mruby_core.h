@@ -43,6 +43,8 @@ typedef struct ngx_mrb_filter_redirect_t {
   // the status and the status line of the response at the call
   ngx_uint_t status;
   ngx_str_t status_line;
+  // set from ngx_mrb_filter_redirect_start until the redirect
+  ngx_flag_t pending;
   // what ngx_mrb_filter_redirect_start changes in r until the redirect
   ngx_flag_t header_only;
   ngx_http_post_subrequest_t *post_subrequest;
@@ -164,13 +166,16 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_http_mruby_handler_kind_t async_ended_kind;
   // the status with which a handler ended the request when a subrequest resumed
   // it, until nginx has finalized that subrequest
-  // (ngx_mrb_async_status_event_handler), and that of an mruby_set handler for
-  // which nginx waited
+  // (ngx_mrb_async_status_event_handler), that of an mruby_set handler for which
+  // nginx waited, and the value of nginx for a content handler that ends without a
+  // response (ngx_mrb_async_end_unanswered)
   ngx_int_t async_ended_status;
   // set when an mruby_set handler that nginx did not wait for has ended the
   // request (ngx_mrb_async_end_request): what the handlers of this context
   // still wait for does not resume them
   unsigned async_request_ended : 1;
+  // set when ngx_mrb_close_unanswered has changed r->keepalive
+  unsigned closes_unanswered : 1;
   // the write event handler of the request while
   // ngx_mrb_async_http_next_subrequest is in its place
   ngx_http_event_handler_pt async_write_event_handler;
@@ -299,11 +304,13 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 
 ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                         ngx_http_mruby_handler_kind_t kind);
+ngx_int_t ngx_mrb_filter_redirect_drop_header(ngx_http_request_t *r);
 ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in);
 
 // kind is the handler that ran: a content handler that ends without output
 // answers 500 there (see ngx_mrb_content_ends_without_response)
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind);
+void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect);
 ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_request_t *r);
