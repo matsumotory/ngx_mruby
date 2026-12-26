@@ -136,9 +136,8 @@
   for `v3.0.0-rc.6` and does two things:
   - It gives scripts back what v2.8.3 did, where v3.0.0-rc.5 differed from
     Ruby as well or let a request pass ("Decisions", 2026-12-26):
-    `mruby_set` code that ends with the exception of
-    `Nginx::Async::HTTP.sub_request` or of `Nginx.redirect` with a path
-    answers 500, and `mrbgems/core-ext` corrects the arguments of
+    `mruby_set` code that an exception ends after a call that could answer or
+    end the request on v2 and raises on v3 answers 500, and `mrbgems/core-ext` corrects the arguments of
     `Array#concat`, `Hash#merge`, `Array#fill` and others, the names of
     `Proc#parameters`, and the methods that called a `[]` of a subclass.
   - It writes the other differences that were missing or wrong into the
@@ -4541,13 +4540,18 @@ decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
 - **2026-12-26, scripts of v2.8.3 on v3.** Adopted, for `v3.0.0-rc.6`:
-  - `mruby_set` and `mruby_set_code`: when the code does not rescue the
-    `RuntimeError` of `Nginx::Async::HTTP.sub_request` or of
-    `Nginx.redirect` with a path, the request gets 500, as for a value that
-    cannot be converted to a String (#735). Reason: on v2 such code can
-    refuse a request, and with an empty variable the request went on to the
-    upstream. Other exceptions keep the empty variable, which is the
-    behavior of both versions.
+  - `mruby_set` and `mruby_set_code`: when a call that could answer or end
+    the request on v2 raises on v3 and an exception ends the code, that of
+    the call or another one, the request gets 500, as for a value that
+    cannot be converted to a String (#735). The calls are
+    `Nginx::Async::HTTP.sub_request`, `Nginx.redirect` with a path,
+    `Nginx.rputs`, `Nginx.echo` and `exit`. The same holds after the calls
+    that did nothing on v2 and raise on v3: `Nginx::Filter#body` (#826) and
+    an assignment that nginx does not take (#854). Reason: on v2 the code can
+    refuse a request with these calls or after them, and with an empty
+    variable the request went on to the upstream. Code that rescues the
+    exception and ends without one goes on, and other exceptions keep the
+    empty variable, which is the behavior of both versions.
   - `mrbgems/core-ext` gives the results of v2.8.3 where they are also those
     of Ruby: the number of arguments of `Array#concat`, `String#concat`,
     `Hash#merge` and `#update`, `nil` for an argument that is left out,

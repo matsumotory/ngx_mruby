@@ -363,16 +363,21 @@ next run.
   `ngx_mrb_exec_require` with the mask of the phase handlers, and makes no
   redirect: no handler of a request runs inside the Ruby call of another
   one (decision 1 of [docs/proposals/archive/core-alpha1.md](proposals/archive/core-alpha1.md)).
-- In `mruby_set` handlers, that exception and the one of
-  `Nginx::Async::HTTP.sub_request` come from
-  `ngx_http_mrb_fiber_raise_set_refusal`, which marks the exception object.
-  When a marked exception ends the code, `ngx_mrb_run_request` returns
-  `NGX_ERROR`, for which ngx_devel_kit ends the rewrite script with 500; after
-  any other exception it gives the variable an empty value and returns
-  `NGX_OK`. These two calls are how the code of v2 could refuse a request, so
-  a request must not go on after them. The object carries the mark, not the
-  record alone, because the code can rescue the exception and then end with
-  another one.
+- In `mruby_set` handlers, that exception and those of
+  `Nginx::Async::HTTP.sub_request`, `Nginx.rputs`, `Nginx.echo` and
+  `Nginx::Filter#body` come from `ngx_http_mrb_set_refusal_require`, which
+  notes in the record of the handler that the code made such a call
+  (`ngx_http_mrb_fiber_mark_set_refusal`). An assignment that
+  `ngx_mrb_var_assign` refuses, and the `SystemExit` of `exit`, are noted as
+  well. When an exception ends the code after that, whichever it is,
+  `ngx_mrb_run_request` returns `NGX_ERROR`, for which ngx_devel_kit ends the
+  rewrite script with 500; without such a call it gives the variable an empty
+  value and returns `NGX_OK`. On v2 the code could refuse a request with
+  these calls or after them, so a request must not go on when they raise. A
+  method that works in an `mruby_set` handler on v2 and raises there on v3
+  notes its call too. The record carries the note, not the exception, because
+  another exception can take the place of that of the call: one of an
+  `ensure`, or a `raise` without an argument in a `rescue`.
 
 ### Stream: a wait and its end
 
