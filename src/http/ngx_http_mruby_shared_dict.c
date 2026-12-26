@@ -37,12 +37,12 @@
 #define NGX_MRB_SHARED_DICT_KEY_MAX 65535
 // A String value up to this many bytes is copied to the C stack by get
 #define NGX_MRB_SHARED_DICT_VALUE_STACK 512
-// How many expired entries set and incr remove each time
+// How many expired entries set, add and incr remove each time
 #define NGX_MRB_SHARED_DICT_EXPIRE 2
-// How many expired entries set and incr remove at most while they hold the
-// mutex once, when an allocation fails
+// How many expired entries set, add and incr remove at most while they hold
+// the mutex once, when an allocation fails
 #define NGX_MRB_SHARED_DICT_EXPIRE_ONCE 256
-// How many live entries set and incr remove at most with evict
+// How many live entries set, add and incr remove at most with evict
 #define NGX_MRB_SHARED_DICT_EVICT_MAX 30
 // How many entries keys visits while it holds the mutex once
 #define NGX_MRB_SHARED_DICT_KEYS_VISIT 256
@@ -529,7 +529,9 @@ static mrb_value ngx_mrb_shared_dict_get(mrb_state *mrb, mrb_value self)
   }
 }
 
-static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
+// set, and add with missing_only: it writes only when the key has no live
+// entry, and returns whether it did
+static mrb_value ngx_mrb_shared_dict_store(mrb_state *mrb, mrb_value self, ngx_flag_t missing_only)
 {
   ngx_mrb_shared_dict_t *dict = ngx_mrb_shared_dict_get_dict(mrb, self);
   ngx_mrb_shared_dict_entry_t *e, *old;
@@ -557,6 +559,10 @@ static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
     ngx_mrb_shared_dict_lock(dict);
     ngx_mrb_shared_dict_remove_some_expired(dict);
     e = old = ngx_mrb_shared_dict_find(dict, &key);
+    if (e != NULL && missing_only) {
+      ngx_mrb_shared_dict_unlock(dict);
+      return mrb_false_value();
+    }
     if (e == NULL || value.len > e->room) {
       e = ngx_mrb_shared_dict_alloc(dict, &key, value.len, old, &again);
       if (e != NULL) {
@@ -577,6 +583,16 @@ static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
     ngx_mrb_shared_dict_raise_full(mrb, dict);
   }
   return mrb_true_value();
+}
+
+static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
+{
+  return ngx_mrb_shared_dict_store(mrb, self, 0);
+}
+
+static mrb_value ngx_mrb_shared_dict_add_method(mrb_state *mrb, mrb_value self)
+{
+  return ngx_mrb_shared_dict_store(mrb, self, 1);
 }
 
 static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
@@ -825,6 +841,7 @@ void ngx_mrb_shared_dict_class_init(mrb_state *mrb, struct RClass *class)
 
   mrb_define_method(mrb, class_dict, "get", ngx_mrb_shared_dict_get, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, class_dict, "set", ngx_mrb_shared_dict_set, MRB_ARGS_ARG(2, 1));
+  mrb_define_method(mrb, class_dict, "add", ngx_mrb_shared_dict_add_method, MRB_ARGS_ARG(2, 1));
   mrb_define_method(mrb, class_dict, "incr", ngx_mrb_shared_dict_incr, MRB_ARGS_ARG(1, 2) | MRB_ARGS_KEY(1, 0));
   mrb_define_method(mrb, class_dict, "delete", ngx_mrb_shared_dict_delete, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, class_dict, "keys", ngx_mrb_shared_dict_keys, MRB_ARGS_OPT(2));

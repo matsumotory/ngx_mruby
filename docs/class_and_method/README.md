@@ -2508,8 +2508,8 @@ http {
 - A key is a String of 1 to 65535 bytes, of any bytes. A method raises `TypeError` for a key of another class, and `ArgumentError` for an empty or longer one.
 - A value is a String, an Integer or a Float. Each entry has the class of the value that it was given last. An Integer has 64 bits (from -2\*\*63 to 2\*\*63 - 1), as a value and as the `delta` of `incr`; a method raises `RangeError` for another one.
 - A time to live is a number of seconds, an Integer or a Float. It is rounded down to milliseconds and must be at least 1 ms and at most 4611686018427387 seconds (on a 64-bit machine); otherwise the method raises `ArgumentError`. An entry whose time to live has ended reads as missing.
-- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set` and `incr` while they remove many expired entries, release the lock after about 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`.
-- An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
+- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set`, `add` and `incr` while they remove many expired entries, release the lock after about 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`, and to write an entry only when there is none, use `add`.
+- An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set`, `add` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
 - While nginx reads the configuration (`mruby_init`, `mruby_server_context_handler_code`), the zone does not exist yet, and every method except `Nginx::SharedDict[]` raises `RuntimeError`.
 
 ## Class Methods
@@ -2542,6 +2542,21 @@ dict = Nginx::SharedDict["counters"]
 dict.set "cooldown:provider-a", 1, 30         # expires in 30 seconds
 ```
 
+### Nginx::SharedDict#add(key, value, ttl=nil) -> true or false
+
+Creates the entry with the value and the time to live, as `set` does, and returns `true`, when the key has none or its time to live has ended. Otherwise it returns `false` and changes neither the value nor the time to live of the entry.
+
+Of the workers that call it for the same key at the same time, one gets `true`. The others get `false`, and a `get` after that returns the value of the first one (while the entry is there: it can expire, be deleted, or be removed with `evict`).
+
+The method raises the exceptions of `set`: `TypeError` for a value that is not a String, an Integer or a Float, also when the key has an entry, and `Nginx::SharedDict::FullError` when the zone has no room for a new entry.
+
+```ruby
+dict = Nginx::SharedDict["counters"]
+dict.add "job:nightly", "worker 1", 60        #=> true
+dict.add "job:nightly", "worker 2", 60        #=> false
+dict.get "job:nightly"                        #=> "worker 1"
+```
+
 ### Nginx::SharedDict#incr(key, delta=1, ttl=nil, create: true) -> integer, float or nil
 
 Adds `delta`, an Integer or a Float, to the number of the key, and returns the sum. The sum of an Integer and a Float is a Float.
@@ -2571,16 +2586,16 @@ The method visits every entry of the zone until it has `limit` keys. It releases
 
 ### Nginx::SharedDict#size -> integer
 
-Returns the number of entries that the zone holds. An entry whose time to live has ended counts until an operation removes it: `get`, `set`, `incr`, `delete` and `keys` remove an expired entry that they meet, and each `set` and `incr` removes up to 2 more.
+Returns the number of entries that the zone holds. An entry whose time to live has ended counts until an operation removes it: `get`, `set`, `add`, `incr`, `delete` and `keys` remove an expired entry that they meet, and each `set`, `add` and `incr` removes up to 2 more.
 
 # Nginx::SharedDict::FullError Class
 
-The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has no room for an entry.
+The exception, a `RuntimeError`, that `set`, `add` and `incr` raise when the zone has no room for an entry.
 
 - Expired entries are removed first, until the new entry has room or none is left. Without `evict`, the method raises when that does not make room. A zone with many expired entries can make one call remove all of them; the call releases the lock after about 256 of them, and goes on.
-- With `evict`, the least recently used entries are removed after them; `get`, `set` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
+- With `evict`, the least recently used entries are removed after them; `get`, `set`, `add` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
 - An entry needs memory of its size class (128, 256, 512 bytes and so on) or whole pages, and a page that holds an entry of another size class is no room for it. A zone of entries of different sizes may thus have no room for an entry although the free memory in all is large enough; with `evict`, each call that raises has removed up to 30 live entries. One zone for each size of entry avoids it.
-- For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set` and `incr` removes up to 2 expired entries, whatever its result.)
+- For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set`, `add` and `incr` removes up to 2 expired entries, whatever its result.)
 - `set` writes a String into the memory of the entry when it fits there. Otherwise it needs room for the new value beside the old one, and an entry keeps the memory of its largest value until it is deleted or a larger value replaces it.
 
 # Nginx::MCP Module
@@ -2944,16 +2959,28 @@ non-String `backend` and for a `max_size` that is not an Integer of 1 or
 more.
 
 A tool for whose record `max_size`, or the zone, has no room gets none: its
-calls are refused as those of a tool that the backend does not list, and the
-number of these tools goes to the error log at the level `error`. The tools
-that have a record are still compared, and a backend that fills its
-`max_size` leaves the room of the others. Workers that read the same new tool at
-the same moment each count its record, until nginx is restarted, so leave some
-room above the size of the records.
+calls are refused as those of a tool that the backend does not list. Its
+definition then has no record to be compared with, so from that tool on, no
+tool of the backend gets a new record, also when it is smaller and would have
+room, or when a later answer defines the tool in another way. The tools that
+have a record are still compared and can be called, and a backend that fills
+its `max_size` leaves the room of the others. The error log says it once, at
+the level `error`, with the number of tools of the answer that got no record
+and with what to make larger:
 
-Declare the zone without `evict`, so that no record goes away while nginx
-runs, and with room for the `max_size` of every backend, and a few KiB
-more
+- `max_size`: after a reload with a larger one, the next answers of
+  `tools/list` record the tools that have no record. The records that are
+  there stay.
+- the zone: a reload with another size empties it, so the next answers record
+  every tool.
+
+When several workers read the same new tool at the same moment, the first
+record stays and counts once, and the definitions that the others read are
+compared with it.
+
+Declare the zone for the pinning alone and without `evict`, so that no record
+goes away while nginx runs, and with room for the `max_size` of every backend,
+and a few KiB more
 ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)). A
 restart of nginx empties the records; a reload keeps a zone of the same
 name and size.
@@ -3095,8 +3122,9 @@ goes to the error log at the level `error`:
   of more than 1024 bytes, in a stream a number that a Float cannot hold, a
   nesting of more than 100 arrays and objects, or more values than
   [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) makes (524,288);
-- it has `result`, `tools` or the `name` of a tool in another case, or with a NUL
-  after it;
+- it has `result`, `tools` or the `name` of a tool in another case, also with a
+  character that some clients take for a letter, such as U+017F for `s`, or with
+  a NUL after it;
 - its `Content-Type` names another charset than `utf-8`, `us-ascii`,
   `iso-8859-1` and `windows-1252`;
 - `tools` is no array, or a tool has no `name`;
