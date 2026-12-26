@@ -523,9 +523,9 @@ logs that line too. A content handler of a subrequest that writes nothing and
 sets no status or another status below 300 ends the subrequest without a
 response body, and the parent request answers.
 A content handler of a subrequest that returns `Nginx::AGAIN` or `Nginx::DONE`, or
-that calls `Fiber.yield` itself, does the same (since v3.0.0-rc.6; up to
-v3.0.0-rc.5, a parent request that waits for the subrequest got no response after
-`Nginx::DONE` or a direct `Fiber.yield` there).
+that calls `Fiber.yield` itself, does the same; `auth_request` answers 500 then
+(since v3.0.0-rc.6; up to v3.0.0-rc.5, a parent request that waits for the
+subrequest got no response after `Nginx::DONE` or a direct `Fiber.yield` there).
 
 A post_read, server rewrite, rewrite or access handler ends the request without
 a response when it writes no output and returns a status below 300 other than
@@ -2970,7 +2970,9 @@ and with what to make larger:
 
 - `max_size`: after a reload with a larger one, the next answers of
   `tools/list` record the tools that have no record. The records that are
-  there stay.
+  there stay. The definition of such a tool that arrives then becomes its first
+  record, so look through the list of tools of the server before you make
+  `max_size` larger.
 - the zone: a reload with another size empties it, so the next answers record
   every tool.
 
@@ -4340,6 +4342,8 @@ location /upload {
   ';
 }
 ```
+
+Check a limit that comes from the request before the call: `each` raises `ArgumentError` for the limit 0, and `each` and `gets` raise `RangeError` for one that is too large for an Integer of 64 bits (since v3.0.0-rc.6 and v2.8.4; before, `each` did not end for the limit 0).
 
 # Nginx::Stream class
 
