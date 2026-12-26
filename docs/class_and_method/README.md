@@ -549,6 +549,16 @@ request go on, end the handler with `Nginx.return Nginx::DECLINED`; to answer
 it, write the response with `Nginx.rputs`, or return a status that nginx
 answers, such as `Nginx::HTTP_NO_CONTENT`.
 
+Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
+with the request by itself", and nothing in a script does that. After a
+post-read, server rewrite, rewrite or access handler, and after an `mruby_set*`
+handler that nginx has waited for, nginx leaves the request as it is: the client
+gets no response, and its connection stays open. A content handler ends the
+request without a response, and the connection closes, as above. Since 2.8.4,
+the value means the same with and without a wait in `Nginx::Async` before it,
+except that a subrequest ends without a response body when its handler ends so
+after a subrequest of its own.
+
 In a subrequest (`Nginx::Async::HTTP.sub_request`, an SSI include,
 `auth_request`), only `Nginx::HTTP_OK` without output answers 500. A content
 handler that writes nothing there and sets no status or another status below

@@ -1071,7 +1071,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
   ngx_uint_t armed, status;
   ngx_flag_t alive, holds, sleep_pending, ignored = 0;
   ngx_http_request_t *r, *prev_r;
-  ngx_http_mruby_handler_kind_t kind;
+  ngx_http_mruby_handler_kind_t kind = NGX_HTTP_MRUBY_HANDLER_NONE;
   mrb_value value, *fiber_proc;
   int ai;
 
@@ -1314,6 +1314,10 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     // content handler (ngx_http_finalize_request).
     re->r->write_event_handler = ngx_http_core_run_phases;
     ngx_http_core_run_phases(re->r);
+  } else if (rc == NGX_DONE && re->sr == NULL && kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+    // Nginx::DONE: the checker of the content phase does this for a handler that
+    // has not waited. A handler of another phase keeps the request with it.
+    ngx_http_finalize_request(re->r, rc);
   }
   return rc;
 }
@@ -1837,6 +1841,21 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
     ctx->async_ended_status = rc;
     re->r->write_event_handler = ngx_mrb_async_status_event_handler;
     return NGX_DONE;
+  }
+  // Nginx::DONE, as when the handler has not waited: the checker of the content
+  // phase drops the reference that the handler has, which ends the request, and
+  // those of the other phases leave the request to the handler. nginx still needs
+  // the request for the end of this subrequest, and runs the write event handler
+  // after that. When the request is a subrequest itself, such as an include or the
+  // copy of the mirror module, it ends, because the request that made it waits.
+  if (rc == NGX_DONE) {
+    if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT || re->r != re->r->main) {
+      ctx->async_ended_status = re->r == re->r->main ? NGX_DONE : NGX_OK;
+      re->r->write_event_handler = ngx_mrb_async_status_event_handler;
+    } else {
+      re->r->write_event_handler = ngx_http_request_empty_handler;
+    }
+    return rc;
   }
   // An mruby_set handler that slept before the subrequest ends the request, as
   // it does when it ends after the sleep: no phase handler takes its result.
