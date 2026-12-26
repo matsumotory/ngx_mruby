@@ -1207,6 +1207,19 @@ static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t statu
   }
 }
 
+// The empty value of the variable of an mruby_set handler. It is not NULL,
+// because nginx copies a value with memcpy and passes it to a regular
+// expression of "if" also when it is empty. $args without data is the state of
+// a request without a query, in which Nginx::Var#args is nil.
+static void ngx_mrb_set_empty_result(ngx_http_mruby_ctx_t *ctx, ngx_str_t *result)
+{
+  if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target)) {
+    ngx_str_null(result);
+  } else {
+    ngx_str_set(result, "");
+  }
+}
+
 // kind is the kind of handler that calls ngx_mrb_run; it decides whether
 // Nginx::Async may suspend the fiber (see ngx_http_mruby_handler_kind_t).
 static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code,
@@ -1542,8 +1555,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       return NGX_ERROR;
     }
     if (mrb_nil_p(*mrb_result)) {
-      result->data = NULL;
-      result->len = 0;
+      ngx_mrb_set_empty_result(ctx, result);
     } else {
       // a String: converted above
       result_len = RSTRING_LEN(*mrb_result);
@@ -1572,8 +1584,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // would do the same, because ngx_http_script_set_var_code takes the length
   // and the data of that value and marks the variable as found.
   if (raised && result != NULL) {
-    result->data = NULL;
-    result->len = 0;
+    ngx_mrb_set_empty_result(ctx, result);
     return NGX_OK;
   }
 
