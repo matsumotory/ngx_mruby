@@ -4244,7 +4244,7 @@ end
 run MyApp.new
 ```
 
-An application reads `env["rack.input"]` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`:
+An application reads `env["rack.input"]` with the methods of `StringIO` from [mrbgems/mruby-stringio](../../mrbgems/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`:
 
 ```nginx
 location /upload {

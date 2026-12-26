@@ -299,7 +299,7 @@ tests of `test.sh`. In each section, an entry is keyed by the URL of a gem's
 repository and records the branch, the commit and the version of the gem.
 The entries cover the gems that `build_config.rb` declares with `github:` and
 the gems that those depend on, which rake clones as well (for example
-ksss/mruby-stringio, which the bundled rack-based-api needs, in `host`). The
+matsumotory/mruby-pointer, which mruby-redis needs, in `host`). The
 gems of mruby itself (`mruby/mrbgems/`) and the bundled ones under
 `mrbgems/` are part of the source tree and have no entry. The `mruby` section
 records the version of the bundled mruby.
@@ -360,11 +360,11 @@ The lock does not pin everything that a build can fetch:
 
 Because a clone made at a commit has the whole history of the repository,
 the first build fetches more than a build without the lock. The default
-build makes 10 clones, which take about 3.0 MiB: 6 in
-`mruby/build/repos/host` (2.0 MiB) and 4 in `mruby/build/repos/test`
-(1.0 MiB; measured with `du -sk` on 2026-12-24). It does not clone
-mruby-onig-regexp, mruby-json and the mruby-http of the `test` build,
-which are in the repository, under `mrbgems/`. Before
+build makes 9 clones, which take about 2.6 MiB: 5 in
+`mruby/build/repos/host` (1.6 MiB) and 4 in `mruby/build/repos/test`
+(1.0 MiB; measured with `du -sk` on 2026-12-26). It does not clone
+mruby-onig-regexp, mruby-json, mruby-stringio and the mruby-http of the
+`test` build, which are in the repository, under `mrbgems/`. Before
 the update to mruby 4.0.0, the `test` build also cloned
 luisbebop/mruby-polarssl with its submodule ARMmbed/mbedtls, which made up
 most of the about 178 MiB that the clones of the default build took then.

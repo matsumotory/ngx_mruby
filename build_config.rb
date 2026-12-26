@@ -176,6 +176,10 @@ MRuby::Build.new('host') do |conf|
 
   # ngx_mruby extended class
   conf.gem './mrbgems/ngx_mruby_mrblib'
+  # Depends on mrbgems/mruby-stringio, the copy of ksss/mruby-stringio at a
+  # fixed commit (mrbgems/mruby-stringio/README.md), which the build takes
+  # without a line here. A line for a mruby-stringio of another place, github:
+  # for example, takes that one in place of the copy.
   conf.gem './mrbgems/rack-based-api'
   # Digest and Digest::HMAC on the EVP and EVP_MAC APIs of OpenSSL 3, and
   # SecureRandom on RAND_bytes; both need OpenSSL 3.0 or later.
