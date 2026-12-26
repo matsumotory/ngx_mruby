@@ -17,6 +17,10 @@ p "#{A * 20}-#{I * 20}-#{A}".split(/-/).map { |part| part.size }
 p "#{A * 20}-#{I * 20}-#{A}".scan(/[^-]+/).map { |part| part.size }
 p "#{A * 20}-#{I * 20}-#{A}".sub(/-.*-/) { |part| part.size.to_s } == "#{A * 20}22#{A}"
 
+# The key of a replacement is the text of the match, wherever it is.
+marks = { A => 'a', '-' => '+' }
+p ["#{A}-#{A}".gsub(/./, marks), "#{A * 3}-".sub(/-/, marks) == "#{A * 3}+", "#{I}-#{A}".gsub(/[^-]/, marks)]
+
 # A text, a part of it and what a script makes of them change on their own.
 text = "#{A * 20}-#{I * 20}".freeze
 match = /-/.match(text)
@@ -36,6 +40,7 @@ p "#{A * 20}-#{I}".b.scan(/[^-]+/).map { |part| part.size }
 METHODS = {
   'gsub' => ->(text) { text.gsub(/ /, '') },
   'gsub with a group' => ->(text) { text.gsub(/( )/, '\1') },
+  'gsub with a Hash' => ->(text) { text.gsub(/ /, { ' ' => '+' }) },
   'gsub with a block' => ->(text) { text.gsub(/ /) { |_| $~.end(0).to_s } },
   'scan' => ->(text) { text.scan(/ /) },
   'scan with a group' => ->(text) { text.scan(/( )/) },
