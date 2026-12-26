@@ -589,7 +589,7 @@ guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" i
 
 `TEST_SH_OTEL=1`のとき、`test.sh`は`load_module modules/ngx_otel_module.so;`でモジュールを読み込みます。動的ビルドでは、ngx_mrubyのモジュールの後に読み込みます。この順序で、ケースが確かめることは変わりません。ngx_mrubyは、自分のlogハンドラをlogフェーズの先頭に置き、リクエストの終わりにspanの属性を読むモジュールのlogハンドラより先に動かすからです。
 
-ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、logハンドラが代入した2つのトークン数を、`test/html/guide_observability.expected`と比べます。
+ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、`gen_ai.*`の属性(操作、プロバイダ、2つのモデル、ストリーミングかどうか、2つのトークン数)を、`test/html/guide_observability.expected`と比べます。リクエストにはヘッダ`X-Mock-Cache-Read: 100`があり、代わりのserverは、25の`input_tokens`とは別に、キャッシュから読んだ入力トークン数を100と返します。属性の値は125です。ほかの6つのリクエストは、`message_start`のメッセージをヘッダ`X-Mock-Message`で送ります。`input_tokens`が無いとき、属性は`-`のままです。読めない値(2回書かれたモデル、数でないキャッシュのトークン数)があっても、読めるほかの値は失いません。
 
 CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.9の動的モジュールで、インストールしたOpenSSL 3.5.10を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
 
@@ -610,6 +610,24 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 ```
 
 2026年12月9日に、arm64のMacで動かしたUbuntu 22.04のコンテナ(Docker Desktop、CIと同じ`NUM_THREADS_ENV=4`)では、ビルドのディレクトリでの初回のモジュールのビルドに、gRPCとopentelemetry-cppの取得を含めて211秒かかりました。同じビルドのディレクトリでの2回目の`test.sh`では、4秒でした。初回のビルドの後、このケースを含む`test.sh`全体は221秒でした。
+
+OpenTelemetry Collectorで確かめるとき：ガイドには、Collectorの設定と、それを使った実行の出力があります。CollectorはCIのどのジョブも起動しません。ガイドの設定、イメージ、属性のどれかを変えたときに、この確認を流します。上の`docker run`のコマンドで、`--rm`の後に`--name ngx-otel`を、`sh test.sh`の後に` && sleep infinity`を書き、実行の後もコンテナを残します。次に、別の端末で、ガイドのCollectorをそのコンテナのネットワークで起動し、nginxの送り先をCollectorのポートに変えて、リクエストを送ります。
+
+```sh
+D=$HOME/ngx_mruby-otel   # the directory of the run above
+G="$D/docs/guides/observability.md"
+sed -n '/title="collector.yaml"/,/^```$/p' "$G" | sed '1d;$d' > "$D/collector.yaml"
+docker run -d --name ngx-otelcol --network container:ngx-otel -v "$D/collector.yaml:/etc/otelcol/config.yaml:ro" "$(grep -o 'otel/opentelemetry-collector:[^ ]*' "$G")"
+docker exec -w "$D" ngx-otel sh -c '
+  sed -i "s/127.0.0.1:18229/127.0.0.1:4317/" build_dynamic/nginx/conf/conf.d/101-guide-observability.conf
+  build_dynamic/nginx/sbin/nginx > /dev/null 2>&1 &
+  curl -sS --retry 20 --retry-connrefused --retry-delay 1 -H "Content-Type: application/json" -H "X-Mock-Cache-Read: 100" -d "{\"model\":\"mock-claude-large\",\"stream\":true}" http://127.0.0.1:18228/v1/messages
+  sleep 3'
+docker logs ngx-otelcol 2>&1 | grep -A 34 'Span #0'
+docker rm -f ngx-otelcol ngx-otel
+```
+
+出力には、ガイドに載せた属性が、別のIDと時刻で出ます。
 
 ### CIのvalgrind
 

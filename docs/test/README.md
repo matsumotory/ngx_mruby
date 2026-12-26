@@ -1647,8 +1647,15 @@ stand-in of the model API of the event filter guide (port 18226). The
 case checks that the client gets the four events unchanged and a
 trace id in `X-Trace-Id` (`$otel_trace_id`), then waits for the span of
 that trace and compares its name, the `service.name` of its resource, its
-status and the two token counts that the log handler assigned with
-`test/html/guide_observability.expected`.
+status and its `gen_ai.*` attributes (the operation, the provider, the two
+models, the streaming mode and the two token counts) with
+`test/html/guide_observability.expected`. The request has the header
+`X-Mock-Cache-Read: 100`, for which the stand-in reports 100 input tokens
+read from the cache beside its 25 `input_tokens`: the attribute has 125.
+Six more requests send the message of `message_start` in the header
+`X-Mock-Message`: without `input_tokens`, the attribute stays `-`, and a
+value that cannot be read (the model twice, a cache count that is no
+number) does not lose the ones that can.
 
 In CI. The case runs only in the runs of the full matrix (the nightly
 run, the check before a tag, the label `full-matrix` and "Run workflow"
@@ -1697,6 +1704,32 @@ module in a build directory took 211 seconds, the fetch of gRPC and
 opentelemetry-cpp included; a later run of `test.sh` in the same build
 directory built it in 4 seconds. The whole run of `test.sh` with the case,
 after the first build, took 221 seconds.
+
+With the OpenTelemetry Collector. The guide has a configuration of the
+Collector and the output of a run with it. No CI job starts the Collector;
+run this check when the configuration, the image or the attributes of the
+guide change. In the `docker run` command above, write `--name ngx-otel`
+after `--rm` and add ` && sleep infinity` after `sh test.sh`, so that the
+container stays after the run. Then, in another terminal, start the
+Collector of the guide in the network of that container, let nginx export
+to its port, and send a request:
+
+```sh
+D=$HOME/ngx_mruby-otel   # the directory of the run above
+G="$D/docs/guides/observability.md"
+sed -n '/title="collector.yaml"/,/^```$/p' "$G" | sed '1d;$d' > "$D/collector.yaml"
+docker run -d --name ngx-otelcol --network container:ngx-otel -v "$D/collector.yaml:/etc/otelcol/config.yaml:ro" "$(grep -o 'otel/opentelemetry-collector:[^ ]*' "$G")"
+docker exec -w "$D" ngx-otel sh -c '
+  sed -i "s/127.0.0.1:18229/127.0.0.1:4317/" build_dynamic/nginx/conf/conf.d/101-guide-observability.conf
+  build_dynamic/nginx/sbin/nginx > /dev/null 2>&1 &
+  curl -sS --retry 20 --retry-connrefused --retry-delay 1 -H "Content-Type: application/json" -H "X-Mock-Cache-Read: 100" -d "{\"model\":\"mock-claude-large\",\"stream\":true}" http://127.0.0.1:18228/v1/messages
+  sleep 3'
+docker logs ngx-otelcol 2>&1 | grep -A 34 'Span #0'
+docker rm -f ngx-otelcol ngx-otel
+```
+
+The output has the attributes that the guide shows, with other ids and
+times.
 
 ### valgrind in CI
 

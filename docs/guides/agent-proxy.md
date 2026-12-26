@@ -434,7 +434,10 @@ ngx_mruby.
 
 With the module built, these lines trace the requests of the reference
 proxy. The span attributes read the variables that `AgentProxy.admit` and
-`AgentProxy.route` assign in the access phase:
+`AgentProxy.route` assign in the access phase and `AgentProxy.charge` at the
+end of the request. The `gen_ai.*` names are those of the OpenTelemetry
+semantic conventions for generative AI, in the version that
+[the observability guide](observability.md#the-sample) names:
 
 ```nginx
 load_module modules/ngx_otel_module.so;
@@ -445,12 +448,29 @@ http {
     }
     otel_service_name agent-proxy;
 
+    map $uri $gen_ai_operation {
+        /v1/messages  chat;
+        /v1/responses chat;
+        default       "-";
+    }
+    # The providers of tables.rb by the names of the semantic conventions.
+    map $agent_provider $gen_ai_provider {
+        a       anthropic;
+        b       openai;
+        c       anthropic;
+        default "-";
+    }
+
     server {
         otel_trace on;
         otel_trace_context propagate;
         otel_span_attr agent.client $agent_client;
-        otel_span_attr gen_ai.request.model $agent_model;
         otel_span_attr agent.provider $agent_provider;
+        otel_span_attr gen_ai.operation.name $gen_ai_operation;
+        otel_span_attr gen_ai.provider.name $gen_ai_provider;
+        otel_span_attr gen_ai.request.model $agent_model;
+        otel_span_attr gen_ai.usage.input_tokens $agent_input_tokens;
+        otel_span_attr gen_ai.usage.output_tokens $agent_output_tokens;
         # the rest of the server of examples/agent-proxy/nginx.conf
     }
 }
