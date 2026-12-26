@@ -577,8 +577,8 @@ request without a response, and the connection closes, as above, unless an
 `mruby_set*` handler for which nginx does not wait still waits for a subrequest
 and answers after it. In a subrequest, a content handler that ends so ends the
 subrequest without a response body, and so does a handler of another phase after
-a subrequest of its own. Since 2.8.4, the value means the same with and without a
-wait in `Nginx::Async` before it.
+a subrequest of its own; `auth_request` answers 500 then. Since 2.8.4, the value
+means the same with and without a wait in `Nginx::Async` before it.
 
 In a subrequest (`Nginx::Async::HTTP.sub_request`, an SSI include,
 `auth_request`), only `Nginx::HTTP_OK` without output answers 500. A content
@@ -2296,7 +2296,7 @@ See [The RACK specification](https://www.rubydoc.info/github/rack/rack/file/SPEC
 In the environment:
 
 - `HTTP_<NAME>` has the value of a request header. The values of several headers of one name are joined with `, `, those of `Cookie` with `; `, as in the `$http_` variables of nginx (since 2.8.3; up to 2.8.2 it had the last one only).
-- `rack.input` has the request body for every method (since 2.8.3; up to 2.8.2 it was empty except for POST and PUT). The location needs `mruby_enable_read_request_body on`. Reading `rack.input` raises `RuntimeError` when the request has a body that nginx has not read, or that nginx keeps in a temporary file because it is larger than `client_body_buffer_size` ([Nginx::Request#get_body](#nginxrequestget_body---string-or-nil)). It is empty for a request without a body, and in the subrequest that `auth_request` makes, which has none.
+- `rack.input` has the request body for every method (since 2.8.3; up to 2.8.2 it was empty except for POST and PUT). The location needs `mruby_enable_read_request_body on`. Reading `rack.input` raises `RuntimeError` when the request has a body that nginx has not read, or that nginx keeps in a temporary file because it is larger than `client_body_buffer_size` ([Nginx::Request#get_body](#nginxrequestget_body---string-or-nil)). It is empty for a request without a body, and in the subrequest that `auth_request` makes, which has none. Check a limit that comes from the request before the call: `each` raises `ArgumentError` for the limit 0, and `each` and `gets` raise `RangeError` for one that is too large for an Integer of 64 bits (since 2.8.4; up to 2.8.3, `each` did not end for the limit 0).
 
 ```ruby
 class MyApp
