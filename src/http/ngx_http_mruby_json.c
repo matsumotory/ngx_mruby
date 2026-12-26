@@ -69,6 +69,12 @@
 #define NGX_MRB_JSON_INDEX_KEY_MAX 256
 // The longest number that the method returns, in bytes
 #define NGX_MRB_JSON_NUMBER_MAX 1024
+// The values, names of objects included, that a call makes for the value that
+// it returns, unless max_values: gives another number. A value and what
+// separates it from the next one take two bytes or more, so a text of 1 MiB,
+// the default of client_max_body_size and of the max_size of an event filter
+// and a body reader, never has more
+#define NGX_MRB_JSON_MAX_VALUES 524288
 // Bytes of the temporary file read at a time
 #define NGX_MRB_JSON_FILE_CHUNK 65536
 
@@ -151,6 +157,8 @@ typedef struct {
   unsigned finite : 1;
   // the arrays and objects that may enclose a value that is only checked
   ngx_uint_t max_depth;
+  // the Ruby values, names of objects included, that the call may still make
+  mrb_int values_left;
 } ngx_mrb_json_reader_t;
 
 /*
@@ -176,6 +184,14 @@ typedef struct {
   mrb_int index;
   unsigned is_index : 1;
 } ngx_mrb_json_path_t;
+
+// The keyword arguments of the method
+typedef struct {
+  // reject_case_variants:
+  ngx_flag_t strict;
+  // max_values:
+  mrb_int max_values;
+} ngx_mrb_json_options_t;
 
 // The bytes that a string holds as they are: not a control character, '"',
 // '\\' or a byte of a UTF-8 sequence, which is checked
@@ -353,6 +369,7 @@ static void ngx_mrb_json_reader_init(ngx_mrb_json_reader_t *rd, ngx_http_request
   rd->bufs = bufs;
   rd->chunk = chunk;
   rd->max_depth = NGX_MRB_JSON_MAX_DEPTH;
+  rd->values_left = NGX_MRB_JSON_MAX_VALUES;
   ngx_mrb_json_seek(rd, 0);
 }
 
@@ -1153,6 +1170,16 @@ static ngx_int_t ngx_mrb_json_index_build(ngx_mrb_json_reader_t *rd, ngx_http_mr
 
 /* The Ruby value */
 
+// Counts the value, or the name of an object, at the reader, before it is made
+static ngx_inline ngx_int_t ngx_mrb_json_count(ngx_mrb_json_reader_t *rd)
+{
+  if (rd->values_left == 0) {
+    return ngx_mrb_json_limit_at(rd, ngx_mrb_json_offset(rd), "more values than max_values");
+  }
+  rd->values_left--;
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_mrb_json_build(mrb_state *mrb, ngx_mrb_json_reader_t *rd, ngx_uint_t depth, mrb_value *out);
 
 static ngx_int_t ngx_mrb_json_build_string(mrb_state *mrb, ngx_mrb_json_reader_t *rd, mrb_value *out)
@@ -1256,6 +1283,9 @@ static ngx_int_t ngx_mrb_json_build_container(mrb_state *mrb, ngx_mrb_json_reade
       if (c != '"') {
         return c < 0 ? ngx_mrb_json_fail_end(rd) : ngx_mrb_json_fail(rd, "an unexpected character");
       }
+      if (ngx_mrb_json_count(rd) != NGX_OK) {
+        return NGX_ERROR;
+      }
       name_off = ngx_mrb_json_offset(rd);
       rd->p++;
       if (ngx_mrb_json_build_string(mrb, rd, &key) != NGX_OK) {
@@ -1297,6 +1327,9 @@ static ngx_int_t ngx_mrb_json_build(mrb_state *mrb, ngx_mrb_json_reader_t *rd, n
 {
   int c = ngx_mrb_json_ws(rd);
 
+  if (ngx_mrb_json_count(rd) != NGX_OK) {
+    return NGX_ERROR;
+  }
   switch (c) {
   case '"':
     rd->p++;
@@ -1521,40 +1554,51 @@ static ngx_http_mrb_json_index_t *ngx_mrb_json_index_get(mrb_state *mrb, ngx_htt
   return index;
 }
 
-// The keyword arguments of the method
+// One of the keyword arguments of the method
 static int ngx_mrb_json_option(mrb_state *mrb, mrb_value key, mrb_value value, void *data)
 {
-  ngx_flag_t *strict = data;
+  ngx_mrb_json_options_t *options = data;
   const char *name;
   mrb_int len = 0;
 
   name = mrb_symbol_p(key) ? mrb_sym_name_len(mrb, mrb_symbol(key), &len) : NULL;
-  if (name == NULL || len != sizeof("reject_case_variants") - 1 ||
-      ngx_memcmp(name, "reject_case_variants", sizeof("reject_case_variants") - 1) != 0) {
+  if (name != NULL && len == sizeof("reject_case_variants") - 1 &&
+      ngx_memcmp(name, "reject_case_variants", sizeof("reject_case_variants") - 1) == 0) {
+    options->strict = mrb_test(value);
+  } else if (name != NULL && len == sizeof("max_values") - 1 &&
+             ngx_memcmp(name, "max_values", sizeof("max_values") - 1) == 0) {
+    if (!mrb_integer_p(value)) {
+      mrb_raisef(mrb, E_TYPE_ERROR, "max_values is an Integer, not %T", value);
+    }
+    if (mrb_integer(value) < 1) {
+      mrb_raisef(mrb, E_ARGUMENT_ERROR, "max_values is 1 or more, not %v", value);
+    }
+    options->max_values = mrb_integer(value);
+  } else {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown keyword: %v", key);
   }
-  *strict = mrb_test(value);
   return 0;
 }
 
 /*
  * The path of the arguments of the method in path (at most
- * NGX_MRB_JSON_MAX_PATH elements), and in *strict the value of
- * reject_case_variants:; returns the number of the elements.
+ * NGX_MRB_JSON_MAX_PATH elements), and its keyword arguments in *options;
+ * returns the number of the elements.
  */
 static mrb_int ngx_mrb_json_path_args(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_mrb_json_path_t *path,
-                                      ngx_flag_t *strict)
+                                      ngx_mrb_json_options_t *options)
 {
   const mrb_value *argv;
   mrb_int argc, i;
   mrb_int len;
 
-  *strict = 0;
+  options->strict = 0;
+  options->max_values = NGX_MRB_JSON_MAX_VALUES;
   if (mrb->c->ci->kw) {
     // the keyword arguments come as a Hash after the others
     mrb_get_args(mrb, "*", &argv, &argc);
     if (argc > 0 && mrb_hash_p(argv[argc - 1])) {
-      mrb_hash_foreach(mrb, mrb_hash_ptr(argv[argc - 1]), ngx_mrb_json_option, strict);
+      mrb_hash_foreach(mrb, mrb_hash_ptr(argv[argc - 1]), ngx_mrb_json_option, options);
       argc--;
     }
   } else {
@@ -1612,12 +1656,12 @@ static mrb_noreturn void ngx_mrb_json_raise(mrb_state *mrb, const ngx_mrb_json_w
 /*
  * The value at the path of argc elements in the text of bufs, which index
  * has checked; raises its error, the error of the read, or the name of the
- * path that is repeated or, with strict, that another name differs from only
- * in case.
+ * path that is repeated or, with options->strict, that another name differs
+ * from only in case.
  */
 static mrb_value ngx_mrb_json_value(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_http_request_t *r,
                                     ngx_chain_t *bufs, ngx_http_mrb_json_index_t *index, ngx_mrb_json_path_t *path,
-                                    mrb_int argc, ngx_flag_t strict)
+                                    mrb_int argc, const ngx_mrb_json_options_t *options)
 {
   ngx_mrb_json_reader_t rd;
   mrb_int repeated = 0;
@@ -1631,7 +1675,8 @@ static mrb_value ngx_mrb_json_value(mrb_state *mrb, const ngx_mrb_json_what_t *w
   rd.number = index->number;
   rd.event = what == &ngx_mrb_json_event;
   rd.response = what == &ngx_mrb_json_response;
-  rd.strict = strict != 0;
+  rd.strict = options->strict != 0;
+  rd.values_left = options->max_values;
   if (ngx_mrb_json_resolve(mrb, &rd, index, path, argc, &out, &repeated) != NGX_OK) {
     index->chunk = rd.chunk;
     index->number = rd.number;
@@ -1647,13 +1692,13 @@ static mrb_value ngx_mrb_request_body_json(mrb_state *mrb, mrb_value self)
   ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH];
   ngx_http_mrb_json_index_t *index;
   ngx_http_request_t *r;
-  ngx_flag_t strict;
+  ngx_mrb_json_options_t options;
   mrb_int argc;
 
   r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Request#");
-  argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_body, path, &strict);
+  argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_body, path, &options);
   index = ngx_mrb_json_index_get(mrb, r);
-  return ngx_mrb_json_value(mrb, &ngx_mrb_json_body, r, r->request_body->bufs, index, path, argc, strict);
+  return ngx_mrb_json_value(mrb, &ngx_mrb_json_body, r, r->request_body->bufs, index, path, argc, &options);
 }
 
 // ngx_mrb_json_members for the top-level object, from the index
@@ -1787,10 +1832,10 @@ static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what
   ngx_buf_t b;
   u_char *number;
   u_char **names;
-  ngx_flag_t strict;
+  ngx_mrb_json_options_t options;
   mrb_int argc;
 
-  argc = ngx_mrb_json_path_args(mrb, what, path, &strict);
+  argc = ngx_mrb_json_path_args(mrb, what, path, &options);
 
   // the data, as one memory buffer: the reader walks it in place
   ngx_memzero(&b, sizeof(ngx_buf_t));
@@ -1828,7 +1873,7 @@ static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what
       index->error_limit = rd.limit;
     }
   }
-  return ngx_mrb_json_value(mrb, what, r, &cl, index, path, argc, strict);
+  return ngx_mrb_json_value(mrb, what, r, &cl, index, path, argc, &options);
 }
 
 mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
