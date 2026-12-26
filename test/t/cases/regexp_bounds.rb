@@ -111,4 +111,12 @@ t.assert('regexp bounds', 'searches within the limit, and other limits') do
   t.assert_equal [200, '["RegexpError", "nil", "ArgumentError", "TypeError", 100000000, 5, 100000000]'], regexp_bounds('step-limit')
 end
 
+t.assert('regexp bounds', 'a search in the code of mruby_set that takes more steps than the limit') do
+  got = ['aaa', 'aab', "#{'a' * 40}b"].map do |args|
+    res = HttpRequest.new.get base(18393) + '/set?' + args
+    res.code == 200 ? [200, res['body']] : res.code
+  end
+  t.assert_equal [[200, '[found]'], [200, '[none]'], 500], got
+end
+
 t.report
