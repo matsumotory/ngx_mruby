@@ -108,12 +108,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   // has no realip module, which changes the address
   ngx_uint_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
   ngx_uint_t address_variables;
-  // where the configuration of a location has the size of nginx's slice
-  // directive; the module is NULL in a build without it
-  // (ngx_http_mruby_range_init)
-  ngx_module_t *slice_module;
-  ngx_uint_t slice_offset;
   // the configurations (void **) of the levels with an mruby body filter
+  // (ngx_http_mruby_range_init)
   ngx_array_t *body_filter_confs;
 } ngx_http_mruby_main_conf_t;
 

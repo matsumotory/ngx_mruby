@@ -462,40 +462,30 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
   return header;
 }
 
-/* The request whose Range and If-Range are out of its list of headers now, and
- * the list with them (ngx_mrb_range_hide). */
+/* The request whose Range is out of its list of headers now, and the list with
+ * it (ngx_mrb_range_hide). */
 ngx_http_request_t *ngx_mrb_range_request;
 static struct {
   ngx_list_t headers;
-  /* the list without the two: its last part with the array of this, and how many headers it has */
+  /* the list without it: its last part with the array of this, and how many headers it has */
   ngx_list_part_t *last;
   void *last_elts;
   ngx_uint_t left;
   ngx_list_part_t *spare; /* for the first header that is added when no other one is left */
-  ngx_table_elt_t *if_range;
   unsigned multi_linked : 1;
-  unsigned slice : 1;
 } ngx_mrb_range;
 
-static ngx_flag_t ngx_mrb_is_range_header(const ngx_table_elt_t *h, ngx_flag_t slice)
+static ngx_flag_t ngx_mrb_is_range_header(const ngx_table_elt_t *h)
 {
-  return (h->key.len == sizeof("Range") - 1 &&
-          ngx_strncasecmp(h->key.data, (u_char *)"Range", sizeof("Range") - 1) == 0) ||
-         (!slice && h->key.len == sizeof("If-Range") - 1 &&
-          ngx_strncasecmp(h->key.data, (u_char *)"If-Range", sizeof("If-Range") - 1) == 0);
+  return h->key.len == sizeof("Range") - 1 && ngx_strncasecmp(h->key.data, (u_char *)"Range", sizeof("Range") - 1) == 0;
 }
 
-/* Takes Range and If-Range out of the list from which the modules of nginx make
- * the request to an upstream, until ngx_mrb_range_show puts them back. The
- * other parts of nginx find the headers as before: r->headers_in.range and
- * r->headers_in.if_range stay, and so do the variables
- * (ngx_mrb_get_header_variable). The parts of the new list are pieces of the
- * arrays of the old one, so no header has another address.
- *
- * With slice, If-Range stays in the list. The slice module sends a Range of its
- * own, and asks for the further parts in subrequests, which have the If-Range
- * of the client: the upstream has to answer all of them in the same way. */
-ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice)
+/* Takes Range out of the list from which the modules of nginx make the request
+ * to an upstream, until ngx_mrb_range_show puts it back. The other parts of
+ * nginx find the header as before: r->headers_in.range stays, and so does the
+ * variable (ngx_mrb_get_header_variable). The parts of the new list are pieces
+ * of the arrays of the old one, so no header has another address. */
+ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r)
 {
   ngx_list_t *headers = &r->headers_in.headers;
   ngx_list_part_t first, *part, *last, *new, *spare = NULL;
@@ -517,7 +507,7 @@ ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice)
   for (part = &headers->part; part != NULL; part = part->next) {
     header = part->elts;
     for (i = 0, start = 0; i <= part->nelts; i++) {
-      if (i < part->nelts && !ngx_mrb_is_range_header(&header[i], slice)) {
+      if (i < part->nelts && !ngx_mrb_is_range_header(&header[i])) {
         continue;
       }
       // the headers from start to the one before this
@@ -552,8 +542,6 @@ ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice)
   ngx_mrb_range.headers = *headers;
   ngx_mrb_range.left = left;
   ngx_mrb_range.spare = spare;
-  ngx_mrb_range.if_range = r->headers_in.if_range;
-  ngx_mrb_range.slice = slice;
 #if (nginx_version >= 1023000)
   ngx_mrb_range.multi_linked = r->headers_in.multi_linked;
 #endif
@@ -570,16 +558,16 @@ ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice)
 
 /* No module has removed a header since ngx_mrb_range_hide: the parts up to the
  * last one have as many headers as they had. The first part, which can be the
- * last one as well, can have another array when all its headers are gone. One that removes a header sets its
- * hash to 0, and the pointer in r->headers_in to NULL. */
+ * last one as well, can have another array when all its headers are gone. One
+ * that removes a header sets its hash to 0, and the pointer in r->headers_in to
+ * NULL. */
 static ngx_flag_t ngx_mrb_range_kept(ngx_http_request_t *r)
 {
   ngx_http_headers_in_t *in = &r->headers_in;
   ngx_list_part_t *part;
   ngx_uint_t n = 0;
 
-  if (in->range == NULL || in->range->hash == 0 ||
-      (ngx_mrb_range.if_range != NULL && (in->if_range == NULL || in->if_range->hash == 0))) {
+  if (in->range == NULL || in->range->hash == 0) {
     return 0;
   }
   if (ngx_mrb_range.left == 0) {
@@ -595,9 +583,9 @@ static ngx_flag_t ngx_mrb_range_kept(ngx_http_request_t *r)
   return 0;
 }
 
-/* Puts Range and If-Range back. A module can have added headers to the list, or
- * removed some, in the meantime, and the next location and its upstream have to
- * find them as that module left them. */
+/* Puts Range back. A module can have added headers to the list, or removed some,
+ * in the meantime, and the next location and its upstream have to find them as
+ * that module left them. */
 void ngx_mrb_range_restore(ngx_http_request_t *r)
 {
   ngx_list_t *headers = &r->headers_in.headers;
@@ -607,7 +595,7 @@ void ngx_mrb_range_restore(ngx_http_request_t *r)
 
   ngx_mrb_range_request = NULL;
 #if (nginx_version >= 1023000)
-  // nginx has linked the headers of one name without the two
+  // nginx has linked the headers of one name without it
   r->headers_in.multi_linked = ngx_mrb_range.multi_linked;
 #endif
 
@@ -632,12 +620,14 @@ void ngx_mrb_range_restore(ngx_http_request_t *r)
     return;
   }
 
-  // the list of the module stays, and the two go to its end
+  // the list of the module stays, and Range goes to its end
+  if (r->headers_in.range == NULL) {
+    return;
+  }
   for (part = &ngx_mrb_range.headers.part; part != NULL; part = part->next) {
     header = part->elts;
     for (i = 0; i < part->nelts; i++) {
-      if (!ngx_mrb_is_range_header(&header[i], ngx_mrb_range.slice) || header[i].hash == 0 ||
-          (header[i].key.len == sizeof("Range") - 1 && r->headers_in.range == NULL)) {
+      if (!ngx_mrb_is_range_header(&header[i]) || header[i].hash == 0) {
         continue;
       }
       last = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
@@ -668,17 +658,14 @@ typedef struct {
   ngx_str_t header;
 } ngx_mrb_header_name_t;
 
-/* The variable with this index is $http_range or $http_if_range */
+/* The variable with this index is $http_range */
 static ngx_flag_t ngx_mrb_is_range_variable(ngx_http_request_t *r, ngx_uint_t index)
 {
   ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   ngx_http_variable_t *variable = cmcf->variables.elts;
   ngx_str_t *name = &variable[index].name;
 
-  return (name->len == sizeof("http_range") - 1 &&
-          ngx_strncmp(name->data, "http_range", sizeof("http_range") - 1) == 0) ||
-         (name->len == sizeof("http_if_range") - 1 &&
-          ngx_strncmp(name->data, "http_if_range", sizeof("http_if_range") - 1) == 0);
+  return name->len == sizeof("http_range") - 1 && ngx_strncmp(name->data, "http_range", sizeof("http_range") - 1) == 0;
 }
 
 /* The get handler of these variables. nginx keeps the value in r->variables,

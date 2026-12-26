@@ -192,7 +192,7 @@ typedef struct ngx_http_mruby_ctx_t {
   unsigned uri_outside_location : 1;
   unsigned uri_outside_changes : 4;
   // the functions of nginx that ngx_http_mruby_upstream_content_handler and
-  // ngx_http_mruby_upstream_create_request call without Range and If-Range
+  // ngx_http_mruby_upstream_create_request call without Range
   ngx_http_handler_pt content_handler;
   ngx_int_t (*create_request)(ngx_http_request_t *r);
 } ngx_http_mruby_ctx_t;

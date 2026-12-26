@@ -852,18 +852,20 @@ static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle)
 
 /*
  * An mruby body filter needs the whole body of the response. In its location,
- * nginx makes the request to an upstream without the Range and If-Range of the
- * client, as it does for a response that it puts into a cache, and the client
- * gets the whole new body with 200, as for a file and a cached response. A
- * Range that the configuration sends, with proxy_set_header for example, stays:
- * the slice module asks for its parts that way, and with
- * "proxy_set_header Range $http_range" the filter gets the part that the
- * upstream sends.
+ * nginx makes the request to an upstream without the Range of the client, as it
+ * does for a response that it puts into a cache, and the client gets the whole
+ * new body with 200, as for a file and a cached response. A Range that the
+ * configuration sends, with proxy_set_header for example, stays: the slice
+ * module asks for its parts that way, and with "proxy_set_header Range
+ * $http_range" the filter gets the part that the upstream sends. The If-Range of
+ * the client goes on in every case. A server ignores it without a Range, and with
+ * one of the configuration the upstream needs it, to send no part of another
+ * version of the response than the one that the client has.
  *
  * The modules of nginx make that request from the list of the request headers
  * (create_request of the upstream), in the call of the content handler or later,
- * when the body of the request has come. The two headers are out of the list for
- * the time of these calls only. nginx does not say which content handlers are
+ * when the body of the request has come. Range is out of the list for the time
+ * of these calls only. nginx does not say which content handlers are
  * those of an upstream, so this holds for every handler that a module gives to
  * the location.
  *
@@ -873,24 +875,12 @@ static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle)
  * the values of the client. So the list has all the headers from the look-up on
  * (ngx_http_mruby_range_cache_code), except for create_request.
  */
-static ngx_int_t ngx_http_mruby_range_hide(ngx_http_request_t *r)
-{
-  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
-  ngx_flag_t slice = 0;
-
-  if (mmcf->slice_module != NULL) {
-    slice = *(size_t *)((u_char *)r->loc_conf[mmcf->slice_module->ctx_index] + mmcf->slice_offset) != 0;
-  }
-
-  return ngx_mrb_range_hide(r, slice);
-}
-
 static ngx_int_t ngx_http_mruby_upstream_create_request(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   ngx_int_t rc;
 
-  if (ctx == NULL || ctx->create_request == NULL || ngx_http_mruby_range_hide(r) != NGX_OK) {
+  if (ctx == NULL || ctx->create_request == NULL || ngx_mrb_range_hide(r) != NGX_OK) {
     return NGX_ERROR;
   }
   rc = ctx->create_request(r);
@@ -931,7 +921,7 @@ static ngx_int_t ngx_http_mruby_upstream_content_handler(ngx_http_request_t *r)
   ngx_http_upstream_t *u = r->upstream;
   ngx_int_t rc;
 
-  if (ctx == NULL || ctx->content_handler == NULL || ngx_http_mruby_range_hide(r) != NGX_OK) {
+  if (ctx == NULL || ctx->content_handler == NULL || ngx_mrb_range_hide(r) != NGX_OK) {
     return NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
   r->content_handler = ctx->content_handler;
@@ -1039,18 +1029,13 @@ static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_co
     n = mmcf->body_filter_confs->nelts;
   }
 
-  // the modules of nginx have no other name for these parts of their
+  // the modules of nginx have no other name for this part of their
   // configuration than the ones of the directives
   for (i = 0; modules[i] != NULL; i++) {
     if (modules[i]->type != NGX_HTTP_MODULE) {
       continue;
     }
     for (cmd = modules[i]->commands; cmd != NULL && cmd->name.len != 0; cmd++) {
-      if (cmd->name.len == sizeof("slice") - 1 && ngx_strncmp(cmd->name.data, "slice", sizeof("slice") - 1) == 0 &&
-          cmd->set == ngx_conf_set_size_slot && cmd->conf == NGX_HTTP_LOC_CONF_OFFSET) {
-        mmcf->slice_module = modules[i];
-        mmcf->slice_offset = cmd->offset;
-      }
       for (j = 0; j < n && ngx_http_mruby_is_cache_bypass(cmd); j++) {
         if (ngx_http_mruby_range_cache(cf, confs[j][modules[i]->ctx_index], cmd->offset) != NGX_OK) {
           return NGX_ERROR;
