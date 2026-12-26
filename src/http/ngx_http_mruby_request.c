@@ -6,6 +6,7 @@
 
 #include "ngx_http_mruby_request.h"
 
+#include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_module.h"
@@ -1845,12 +1846,15 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
       clctx->script_content_length = -1;
     } else {
       off_t cl;
+      // on v2 these two did nothing, and the code went on
       if (values->nelts != 1) {
+        ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
         mrb_raise(mrb, E_ARGUMENT_ERROR, "Content-Length takes one non-negative integer");
       }
       v = values->elts;
       cl = ngx_atoof(v[0].data, v[0].len);
       if (cl == NGX_ERROR) {
+        ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
         mrb_raise(mrb, E_ARGUMENT_ERROR, "Content-Length must be a non-negative integer");
       }
       clctx->content_length_action = 1;

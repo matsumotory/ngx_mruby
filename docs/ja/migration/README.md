@@ -694,6 +694,8 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   Nginx.return Nginx::DECLINED unless body   # goes on to the static module on both
   ```
 
+  結果を設定しないmrubyのaccessハンドラのあるロケーションで、例外を出すことのある`mruby_set`のコードも探してください。v2.8.3は500で応答しますが、v3.0.0では変数が空のままリクエストが続きます。失敗したときにリクエストを断らなければならない確認は、accessハンドラに書いてください。
+
 - [`Nginx::DECLINED`のような0より小さい戻り値は、ハンドラがその前に書いた文字を捨てる](../../releases/v3.0.0.ja.md#nginxdeclinedのような0より小さい戻り値はハンドラがその前に書いた文字を捨てる)：`Nginx.rputs`か`Nginx.echo`を呼んでから、`Nginx::DECLINED`か、ほかの0より小さい値を返すハンドラを探してください。v2系では、そのリクエストで次に文字を書くmrubyのハンドラが、前の文字を自分の文字の前に付けて送ります。v3.0.0では、前の文字を捨てます。後のハンドラのレスポンスに必要な文字は、リクエストのstoreに置いてください。
 
   ```ruby
@@ -746,7 +748,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   return                        # leave the handler when the code after the call should not run
   ```
 - [引数の`to_s`がString以外を返すと、`Nginx.rputs`、`Nginx.echo`、`Nginx.redirect`、`Nginx::Filter#body=`が`TypeError`を出す](../../releases/v3.0.0.ja.md#引数のto_sがstring以外を返すとnginxrputsnginxechonginxredirectnginxfilterbodyがtypeerrorを出す776)：これらのメソッドと`Nginx::Filter#output`に、Stringでない引数を渡す呼び出しを探してください。その引数は、String、`nil`、`to_s`がStringを返す値のどれかに替えてください。v2.7.6も同じです。
-- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。v2系で応答を返したり、リクエストを終えたりできた呼び出しが、v3の`mruby_set`のコードで例外になり、コードが例外で終わると、それが呼び出しの例外でも別の例外でも、リクエストは500になります。この呼び出しは、`Nginx::Async::HTTP.sub_request`、パスを渡した`Nginx.redirect`、`Nginx.rputs`、`Nginx.echo`、`exit`です。これらを囲む`rescue`も探してください。`Nginx.redirect("/denied") rescue nil`のように、例外を捕まえて例外なしで終わるコードは、v2.8.3ではリクエストを断りますが、v3.0.0ではリクエストがupstreamへ進みます。`sub_request`は、サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。リクエストを断るコードは、accessハンドラに書きます。
+- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。v2系で応答を返したり、リクエストを終えたりできた呼び出しが、v3の`mruby_set`のコードで例外になり、コードが例外で終わると、それが呼び出しの例外でも別の例外でも、リクエストは500になります。この呼び出しは、`Nginx::Async::HTTP.sub_request`、パスを渡した`Nginx.redirect`、`Nginx.rputs`、`Nginx.echo`と、`SystemExit`でコードが終わったときの`exit`です。ホスト名を渡した`Nginx::Upstream#server=`のように、v2系では動くか何もしなかった呼び出しの後でも、同じように500になるものがあります。すべての一覧は[mruby_set](../../directives/README.md#mruby_set-and-mruby_set_code)にあります。これらの呼び出しを囲む`rescue`も探してください。`Nginx.redirect("/denied") rescue nil`のように、例外を捕まえて例外なしで終わるコードは、v2.8.3ではリクエストを断りますが、v3.0.0ではリクエストがupstreamへ進みます。ほかの例外では、変数が空になり、その後のコードが動かないまま、リクエストが続きます。v3で新しく出る例外では、v2.8.3は後のコードを動かすので、そこでリクエストを断れます。`mruby_set`のコードで、v3.0.0で例外になるとこの手引きが書いている呼び出しを探してください。`Cache`、`Vedis`、`ENV.to_hash`、`system`、`String#valid_encoding?`、privateのメソッドの外からの呼び出し、Floatの`&`、`sort`のブロックの中の`Nginx::Async.sleep`などです。`sub_request`は、サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。リクエストを断るコードは、accessハンドラに書きます。
 
   ```nginx
   # v2: the code of mruby_set refuses the request   v3.0.0: 500 for every request

@@ -200,6 +200,7 @@ static mrb_value ngx_stream_mrb_upstream_set_server(mrb_state *mrb, mrb_value se
 {
   ngx_stream_mruby_upstream_context *ctx = ngx_stream_mrb_upstream_get_context(mrb, self);
   ngx_url_t u;
+  ngx_int_t rc;
   mrb_value server;
   ngx_stream_session_t *s = ngx_stream_mrb_get_session_or_raise(mrb);
   ngx_stream_upstream_main_conf_t *umcf;
@@ -219,7 +220,11 @@ static mrb_value ngx_stream_mrb_upstream_set_server(mrb_state *mrb, mrb_value se
   }
 #endif
 
-  if (ngx_mrb_upstream_parse_server(mrb, s->connection->pool, server, 0, &u) != NGX_OK) {
+  rc = ngx_mrb_upstream_parse_server(mrb, s->connection->pool, server, 0, &u);
+  if (rc == NGX_DECLINED) {
+    ngx_mrb_upstream_raise_host_name(mrb, server);
+  }
+  if (rc != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
 

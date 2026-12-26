@@ -1248,6 +1248,11 @@ not enough, and show the change.
   Nginx.return Nginx::DECLINED unless body   # goes on to the static module on both
   ```
 
+  Look also for `mruby_set` code that can raise in a location with an mruby
+  access handler that sets no result: v2.8.3 answers 500, and on v3.0.0 the
+  request goes on with an empty variable. Write a check that must refuse the
+  request when it fails in the access handler.
+
 - [A return code below 0, such as `Nginx::DECLINED`, drops the text that the handler wrote before it](../releases/v3.0.0.md#a-return-code-below-0-such-as-nginxdeclined-drops-the-text-that-the-handler-wrote-before-it):
   look for handlers that call `Nginx.rputs` or `Nginx.echo` and then return
   `Nginx::DECLINED` or another value below 0. On v2, the next mruby handler
@@ -1350,10 +1355,21 @@ not enough, and show the change.
   raises in the code of an `mruby_set` handler on v3 and an exception ends
   the code, that of the call or another one, the request gets 500. These
   calls are `Nginx::Async::HTTP.sub_request`, `Nginx.redirect` with a path,
-  `Nginx.rputs`, `Nginx.echo` and `exit`. Look for a `rescue` around them
+  `Nginx.rputs`, `Nginx.echo`, and `exit` when its `SystemExit` ends the
+  code. The same holds after some calls that worked or did nothing on v2,
+  such as `Nginx::Upstream#server=` with a host name
+  ([mruby_set](../directives/README.md#mruby_set-and-mruby_set_code) lists
+  them all). Look for a `rescue` around these calls
   too: code that rescues the exception and ends without one, such as
   `Nginx.redirect("/denied") rescue nil`, refuses the request on v2.8.3, and
-  on v3.0.0 the request goes on to its upstream. Call `sub_request` in a
+  on v3.0.0 the request goes on to its upstream. Any other exception leaves
+  the variable empty, and the request goes on without the code after it.
+  Where the exception is new on v3, v2.8.3 runs that code, which can refuse
+  the request: look in `mruby_set` code for the calls that this guide says
+  raise on v3.0.0, such as `Cache`, `Vedis`, `ENV.to_hash`, `system`,
+  `String#valid_encoding?`, a private method called from outside, `&` on a
+  Float, and `Nginx::Async.sleep` in the block of `sort`. Call
+  `sub_request` in a
   rewrite or access handler, which waits for the subrequest, and set the
   variable there with `Nginx::Var#set`. Code that refuses requests belongs
   in an access handler:

@@ -84,9 +84,11 @@ ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 // calls.
 //
 // The same holds for exit, which ended the worker on v2, and for the calls
-// that did nothing on v2 and raise on v3, Nginx::Filter#body and an assignment
-// that nginx does not take (ngx_mrb_var_assign): on v2 the code after them
-// could refuse the request.
+// that work or do nothing on v2 and raise on v3: Nginx::Filter#body, an
+// assignment that nginx does not take (ngx_mrb_var_assign),
+// Nginx::Upstream#server= with a host name, and a Content-Length of
+// Nginx::Headers_out that is not one length. On v2 the code after them could
+// refuse the request.
 */
 void ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_t *exec);
 ngx_flag_t ngx_http_mrb_fiber_set_refusal(ngx_http_mrb_fiber_t *record);

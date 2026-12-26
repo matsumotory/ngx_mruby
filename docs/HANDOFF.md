@@ -4586,9 +4586,12 @@ checking whether a decision fits the evidence and requirements.
     the call or another one, the request gets 500, as for a value that
     cannot be converted to a String (#735). The calls are
     `Nginx::Async::HTTP.sub_request`, `Nginx.redirect` with a path,
-    `Nginx.rputs`, `Nginx.echo` and `exit`. The same holds after the calls
-    that did nothing on v2 and raise on v3: `Nginx::Filter#body` (#826) and
-    an assignment that nginx does not take (#854). Reason: on v2 the code can
+    `Nginx.rputs`, `Nginx.echo`, and `exit` when its `SystemExit` ends the
+    code. The same holds after the calls that worked or did nothing on v2
+    and raise on v3: `Nginx::Filter#body` (#826), an assignment that nginx
+    does not take (#854), `Nginx::Upstream#server=` with a host name (#680)
+    and a `Content-Length` of `Nginx::Headers_out` that is not one length
+    (#874). Reason: on v2 the code can
     refuse a request with these calls or after them, and with an empty
     variable the request went on to the upstream. Code that rescues the
     exception and ends without one goes on, and other exceptions keep the
