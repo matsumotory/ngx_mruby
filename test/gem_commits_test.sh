@@ -207,6 +207,21 @@ at 'the same gem three times' matsumotory/mruby-uname listed
 fresh "$uname, branch: 'master'" "$uname"
 at 'the same gem twice, first with its branch' matsumotory/mruby-uname new
 
+# mruby builds the first line of a gem when it has canonical: true, whatever a
+# later line has, and the later line changes neither the lock nor the clone.
+fresh "$uname, canonical: true" "$uname, branch: 'dev'"
+at 'canonical: true and a later line with a branch' matsumotory/mruby-uname listed
+build "$uname, canonical: true" "$uname, branch: 'dev'"
+at 'the next build with canonical: true and a later line with a branch' matsumotory/mruby-uname listed
+notices 'the next build with canonical: true says nothing about the lock' ''
+fresh "$uname, checksum_hash: '$(commit matsumotory/mruby-uname old)', canonical: true" "$uname"
+at 'canonical: true with a commit and a later line without one' matsumotory/mruby-uname old
+notices 'a later line without a commit says nothing about the lock' ''
+fresh "$redis"
+rm -rf build
+build "conf.gem github: 'fork/mruby-redis', canonical: true" "$redis, branch: 'dev'"
+at 'canonical: true for a fork and a later line with a branch' fork/mruby-redis new
+
 # A build on top of an earlier one. A build with branch: 'master' leaves what a
 # version of ngx_mruby without the list left: a clone at depth 1 of the head of
 # the day, and its commit in the lock.
@@ -291,11 +306,17 @@ export GIT_TEST_ASSUME_DIFFERENT_OWNER
 build "$uname"
 unset GIT_TEST_ASSUME_DIFFERENT_OWNER
 at 'a clone of another user without the commit' matsumotory/mruby-uname listed
+# Without network. git takes a commit that the clone has without a connection,
+# so the line about the fetch tells whether the build saw the commit there.
+github nowhere
 GIT_TEST_ASSUME_DIFFERENT_OWNER=1
 export GIT_TEST_ASSUME_DIFFERENT_OWNER
 build "$uname"
 unset GIT_TEST_ASSUME_DIFFERENT_OWNER
 at 'a clone of another user with the commit' matsumotory/mruby-uname listed
+result 'a clone of another user with the commit is not fetched' \
+    "$(grep '^ngx_mruby: fetching' out > /dev/null && echo 'the build fetches it')"
+github github
 
 # Without network.
 earlier
@@ -351,6 +372,22 @@ fresh "conf.gem github: 'ksss/mruby-stringio', branch: 'dev'"
 at 'branch: of a gem that has a copy' ksss/mruby-stringio dev
 build "conf.gem github: 'ksss/mruby-stringio', branch: 'master'"
 at 'another branch of a gem that has a copy' ksss/mruby-stringio new
+
+# Two lines for a gem that has a copy.
+stringio="conf.gem github: 'ksss/mruby-stringio'"
+fresh "$stringio, branch: 'dev'" "$stringio"
+at 'a gem that has a copy, first with a branch and then without one' ksss/mruby-stringio dev
+fresh "$stringio" "$stringio, branch: 'dev'"
+at 'a gem that has a copy, first without a branch and then with one' ksss/mruby-stringio dev
+result 'the build does not have the copy as well' \
+    "$(grep -Fx "gem: mruby-stringio $work/tree/mrbgems/mruby-stringio" out > /dev/null && echo 'it has')"
+fresh "$stringio, checksum_hash: '$(commit ksss/mruby-stringio old)', canonical: true" "conf.gem mgem: 'mruby-stringio'"
+at 'a gem that has a copy, first with a commit and then without one' ksss/mruby-stringio old
+fresh "$stringio, branch: 'dev', canonical: true" "$stringio, branch: 'master'"
+at 'a gem that has a copy, with canonical: true and two branches' ksss/mruby-stringio dev
+fresh "conf.gem mgem: 'mruby-secure-random', canonical: true" \
+    "conf.gem github: 'monochromegane/mruby-secure-random', branch: 'dev'"
+copy_is 'the copy with canonical: true and a later line with a branch' mruby-secure-random
 
 echo "$cases cases, $([ "$failed" -eq 0 ] && echo 'all passed' || echo 'some failed')"
 exit "$failed"
