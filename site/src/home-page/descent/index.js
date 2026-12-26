@@ -464,6 +464,7 @@ export function createDescent({ showPictures, stayWithPictures }) {
 
   if (isMoving()) {
     fit();
+    read(); // A window that is too low already asks at once for the place of the reader.
     ask();
     load();
     const focused = parts.scenes.findIndex((element) => element.contains(document.activeElement));

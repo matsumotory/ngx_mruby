@@ -135,6 +135,11 @@ async function goTo(page, place, steps = 1) {
     }), from + (to - from) * i / steps);
   }
 }
+/** Lets the files whose address fits come `time` milliseconds later. */
+const comesLate = (page, address, time) => page.route(address, async (route) => {
+  await new Promise((resolve) => setTimeout(resolve, time));
+  await route.continue().catch(() => {}); // The page may be closed by now.
+});
 /** Starts the way down, and waits until everything can be drawn. */
 async function descend(page) {
   await goTo(page, ['in', 0.05]);
@@ -595,10 +600,7 @@ const CASES = {
     await context.close();
     for (const slow of [/\/engine-canvas\./, /\/inside-canvas\./]) {
       const other = await browser.newContext(window(390, 844));
-      const page = await open(other, { prepare: (tab) => tab.route(slow, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        await route.continue();
-      }) });
+      const page = await open(other, { prepare: (tab) => comesLate(tab, slow, 1500) });
       const isAsked = page.waitForRequest(slow);
       await goTo(page, ['p', 0.2], 3);
       await isAsked;
@@ -611,6 +613,29 @@ const CASES = {
       assert.equal(await sceneNow(page), 0, 'the reader stays at the scene');
       await goTo(page, ['in', 0.3], 3);
       await hasDrawn(page, 'engine');
+      await other.close();
+    }
+  },
+  async 'a window that is turned before the program of the way down is there'(context) {
+    await context.close();
+    const HIGH = [390, 844], ASIDE = [844, 390];
+    for (const [from, ...turns] of [[HIGH, ASIDE], [HIGH, ASIDE, HIGH], [HIGH, ASIDE, HIGH, ASIDE], [[1440, 900], [1440, 420]], [ASIDE, HIGH], [ASIDE, HIGH, ASIDE]]) {
+      const other = await browser.newContext(window(...from)), way = [from, ...turns].map((size) => size.join('x')).join(', ');
+      const page = await open(other, { prepare: (tab) => comesLate(tab, /\/descent\./, 1500) });
+      if (from === ASIDE) await page.evaluate(() => document.querySelectorAll('.scene')[1].scrollIntoView({ block: 'center' }));
+      else await goTo(page, ['p', 0.6], 3);
+      await page.waitForTimeout(150);
+      for (const [width, height] of turns) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(250);
+      }
+      assert.ok(!page.said.some((line) => line.startsWith('error:')), page.said.join(' / '));
+      await page.waitForTimeout(2000);
+      const isHigh = turns.at(-1)[1] > 560;
+      assert.equal(await page.evaluate(() => 'moving' in document.documentElement.dataset), isHigh, `${way}: the page has the layout of its last window`);
+      if (isHigh) await hasDrawn(page, 'inside');
+      await rests(page);
+      assert.equal(await sceneNow(page), 1, `${way}: the reader stays at the scene`);
       await other.close();
     }
   },
