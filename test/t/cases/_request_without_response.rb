@@ -16,7 +16,8 @@
 # body of each response, once for equal ones in a row, and "closed" when nginx
 # closes the connection, or "open" when it is still open after the answer to GET
 # /next. A response with "Connection: close" has "close" after its status. "leaf"
-# is the number of requests for /leaf in the access log.
+# is the number of requests for /leaf in the access log, and "second" the number
+# of responses for which nginx had sent the header of another one.
 
 require_relative '_private_nginx'
 
@@ -165,6 +166,63 @@ MORE = <<~CONF.freeze
   }
 CONF
 
+# Locations with an output filter that redirects, in which a second handler ends
+# the request before nginx has made the redirect: nginx does not wait for an
+# mruby_set handler that waits for a subrequest, and the content handler answers
+# in the meantime.
+TO_OTHER = %q(mruby_output_header_filter_code 'Nginx.redirect "/other"';).freeze
+SET_ENDS = {
+  'text' => 'Nginx.rputs "set"',
+  'text_202' => 'Nginx.rputs "set"; Nginx.return 202',
+  '201' => 'Nginx.return 201',
+  '204' => 'Nginx.return 204',
+  '403' => 'Nginx.return 403',
+  '404' => 'Nginx.return 404'
+}.freeze
+SECOND_ENDS = {
+  **SET_ENDS.to_h { |ending, code| ["set_#{ending}", "mruby_set_code $value '#{SUB_REQUEST}#{code}'; #{LAST} #{TO_OTHER}"] },
+  # the end of the second handler has no redirect of its own
+  'one_redirect' => <<~CONF,
+    mruby_set_code $value '#{SUB_REQUEST}Nginx.return 403';
+    #{LAST}
+    mruby_output_header_filter_code 'Nginx.redirect "/other" if Nginx::Request.new.headers_out["X-Set"].nil?
+      Nginx::Request.new.headers_out["X-Set"] = "1"';
+  CONF
+  # the page of the second handler comes from a location without the filter
+  'error_page' => <<~CONF,
+    mruby_set_code $value '#{SUB_REQUEST}Nginx.return 403';
+    #{LAST} #{TO_OTHER}
+    error_page 403 =200 /page;
+  CONF
+  'body_filter' => <<~CONF,
+    mruby_set_code $value '#{SUB_REQUEST}Nginx.return 403';
+    #{LAST}
+    mruby_output_body_filter_code 'Nginx.redirect "/other"';
+  CONF
+  'body_filter_page' => <<~CONF,
+    mruby_set_code $value '#{SUB_REQUEST}Nginx.return 403';
+    #{LAST}
+    mruby_output_body_filter_code 'Nginx.redirect "/other"';
+    error_page 403 =200 /page;
+  CONF
+  # two timers that expire together
+  'two_sleeps' => <<~CONF
+    mruby_set_code $value 'Nginx::Async.sleep 40; Nginx.return 403';
+    mruby_set_code $value 'Nginx::Async.sleep 40; Nginx.return 404';
+    #{LAST} #{TO_OTHER}
+  CONF
+}.freeze
+REDIRECTS = <<~CONF.freeze
+  server {
+      listen 127.0.0.1:18370;
+      server_name redirects;
+      #{OTHERS}
+      location = /page { mruby_content_handler_code 'Nginx.rputs "page"'; }
+      #{SECOND_ENDS.map { |name, code| "location = /#{name} { #{code} }" }.join("
+")}
+  }
+CONF
+
 class Exchange
   def initialize(host, path)
     @host = host
@@ -275,6 +333,7 @@ blocks = <<~CONF
       server_names_hash_bucket_size 128;
       #{names.map { |n| handler_server(*n) }.join}
       #{MORE}
+      #{REDIRECTS}
   }
 CONF
 
@@ -287,6 +346,11 @@ private_nginx('request_without_response', blocks) do |nginx, result|
   %w[read_body failed_sub_request failed_sub_request_in_content post_action post_action_error post_action_after_text
      set_answers filter_redirect include mirror].each do |path|
     jobs << ["more #{path}", -> { Exchange.new('more', "/#{path}").run('length') }]
+  end
+  SECOND_ENDS.each_key do |path|
+    %w[none length later large].each do |body|
+      jobs << ["redirects #{path} #{body}", -> { Exchange.new('redirects', "/#{path}").run(body) }]
+    end
   end
   [%w[rewrite 202], %w[rewrite sleep_nothing], %w[rewrite text]].each do |handler, ending|
     jobs << ["http2 #{handler} #{ending}", -> { http2("#{handler}.#{ending}".tr('_', '-')) }]
@@ -305,4 +369,5 @@ private_nginx('request_without_response', blocks) do |nginx, result|
 
   log = File.join(nginx.dir, 'logs', 'access.log')
   result['leaf'] = File.readlines(log).count { |line| line.start_with?('/leaf ') }
+  result['second'] = nginx.logged(/header already sent/).size
 end

@@ -106,6 +106,33 @@ end
   end
 end
 
+# The target of the redirect of an output filter answers once, also when a second
+# handler ends the request before nginx has made the redirect. A status with which
+# that handler ends the request is the status of the response.
+{
+  'set_text' => ['200 other', 'a text'],
+  'set_text_202' => ['200 other', 'a text and the status 202'],
+  'set_201' => ['201 other', 'the status 201'],
+  'set_204' => ['204', 'the status 204'],
+  'set_403' => ['403 other', 'the status 403'],
+  'set_404' => ['404 other', 'the status 404'],
+  'one_redirect' => ['403 other', 'a response that the filter does not redirect'],
+  'error_page' => ['200 other', 'an error_page in a location without the filter'],
+  'body_filter' => ['403 other', 'a status, after a redirect of a body filter'],
+  'body_filter_page' => ['200 other', 'an error_page, after a redirect of a body filter'],
+  'two_sleeps' => ['404 other', 'a status, at the same time as another handler']
+}.each do |path, (answer, name)|
+  t.assert('request with a response', "an mruby_set handler that ends a redirected request with #{name}") do
+    ['none', 'length', 'later', 'large'].each do |body|
+      t.assert_equal "#{answer}, 200 next, open", r["redirects #{path} #{body}"], BODIES[body]
+    end
+  end
+end
+
+t.assert('request with a response', 'nginx starts one response for each request') do
+  t.assert_equal '0', r['second']
+end
+
 t.assert('request without a response', 'the next request on the connection of HTTP/2 gets its answer') do
   # the status of each response, 000 without one, and the connections that curl opened
   t.assert_equal '000 1, 200 0', r['http2 rewrite 202']
