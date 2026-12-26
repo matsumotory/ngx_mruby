@@ -2,7 +2,8 @@
 # Runs an nginx of its own (test/t/cases/_private_nginx.rb) with handlers that end
 # with Nginx::DONE, without a wait and after Nginx::Async.sleep and subrequests, and
 # sends one request to each. It runs with CRuby, like the other helpers in this
-# directory, for test/t/cases/handler_done.rb.
+# directory, for test/t/cases/handler_done.rb. Some of the handlers make a subrequest
+# that they do not wait for, and one kind of them ends with Nginx::AGAIN.
 #
 # Usage: ruby test/t/cases/_handler_done.rb
 #
@@ -11,7 +12,8 @@
 # The script prints one line "HANDLER WAIT=VALUE" for each handler and wait, and the
 # lines that private_nginx describes. VALUE is what the client gets within a second:
 # "closed" when nginx closes the connection without a response, "waiting" when it
-# sends nothing and keeps the connection, or the first line of a response. The lines
+# sends nothing and keeps the connection, or the first line of a response. The line
+# "runs HANDLER WAIT" is the number of times that the code of the handler ran. The lines
 # "subrequest NAME=VALUE" are for a subrequest whose handler ends so, and "set
 # NAME=VALUE" for a location in which an mruby_set handler still waits for a
 # subrequest at that time: VALUE is the status and the text of each response, to that
@@ -24,18 +26,29 @@ require_relative '_private_nginx'
 
 SLEEP = 'Nginx::Async.sleep 10; '.freeze
 SUB_REQUEST = 'Nginx::Async::HTTP.sub_request "/sub"; '.freeze
+# The block runs inside a method written in C, so sub_request raises when it waits, and
+# the code goes on while the subrequest still runs.
+LEFT = 'begin; "x".gsub(/x/) { Nginx::Async::HTTP.sub_request "/slow"; "y" }; rescue FiberError; end; '.freeze
 WAITS = {
   'none' => '',
   'sleep' => SLEEP,
   'sub_request' => SUB_REQUEST,
-  'sleep_sub_request' => SLEEP + SUB_REQUEST
+  'sleep_sub_request' => SLEEP + SUB_REQUEST,
+  'left' => LEFT,
+  'two_left' => LEFT + LEFT,
+  'left_sleep' => LEFT + SLEEP,
+  'sleep_left' => SLEEP + LEFT,
+  'left_again' => LEFT
 }.freeze
 HANDLERS = %w[post_read server_rewrite rewrite access set content].freeze
 
 # nginx does not wait for an mruby_set handler that has not slept, and a content
-# handler that has slept makes no subrequest.
+# handler that has slept makes no subrequest. After Nginx::AGAIN, nginx leaves the
+# request as it is only for a post_read and an access handler.
 PAIRS = HANDLERS.product(WAITS.keys).reject do |handler, wait|
-  (handler == 'set' && !wait.start_with?('sleep')) || (handler == 'content' && wait == 'sleep_sub_request')
+  (handler == 'set' && !wait.start_with?('sleep')) ||
+    (handler == 'content' && %w[sleep_sub_request sleep_left].include?(wait)) ||
+    (wait == 'left_again' && !%w[post_read access].include?(handler))
 end
 
 # The requests that make a subrequest.
@@ -47,10 +60,13 @@ SUBREQUESTS = {
 }.freeze
 
 # The locations of these subrequests: a rewrite handler that has made a subrequest of
-# its own, and a content handler with each wait.
+# its own, or that has slept after one that it does not wait for, and a content handler
+# with each wait.
 SUBREQUEST_HANDLERS = {
   'rewrite_sub_request' => "mruby_rewrite_handler_code '#{SUB_REQUEST}Nginx.return Nginx::DONE'; " \
                            "mruby_content_handler_code 'Nginx.rputs \"in\"';",
+  'rewrite_left_sleep' => "mruby_rewrite_handler_code '#{LEFT}#{SLEEP}Nginx.return Nginx::DONE'; " \
+                          "mruby_content_handler_code 'Nginx.rputs \"in\"';",
   **%w[none sleep sub_request].to_h do |wait|
     ["content_#{wait}", "mruby_content_handler_code '#{WAITS.fetch(wait)}Nginx.return Nginx::DONE';"]
   end
@@ -76,7 +92,9 @@ def name(handler, wait)
 end
 
 def server(handler, wait)
-  code = "#{WAITS.fetch(wait)}Nginx.return Nginx::DONE"
+  # the log also has the source of the code: only what the code writes has the name
+  code = "Nginx.errlogger Nginx::LOG_ERR, \"run \" + \"of #{name(handler, wait)};\"; " \
+         "#{WAITS.fetch(wait)}Nginx.return Nginx::#{wait == 'left_again' ? 'AGAIN' : 'DONE'}"
   in_server = "if Nginx::Request.new.uri == \"/t\"; #{code}; else; Nginx.return Nginx::DECLINED; end"
   answer = %q(mruby_content_handler_code 'Nginx.rputs "location"';)
   body = case handler
@@ -91,6 +109,7 @@ def server(handler, wait)
         server_name #{name(handler, wait)};
         #{body}
         location = /sub { mruby_content_handler_code 'Nginx.rputs "sub"'; }
+        location = /slow { mruby_content_handler_code 'Nginx::Async.sleep 50; Nginx.rputs "slow"'; }
         location = /next { mruby_content_handler_code 'Nginx.rputs "next"'; }
     }
   CONF
@@ -125,10 +144,12 @@ MORE = <<~CONF.freeze
   }
 CONF
 
-# The first line that nginx sends for the path within the limit.
+# The first line that nginx sends for the path within the limit. The request has a body,
+# which is a complete request.
 def answer(host, path, limit)
   sock = Socket.tcp('127.0.0.1', 18370, connect_timeout: PrivateNginx::LIMIT)
-  sock.write("GET #{path} HTTP/1.1\r\nHost: #{host}\r\n\r\n")
+  body = "GET /next HTTP/1.1\r\nHost: #{host}\r\n\r\n"
+  sock.write("POST #{path} HTTP/1.1\r\nHost: #{host}\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
   return 'waiting' unless IO.select([sock], nil, nil, limit)
 
   sock.gets&.chomp || 'closed'
@@ -168,6 +189,15 @@ blocks = <<~CONF
 CONF
 
 private_nginx('handler_done', blocks) do |nginx, result|
+  requests = SUBREQUESTS.keys.product(SUBREQUEST_HANDLERS.keys) - [%w[mirror rewrite_left_sleep]]
+  requests.map do |request, handler|
+    Thread.new { result["subrequest #{request} #{handler}"] = answers(nginx, "/#{request}_#{handler}") }
+  end.each(&:join)
+  CONTENT_ENDS.keys.product([*SET_ENDS.keys, 'include'], [false, true]).map do |content, ending, later|
+    key = "set #{content} #{ending}#{' later' if later}"
+    Thread.new { result[key] = answers(nginx, "/#{content}_#{ending}", later: later) }
+  end.each(&:join)
+  # last, because nginx keeps the connections of these requests
   PAIRS.map do |handler, wait|
     Thread.new do
       # a handler that keeps the request sends nothing for as long as the client waits
@@ -175,13 +205,9 @@ private_nginx('handler_done', blocks) do |nginx, result|
       result["#{handler} #{wait}"] = answer(name(handler, wait), '/t', limit)
     end
   end.each(&:join)
-  SUBREQUESTS.keys.product(SUBREQUEST_HANDLERS.keys).map do |request, handler|
-    Thread.new { result["subrequest #{request} #{handler}"] = answers(nginx, "/#{request}_#{handler}") }
-  end.each(&:join)
-  CONTENT_ENDS.keys.product([*SET_ENDS.keys, 'include'], [false, true]).map do |content, ending, later|
-    key = "set #{content} #{ending}#{' later' if later}"
-    Thread.new { result[key] = answers(nginx, "/#{content}_#{ending}", later: later) }
-  end.each(&:join)
+  PAIRS.each do |handler, wait|
+    result["runs #{handler} #{wait}"] = nginx.logged(/run of #{name(handler, wait)};/).size
+  end
   result['next'] = answer(name('rewrite', 'none'), '/next', PrivateNginx::LIMIT)
   result['alerts'] = nginx.logged(/\[alert\]/).size
 end

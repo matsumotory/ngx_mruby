@@ -1,7 +1,8 @@
 # Handlers that end with Nginx::DONE. nginx reads it as "the handler goes on with the
 # request by itself": in the phases before the content phase, the request stays, and
 # the client gets nothing; the content phase ends the request, without a response.
-# The value means the same after Nginx::Async.sleep and after a subrequest. A
+# The value means the same after Nginx::Async.sleep and after a subrequest, and while a
+# subrequest runs that the handler does not wait for: the handler does not run again. A
 # subrequest whose content handler ends so ends as well, and one of another handler
 # after a subrequest of its own. An mruby_set handler for which nginx does not wait can
 # still answer the request then, when its subrequest has ended.
@@ -20,7 +21,12 @@ waits = {
   'none' => 'without a wait',
   'sleep' => 'after Nginx::Async.sleep',
   'sub_request' => 'after a subrequest',
-  'sleep_sub_request' => 'after Nginx::Async.sleep and a subrequest'
+  'sleep_sub_request' => 'after Nginx::Async.sleep and a subrequest',
+  'left' => 'while a subrequest that it does not wait for runs',
+  'two_left' => 'while two subrequests that it does not wait for run',
+  'left_sleep' => 'after Nginx::Async.sleep, while a subrequest that it does not wait for runs',
+  'sleep_left' => 'while a subrequest that it does not wait for runs, made after Nginx::Async.sleep',
+  'left_again' => 'with Nginx::AGAIN, while a subrequest that it does not wait for runs'
 }
 
 {
@@ -34,11 +40,14 @@ waits = {
   waits.each do |wait, text|
     # an mruby_set handler for which nginx does not wait, and a subrequest of a
     # content handler that has slept
-    next if handler == 'set' && ['none', 'sub_request'].include?(wait)
-    next if handler == 'content' && wait == 'sleep_sub_request'
+    next if handler == 'set' && !['sleep', 'sleep_sub_request', 'sleep_left'].include?(wait)
+    next if handler == 'content' && ['sleep_sub_request', 'sleep_left'].include?(wait)
+    # nginx ends the request after Nginx::AGAIN of the other handlers
+    next if wait == 'left_again' && !['post_read', 'access'].include?(handler)
 
     t.assert('Nginx::DONE', "a #{handler} handler #{text}") do
       t.assert_equal expected, r["#{handler} #{wait}"]
+      t.assert_equal '1', r["runs #{handler} #{wait}"], 'the code runs once'
     end
   end
 end
@@ -52,10 +61,14 @@ end
 }.each do |request, (expected, name)|
   {
     'rewrite_sub_request' => 'a rewrite handler, after a subrequest',
+    'rewrite_left_sleep' => 'a rewrite handler, after a subrequest that it does not wait for and Nginx::Async.sleep',
     'content_none' => 'a content handler, without a wait',
     'content_sleep' => 'a content handler, after Nginx::Async.sleep',
     'content_sub_request' => 'a content handler, after a subrequest'
   }.each do |handler, text|
+    # the copy stays there, and with it the connection of the request
+    next if request == 'mirror' && handler == 'rewrite_left_sleep'
+
     t.assert('Nginx::DONE', "#{name}: #{text}") do
       t.assert_equal expected, r["subrequest #{request} #{handler}"]
     end
