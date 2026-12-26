@@ -4,7 +4,8 @@
 # content handler that calls Fiber.yield itself ends the request in the same way. A
 # subrequest whose content handler ends so ends as well, and the request that made it
 # goes on. A subrequest that the handler does not wait for does not change this: the
-# handler does not run again, and a request that ends does so after the subrequest.
+# handler does not run again, and a request that ends without a response does so after
+# the subrequest. A response does not wait for it.
 # An mruby_set handler that waits has ended before the content handler runs.
 # The nginx is that of test/t/cases/_handler_done.rb (port 18370).
 
@@ -22,7 +23,8 @@ waits = {
   'sleep' => 'after Nginx::Async.sleep',
   'sub_request' => 'after a subrequest',
   'left' => 'while a subrequest that it does not wait for runs',
-  'two_left' => 'while two subrequests that it does not wait for run'
+  'two_left' => 'while two subrequests that it does not wait for run',
+  'two_left_sleep' => 'after Nginx::Async.sleep, when two subrequests that it does not wait for have ended'
 }
 ends = {
   'none' => 'Nginx::DONE without a wait',
@@ -30,6 +32,7 @@ ends = {
   'sub_request' => 'Nginx::DONE after a subrequest',
   'left' => 'Nginx::DONE while a subrequest that it does not wait for runs',
   'two_left' => 'Nginx::DONE while two subrequests that it does not wait for run',
+  'two_left_sleep' => 'Nginx::DONE after Nginx::Async.sleep, when two subrequests that it does not wait for have ended',
   'text' => 'Nginx::DONE after a text',
   'yield' => 'a direct Fiber.yield',
   'sleep_yield' => 'a direct Fiber.yield after Nginx::Async.sleep'
@@ -89,6 +92,40 @@ end
     t.assert_equal '', r["status #{key}"]
     t.assert_equal '', r["status #{key} later"], 'the rest of the body comes later'
   end
+end
+
+# The response, and the next request of the connection, after a handler has made
+# subrequests that it does not wait for.
+{
+  'text' => ['200 text', 'a content handler with a text'],
+  '204' => ['204', 'a content handler with the status 204'],
+  '304' => ['304', 'a content handler with the status 304'],
+  '403' => ['403', 'a content handler with the status 403'],
+  'head_text' => ['200', 'a content handler with a text, for a HEAD request'],
+  'head_403' => ['403', 'a content handler with the status 403, for a HEAD request'],
+  'post_action_nothing' => ['200 text', 'a post_action whose handler writes nothing'],
+  'post_action_text' => ['200 text', 'a post_action whose handler writes a text'],
+  'post_action_AGAIN' => ['200 text', 'a post_action whose handler ends with Nginx::AGAIN'],
+  'proxy_pass' => ['200 leaf', 'proxy_pass, which reads the body of the request']
+}.each do |name, (expected, text)|
+  t.assert('subrequests that a handler does not wait for', text) do
+    t.assert_equal "#{expected}, 200 next", r["left #{name}"]
+    later = r["left #{name} later"]
+    t.assert_true ["#{expected}, 200 next", expected].include?(later), "the rest of the body comes later: #{later}"
+  end
+end
+
+# nginx closes the connection after a post_action that ends so
+{ '202' => '202, which the response cannot have any more', '444' => '444' }.each do |status, text|
+  t.assert('subrequests that a handler does not wait for', "a post_action whose handler ends with the status #{text}") do
+    t.assert_equal '200 text', r["left post_action_#{status}"]
+    t.assert_equal '200 text', r["left post_action_#{status} later"], 'the rest of the body comes later'
+  end
+end
+
+t.assert('subrequests that a handler does not wait for', 'the response does not wait for them') do
+  t.assert_equal 'HTTP/1.1 200 OK', r['early']
+  t.assert_equal 'HTTP/1.1 200 OK', r['open']
 end
 
 t.assert('Nginx::DONE', 'nginx goes on with other requests') do
