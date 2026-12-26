@@ -91,7 +91,14 @@ can live in files of its own:
   `TEST_SH_PORT_OFFSET` moves it ("Ports" below). A case of `master`
   reaches `next` by the merge, so a new case takes a port that is free on
   both branches: `git grep` the number on `origin/master` and on
-  `origin/next`. Ports below 18110 are allowed.
+  `origin/next`. Ports below 18110 are allowed. Write `listen
+  127.0.0.1:PORT`, not `listen PORT`: with a port alone, nginx listens on
+  every address of the machine, and some locations of the suite run the code
+  that a request sends. `test.sh` stops at a line of `test/conf/` whose
+  `listen`, or whose `add_listener` with its `address:` on the same line, has a
+  port alone or with `*`, `0.0.0.0` or `[::]`, unless a comment after it says why
+  the case needs every address (`listen 18390; # every address: REASON`). It does
+  not read the configurations that a case file writes itself.
 - `test/t/cases/<name>.rb`: a test file run after `test/t/ngx_mruby.rb`,
   with `test/t/cases/_prelude.rb` prepended. The prelude defines `base`,
   `base_ssl`, `http_host`, `html_path`, `nginx_t` (runs `nginx -t` on a
@@ -270,6 +277,14 @@ change needs (the tables below) and finishes in about fifteen minutes. On
 `test.yml` with the whole matrix for #678 took 15 minutes from its start to
 its end
 ([run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)).
+The jobs of the cell under valgrind and `perf` have grown past that. In December
+2026, the two valgrind jobs took 51 min 27 s and 36 min 21 s
+([run 51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)),
+and `perf` 32 min 47 s
+([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
+Since then, the cell under valgrind sends fewer requests and runs as three jobs,
+and two scenarios of `perf` send fewer requests. By estimate, a valgrind job now
+takes 24 to 32 minutes ([valgrind in CI](#valgrind-in-ci)) and `perf` about 25.
 A proposal to add a check to CI says whether it can run locally, why CI
 needs it, and how many minutes it adds to the run.
 
@@ -323,8 +338,8 @@ The four standard cells build each link mode and each line of nginx
 | the sanitizer cell | 1.31.11 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
 | the cell under valgrind | 1.31.11 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
-Pull requests run these four cells. The cell under valgrind runs as two jobs,
-`build (..., valgrind, 1/2)` and `2/2`, each with its own build and half of
+Pull requests run these four cells. The cell under valgrind runs as three jobs,
+`build (..., valgrind, 1/3)` to `3/3`, each with its own build and a third of
 the suite (`TEST_SH_PART`, [Testing](#testing)), so that no job comes near its
 limit of 60 minutes and the run of a pull request, which lasts as long as its
 slowest job, stays short. Each of the cells
@@ -1048,16 +1063,32 @@ in exactly one part. CI uses it for the cells under valgrind ([valgrind in
 CI](#valgrind-in-ci)):
 
 ```console
-$ TEST_SH_PART=1/2 sh test.sh
-$ TEST_SH_PART=2/2 sh test.sh
+$ TEST_SH_PART=1/3 sh test.sh
+$ TEST_SH_PART=2/3 sh test.sh
+$ TEST_SH_PART=3/3 sh test.sh
 ```
 
 `test/t/cases/_part.rb` splits the cases by their weight, the seconds that a
 case takes under valgrind, so that the parts take about the same time. Its
 table lists the cases that take 10 seconds or more, and any other case counts
-as 5 seconds. Change the weights when the parts of CI come to differ much; a
+as 2 seconds, about what they take on average. Change the weights when the parts of CI come to differ much; a
 new case needs no line. `sh test/ci/part_test.sh` checks that every case is in
-exactly one part and that a value other than `K/N` stops.
+exactly one part and that a value other than `K/N` stops. No CI job runs it:
+run it after a change of `_part.rb`, and after a case file was renamed or
+removed.
+
+`event_change.rb` and `mcp_checks.rb` send fewer requests when `NGINX_RUNNER`
+names valgrind: `test.sh` builds mruby with `MRB_GC_STRESS`, a full GC at every
+allocation, and under valgrind one of their requests takes 0.1 to 0.3 seconds
+there. The comment at the top of `test/t/cases/_event_change_client.rb` and of
+`test/t/cases/mcp_checks.rb` says what is left out. Only requests that go
+through the same code again are left out: the functions, lines and branches of the C
+code of ngx_mruby and of the gems that the two cases run are the same with both
+amounts. That was measured with gcov on a build with `--coverage` (in
+`NGINX_EXTRA_CC_OPT`, `NGINX_EXTRA_LD_OPT`, `NGX_MRUBY_CFLAGS` and
+`NGX_MRUBY_LDFLAGS`) and one `EVENT_CHANGE_SEED`; measure it again after a
+change of what is left out. `TEST_SH_VALGRIND_FULL=1` sends all of
+them under valgrind too.
 
 ### Waiting for nginx to listen
 
@@ -1431,14 +1462,20 @@ What the helper does:
   worker. A handler that should still be in flight across the reload waits
   for a file that the helper writes afterwards, so it is in flight however
   long the reload takes.
-- It stops nginx with SIGTERM to the master, the pid of the pid file when
-  that is the process it started (otherwise the pid it started), and waits
+- It stops nginx with SIGTERM to every worker and SIGQUIT to the master, the
+  pid of the pid file when that is the process it started (otherwise the pid it
+  started), and waits
   until the master has exited and every worker it saw, of every
-  generation, has ended. The master sends its
-  workers the command to terminate, waits for them and exits; it waits for
+  generation, has ended. The workers end at once, as after a SIGTERM to the
+  master, and the master waits for them and exits. It does not get SIGTERM
+  itself, after which it sends SIGKILL to a worker that has not ended about 1.6
+  seconds later ("Stopping nginx" above): the check of LeakSanitizer at the
+  exit of four workers takes longer on two CPUs, and a worker that is killed
+  leaves no report. The master waits for
   signals with `sigsuspend()`, so it has none of the gap of the single
-  process that "Stopping nginx" above describes, and one SIGTERM is
-  enough. After `NGINX_HEATTIME` seconds, the master and the workers that
+  process that "Stopping nginx" above describes, and one SIGQUIT is
+  enough; its command to shut down also wakes a worker that did not see its
+  SIGTERM. After `NGINX_HEATTIME` seconds, the master and the workers that
   still run get SIGKILL. The stop of the test nginx by `test.sh` does not
   change.
 - The error log of the master and its workers is
@@ -1676,7 +1713,9 @@ together: the run of a pull request without the label does not run the
 case. The reasons: the build fetches about 630 MB and adds minutes to
 the cell (below), and the rules of CI run locally what can run locally.
 In the nightly run with the input `valgrind`, that cell runs nginx under
-valgrind with the module loaded.
+valgrind with the module loaded, in the job of the part that has the case:
+with `TEST_SH_PART`, `test.sh` does not build the module for a part without
+it.
 
 Locally. The author of a pull request runs the case before marking it
 ready when the change touches one of these files, and quotes the run
@@ -1746,16 +1785,16 @@ cell. Which cells run nginx under valgrind depends on the run:
   standard cells ([Which jobs a run starts](#which-jobs-a-run-starts)),
   one cell runs nginx under valgrind:
   nginx 1.31.11, static module, without `--with-openssl-src` (the matrix
-  gives it `VALGRIND_ON_EVERY_RUN`). It runs as two jobs,
-  `build (1.31.11, valgrind, 1/2)` and `build (1.31.11, valgrind, 2/2)`:
-  the matrix gives each a `TEST_SH_PART`, and the two together run the whole
+  gives it `VALGRIND_ON_EVERY_RUN`). It runs as three jobs,
+  `build (1.31.11, valgrind, 1/3)` to `build (1.31.11, valgrind, 3/3)`:
+  the matrix gives each a `TEST_SH_PART`, and the three together run the whole
   suite ([Testing](#testing)). Each job checks its own valgrind logs, and
-  `ci-ok` needs both. The other cells without a sanitizer run nginx
+  `ci-ok` needs all of them. The other cells without a sanitizer run nginx
   directly (`NGINX_RUNNER=exec`), and the sanitizer cell runs nginx built
   with AddressSanitizer and UndefinedBehaviorSanitizer (see the next
   section).
 - A manual run of `test.yml` with the input `valgrind` runs every cell
-  except the sanitizer cell under valgrind, and each of those as two jobs,
+  except the sanitizer cell under valgrind, and each of those as three jobs,
   as above (the cells run the same suite, so an unsplit cell comes as close
   to the limit of the job as the cell of a pull request did). The sanitizer
   cell stays one job:
@@ -1779,8 +1818,23 @@ cell. Which cells run nginx under valgrind depends on the run:
 Under valgrind, the time of a cell is mostly that of the suite. In the run
 [51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)
 of 2026-12-23, the cell under valgrind took 59 minutes and 51 seconds of the
-60 of `timeout-minutes`, 54 of them for the case files, so the cell runs as two
-jobs.
+60 of `timeout-minutes`, 54 of them for the case files, so the cell runs as
+more than one job. In
+[run 51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)
+of 2026-12-26, with two jobs, this cell took 51 min 27 s (part 1/2) and 36 min
+21 s (part 2/2). The builds took 4 to 5 minutes of that, `event_change.rb` 1058
+seconds and `mcp_checks.rb` 500, both in part 2/2. The runners differ in speed
+by a factor of two: over the ten jobs of part 2/2 of the nightly run
+[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)
+of 2026-12-25, `event_change.rb` took 677 to 1422 seconds.
+
+Since then, these two cases send fewer requests under valgrind
+([Testing](#testing)): in an ubuntu:22.04 container on linux/arm64,
+`event_change.rb` took 582 seconds instead of 1133, and `mcp_checks.rb` 434
+instead of 534. By estimate, from these shares and the times of the cases in run
+51869039225, each of the three jobs takes 24 to 32 minutes with its build, and
+two jobs would take 39. On a faster or slower runner, a job can take 15 to 35
+minutes.
 
 A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
@@ -3553,7 +3607,7 @@ for the base and the head in turn, `test/perf/perf.rb`:
    closes a connection after 1000 requests (`keepalive_requests`), and the
    client then opens the next one. For `stream_sleep`, it instead completes
    `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF.
-   The `jwt_*` and `http_signature` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
+   The `jwt_*`, `http_signature` and `event_change_*` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
    (`perf_divisor` in `test/soak/scenarios.rb`). The report and the summary
    of the CI job name their N, and `report.json` has it as `requests` of each
    result;
@@ -4014,7 +4068,21 @@ it (`n/a` in the comparison, as above):
 | `event_change_data_50` | `/v1/data`, `agent_event_replace.rb` with the same parameters | the same, and Ruby replaces the data of each delta (`#data=`) |
 
 Their difference to `event_scan_50` is the work of 50 runs of Ruby and of
-the filter that holds the events. They have no recorded measurement here yet.
+the filter that holds the events. A request of theirs runs Ruby 50 times, so
+they send a tenth of `PERF_N`. Measurement of 2026-12-26, of two builds of the
+same code (nginx 1.31.11, Ubuntu 22.04 with gcc 11 and valgrind 3.18.1, container
+on aarch64), in Ir per request without the GC:
+
+| Scenario | 20000 requests, two builds | 2000 requests, two builds, twice |
+|---|---|---|
+| `event_change_pass_50` | 565,797 and 565,756 | 566,232 to 566,704 |
+| `event_change_data_50` | 1,087,955 and 1,087,869 | 1,089,044 to 1,090,263 |
+
+The shorter window is long enough: its numbers are within 0.3 percent of those of
+the longer one, and the collector is called 345 and 524 times in it. In the
+`perf` job, the two scenarios took 8 of the 28 minutes of all of them with 20000
+requests
+([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
 
 The default set has these two and the four scenarios of 50 deltas above. Name
 the `_1000` ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a
@@ -4456,8 +4524,8 @@ too, so do not run it at the same time.
 | `ONLY_RUN` | unset | set to skip the builds |
 | `NUM_THREADS_ENV` | half of the CPUs | build parallelism (passed to `build.sh`) |
 | `PERF_SCENARIOS` | `DEFAULT_SCENARIOS` of `test/perf/perf.rb` | comma-separated scenario names |
-| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
-| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
+| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*`, `http_signature` and `event_change_*` scenarios: a tenth of it) |
+| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*`, `http_signature` and `event_change_*` scenarios: a tenth of it) |
 | `PERF_WARN_PERCENT` | 3 | WARN from this change of the judged number (the column `judged`) |
 | `PERF_FAIL_PERCENT` | 5 | FAIL from this change |
 | `PERF_PORT_BASE` | 12370 | HTTP port; the next is the HTTP backend or TCP data port, the third is the mock LLM or unused stream GC control port |

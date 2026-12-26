@@ -372,10 +372,11 @@ SCENARIOS = [
   # the same while nginx writes the response in parts, so that output waits.
   Scenario.new(name: 'event_change_pass_50', conf: 'nginx.event_change.conf', mock: %w[--events 50],
                method: 'POST', path: '/v1/pass', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
-               body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE),
+               body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE, perf_divisor: 10),
   Scenario.new(name: 'event_change_data_50', conf: 'nginx.event_change.conf', mock: %w[--events 50],
                method: 'POST', path: '/v1/data', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
-               body: agent_stream(AGENT_STREAM_2K, 50).gsub('"hello ', '"HELLO '), response_headers: AGENT_SSE),
+               body: agent_stream(AGENT_STREAM_2K, 50).gsub('"hello ', '"HELLO '), response_headers: AGENT_SSE,
+               perf_divisor: 10),
   *[%w[agent_event_change /v1/finish], %w[agent_event_change_slow /v1/finish_slow]].map do |name, path|
     Scenario.new(name: name, conf: 'nginx.event_change.conf', mock: %w[--events 50 --hold-after 30],
                  method: 'POST', path: path, headers: AGENT_JSON, request_body: AGENT_STREAM_2K,

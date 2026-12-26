@@ -136,6 +136,12 @@ export NGX_MRUBY_SYMBOL_MAX
 # before the build.
 if [ -n "$TEST_SH_PART" ]; then
     ruby test/t/cases/_part.rb "$TEST_SH_PART"
+    # The part without the case of the observability guide does not build
+    # ngx_otel_module for it.
+    if [ -n "$TEST_SH_OTEL" ] && ! ruby test/t/cases/_part.rb "$TEST_SH_PART" test/t/cases | grep -qx guide_observability.rb; then
+        echo "test.sh: part $TEST_SH_PART does not run guide_observability.rb: no build of ngx_otel_module for TEST_SH_OTEL"
+        TEST_SH_OTEL=
+    fi
 fi
 
 if [ -n "$UBSAN_OPTIONS_OBJ" ]; then

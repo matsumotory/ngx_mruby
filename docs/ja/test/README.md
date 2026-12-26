@@ -43,7 +43,7 @@ end
 
 `test/conf/nginx.conf`と`test/t/ngx_mruby.rb`を編集する代わりに、テストを専用のファイルに置くこともできます。
 
-- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18399で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185、18288、18289、18302、18369は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
+- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18399で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185、18288、18289、18302、18369は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。`listen`は、`listen PORT`でなく、`listen 127.0.0.1:PORT`と書いてください。ポートだけを書くと、nginxはマシンのすべてのアドレスでlistenします。スイートには、リクエストが送るコードを実行するlocationもあります。`test.sh`は、`test/conf/`の`listen`か、`address:`を同じ行に書いた`add_listener`に、ポートだけか、`*`、`0.0.0.0`、`[::]`とポートを書いた行があると止まります。すべてのアドレスが要るケースでは、行の後ろのコメントに理由を書きます(`listen 18390; # every address: REASON`)。ケースのファイルが自分で書き出す設定は調べません。
 - `test/t/cases/<name>.rb`：`test/t/ngx_mruby.rb`の後に実行するテストのファイルです。`test.sh`は、このファイルの先頭に`test/t/cases/_prelude.rb`を付けて実行します。`_prelude.rb`は、`base`、`base_ssl`、`http_host`、`html_path`、`nginx_t`、`tcp_client`、`second_instance`、`suite_path`を定義します。`nginx_t`は、生成した設定で`nginx -t`を実行します。`suite_path`は、`test.sh`が実行するスイートのコピーの中で、スイートのファイルのパスを返します。CRubyのヘルパーは、`` `ruby #{suite_path('test/t/cases/_x.rb')}` ``のように実行してください。説明は下の「ポート」にあります。ケースのファイルは`SimpleTest.new`で始まり、`t.report`で終わります。名前が`_`で始まるファイルはヘルパーで、ケースとしては実行しません。`_tcp_client.rb`、`_filter_connection_client.rb`、`_request_body_client.rb`、`_second_instance.rb`は、`_prelude.rb`のヘルパーとケースが`ruby`で実行するCRubyのスクリプトです。`_wait_for_listen.rb`は、test.shがnginxを待つために実行するCRubyのスクリプトです。説明は下の「nginxがlistenするまで待つ」にあります。`_h3_client.py`は、`test/t/client.rb`の`HttpVersions`がHTTP/3でリクエストを送るために実行するPythonのスクリプトです。説明は下の「HTTP/2とHTTP/3」にあります。`_agent_proxy_client.rb`は、`agent_proxy.rb`が自分で実行するCRubyのスクリプトで、CRuby 3.0以降が要ります。このスクリプトは`test/soak/mock_llm.rb`と`test/soak/http_client.rb`を読み込み、リクエストを送る間、LLMのモックのupstreamを12372と12373で動かします。説明は下の「LLMのモックのupstream」にあります。このスクリプトは、`key=value`の行を出力します。
 - フックのスクリプトは、これまでどおり`test/html/`に置きます。フラグメントは、そのスクリプトを`build/nginx/html/<name>.rb`として参照します。
 - `test/nginx_module/`は、`test.sh`がテスト用のnginxに組み込む、小さなnginxのモジュールです。ディレクティブの`test_status_filter STATUS [always];`(コンテキストは`location`)は、ngx_mrubyのヘッダフィルタの後に動くヘッダフィルタで、ヘッダを送る代わりにステータスを返します。nginxの`image_filter`が415を返すときと同じ動きですが、`image_filter`にはlibgdが要ります(`test/t/cases/body_filter_status.rb`)。ほかのビルドには入りません。
@@ -86,7 +86,7 @@ CIが受け持つのは、1台のマシンでは用意しきれないものと�
 
 readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`と`python3 .github/scripts/check_public_text.py`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
 
-readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
+readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。valgrindのセルのジョブと`perf`は、これより長くなりました。2026年12月には、valgrindの2つのジョブが51分27秒と36分21秒([実行51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225))、`perf`が32分47秒([実行51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082))かかりました。その後、valgrindのセルは、送るリクエストを減らして3つのジョブになり、`perf`の2つのシナリオも、送るリクエストを減らしました。いまの時間は、valgrindの1つのジョブが24分から32分([CIのvalgrind](#ciのvalgrind))、`perf`が約25分の見込みです。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
 
 ### 実行するジョブの選択
 
@@ -113,7 +113,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | sanitizerのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
 | valgrindのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
 
-PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/2)`と`2/2`の2つのジョブで実行します。ジョブはそれぞれビルドして、スイートの半分を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.10をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
+PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/3)`から`3/3`の3つのジョブで実行します。ジョブはそれぞれビルドして、スイートの3分の1を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.10をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
@@ -401,11 +401,14 @@ $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 `TEST_SH_PART=K/N`は、スイートの一部を実行します。`1 <= K <= N`です。1番目は`test/t/ngx_mruby.rb`を実行し、K番目は、ケースのファイルをN組に分けたK番目の組を実行します。N個を合わせると、この変数の無い`test.sh`と同じものを実行し、どのケースもちょうど1つの組に入ります。CIは、valgrindの下のセルで使います([CIのvalgrind](#ciのvalgrind))。
 
 ```console
-$ TEST_SH_PART=1/2 sh test.sh
-$ TEST_SH_PART=2/2 sh test.sh
+$ TEST_SH_PART=1/3 sh test.sh
+$ TEST_SH_PART=2/3 sh test.sh
+$ TEST_SH_PART=3/3 sh test.sh
 ```
 
-`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは5秒として数えます。CIの組の時間の差が大きくなったら、重さを直してください。新しいケースに行を足す必要はありません。`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ることと、`K/N`でない値で止まることを確かめます。
+`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは、平均に近い2秒として数えます。CIの組の時間の差が大きくなったら、重さを直してください。新しいケースに行を足す必要はありません。`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ることと、`K/N`でない値で止まることを確かめます。CIのジョブは、これを流しません。`_part.rb`を変えた後と、ケースのファイルの名前を変えたか消した後に、流してください。
+
+`event_change.rb`と`mcp_checks.rb`は、`NGINX_RUNNER`がvalgrindを指すときに、送るリクエストを減らします。`test.sh`は、mrubyを`MRB_GC_STRESS`(メモリの確保のたびにフルGC)でビルドするので、valgrindの下では、これらのケースの1つのリクエストに0.1から0.3秒かかります。何を減らすかは、`test/t/cases/_event_change_client.rb`と`test/t/cases/mcp_checks.rb`の先頭のコメントにあります。減らすのは、同じコードをもう一度通るだけのリクエストです。2つのケースが通るngx_mrubyとgemのCのコードの関数、行、分岐は、どちらの量でも同じです。`--coverage`を付けたビルド(`NGINX_EXTRA_CC_OPT`、`NGINX_EXTRA_LD_OPT`、`NGX_MRUBY_CFLAGS`、`NGX_MRUBY_LDFLAGS`)と、1つの`EVENT_CHANGE_SEED`を使い、gcovで測りました。減らすものを変えたら、測り直してください。`TEST_SH_VALGRIND_FULL=1`を指定すると、valgrindの下でも全部を送ります。
 
 ### nginxがlistenするまで待つ
 
@@ -591,7 +594,7 @@ guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" i
 
 ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、`gen_ai.*`の属性(操作、プロバイダ、2つのモデル、ストリーミングかどうか、2つのトークン数)を、`test/html/guide_observability.expected`と比べます。リクエストにはヘッダ`X-Mock-Cache-Read: 100`があり、代わりのserverは、25の`input_tokens`とは別に、キャッシュから読んだ入力トークン数を100と返します。属性の値は125です。ほかの6つのリクエストは、`message_start`のメッセージをヘッダ`X-Mock-Message`で送ります。`input_tokens`が無いとき、属性は`-`のままです。読めない値(2回書かれたモデル、数でないキャッシュのトークン数)があっても、読めるほかの値は失いません。
 
-CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.9の動的モジュールで、インストールしたOpenSSL 3.5.10を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
+CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.9の動的モジュールで、インストールしたOpenSSL 3.5.10を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルのうちケースを含む組のジョブが、モジュールを読み込んだnginxをvalgrindの下で動かします。`test.sh`は、`TEST_SH_PART`の組にケースが無ければ、モジュールをビルドしません。
 
 手元で流すとき：PRの作者は、変更が次のファイルのどれかを変えるとき、PRをreadyにする前にこのケースを流し、結果を「How was this tested」に引用します。
 
@@ -633,8 +636,8 @@ docker rm -f ngx-otelcol ngx-otel
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。
 
-- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/2)`と`build (1.31.11, valgrind, 2/2)`の2つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、2つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は両方を必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
-- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように2つのジョブで実行します。どのセルも同じスイートを流すので、分けないセルは、PRのセルと同じようにジョブの上限に近づくからです。sanitizerのセルは1つのジョブのままです。
+- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/3)`から`build (1.31.11, valgrind, 3/3)`の3つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、3つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は3つとも必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
+- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように3つのジョブで実行します。どのセルも同じスイートを流すので、分けないセルは、PRのセルと同じようにジョブの上限に近づくからです。sanitizerのセルは1つのジョブのままです。
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -642,7 +645,11 @@ docker rm -f ngx-otelcol ngx-otel
 
 - 夜間の実行：`.github/workflows/valgrind-nightly.yml`が毎日18:23 UTC、日本時間03:23に、上の項目の`valgrind`入力を付けた`test.yml`の実行を起動し、終了を待って、その実行が失敗したら失敗します。GitHubの定期実行はデフォルトブランチのファイルから動くため、#674で入った`master`のファイルが`master`と`next`の実行を起動します。PRでは起動しません。`test.yml`か`test/valgrind.supp`を変えるPRは、PR自身の実行で、valgrindのセルを1つ動かします。すべてのセルをvalgrindの下で動かすには、次の夜間の実行を待つか、そのブランチで`valgrind-nightly.yml`か、`valgrind`入力を付けた`test.yml`を「Run workflow」で実行します。この実行は必須チェックの`ci-ok`を出さず、ジョブの名前は`ci-ok (valgrind)`です。[実行するジョブの選択](#実行するジョブの選択)を参照してください。
 
-valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルは2つのジョブで実行します。
+valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルはジョブを分けて実行します。
+
+2つのジョブに分けていた2026年12月26日の[実行51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)では、このセルの1/2が51分27秒、2/2が36分21秒かかりました。そのうち、ビルドが4分から5分です。`event_change.rb`は1058秒、`mcp_checks.rb`は500秒で、どちらも2/2にありました。runnerの速さには2倍の差があります。2026年12月25日の夜間の実行[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)にある2/2の10個のジョブで、`event_change.rb`は677秒から1422秒かかりました。
+
+その後、この2つのケースは、valgrindの下で送るリクエストを減らしました([テストを実行する](#テストを実行する))。ubuntu:22.04のコンテナ(linux/arm64)で、`event_change.rb`は1133秒から582秒に、`mcp_checks.rb`は534秒から434秒になりました。この割合と、実行51869039225のケースの時間から計算すると、3つのジョブはビルドを含めて24分から32分ずつの見込みです。2つのジョブに分けると39分になります。runnerの速さによって、1つのジョブは15分から35分になりえます。
 
 valgrindの下のセルは、`NGINX_HEATTIME=180`を付けて`test.sh`を流し、次のオプションでnginxを動かします。この値は[nginxがlistenするまで待つ](#nginxがlistenするまで待つ)で説明しています。
 
@@ -1243,7 +1250,14 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 | `event_change_pass_50` | `/v1/pass` | `events=content_block_delta change`で`agent_event_text.rb`を実行する。50のdeltaを1つずつ止め、Rubyが`Nginx::Filter::Event#json`でテキストを読んだ後、届いたまま送る |
 | `event_change_data_50` | `/v1/data` | 同じ指定で`agent_event_replace.rb`を実行する。加えて、Rubyがdeltaごとにデータを置き換える(`#data=`) |
 
-`event_scan_50`との差が、50回のRubyの実行と、イベントを止めておく処理の分になります。測定した値は、まだここに記録していません。
+`event_scan_50`との差が、50回のRubyの実行と、イベントを止めておく処理の分になります。1つのリクエストでRubyを50回実行するので、送る回数は`PERF_N`の10分の1です。次の値は、2026-12-26に、同じコードの2つのビルドを測ったものです(nginx 1.31.11、Ubuntu 22.04のgcc 11とvalgrind 3.18.1、aarch64のコンテナ)。GCを除いたリクエストあたりのIrです。
+
+| シナリオ | 20000リクエスト、2つのビルド | 2000リクエスト、2つのビルドを2回ずつ |
+|---|---|---|
+| `event_change_pass_50` | 565,797と565,756 | 566,232から566,704 |
+| `event_change_data_50` | 1,087,955と1,087,869 | 1,089,044から1,090,263 |
+
+短いウィンドウでも十分です。値は長いウィンドウの値から0.3%以内で、コレクタはその間に345回と524回呼び出されます。CIの`perf`ジョブでは、20000リクエストのとき、この2つのシナリオが、全シナリオの28分のうち8分を使っていました([実行51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082))。
 
 デフォルトのセットには、この2つと、上の50のdeltaの4つのシナリオが入ります。`_1000`のシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が4000のとき、シナリオ1つに、ビルドごとに約33秒かかりました。
 
@@ -1415,7 +1429,7 @@ TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
    `stream_sleep`では、接続ごとに1セッションを完了し、合計`PERF_N`回の本文とEOFを確認します。
 
-   `jwt_*`のシナリオでは、`PERF_WARMUP`と`PERF_N`の10分の1の回数だけ送ります(`test/soak/scenarios.rb`の`perf_divisor`)。レポートとCIのジョブの要約には、このシナリオのNを出力します。`report.json`では、結果ごとの`requests`がそのNです。
+   `jwt_*`、`http_signature`、`event_change_*`のシナリオでは、`PERF_WARMUP`と`PERF_N`の10分の1の回数だけ送ります(`test/soak/scenarios.rb`の`perf_divisor`)。レポートとCIのジョブの要約には、このシナリオのNを出力します。`report.json`では、結果ごとの`requests`がそのNです。
 5. `callgrind_control --dump`でプロファイルを書き出し、nginxを止めます。
 
 ステップ5のプロファイルは、ステップ4の処理量を記録します。起動、設定、ウォームアップ、終了は含みません。Irの合計を`PERF_N`で割ると、HTTPではリクエストあたり、TCPではセッションあたりの値になります。
@@ -1681,8 +1695,8 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 | `ONLY_RUN` | 未設定 | 設定するとビルドを飛ばす |
 | `NUM_THREADS_ENV` | CPUの数の半分 | ビルドの並列数。`build.sh`へそのまま渡す |
 | `PERF_SCENARIOS` | `test/perf/perf.rb`にある`DEFAULT_SCENARIOS` | カンマで区切ったシナリオの名前 |
-| `PERF_N` | 20000 | 計測窓のリクエスト数またはTCPセッション数。`jwt_*`のシナリオでは、この10分の1 |
-| `PERF_WARMUP` | 2000 | 計測窓の前のリクエスト数またはTCPセッション数。`jwt_*`のシナリオでは、この10分の1 |
+| `PERF_N` | 20000 | 計測窓のリクエスト数またはTCPセッション数。`jwt_*`、`http_signature`、`event_change_*`のシナリオでは、この10分の1 |
+| `PERF_WARMUP` | 2000 | 計測窓の前のリクエスト数またはTCPセッション数。`jwt_*`、`http_signature`、`event_change_*`のシナリオでは、この10分の1 |
 | `PERF_WARN_PERCENT` | 3 | 判定の値がこの割合以上変わるとWARN |
 | `PERF_FAIL_PERCENT` | 5 | この割合以上変わるとFAIL |
 | `PERF_PORT_BASE` | 12370 | HTTP制御のポート。次はHTTPバックエンドかTCP測定用。3つ目はモデルAPIのモック用で、streamのGC制御には接続しない |

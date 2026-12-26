@@ -99,4 +99,14 @@ t.assert('core methods', 'the names of the C code stay after the symbols that no
   end
 end
 
+# test.sh sets the limit of the build that it tests, so the default of
+# build_config.rb is read from the file (test/t/cases/_build_defines.rb).
+t.assert('core methods', 'the limit of symbols of build_config.rb: 65536 unless NGX_MRUBY_SYMBOL_MAX gives another one') do
+  defines = lambda { |env| `#{env} ruby #{suite_path('test/t/cases/_build_defines.rb')} build_config.rb`.split("\n") }
+  t.assert_equal ['MRB_SYMBOL_MAX=65536'], defines.call('env -u NGX_MRUBY_SYMBOL_MAX')
+  t.assert_equal ['MRB_SYMBOL_MAX=65536'], defines.call('NGX_MRUBY_SYMBOL_MAX=')
+  t.assert_equal ['MRB_SYMBOL_MAX=8192'], defines.call('NGX_MRUBY_SYMBOL_MAX=8192')
+  t.assert_equal ['ArgumentError'], defines.call('NGX_MRUBY_SYMBOL_MAX=many')
+end
+
 t.report

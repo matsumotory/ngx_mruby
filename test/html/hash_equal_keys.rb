@@ -106,61 +106,68 @@ hash_equal_holder = lambda do |element|
   element.holder = { 'first' => 1, 'element' => element, 'last' => 2 }
 end
 
-entries = (0...17).map { |i| ["name#{i}", i] }
-moved = [entries[16]] + entries[1..15] + [entries[0]]
-holder = ['holder']
-holder << holder
-pairs = {
-  'array' => [['a', 1], ['a', 1], ['a', 1.0]],
-  'nested' => [['a', ['b', [nil, true]], :c], ['a', ['b', [nil, true]], :c], ['a', ['b', [nil, false]], :c]],
-  'flat' => [['a', ['b']], ['a', ['b']], [['a'], 'b']],
-  'numbers' => [[2**70, 1.5, -1], [2**70, 1.5, -1], [2**70 + 1, 1.5, -1]],
-  'zero' => [[0.0], [-0.0], [0]],
-  'empty' => [[], [], [[]]],
-  'struct' => [HashEqualMember.new('a', [1]), HashEqualMember.new('a', [1]), HashEqualOther.new('a', [1])],
-  'hash' => [{ 'a' => ['b'] }, { 'a' => ['b'] }, { 'a' => ['c'] }],
-  'hash_moved' => [Hash[entries], Hash[moved], Hash[entries[0..15]]],
-  'object' => [[HashEqualWord.new('Word')], [HashEqualWord.new('word')], [HashEqualWord.new('words')]],
-  'text' => [[HashEqualText.new('Text')], [HashEqualText.new('text')], [HashEqualText.new('texts')]],
-  'array_hash' => [HashEqualFirst.new(['a', 1]), HashEqualFirst.new(['a', 2]), HashEqualFirst.new(['b', 1])],
-  'array_each' => [HashEqualBag.new(%w[a b]), HashEqualBag.new(%w[b a]), HashEqualBag.new(%w[a c])],
-  'itself' => [holder, holder, ['holder']],
-  'noted' => %w[Word word words].map { |word| hash_equal_holder.call(HashEqualNoted.new(word)) },
-  'renewed' => %w[Word word words].map { |word| hash_equal_holder.call(HashEqualRenewed.new(word)) },
-}
-words = (1..200).map { |i| "Word#{i}" }
-kinds = {
-  'object_struct' => [
-    words.map { |word| [HashEqualWordObject.new(word)] },
-    words.map { |word| [HashEqualWordStruct.new(word.downcase)] },
-  ],
-  'list_array' => [words.map { |word| [HashEqualList.new(word, 1)] }, words.map { |word| [[word, 1]] }],
-}
+# In a lambda, whose variables go away with it: the methods of HashEqualList
+# and HashEqualWordStruct above keep the variables of the script itself, and
+# thousands of objects would stay in the heap for the cases that follow.
+hash_equal_lines = lambda do
+  entries = (0...17).map { |i| ["name#{i}", i] }
+  moved = [entries[16]] + entries[1..15] + [entries[0]]
+  holder = ['holder']
+  holder << holder
+  pairs = {
+    'array' => [['a', 1], ['a', 1], ['a', 1.0]],
+    'nested' => [['a', ['b', [nil, true]], :c], ['a', ['b', [nil, true]], :c], ['a', ['b', [nil, false]], :c]],
+    'flat' => [['a', ['b']], ['a', ['b']], [['a'], 'b']],
+    'numbers' => [[2**70, 1.5, -1], [2**70, 1.5, -1], [2**70 + 1, 1.5, -1]],
+    'zero' => [[0.0], [-0.0], [0]],
+    'empty' => [[], [], [[]]],
+    'struct' => [HashEqualMember.new('a', [1]), HashEqualMember.new('a', [1]), HashEqualOther.new('a', [1])],
+    'hash' => [{ 'a' => ['b'] }, { 'a' => ['b'] }, { 'a' => ['c'] }],
+    'hash_moved' => [Hash[entries], Hash[moved], Hash[entries[0..15]]],
+    'object' => [[HashEqualWord.new('Word')], [HashEqualWord.new('word')], [HashEqualWord.new('words')]],
+    'text' => [[HashEqualText.new('Text')], [HashEqualText.new('text')], [HashEqualText.new('texts')]],
+    'array_hash' => [HashEqualFirst.new(['a', 1]), HashEqualFirst.new(['a', 2]), HashEqualFirst.new(['b', 1])],
+    'array_each' => [HashEqualBag.new(%w[a b]), HashEqualBag.new(%w[b a]), HashEqualBag.new(%w[a c])],
+    'itself' => [holder, holder, ['holder']],
+    'noted' => %w[Word word words].map { |word| hash_equal_holder.call(HashEqualNoted.new(word)) },
+    'renewed' => %w[Word word words].map { |word| hash_equal_holder.call(HashEqualRenewed.new(word)) },
+  }
+  words = (1..200).map { |i| "Word#{i}" }
+  kinds = {
+    'object_struct' => [
+      words.map { |word| [HashEqualWordObject.new(word)] },
+      words.map { |word| [HashEqualWordStruct.new(word.downcase)] },
+    ],
+    'list_array' => [words.map { |word| [HashEqualList.new(word, 1)] }, words.map { |word| [[word, 1]] }],
+  }
 
-GC.disable
-begin
-  lines = pairs.map do |name, (key, equal, other)|
-    begin
-      table = {}
-      (1..20).each { |i| table["filler#{i}"] = i }
-      table[key] = :found
-      set = Set.new((1..300).map { |i| "filler#{i}" })
-      set << key
-      "#{name}:#{table[equal].inspect},#{set.include?(equal)},#{table[other].inspect},#{set.include?(other)}"
-    rescue => e
-      "#{name}:#{e.class} #{e.message}"
+  GC.disable
+  begin
+    lines = pairs.map do |name, (key, equal, other)|
+      begin
+        table = {}
+        (1..20).each { |i| table["filler#{i}"] = i }
+        table[key] = :found
+        set = Set.new((1..300).map { |i| "filler#{i}" })
+        set << key
+        "#{name}:#{table[equal].inspect},#{set.include?(equal)},#{table[other].inspect},#{set.include?(other)}"
+      rescue => e
+        "#{name}:#{e.class} #{e.message}"
+      end
     end
+    kinds.each do |name, (keys, equal)|
+      table = {}
+      equal.each_with_index { |key, i| table[key] = i }
+      found = 0
+      keys.each_with_index { |key, i| found += 1 if table[key] == i }
+      lines << "#{name}:#{found},#{(keys + equal).uniq.size}"
+    end
+  ensure
+    GC.enable
   end
-  kinds.each do |name, (keys, equal)|
-    table = {}
-    equal.each_with_index { |key, i| table[key] = i }
-    found = 0
-    keys.each_with_index { |key, i| found += 1 if table[key] == i }
-    lines << "#{name}:#{found},#{(keys + equal).uniq.size}"
-  end
-ensure
-  GC.enable
+  lines
 end
+lines = hash_equal_lines.call
 # What `hash` gives to a script is the same in every process.
 lines << "values:#{[['a', 1], ['a', ['b', nil]], { 'a' => 1 }, HashEqualMember.new('a', 1)].map(&:hash).join(',')}"
 Nginx.rputs lines.join("\n")

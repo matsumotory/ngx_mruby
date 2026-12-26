@@ -52,7 +52,7 @@ http, server = text.match(/\A(.*?)(^server \{$.*^\}$)/m).captures
 url = server[/^ *proxy_pass (\S+);/, 1]
 server = server.gsub(url, 'http://unix:keys.sock:/keys') if url
 
-at = ->(port, server_text) { server_text.sub(/listen \d+( ssl)?;/, "listen 127.0.0.1:#{port};") }
+at = ->(port, server_text) { server_text.sub(/listen 127\.0\.0\.1:\d+( ssl)?;/, "listen 127.0.0.1:#{port};") }
 blocks = lambda do |copy_name|
   <<~CONF
     http {

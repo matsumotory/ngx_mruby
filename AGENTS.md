@@ -425,7 +425,7 @@ release notes as a behavior change.
   commands). The run of a ready PR runs the smallest set of jobs that the
   change needs ("Which jobs a run starts" in `docs/test/README.md`). A
   change of the code runs four cells of the build matrix (the cell under
-  valgrind as two jobs, each with half of the suite, so that no job comes
+  valgrind as three jobs, each with a third of the suite, so that no job comes
   near its `timeout-minutes` and the run of a PR stays short), and every cell
   runs in the scheduled run and in the
   check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
@@ -441,7 +441,10 @@ release notes as a behavior change.
   fifteen minutes, not in tens of minutes: on
   2026-10-31, a cell of the build matrix took 6 to 14 minutes and the run
   of `test.yml` with the whole matrix 15 minutes ("Required status check"
-  in `docs/test/README.md`). A proposal to add a check to CI says whether it
+  in `docs/test/README.md`). The jobs of the cell under valgrind and `perf`
+  have grown past that: "Required status check" has their times of December
+  2026, and what they are estimated to take since they were made shorter. A
+  change that adds to their time says by how much. A proposal to add a check to CI says whether it
   can run locally, why CI needs it, and how many minutes it adds to the
   run.
 - The PR body says which commits each result stands for: for the runs
@@ -941,7 +944,7 @@ TEST_SH_KEEP_GOING=1 sh test.sh     # run every file of tests after one fails, n
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
 TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
-TEST_SH_PART=1/2 sh test.sh         # test/t/ngx_mruby.rb and half of the case files; 2/2 runs the other half ("TEST_SH_PART" in docs/test/README.md)
+TEST_SH_PART=1/3 sh test.sh         # test/t/ngx_mruby.rb and a third of the case files; 2/3 and 3/3 run the others ("TEST_SH_PART" in docs/test/README.md)
 sh test/soak/run.sh                 # memory soak test (Linux; own build in build_soak/, ports 12360-12362)
 sh test/perf/compare.sh BASE_DIR    # callgrind Ir per request, BASE_DIR vs this checkout (Linux, valgrind; builds in build_perf/, ports 12370-12372)
 sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file that does not belong in the repository (commit first)
@@ -964,8 +967,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   options of CI ("Running the tests under AddressSanitizer and
   UndefinedBehaviorSanitizer" and "valgrind in CI" in
   `docs/test/README.md`), as the four cells of a code change run them (CI
-  runs the cell under valgrind as two jobs; a local run can be the whole
-  suite or both parts, `TEST_SH_PART=1/2` and `2/2`), a
+  runs the cell under valgrind as three jobs; a local run can be the whole
+  suite or all the parts, `TEST_SH_PART=1/3` to `3/3`), a
   change of the tests alone included; `sh test/perf/compare.sh` when it gives `perf`
   `true`, `sh test/soak/run.sh` when it gives `soak` `true`, the steps of
   `examples/start` (`python3 examples/check_example.py examples/start`)
@@ -977,7 +980,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
   ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
   files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
-  `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
+  `test/ci/`, `sh test/ci/part_test.sh` for `test/t/cases/_part.rb` and for a
+  case file that is renamed or removed ("Testing" in `docs/test/README.md`; no
+  CI job runs it), `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
   workflows" in `docs/test/README.md`), `ruby
@@ -1704,7 +1709,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   so take a port that is free on both branches (`git grep` the number on
   `origin/master` and on `origin/next`), from 18080 to 18399 for HTTP and
   from 12345 to 12399 for stream, the ranges that `TEST_SH_PORT_OFFSET`
-  moves; ports below 18110 are allowed. Edit `test/conf/nginx.conf` and
+  moves; ports below 18110 are allowed. Write `listen 127.0.0.1:PORT`:
+  `test.sh` stops at a `listen` or an `add_listener` of `test/conf/` with a
+  port alone, which would listen on every address of the machine. Edit `test/conf/nginx.conf` and
   `test/t/ngx_mruby.rb` only for tests that need the main server.
 - The test nginx of `test.sh` is a single process. A test that needs a
   master process with several workers, or a reload, adds a mode to

@@ -444,21 +444,28 @@ class WorkersNginx
     "master #{describe(@status)}; #{workers_ended(now + LIMIT)} of #{@seen.size} workers ended"
   end
 
-  # Sends SIGTERM to the master that the pid file names and waits until it
-  # and every worker that it ran have ended. The master sends its workers the
-  # command to terminate and collects them before it exits. It waits for
-  # signals with sigsuspend(), so a signal cannot arrive unseen, as it can
-  # for a single process ("Stopping nginx" in docs/test/README.md). After
-  # LIMIT seconds the master and the workers that still run get SIGKILL, and
-  # so do the workers of a master that ended without a signal of this script.
+  # Sends SIGTERM to the workers and SIGQUIT to the master that the pid file
+  # names, and waits until the master and every worker that it ran have ended.
+  # A worker that gets SIGTERM ends at once, with its connections open, as it
+  # does when the master gets SIGTERM. The master would then send SIGKILL to a
+  # worker that has not ended about 1.6 seconds later, and the check for leaks
+  # at the exit of a worker, of LeakSanitizer or of valgrind, can take longer.
+  # After SIGQUIT it starts no other worker and waits for as long as they need.
+  # Before it, the master can start one in the place of a worker that has
+  # ended already; that one has no connection, and the command to shut down
+  # ends it as well. A SIGTERM that a worker does not see at once, as "Stopping
+  # nginx" in docs/test/README.md describes, takes effect when the command of
+  # the master to shut down wakes the worker. After LIMIT seconds the master and
+  # the workers that still run get SIGKILL, and so do the workers of a master
+  # that ended without a signal of this script.
   def stop
     if @status
       workers_ended(now)
       return "nginx had ended: #{describe(@status)}"
     end
 
-    workers
-    kill(:TERM, master)
+    workers.each { |pid| kill(:TERM, pid) }
+    kill(:QUIT, master)
     deadline = now + LIMIT
     loop do
       if Process.waitpid(@pid, Process::WNOHANG)
