@@ -50,12 +50,17 @@ middle of an object, and gets 403 and 400.
   another case. Use it where the handler decides what may pass.
 - It does not check the `Content-Type` of the request. The handler decides
   which media types it accepts.
-- A value that it returns is a Ruby value like any other: a String longer
-  than 10 MiB raises `ArgumentError`, and a large Array or Hash takes the
-  memory of the worker. Read the values that the handler needs, not a whole
-  array of messages. The number of elements has no limit of its own, and an
-  element can take many times the bytes that it has in the body, so keep
-  `client_max_body_size` as small as the requests of the location allow.
+- A value that it returns takes the memory of the worker, as any Ruby value
+  does. Read the values that the handler needs, not a whole array of
+  messages, and keep `client_max_body_size` as small as the requests of the
+  location allow. A String longer than 10 MiB raises `ArgumentError`.
+- A returned value has up to 524,288 values, the names of objects included;
+  with more, the method raises `Nginx::JSONError`. A body of up to 1 MiB
+  never has more, and a request of 32 MB or of 128 MB that is mostly images
+  in Base64 has far fewer. `max_values:` gives another limit for the call,
+  such as 1 where the handler expects a String. Values that the method only
+  checks do not count, so `body_json("model")` reads the model of a body with
+  any number of values.
 - [The method reference](../class_and_method/README.md#nginxrequestbody_jsonpath---object)
   lists the forms of the path, the Ruby class of each JSON value and the
   cost of the first and later calls.

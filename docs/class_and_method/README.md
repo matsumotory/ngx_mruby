@@ -1528,6 +1528,7 @@ What raises `Nginx::JSONError` (a `StandardError`):
 - Arrays and objects nested more than 100 deep, as the default `max_nesting` of `JSON.parse` in CRuby.
 - A name of the path that appears more than once in its object: `the name "model" appears more than once in its object`. Receivers of JSON disagree on repeated names (RFC 8259, section 4): many keep the last pair, some the first, so a proxy that approved one `model` could send the request to an upstream that serves another. A name that the path does not take may appear more than once. Names are compared after their escapes are decoded: `"mod\u0065l"` is `"model"`.
 - In the value that the method returns, a name that appears more than once in an object and a number of more than 1024 bytes; in that value and in the names of the objects that the path goes through, a lone surrogate escape (`\ud800`). RFC 8259 allows these, so the message begins with `body_json cannot return the value` instead, for example `body_json cannot return the value: a number of more than 1024 bytes at byte 5`. They are allowed in the parts of the body that the method only checks.
+- A value that has more than 524,288 values, as `max_values:` below counts them.
 
 With the keyword argument `reject_case_variants: true` after the path, the method also raises `Nginx::JSONError` when an object that the path goes through has a name that differs only in case from the name that the path takes there, whether the object has that name itself or not: `the name "model" appears in another case in its object`. Some receivers of JSON ignore the case of names, and take `"Model"` for `"model"`; with the option, a handler decides only about bodies that both kinds of receivers read alike. The letters A to Z are compared without their case, and the other characters of Unicode that some receivers take for one of them count as that letter: `ſ` (U+017F) as `s`, the Kelvin sign (U+212A) as `k`, and `İ` (U+0130) and `ı` (U+0131) as `i`. A name that goes on after a NUL (`"model\u0000a"`) counts as the name before it, as a receiver in C may end it there. Names that the path does not take are not compared.
 
@@ -1535,7 +1536,20 @@ With the keyword argument `reject_case_variants: true` after the path, the metho
 model = r.body_json("model", reject_case_variants: true)
 ```
 
-The value that the method returns is bounded as other Ruby objects are, also when the body is larger: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) raises `ArgumentError`, and a large Array or Hash takes the memory of the worker. The number of elements has no limit of its own, and an element can take many times the bytes that it has in the body, so keep `client_max_body_size` as small as the requests of the location allow.
+The method makes up to 524,288 values for the value that it returns. Each value in it counts, the returned value itself, `null` and each array and object included, and so does each name of an object: `[1,{"b":2}]` has five. For a value that has more, the method raises `Nginx::JSONError`, for example `body_json cannot return the value: more values than max_values at byte 1048580`. The limit bounds the memory of the worker, because a value of two bytes in the body, such as `[]`, is a Ruby object of tens of bytes: the objects of 524,288 values take up to about 40 MB, and the bytes of the Strings come on top. mruby frees the values of earlier requests some requests later, so a worker that gets such bodies one after another can hold several of them, about 200 MB in all. What does not reach the limit:
+
+- A body of up to 1 MiB, the default of `client_max_body_size`. Each value takes two bytes or more with what separates it from the next one.
+- A large body whose bytes are in long Strings: a request of 32 MB or of 128 MB that is mostly images in Base64 has far fewer values.
+- Values that the method only checks: `r.body_json("model")` counts one for a `model` that is a String, whatever `messages` has.
+
+The keyword argument `max_values:` gives another limit for the call, an Integer of 1 or more: a lower one where the script expects a small value, or a higher one for a location whose clients send larger ones. A client can write an array or an object where the script expects a String or a number: with `max_values: 1`, one that has elements raises instead of being made. The method raises `TypeError` for a value that is not an Integer, and `ArgumentError` for one below 1.
+
+```ruby
+model = r.body_json("model", max_values: 1)
+metadata = r.body_json("metadata", max_values: 100)
+```
+
+The value is also bounded as other Ruby objects are: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) and an Array past the longest Array (`MRB_ARY_LENGTH_MAX`, 131,072 elements in the default build) raise `ArgumentError`. The bytes of the Strings have no limit of their own beyond that, so keep `client_max_body_size` as small as the requests of the location allow.
 
 What raises `RuntimeError`:
 
@@ -2254,7 +2268,7 @@ Returns the data of the event: the values of its `data` fields joined with LF, a
 
 ### Nginx::Filter::Event#json(*path) -> object
 
-Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
+Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, options, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
 
 The first call for an event checks the whole data; a later call for the same event reuses that check.
 
@@ -2320,7 +2334,7 @@ Returns the kept part of the body, as bytes (a String that is not checked as UTF
 
 ### Nginx::Filter::Body#json(*path) -> object
 
-Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
+Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, options, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
 
 The first call checks the whole body; a later call reuses that check.
 
@@ -2749,9 +2763,9 @@ its other requests. It raises
 Counts a `tools/call` and returns `true` up to `threshold`; above it, it
 answers 429 with `Retry-After` and the error -31002 (`The call repeats an
 earlier call with the same arguments`, `data` `{"retryAfter": SECONDS}`), and
-returns `false`. Arguments with a repeated name in an object, or with a
-number that a Float cannot hold, are answered with 400 and -32700. Another
-request passes uncounted. The keys come from the
+returns `false`. Arguments with a repeated name in an object, with a
+number that a Float cannot hold, or with more than 524,288 values, are
+answered with 400 and -32700. Another request passes uncounted. The keys come from the
 arguments, so use a zone of its own with `evict`. When that zone has no
 room, the method logs it at the level `error` and returns `true`: the
 detection is a heuristic, and a zone filled with the keys of some callers
@@ -3024,8 +3038,9 @@ goes to the error log at the level `error`:
 - it is not JSON, or, in a stream, an event is not, or it is a JSON array, or
   JSON with the type `text/event-stream`;
 - it has `result.tools`, and a repeated name, a lone surrogate escape, a number
-  of more than 1024 bytes, in a stream a number that a Float cannot hold, or a
-  nesting of more than 100 arrays and objects;
+  of more than 1024 bytes, in a stream a number that a Float cannot hold, a
+  nesting of more than 100 arrays and objects, or more values than
+  [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) makes (524,288);
 - it has `result`, `tools` or the `name` of a tool in another case, or with a NUL
   after it;
 - its `Content-Type` names another charset than `utf-8`, `us-ascii`,
