@@ -359,7 +359,9 @@ repository. Builds with `build.sh` do not change.
   files, cached responses or responses of an upstream of which clients ask
   for a part, such as downloads that continue, or videos. The client gets
   the whole body with 200 there, and nginx takes the whole response from the
-  upstream for each such request. To answer with the range, serve such files
+  upstream for each such request
+  ([A location with an output body filter takes the whole response from the upstream, also for a request with `Range`](../releases/v3.0.0.md#a-location-with-an-output-body-filter-takes-the-whole-response-from-the-upstream-also-for-a-request-with-range)).
+  To answer with the range, serve such files
   from a location without a body filter. A Range that the configuration
   itself sends still goes to the upstream, and the filter then gets only that
   part: remove such a line where the filter hides or checks something in the
@@ -398,6 +400,10 @@ repository. Builds with `build.sh` do not change.
       mruby_access_handler_code 'Nginx::Request.new.headers_in.delete("Range"); Nginx.return Nginx::DECLINED';
   }
   ```
+- [A range of a sliced response gets 416 when a header filter sets another status](../releases/v3.0.0.md#a-range-of-a-sliced-response-gets-416-when-a-header-filter-sets-another-status):
+  nothing to change. To refuse a request in a location with `slice`, answer it in
+  an access handler rather than with the status of a header filter. v2.8.4 does
+  the same.
 - [A status that an output header filter sets for a 101 or for `CONNECT` ends the connection to the upstream](../releases/v3.0.0.md#a-status-that-an-output-header-filter-sets-for-a-101-or-for-connect-ends-the-connection-to-the-upstream):
   read the output header filters that run in locations whose upstream can answer
   101 (`proxy_set_header Upgrade`, WebSocket), or with `tunnel_pass`, also those
@@ -801,6 +807,9 @@ not enough, and show the change.
   nothing to change. `\1` and `\k<name>` in the replacement of `String#sub`
   and `#gsub` give the group that matched. v2.8.3 does the same.
 
+- [In a build with mruby-encoding or `MRB_UTF8_STRING`, `String#sub` and `#gsub` with a Hash replace the text that matched by its own value](../releases/v3.0.0.md#in-a-build-with-mruby-encoding-or-mrb_utf8_string-stringsub-and-gsub-with-a-hash-replace-the-text-that-matched-by-its-own-value):
+  nothing to change. The default build is not affected. v2.8.4 does the same.
+
 - [The last match and `$?` belong to the run of a handler](../releases/v3.0.0.md#the-last-match-and--belong-to-the-run-of-a-handler):
   look for handlers that read `$~`, `$1`, `$&`, `Regexp.last_match` or `$?`
   without a match or a child process of their own, such as a content handler
@@ -1085,6 +1094,18 @@ not enough, and show the change.
   StringIO.new(text, "r+")   # keeps the content on both
   ```
 
+- [`StringIO` raises for the limit 0 of `each` and `readlines`, for a limit that is not a number or too large, and for `eof?` of an object that is not open for reading](../releases/v3.0.0.md#stringio-raises-for-the-limit-0-of-each-and-readlines-for-a-limit-that-is-not-a-number-or-too-large-and-for-eof-of-an-object-that-is-not-open-for-reading):
+  look for `each`, `each_line`, `readlines` and `gets` with a limit in the
+  scripts of the search above. Check a limit that comes from a request before
+  the call: 0 raises `ArgumentError`, and a number that is too large raises
+  `RangeError`. v2.8.4 does the same:
+
+  ```ruby
+  n = params["n"].to_i
+  Nginx.return Nginx::HTTP_BAD_REQUEST unless (1..4096).include?(n)
+  env["rack.input"].each(n) { |part| digest << part }   # 0: no end up to v2.8.3   v3.0.0: ArgumentError
+  ```
+
 - [`IPSocket.pton` raises `ArgumentError` for an address that contains a NUL](../releases/v3.0.0.md#ipsocketpton-raises-argumenterror-for-an-address-that-contains-a-nul):
   the search above finds `IPSocket.pton`. Where the value can contain a NUL,
   rescue the `ArgumentError` that the method already raises for other text
@@ -1298,6 +1319,28 @@ not enough, and show the change.
   Nginx.return Nginx::HTTP_FORBIDDEN if deny # 403 on both
   ```
 
+- [nginx closes the connection when a handler ends the request without a response](../releases/v3.0.0.md#nginx-closes-the-connection-when-a-handler-ends-the-request-without-a-response):
+  look for `Nginx.return` with a status below 300 other than 200, 201 and 204
+  in `mruby_post_read_handler*`, `mruby_server_rewrite_handler*`,
+  `mruby_rewrite_handler*` and `mruby_access_handler*`. Such a handler without
+  output ends the request without a response, and the connection of the client
+  closes. Return `Nginx::DECLINED` to let the request go on, or write a text
+  to answer it. v2.8.4 closes the connection as well:
+
+  ```ruby
+  # mruby_access_handler_code
+  Nginx.return 202                           # v2.8.3: no response, and the connection stays open   v3.0.0: the connection closes
+
+  Nginx.rputs "accepted"                     # v3.0.0: 202 with the text
+  Nginx.return 202
+  ```
+
+- [A request that a handler ends with `Nginx::DONE` ends with its subrequests](../releases/v3.0.0.md#a-request-that-a-handler-ends-with-nginxdone-ends-with-its-subrequests):
+  look for `Nginx::DONE`, and for `Fiber.yield` in code of your own, in the
+  handlers. Neither gives a response. Return `Nginx::DECLINED` to let the
+  request go on, or `Nginx::HTTP_NO_CONTENT` to answer without a body. On the v2
+  line, v2.8.4 ends a subrequest whose content handler ends so.
+
 - [`Nginx::Async::HTTP.sub_request` works in a content handler, also after `Nginx::Async.sleep`](../releases/v3.0.0.md#nginxasynchttpsub_request-works-in-a-content-handler-also-after-nginxasyncsleep-722):
   look for a `rescue` of `RuntimeError` around `sub_request` in
   `mruby_content_handler*` code, and remove it; the call returns the
@@ -1323,6 +1366,10 @@ not enough, and show the change.
   nothing to change; with `worker_shutdown_timeout`, a stream session whose
   code still sleeps when the timeout expires ends without the code after
   the sleep.
+- [A UDP stream session that waits while nginx reloads drops its reply](../releases/v3.0.0.md#a-udp-stream-session-that-waits-while-nginx-reloads-drops-its-reply):
+  nothing to change. A UDP client whose session sleeps while nginx reloads gets
+  no reply, as before, and `error.log` has a line at the `info` level in place of
+  `sendmsg() failed`. v2.8.4 does the same.
 - [The port methods return 0 on a `listen unix:`](../releases/v3.0.0.md#the-port-methods-return-0-on-a-listen-unix):
   look for `local_port` and `remote_port` in the code of `mruby_stream*` and
   `mruby_ssl_handshake_handler*` of servers with `listen unix:`. They return 0
@@ -1889,6 +1936,24 @@ not enough, and show the change.
   path.match?(Regexp.escape(value))   # the text of the value, on v3.0.0
   path.include?(value)                # the same on both
   ```
+- [`Regexp#to_s` has the whole source of an expression, also when the source was cut out of a longer String](../releases/v3.0.0.md#regexpto_s-has-the-whole-source-of-an-expression-also-when-the-source-was-cut-out-of-a-longer-string)
+  and [An expression inside another one matches what its source says, also with `\/`, and with white space under the option `x`](../releases/v3.0.0.md#an-expression-inside-another-one-matches-what-its-source-says-also-with--and-with-white-space-under-the-option-x):
+  look for `#{}` in regular expressions, and for the `to_s` of one. Check the
+  texts that such an expression is for when a part of it is cut out of another
+  String or has a `\/`: a part that matched everything, or nothing, now matches
+  what it says. v2.8.4 does the same:
+
+  ```ruby
+  admin = %r{\/admin}
+  "/admin" =~ %r{\A#{admin}}     # up to v2.8.3: nil   v3.0.0: 0
+  ```
+- [`MatchData#[]`, `#begin`, `#end` and `#offset` and `Regexp.new` take the whole String that names a group or has the options](../releases/v3.0.0.md#matchdata-begin-end-and-offset-and-regexpnew-take-the-whole-string-that-names-a-group-or-has-the-options):
+  nothing to change, unless a script looks up the name of a group with a NUL in
+  it: it raises `IndexError` now. v2.8.4 does the same.
+- [In a build with mruby-encoding or `MRB_UTF8_STRING`, a part of a text around a match keeps the memory of the whole text](../releases/v3.0.0.md#in-a-build-with-mruby-encoding-or-mrb_utf8_string-a-part-of-a-text-around-a-match-keeps-the-memory-of-the-whole-text):
+  in such a build, look for a `$1`, or another part of a text that a match gives,
+  that a script keeps after the request, and keep a copy, `$1 + ''`. The default
+  build is not affected. v2.8.4 does the same.
 - [`Nginx::Request#uri_args` and `#post_args` give an argument without `=` the value `""`](../releases/v3.0.0.md#nginxrequesturi_args-and-post_args-give-an-argument-without--the-value-):
   the search above finds `uri_args` and `post_args`. Test whether an argument
   without `=` is there with `key?`, or for the value `""`. v2.8.3 does the same:
