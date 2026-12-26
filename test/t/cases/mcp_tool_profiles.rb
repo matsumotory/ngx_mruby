@@ -596,7 +596,7 @@ t.assert('mcp tool profiles: copies', 'nginx does not start with a copy that kee
   at = conf.index(/^server \{/)
   # the server on another port, first with the URLs of the original in its
   # rules, then with its own
-  kept = conf[at..-1].sub('listen 18245;', 'listen 18246;')
+  kept = conf[at..-1].sub('listen 127.0.0.1:18245;', 'listen 127.0.0.1:18246;')
   out = nginx_t("http {\n#{conf}\n#{kept}\n}")
   t.assert_true out.include?('http://127.0.0.1:18245/mcp has rules already'), out
   t.assert_true out.include?('test failed'), out
