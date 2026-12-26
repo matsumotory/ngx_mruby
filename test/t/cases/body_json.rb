@@ -305,6 +305,98 @@ t.assert('body_json', 'a body of 12 MB in memory and of 32 MB in a temporary fil
   t.assert_equal [200, ['file', json_s('mock-large'), 'Integer:1']], [code, lines]
 end
 
+# The answer of test/html/json_max_values.rb for the member "a" of the body.
+def json_values(location, body, max_values = nil)
+  h = { 'Content-Type' => 'application/json' }
+  h['X-Max-Values'] = JSON.generate([max_values]) unless max_values.nil?
+  res = HttpRequest.new.post(base(BODY_JSON_PORT) + location, body, h)
+  [res['code'], res['body'].to_s]
+end
+
+# The number of the values that a call makes when max_values: is not given.
+MAX_VALUES = 524_288
+
+# An array that is count values with itself: arrays of up to 100,000 zeros.
+def json_zeros(count)
+  left = count - 1
+  parts = []
+  while left.positive?
+    zeros = [left - 1, 100_000].min
+    parts << "[#{'0,' * (zeros - 1)}0]"
+    left -= zeros + 1
+  end
+  "[#{parts.join(',')}]"
+end
+
+VALUES_LIMIT = 'cannot return the value: more values than max_values at byte'
+
+t.assert('body_json', 'body_json makes up to 524,288 values, and max_values: gives another number') do
+  t.assert_equal [200, 'Array:6'], json_values('/values', "{\"a\":#{json_zeros(MAX_VALUES)}}")
+  more = "{\"a\":#{json_zeros(MAX_VALUES + 1)},\"model\":\"m\"}"
+  t.assert_equal [200, "Nginx::JSONError:body_json #{VALUES_LIMIT} #{more.rindex('0')}"], json_values('/values', more)
+  t.assert_equal [200, 'Array:6'], json_values('/values', more, MAX_VALUES + 1)
+  # what the method only checks does not count
+  t.assert_equal [200, [json_s('m'), 'Integer:0']], body_json('/read', more, [['model'], ['a', 5, 24_281]])
+end
+
+t.assert('body_json', 'a text of 1 MiB has no more values than a call makes') do
+  # two bytes for each value: the most that a text can have
+  text = ' ' + json_zeros(MAX_VALUES)
+  t.assert_equal 1_048_576, text.bytesize
+  t.assert_equal [200, 'Array:6'], json_values('/values_text', text)
+end
+
+t.assert('body_json', 'max_values: counts each value and each name of an object') do
+  # the array, 1, the object, its name, 2, "x", nil, true, 1.5 and the empty array
+  body = '{"a":[1,{"b":2},"x",null,true,1.5,[]],"c":[1,2,3]}'
+  t.assert_equal [200, 'Array:7'], json_values('/values', body, 10)
+  t.assert_equal [200, "Nginx::JSONError:body_json #{VALUES_LIMIT} #{body.index('[]')}"], json_values('/values', body, 9)
+  t.assert_equal [200, "Nginx::JSONError:body_json #{VALUES_LIMIT} #{body.index('"b"')}"], json_values('/values', body, 3)
+  t.assert_equal [200, "Nginx::JSONError:body_json #{VALUES_LIMIT} #{body.index('2}')}"], json_values('/values', body, 4)
+  t.assert_equal [200, 'String:x'], json_values('/values', '{"a":"x"}', 1)
+  t.assert_equal [200, 'NilClass:'], json_values('/values', '{"b":[1,2]}', 1)
+end
+
+t.assert('body_json', 'max_values: is an Integer of 1 or more') do
+  [[0, 'ArgumentError:max_values is 1 or more, not 0'], [-1, 'ArgumentError:max_values is 1 or more, not -1'],
+   ['5', 'TypeError:max_values is an Integer, not String'], [1.5, 'TypeError:max_values is an Integer, not Float'],
+   [false, 'TypeError:max_values is an Integer, not FalseClass']].each do |value, line|
+    t.assert_equal [200, line], json_values('/values', '{"a":1}', value)
+  end
+end
+
+t.assert('body_json', 'Nginx::Filter::Event#json and Nginx::Filter::Body#json make as many') do
+  most = "{\"a\":#{json_zeros(MAX_VALUES)}}"
+  more = "{\"a\":#{json_zeros(MAX_VALUES + 1)}}"
+  { '/values_event' => ['data: ', "\n\n"], '/values_reader' => ['', ''] }.each do |location, (head, tail)|
+    t.assert_equal [200, "#{head}Array:6#{tail}"], json_values(location, most)
+    t.assert_equal [200, "#{head}Nginx::JSONError:json #{VALUES_LIMIT} #{more.rindex('0')}#{tail}"], json_values(location, more)
+    t.assert_equal [200, "#{head}Array:6#{tail}"], json_values(location, more, MAX_VALUES + 1)
+    t.assert_equal [200, "#{head}Nginx::JSONError:json #{VALUES_LIMIT} 8#{tail}"], json_values(location, '{"a":[1,2]}', 2)
+  end
+end
+
+t.assert('body_json', 'the methods that Nginx::MCP reads with make as many') do
+  half = json_zeros(MAX_VALUES / 2)
+  t.assert_equal [200, 'String:[3, 3]'], json_values('/values_members', "{\"a\":#{half},\"b\":#{half}}")
+  body = "{\"a\":#{half},\"b\":#{json_zeros(MAX_VALUES / 2 + 1)}}"
+  t.assert_equal [200, "Nginx::JSONError:body_json #{VALUES_LIMIT} #{body.rindex('0')}"], json_values('/values_members', body)
+  body = json_zeros(MAX_VALUES + 1)
+  t.assert_equal [200, "Nginx::JSONError:read_json #{VALUES_LIMIT} #{body.rindex('0')}"], json_values('/values_text', body)
+end
+
+# A Messages request of the largest size, with images in Base64: few values.
+t.assert('body_json', 'a body of images in Base64, whose messages body_json returns') do
+  images = Array.new(5) do
+    { 'type' => 'image', 'source' => { 'type' => 'base64', 'media_type' => 'image/png', 'data' => 'iVBORw0K' * 800_000 } }
+  end
+  messages = [{ 'role' => 'user', 'content' => images }]
+  body = JSON.generate('model' => 'mock-a', 'a' => messages)
+  t.assert_true body.bytesize > 32_000_000
+  t.assert_equal [200, 'Array:1'], json_values('/values', body)
+  t.assert_equal [200, 'Array:1'], json_values('/values', body, 61)
+end
+
 t.assert('body_json', 'an access handler routes by model and proxy_pass sends the body from the file') do
   [
     [FILE_BODY, 200, "mock-a #{Digest::SHA256.hexdigest(FILE_BODY)}"],
