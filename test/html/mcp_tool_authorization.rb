@@ -11,7 +11,8 @@ endpoint = MCP_ENDPOINTS.fetch("#{v.mcp_gateway}#{r.uri}")
 
 # The headers agree with the body, and the endpoint serves the method.
 ok = mcp.check(["2026-07-28"])
-ok = ok && (%w[tools/list tools/call].include?(mcp.rpc_method) || Nginx::MCP.method_not_found)
+methods = %w[server/discover tools/list tools/call]
+ok = ok && (methods.include?(mcp.rpc_method) || Nginx::MCP.method_not_found)
 
 # The access token, its tenant and its scopes. verify checks the signature with
 # the keys of the authorization server, and that the token is an access token
@@ -48,7 +49,8 @@ ok = ok && tools.check(profile, mcp)
 ok = ok && mcp.check_tenant(tenant, ["arguments", "tenant"], "Mcp-Param-Tenant")
 ok = ok && endpoint[:pins][tenant].check(mcp)
 
-# tools/list from the cache of the tenant, once the pinning has read it.
+# server/discover from the cache of the tenant, and tools/list once the
+# pinning has read it.
 ok = ok && !endpoint[:caches][tenant].serve(mcp, r.headers_in["Authorization"])
 
 # The server of the tenant, with the token of the gateway for it.

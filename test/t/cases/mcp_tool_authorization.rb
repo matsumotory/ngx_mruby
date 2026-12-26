@@ -242,6 +242,34 @@ t.assert('mcp tool authorization: resource metadata', 'the protected resource me
   end
 end
 
+# A client may ask for server/discover first, before any tools/list has been
+# read.
+t.assert('mcp tool authorization: discovery', 'server/discover: the answer of the server of the tenant, then the cache of the tenant') do
+  key = '/backend/tenant-a server/discover'
+  first = mcp_request(100, 'server/discover', {}, token: reader_a)
+  t.assert_equal ok, first[:status]
+  result = { 'resultType' => 'complete', 'supportedVersions' => ['2026-07-28'], 'capabilities' => { 'tools' => {} },
+             'instructions' => 'Search the documents of tenant-a before you write a note', 'ttlMs' => 60000, 'cacheScope' => 'public' }
+  t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 100, 'result' => result }, JSON.parse(first[:body]))
+  second = JSON.parse(mcp_request(101, 'server/discover', {}, token: writer_a)[:body])
+  t.assert_equal [101, result['instructions']], [second['id'], second.dig('result', 'instructions')]
+  t.assert_equal 1, mcp_count(key)
+  # the server got the token of the gateway
+  t.assert_equal [1, 0], [mcp_count('/backend/tenant-a auth-ok'), mcp_count('/backend/tenant-a auth-other')]
+  other = mcp_request(102, 'server/discover', {}, token: reader_b)
+  t.assert_equal [ok, 'text/event-stream'], [other[:status], other[:fields]['content-type']]
+  t.assert_true other[:body].include?('Search the documents of tenant-b before you write a note'), other[:body]
+end
+
+t.assert('mcp tool authorization: discovery', 'server/discover asks for a token with the scope mcp:read, as tools/list does') do
+  before = mcp_count('/backend/tenant-a server/discover')
+  res = mcp_request(103, 'server/discover', {})
+  t.assert_equal ['HTTP/1.1 401 Unauthorized', { 'code' => -31004, 'message' => 'Authorization required' }], [res[:status], mcp_error(res)]
+  res = mcp_request(104, 'server/discover', {}, token: mcp_token('none', 'tenant-a'))
+  t.assert_equal [forbidden, -31005], [res[:status], mcp_error(res).to_h['code']]
+  t.assert_equal before, mcp_count('/backend/tenant-a server/discover')
+end
+
 # The records come back after they are emptied: a tools/call gets 400 and
 # -32020 until tools/list has been read to its last page.
 t.assert('mcp tool authorization: pinning', 'before tools/list: 400 and -32020, and the call does not reach the server') do

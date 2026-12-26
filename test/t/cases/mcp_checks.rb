@@ -1110,6 +1110,28 @@ t.assert('mcp checks: tools', 'the header of an Integer has all of its digits, a
   end
 end
 
+# JSON has one type of number, so that a client can write the Integer 5 as 5.0
+# or 5e0. The safe integers of JavaScript are the range that MCP gives them.
+t.assert('mcp checks: tools', 'an Integer that the body writes with a fraction of zeros or an exponent matches its header') do
+  tool = { 'name' => 'account', 'inputSchema' => { 'type' => 'object', 'properties' => { 'id' => { 'type' => 'integer', 'x-mcp-header' => 'Id' } } } }
+  checks_set('list floats', checks_tools(tool))
+  t.assert_equal 200, checks_list('floats', path: '/pin')[:status]
+  {
+    200 => [%w[5.0 5], %w[5.0 5.0], %w[5.000 5.0], %w[5e0 5], %w[5E+0 5.00], %w[5e1 50], %w[500e-2 5], %w[-5.0 -5], %w[-5.0 -5.0], %w[0.0 0],
+            %w[-0.0 0], %w[-0.0 -0.0], %w[9007199254740991.0 9007199254740991], %w[-9007199254740991.0 -9007199254740991]],
+    400 => [%w[5.0 6], %w[5.0 -5], %w[5.0 5.1], %w[5.0 5.], %w[5.0 05], %w[5.0 5e0], %w[5.0 5.00000000000000000001], %w[5.5 5], %w[5.5 5.5], %w[5.5 6],
+            %w[0.5 0], %w[5e-1 0], %w[9007199254740992.0 9007199254740992], %w[9007199254740993.0 9007199254740993],
+            %w[9007199254740993.0 9007199254740992], %w[1e20 100000000000000000000], %w[1.0e300 1.0e300], %w[1e400 Infinity]],
+  }.each do |status, values|
+    values.each do |number, header|
+      body = NAMES_CALL.sub('"name":"search"', '"name":"account"').sub(/"arguments":\{.*?\}/, "\"arguments\":{\"id\":#{number}}")
+      res = checks_post('floats', 'tools/call', body, name: 'account', path: '/pin', headers: { 'Mcp-Param-Id' => header })
+      expected = status == 200 ? [200] : [400, -32020, 'Header mismatch: the header Mcp-Param-Id does not match the body']
+      t.assert_equal [header, number, *expected], [header, number, *checks_refusal(res)]
+    end
+  end
+end
+
 t.assert('mcp checks: tools', 'the value of a mark whose name appears twice, or in another case, is refused') do
   tool = { 'name' => 'nested', 'inputSchema' => { 'type' => 'object', 'properties' =>
     checks_marked('one').merge('in' => { 'type' => 'object', 'properties' => checks_marked('two', 'three') }) } }

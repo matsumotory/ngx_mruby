@@ -1304,7 +1304,10 @@ class Nginx
       # true when the header value is the value of the arguments: a String
       # as it is, an Integer in decimal (also with a fraction of zeros, as
       # the specification asks to compare numbers), true or false in lower
-      # case. A value of another type cannot have a header.
+      # case. A Float without a fraction is the Integer that the body writes as
+      # 5.0 or 5e0, in the range that MCP gives an Integer: the Floats of
+      # larger ones stand for more than one Integer. A value of another type
+      # cannot have a header.
       def self.same?(header, value)
         case value
         when String then header == value
@@ -1315,6 +1318,9 @@ class Nginx
           return header == value.to_s if zeros.nil?
 
           rest.nil? && !zeros.empty? && zeros.delete('0').empty? && (whole == value.to_s || (value == 0 && whole == '-0'))
+        when Float
+          # nothing but false for Infinity and NaN, which to_i refuses
+          value.abs < 9_007_199_254_740_992 && value == value.to_i && same?(header, value.to_i)
         when true, false then header == value.to_s
         else false
         end

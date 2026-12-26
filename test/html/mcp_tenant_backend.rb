@@ -9,6 +9,7 @@
 # "PATH auth-ok" when it is the token of the gateway for the tenant, and
 # "PATH auth-other" otherwise.
 #
+# Each answers server/discover with instructions that name its tenant.
 # tenant-a answers tools/list in JSON, in two pages (search_documents, then
 # write_note after the cursor "2"); the cursor "large" gets a list larger
 # than the body reader keeps, "error" a JSON-RPC error with 200, and
@@ -50,6 +51,9 @@ export = { "name" => "export_notes", "description" => "Export the notes",
 result = nil
 error = nil
 case method
+when "server/discover"
+  result = { "resultType" => "complete", "supportedVersions" => ["2026-07-28"], "capabilities" => { "tools" => {} },
+             "instructions" => "Search the documents of #{tenant} before you write a note", "ttlMs" => 60000, "cacheScope" => "public" }
 when "tools/list"
   if tenant == "tenant-b"
     result = { "resultType" => "complete", "tools" => [search, write, export] }
