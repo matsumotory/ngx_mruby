@@ -1083,8 +1083,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12379
   and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
-  12393-12396 to the independent nginx and echo upstream of
-  `test/t/cases/_udp_wait_session.rb` (the cases run sequentially), 18202 to 18204
+  12393-12396 to the independent nginx and upstreams of
+  `test/t/cases/_udp_wait_session.rb` and `test/t/cases/_udp_wait_reload.rb`
+  (the cases run sequentially), 18202 to 18204
   to the nginx of `test/t/cases/_upstream_notify.rb`, 18205 to the nginx and 18206
   to the mock upstream of `test/t/cases/_upstream_earlyresp.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
