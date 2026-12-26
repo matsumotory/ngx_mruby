@@ -208,6 +208,12 @@ onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
 #endif
 }
 
+// A String that shares its memory with a longer one has no NUL at its end.
+static mrb_bool str_has_char(mrb_value str, char c)
+{
+  return memchr(RSTRING_PTR(str), c, RSTRING_LEN(str)) != NULL;
+}
+
 static mrb_value
 onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
   mrb_value str, flag = mrb_nil_value(), code = mrb_nil_value();
@@ -216,8 +222,7 @@ onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
   int cflag = 0;
   OnigEncoding enc = ONIG_ENCODING_UTF8;
   if(mrb_string_p(code)) {
-    char const* str_code = mrb_string_value_ptr(mrb, code);
-    if(strchr(str_code, 'n') || strchr(str_code, 'N')) {
+    if (str_has_char(code, 'n') || str_has_char(code, 'N')) {
       enc = ONIG_ENCODING_ASCII;
     }
   }
@@ -230,10 +235,15 @@ onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
     if(int_flags & 0x2) { cflag |= ONIG_OPTION_EXTEND; }
     if(int_flags & 0x4) { cflag |= ONIG_OPTION_MULTILINE; }
   } else if(mrb_string_p(flag)) {
-    char const* str_flags = mrb_string_value_ptr(mrb, flag);
-    if(strchr(str_flags, 'i')) { cflag |= ONIG_OPTION_IGNORECASE; }
-    if(strchr(str_flags, 'x')) { cflag |= ONIG_OPTION_EXTEND; }
-    if(strchr(str_flags, 'm')) { cflag |= ONIG_OPTION_MULTILINE; }
+    if (str_has_char(flag, 'i')) {
+      cflag |= ONIG_OPTION_IGNORECASE;
+    }
+    if (str_has_char(flag, 'x')) {
+      cflag |= ONIG_OPTION_EXTEND;
+    }
+    if (str_has_char(flag, 'm')) {
+      cflag |= ONIG_OPTION_MULTILINE;
+    }
   } else {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown regexp flag: %S", flag);
   }
@@ -742,8 +752,8 @@ match_data_actual_index(mrb_state* mrb, mrb_value self, mrb_value idx_value) {
     name = mrb_sym2name_len(mrb, mrb_symbol(idx_value), &sym_len);
     name_end = name + sym_len;
   } else if(mrb_string_p(idx_value)) {
-    name = mrb_string_value_ptr(mrb, idx_value);
-    name_end = name + strlen(name);
+    name = RSTRING_PTR(idx_value);
+    name_end = name + RSTRING_LEN(idx_value);
   } else { mrb_assert(FALSE); }
   mrb_assert(name && name_end);
 
