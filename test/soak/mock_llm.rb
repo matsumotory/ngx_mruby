@@ -52,7 +52,14 @@
 # flushed after each event, one chunk per event; an answer without a stream:
 # one gzip block with its Content-Length). Error answers are never
 # compressed. An answer to a request with x-mock-gzip carries
-# x-mock-content-encoding: gzip or identity. Without these headers every
+# x-mock-content-encoding: gzip or identity. x-mock-gzip: always compresses the
+# answer of a request without Accept-Encoding as well.
+#
+# Two headers change an answer without a stream, each a number of 0 or more:
+# x-mock-text-bytes N makes its text N times "x", and x-mock-hold-bytes N
+# writes its head and the first N bytes of its body, or nothing at all for 0,
+# and then waits until the other side closes the connection (held and
+# held_closed count these requests as well). Without these headers every
 # answer is byte for byte what it was before they were added.
 # test/soak/mock_llm_test.rb checks these rules and the answers below.
 #
@@ -202,8 +209,8 @@ module MockLLM
   end
 
   # The JSON body of an answer without "stream": true.
-  def answer_body(request_body, api: :messages, cache: nil)
-    api == :responses ? response_body(request_body, cache: cache) : message_body(request_body, cache: cache)
+  def answer_body(request_body, api: :messages, **options)
+    api == :responses ? response_body(request_body, **options) : message_body(request_body, **options)
   end
 
   # The usage of the Messages API: input_tokens and output_tokens, and with
@@ -224,9 +231,9 @@ module MockLLM
   end
 
   # The JSON body of a Messages answer without "stream": true.
-  def message_body(request_body, cache: nil)
+  def message_body(request_body, cache: nil, text: MESSAGE_TEXT)
     JSON.generate({ id: 'msg_mock', type: 'message', role: 'assistant', model: model_of(JSON.parse(request_body)),
-                    content: [{ type: 'text', text: MESSAGE_TEXT }], stop_reason: 'end_turn', stop_sequence: nil,
+                    content: [{ type: 'text', text: text }], stop_reason: 'end_turn', stop_sequence: nil,
                     usage: messages_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache, split: true) })
   end
 
@@ -330,9 +337,9 @@ module MockLLM
   end
 
   # The JSON body of a Responses answer without "stream": true.
-  def response_body(request_body, cache: nil)
+  def response_body(request_body, cache: nil, text: MESSAGE_TEXT)
     JSON.generate(response_object(model_of(JSON.parse(request_body)), status: 'completed',
-                                  output: [responses_output_message('completed', MESSAGE_TEXT)],
+                                  output: [responses_output_message('completed', text)],
                                   usage: responses_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache)))
   end
 
@@ -384,10 +391,12 @@ module MockLLM
     TERMINAL_HEADER = 'x-mock-terminal'
     # The headers of the tokens of prompt caching (see the comment at the
     # top), which have no command line option, and the header that turns
-    # the compression of the answer on or off.
+    # the compression of the answer on or off. The headers of an answer
+    # without a stream.
     CACHE_HEADERS = { 'x-mock-cache-write' => :write, 'x-mock-cache-write-long' => :long,
                       'x-mock-cache-read' => :read }.freeze
     GZIP_HEADER = 'x-mock-gzip'
+    ANSWER_HEADERS = { 'x-mock-text-bytes' => :text_bytes, 'x-mock-hold-bytes' => :hold_bytes }.freeze
 
     def initialize(ports, **options)
       @ports = ports
@@ -552,15 +561,20 @@ module MockLLM
         return write_full(sock, head(status, 'application/json', extra,
                                      MockLLM.error_body(status, "mock: status #{status}", api: api)))
       end
-      gzip = opts[:gzip] && accepts_gzip?(req[:headers]['accept-encoding'])
+      gzip = opts[:gzip] == 'always' || (opts[:gzip] == 'on' && accepts_gzip?(req[:headers]['accept-encoding']))
       if gzip
         extra['Content-Encoding'] = 'gzip'
         extra['x-mock-content-encoding'] = 'gzip'
       end
       unless json['stream'] == true
-        answer = MockLLM.answer_body(req[:body], api: api, cache: opts[:cache])
+        text = opts[:text_bytes] ? 'x' * opts[:text_bytes] : MESSAGE_TEXT
+        answer = MockLLM.answer_body(req[:body], api: api, cache: opts[:cache], text: text)
         answer = Zlib.gzip(answer) if gzip
-        return write_full(sock, head(200, 'application/json', extra, answer))
+        data = head(200, 'application/json', extra, answer)
+        return write_full(sock, data) unless opts[:hold_bytes]
+
+        sock.write(data.byteslice(0, data.bytesize - answer.bytesize + opts[:hold_bytes])) if opts[:hold_bytes].positive?
+        return hold(sock)
       end
 
       write_stream(sock, extra, req[:body], opts, api, gzip)
@@ -587,9 +601,9 @@ module MockLLM
       end
       if headers.key?(GZIP_HEADER)
         value = headers[GZIP_HEADER]
-        return [nil, "mock: #{GZIP_HEADER} must be on or off, not #{value.inspect}"] unless %w[on off].include?(value)
+        return [nil, "mock: #{GZIP_HEADER} must be on, off or always, not #{value.inspect}"] unless %w[on off always].include?(value)
 
-        opts[:gzip] = value == 'on'
+        opts[:gzip] = value
       end
       cache = {}
       CACHE_HEADERS.each do |name, key|
@@ -607,7 +621,7 @@ module MockLLM
 
         opts[:cache] = Cache.new(cache[:write].to_i, cache[:long], cache[:read].to_i)
       end
-      OVERRIDE_HEADERS.each do |name, key|
+      OVERRIDE_HEADERS.merge(ANSWER_HEADERS).each do |name, key|
         next unless headers.key?(name)
 
         value = headers[name]

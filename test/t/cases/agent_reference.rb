@@ -65,10 +65,65 @@ t.assert('agent reference', 'a Messages stream reaches the client byte for byte,
                  reference_log('stream')
 end
 
-t.assert('agent reference', 'an answer without a stream goes through and is not charged') do
+t.assert('agent reference', 'an answer without a stream goes through and is charged') do
   t.assert_true reference('answer').to_s.start_with?('200|{"id":"msg_mock"'), reference('answer')
   t.assert_equal 'true', reference('answer_same')
-  t.assert_equal reference_line('answer', 'team', 'mock-claude-small', 'a', 200, '200'), reference_log('answer')
+  # 512 bytes: 128 input tokens; 6 output tokens: 128 * 1 + 6 * 5
+  t.assert_equal reference_line('answer', 'team', 'mock-claude-small', 'a', 200, '200', '128', '6', '158'),
+                 reference_log('answer')
+  t.assert_equal 'true', reference('answer_responses_same')
+  # 1024 bytes: 256 * 2 + 6 * 8
+  t.assert_equal reference_line('answer_responses', 'team', 'mock-gpt', 'b', 200, '200', '256', '6', '560'),
+                 reference_log('answer_responses')
+  t.assert_equal 'true', reference('answer_fallback_same')
+  # 128 * 3 + 6 * 15
+  t.assert_equal reference_line('answer_fallback', 'team', 'mock-claude-large', 'c', 200, '529 : 200', '128', '6', '474'),
+                 reference_log('answer_fallback')
+end
+
+t.assert('agent reference', 'the tokens of prompt caching of an answer without a stream are counted and priced') do
+  t.assert_equal 'true', reference('answer_cache_messages_same')
+  # as cache_messages below: 512 * 3 + 1000 * 3.75 + 100 * 6 + 10000 * 0.3 + 6 * 15
+  t.assert_equal reference_line('answer_cache_messages', 'team', 'mock-claude-large', 'a', 200, '200', '11612', '6', '8976'),
+                 reference_log('answer_cache_messages')
+  t.assert_equal 'true', reference('answer_cache_responses_same')
+  # as cache_responses below, with 100 of the 1000 written for the longer
+  # lifetime: 256 * 2 + 900 * 2.5 + 100 * 5 + 4000 * 0.2 + 6 * 8
+  t.assert_equal reference_line('answer_cache_responses', 'team', 'mock-gpt', 'b', 200, '200', '5256', '6', '4110'),
+                 reference_log('answer_cache_responses')
+end
+
+t.assert('agent reference', 'an answer without a stream whose usage the proxy cannot read is charged by its size') do
+  # more than 4 MB: a token for each four bytes: 128 * 1 + output * 5
+  t.assert_equal 'true', reference('answer_large_same')
+  output = (reference('answer_large_bytes').to_i + 3) / 4
+  t.assert_true output > 1_000_000
+  t.assert_equal reference_line('answer_large', 'team', 'mock-claude-small', 'a', 200, '200', '128', output.to_s,
+                                (128 + output * 5).to_s), reference_log('answer_large')
+  # compressed: a token for each byte
+  t.assert_equal 'true', reference('answer_gzip_same')
+  t.assert_true reference('answer_gzip_headers').to_s.end_with?('content-encoding:gzip'), reference('answer_gzip_headers')
+  output = reference('answer_gzip_bytes').to_i
+  t.assert_equal reference_line('answer_gzip', 'team', 'mock-claude-small', 'a', 200, '200', '128', output.to_s,
+                                (128 + output * 5).to_s), reference_log('answer_gzip')
+end
+
+t.assert('agent reference', 'an answer without a stream that the client leaves is charged by what the provider sent') do
+  # 100 bytes of the answer: 25 tokens: 128 * 1 + 25 * 5
+  t.assert_equal reference_line('answer_left', 'team', 'mock-claude-small', 'a', 200, '200', '128', '25', '253'),
+                 reference_log('answer_left')
+  # nothing: the input tokens
+  t.assert_equal reference_line('answer_unseen', 'team', 'mock-claude-small', 'a', 499, '-', '128', '0', '128'),
+                 reference_log('answer_unseen')
+end
+
+t.assert('agent reference', 'an answer without a stream counts for the budget of the key') do
+  t.assert_equal 'true', reference('answer_budget_same')
+  # 134 tokens of the 100 of the key
+  t.assert_equal reference_line('answer_budget', 'answers', 'mock-claude-small', 'a', 200, '200', '128', '6', '158'),
+                 reference_log('answer_budget')
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                 reference('answer_over_budget')
 end
 
 t.assert('agent reference', 'a Responses stream goes to provider b on https with its own credential, Host and server name') do

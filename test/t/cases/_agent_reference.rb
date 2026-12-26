@@ -99,6 +99,23 @@ def reference_leave(port, path, headers, body, events)
   end
 end
 
+# Sends a request without a stream whose answer the mock holds after the first
+# bytes of its body, or before its header for 0 (x-mock-hold-bytes), and
+# closes the connection once these bytes are there.
+def reference_leave_answer(port, mock, path, headers, body, bytes)
+  before = mock.stats[:held_closed]
+  TCPSocket.open('127.0.0.1', port) do |socket|
+    fields = headers.merge('host' => '127.0.0.1', 'content-length' => body.bytesize, 'x-mock-hold-bytes' => bytes)
+    socket.write("POST #{path} HTTP/1.1\r\n#{fields.map { |name, value| "#{name}: #{value}\r\n" }.join}\r\n#{body}")
+    got = +''
+    wait_until("#{bytes} bytes of the answer") do
+      got << socket.readpartial(65_536) if bytes.positive?
+      mock.stats[:held] == 1 && got.split("\r\n\r\n", 2)[1].to_s.bytesize >= bytes
+    end
+  end
+  wait_until('the end of the connection to the mock') { mock.stats[:held_closed] > before }
+end
+
 # The lines of the access log that nginx has written to the end.
 def log_lines(log)
   return [] unless File.exist?(log)
@@ -122,7 +139,8 @@ def run_agent_reference(nginx)
     # providers b and c on https, a key "shared" with the models, the
     # budgets and the credentials of trial and counters of its own, and a key
     # "left" with a budget of 700 tokens and a model of the Responses API
-    # whose provider is the mock itself, without the TLS front
+    # whose provider is the mock itself, without the TLS front, and a key
+    # "answers" with a budget of 100 tokens
     File.write(nginx.prefix_path('tables.rb'),
                File.read(File.join(EXAMPLE, 'tables.rb')) +
                "AgentProxy::PROVIDERS['b']['upstream'] = 'https://provider_b'\n" \
@@ -131,7 +149,9 @@ def run_agent_reference(nginx)
                "AgentProxy::PROVIDERS['plain'] = AgentProxy::PROVIDERS['b'].merge('upstream' => 'http://provider_a')\n" \
                "AgentProxy::MODELS['mock-gpt-plain'] = AgentProxy::MODELS['mock-gpt'].merge('provider' => 'plain')\n" \
                "AgentProxy::KEYS['local-key-left'] = AgentProxy::KEYS['local-key-team']" \
-               ".merge('id' => 'left', 'models' => %w[mock-claude-large mock-gpt-plain], 'tokens' => 700)\n")
+               ".merge('id' => 'left', 'models' => %w[mock-claude-large mock-gpt-plain], 'tokens' => 700)\n" \
+               "AgentProxy::KEYS['local-key-answers'] = AgentProxy::KEYS['local-key-trial']" \
+               ".merge('id' => 'answers', 'tokens' => 100)\n")
   end
   out 'workers', workers.join(',')
   out 'master', nginx.pid
@@ -285,6 +305,55 @@ def run_agent_reference(nginx)
     wait_for_charge(log, key)
     out "log_#{key}", log_lines(log).find { |line| JSON.parse(line)['id'] == key }
   end
+
+  # answers without a stream. Prints the line of the access log of a request.
+  charged = lambda do |key|
+    wait_for_charge(log, key)
+    out "log_#{key}", log_lines(log).find { |line| JSON.parse(line)['id'] == key }
+  end
+  body = MockLLM.request_body(1024, model: 'mock-gpt', api: :responses)
+  send.call('answer_responses', '/v1/responses', bearer, body, expected: MockLLM.response_body(body))
+  charged.call('answer_responses')
+  body = MockLLM.request_body(2048, model: 'mock-claude-large')
+  send.call('answer_cache_messages', '/v1/messages', team.merge(cache), body,
+            expected: MockLLM.message_body(body, cache: MockLLM::Cache.new(1100, 100, 10_000)))
+  charged.call('answer_cache_messages')
+  body = MockLLM.request_body(1024, model: 'mock-gpt', api: :responses)
+  send.call('answer_cache_responses', '/v1/responses',
+            bearer.merge('x-mock-cache-write' => '1000', 'x-mock-cache-write-long' => '100', 'x-mock-cache-read' => '4000'),
+            body, expected: MockLLM.response_body(body, cache: MockLLM::Cache.new(1000, 100, 4000)))
+  charged.call('answer_cache_responses')
+  body = MockLLM.request_body(512, model: 'mock-claude-large')
+  send.call('answer_fallback', '/v1/messages', team.merge('x-mock-status' => '529'), body, expected: MockLLM.message_body(body))
+  charged.call('answer_fallback')
+  # an answer above the max_size of the body reader
+  text = 'x' * (4 * 1024 * 1024)
+  body = MockLLM.request_body(512, model: 'mock-claude-small')
+  answer = MockLLM.message_body(body, text: text)
+  send.call('answer_large', '/v1/messages', team.merge('x-mock-text-bytes' => text.bytesize), body, expected: answer)
+  out 'answer_large_bytes', answer.bytesize
+  charged.call('answer_large')
+  # a provider that compresses an answer although the request does not ask
+  # for it; with an accept-encoding of its own, Net::HTTP does not decode it
+  _, seen, answer, = reference_request(port, 'POST', '/v1/messages',
+                                       team.merge('x-request-id' => 'answer_gzip', 'x-mock-gzip' => 'always',
+                                                  'accept-encoding' => 'gzip'), body)
+  out 'answer_gzip_headers', seen
+  out 'answer_gzip_same', Zlib.gunzip(answer) == MockLLM.message_body(body)
+  out 'answer_gzip_bytes', answer.bytesize
+  charged.call('answer_gzip')
+  # a client that closes the connection after 100 bytes of the answer, and
+  # one that does so before the provider has sent anything
+  { 'answer_left' => 100, 'answer_unseen' => 0 }.each do |key, bytes|
+    reference_leave_answer(port, mock, '/v1/messages', team.merge('x-request-id' => key), body, bytes)
+    charged.call(key)
+  end
+  # one answer uses up the 100 tokens of the key
+  answers = { 'x-api-key' => 'local-key-answers' }
+  send.call('answer_budget', '/v1/messages', answers, body, expected: MockLLM.message_body(body))
+  charged.call('answer_budget')
+  send.call('answer_over_budget', '/v1/messages', answers, body)
+
   # a body whose model appears in another case as well
   send.call('variant_model', '/v1/messages', team, '{"model":"mock-claude-small","Model":"mock-claude-large"}')
   send.call('left_budget', '/v1/messages', left, MockLLM.request_body(256, model: 'mock-claude-large', stream: true))
