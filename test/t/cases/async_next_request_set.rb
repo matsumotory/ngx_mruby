@@ -83,6 +83,14 @@ handlers = {
            'If-Match, and a response from the cache') do
     t.assert_equal '200 file, 200 file, 412 -, closed', r["#{speed}_condition_cached"]
   end
+  { 'match' => 'If-Match', 'since' => 'If-Unmodified-Since' }.each do |header, condition|
+    t.assert("async next request - an mruby_set handler, for a subrequest that ends #{time}",
+             "#{condition} that fails, and a response from its parts in the cache") do
+      whole = "200 #{('a'..'y').to_a.join}"
+      t.assert_equal "#{whole}, #{whole}, 412 -, closed", r["#{speed}_condition_parts_GET_#{header}_fails"]
+      t.assert_equal "#{whole}, #{whole}, 412, closed", r["#{speed}_condition_parts_HEAD_#{header}_fails"]
+    end
+  end
 
   { 'body' => 'an mruby_set handler', 'body_and_two' => 'two mruby_set handlers',
     'body_and_sleep' => 'two mruby_set handlers and an access handler that sleeps' }.each do |key, name|

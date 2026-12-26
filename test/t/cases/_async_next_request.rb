@@ -398,6 +398,11 @@ def set_server(speed, check, later)
             proxy_cache_valid 200 1h;
             proxy_pass http://127.0.0.1:18370/;
         }
+        # so are its parts, from which nginx puts it together
+        location = /condition_parts {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            #{PARTS_FROM_CACHE}
+        }
 
         # nginx reads the body of the request while the subrequest runs
         location = /body {
@@ -528,6 +533,11 @@ end
 SET_EXCHANGES['condition_cached'] = ['set', %w[GET /condition_cached/index.html],
                                      ['GET', '/condition_cached/index.html', HOLDS['match']],
                                      ['GET', '/condition_cached/index.html', FAILS['match']], %w[GET /index.html]]
+%w[GET HEAD].product(FAILS.to_a).each do |method, (key, header)|
+  SET_EXCHANGES["condition_parts_#{method}_#{key}_fails"] = ['set', %w[GET /condition_parts],
+                                                             ['GET', '/condition_parts', "If-Match: \"parts\"\r\n"],
+                                                             [method, '/condition_parts', header], %w[GET /index.html]]
+end
 
 def exchange_all(nginx, result, speed, all)
   # nginx has 64 connections
@@ -562,6 +572,7 @@ if ARGV[0] == 'set'
         default_type text/plain;
         limit_req_zone $server_name zone=delayed:64k rate=5r/s;
         proxy_cache_path cache keys_zone=answers:128k;
+        proxy_cache_path parts keys_zone=parts:128k;
     #{set_server('fast', FAST, 100)}
     #{set_server('slow', SLOW, 150)}
     }
