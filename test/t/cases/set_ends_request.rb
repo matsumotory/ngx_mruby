@@ -73,6 +73,91 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
   end
 end
 
+# The client gets the fields that the code has set, and none of the upstream, whose
+# response does not reach it. nginx makes the page, and in the location with an
+# error_page a content handler, whose response has no type.
+html = 'Content-Type: text/html'
+{ 'status' => ['a status after a subrequest', '403', html, ''],
+  'sleep_status' => ['a status after a sleep', '403', html, ''],
+  'raise' => ['an exception after a subrequest', '500', html, ''],
+  'status_and_fields' => ['a status and fields of the code', '403', "#{html} | X-Code: 1 | X-Both: code",
+                          'X-Code: 1 | X-Both: code'] }
+  .each do |key, (name, status, fields, of_page)|
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds more fields of an upstream") do
+    { 'fields_held' => ['-!', fields], 'fields_held_unbuffered' => ['-!', fields],
+      'fields_held_error_page' => ['page', of_page] }.each do |place, (body, expected)|
+      connections.each do |connection, version|
+        answer = "#{status} #{body}, #{nexts.call(connection, status == '500')}"
+        t.assert_equal answer, r["#{key}_#{place}_#{connection}"], "#{place}, #{version}"
+        next if connection == 'http2'
+
+        t.assert_equal expected, r["#{key}_#{place}_#{connection}_fields"], "#{place}, #{version}"
+      end
+    end
+  end
+end
+t.assert('mruby_set ends the request - Nginx.redirect, while a body filter holds more fields of an upstream') do
+  %w[keep close].each do |connection|
+    t.assert_equal "302 -!, #{nexts.call(connection)}", r["redirect_fields_held_#{connection}"], connection
+    t.assert_equal "#{html} | Location: http://localhost/login", r["redirect_fields_held_#{connection}_fields"], connection
+  end
+end
+{ 'status' => ['a status', ''], 'status_and_location' => ['a status and a Location of the code', ' | Location: /code'] }
+  .each do |key, (name, location)|
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds a charset and a Location of an upstream") do
+    connections.each do |connection, version|
+      t.assert_equal "403 -!, #{nexts.call(connection)}", r["#{key}_fields_held_charset_#{connection}"], version
+      next if connection == 'http2'
+
+      # the charset is that of the location
+      t.assert_equal "#{html}; charset=utf-8#{location}", r["#{key}_fields_held_charset_#{connection}_fields"], version
+    end
+  end
+end
+
+# The file, and the response in the cache, do not reach the client either. The filter
+# adds "!" to the page that nginx makes, and not to that of the location of the error_page.
+{ 'fast_status' => ['403', 'a status'], 'fast_raise' => ['500', 'an exception'],
+  'fast_redirect' => ['302', 'Nginx.redirect'] }.each do |key, (status, name)|
+  t.assert("mruby_set ends the request - #{name}, while a thread reads the file of the response") do
+    %w[file_held file_held_large file_held_error_page fields_held_cached].product(connections.keys) do |place, connection|
+      body = place == 'file_held_error_page' && status != '302' ? 'page' : '-!'
+      t.assert_equal "#{status} #{body}, #{nexts.call(connection, status == '500')}", r["#{key}_#{place}_#{connection}"],
+                     "#{place} #{connection}"
+    end
+  end
+  t.assert("mruby_set ends the request - #{name}, while a thread reads a response with more fields from the cache") do
+    location = status == '302' ? ' | Location: http://localhost/login' : ''
+    %w[keep close].each do |connection|
+      t.assert_equal "#{html}#{location}", r["#{key}_fields_held_cached_#{connection}_fields"], connection
+    end
+  end
+end
+t.assert('mruby_set ends the request - Nginx.rputs, while a thread reads the file of the response') do
+  %w[keep close].each { |connection| t.assert_equal '', r["fast_output_fields_held_cached_#{connection}_fields"], connection }
+  %w[file_held file_held_large file_held_error_page fields_held_cached].product(connections.keys) do |place, connection|
+    t.assert_equal "200 refused!, #{nexts.call(connection)}", r["fast_output_#{place}_#{connection}"],
+                   "#{place} #{connection}"
+  end
+end
+t.assert('mruby_set does not end the request - a value, while a thread reads the file of the response') do
+  { 'file_held' => 'part!', 'file_held_large' => 'part!', 'file_held_error_page' => 'part!',
+    'fields_held_cached' => 'upstream!' }.each do |place, body|
+    connections.each_key do |connection|
+      t.assert_equal "200 #{body}, #{nexts.call(connection)}", r["fast_value_#{place}_#{connection}"], "#{place} #{connection}"
+    end
+  end
+end
+
+t.assert('mruby_set does not end the request - a value, while a body filter holds more fields of an upstream') do
+  %w[keep close].each do |connection|
+    t.assert_equal "200 part!, #{nexts.call(connection)}", r["value_fields_held_#{connection}"], connection
+    t.assert_equal 'Content-Type: text/up; charset=up | Content-Encoding: up | Set-Cookie: up=1; Path=/changed | ' \
+                   'Set-Cookie: up=2 | X-Up: 1 | Link: </up> | Cache-Control: no-cache | ETag: "up" | X-Both: up',
+                   r["value_fields_held_#{connection}_fields"], connection
+  end
+end
+
 t.assert('mruby_set ends the request - a status after the response has started, in a location with a post_action') do
   connections.each do |connection, version|
     { 'parts' => '200 part closed', 'body_filter' => 'closed', 'rate' => '200 part closed' }.each do |place, cut|

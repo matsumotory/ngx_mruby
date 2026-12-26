@@ -48,9 +48,13 @@ static ngx_flag_t ngx_http_mruby_header_filter_used;
 static ngx_flag_t ngx_http_mruby_body_filter_used;
 
 // The first filters of the lists of the configuration that nginx runs with:
-// ngx_http_mruby_init_module sets them, ngx_http_mruby_init_worker reads them
+// ngx_http_mruby_init_module sets them, ngx_http_mruby_init_worker reads them.
+// ngx_http_mruby_condition_filter stands before the first header filter.
 static ngx_http_output_header_filter_pt ngx_http_mruby_top_header_filter;
 static ngx_http_output_body_filter_pt ngx_http_mruby_top_body_filter;
+// The slice module of that nginx, or NULL: ngx_http_mruby_init_module sets it,
+// ngx_http_mruby_condition_filter reads it.
+static ngx_module_t *ngx_http_mruby_slice_module;
 
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
@@ -171,6 +175,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 /*
 // ngx_mruby mruby filter functions
 */
+static ngx_int_t ngx_http_mruby_condition_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
@@ -780,6 +785,7 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
   static ngx_str_t realip = ngx_string("realip_remote_addr");
   ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_core_main_conf_t *cmcf;
+  ngx_uint_t i;
 
   mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
 
@@ -790,6 +796,13 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
 
   ngx_http_mruby_top_header_filter = ngx_http_top_header_filter;
   ngx_http_mruby_top_body_filter = ngx_http_top_body_filter;
+  ngx_http_top_header_filter = ngx_http_mruby_condition_filter;
+  ngx_http_mruby_slice_module = NULL;
+  for (i = 0; cycle->modules[i] != NULL; i++) {
+    if (ngx_strcmp(cycle->modules[i]->name, "ngx_http_slice_filter_module") == 0) {
+      ngx_http_mruby_slice_module = cycle->modules[i];
+    }
+  }
 
   cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
   mmcf->body_variables =
@@ -822,7 +835,7 @@ static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)
   // their filters. Each filter keeps the next one in a static variable, which
   // is still set in the later modules, so the lists are whole again from the
   // filters that came first in them.
-  ngx_http_top_header_filter = ngx_http_mruby_top_header_filter;
+  ngx_http_top_header_filter = ngx_http_mruby_condition_filter;
   ngx_http_top_body_filter = ngx_http_mruby_top_body_filter;
 
   ngx_mrb_seed_random(mmcf->state->mrb, cycle->log);
@@ -2807,6 +2820,85 @@ static void ngx_http_mruby_filter_cleanup(void *data)
   ngx_http_mruby_ctx_t *ctx;
   ctx = (ngx_http_mruby_ctx_t *)data;
   ngx_memzero(ctx, sizeof(ngx_http_mruby_ctx_t));
+}
+
+// Whether If-Match names the ETag of the response, as nginx's filter for these
+// conditions reads the header.
+static ngx_flag_t ngx_http_mruby_etag_matches(ngx_http_request_t *r)
+{
+  ngx_str_t *list = &r->headers_in.if_match->value, *etag;
+  u_char *start = list->data, *end = list->data + list->len;
+
+  if (list->len == 1 && *start == '*') {
+    return 1;
+  }
+  if (r->headers_out.etag == NULL) {
+    return 0;
+  }
+
+  etag = &r->headers_out.etag->value;
+  while (etag->len <= (size_t)(end - start) && start < end) {
+    if (ngx_strncmp(start, etag->data, etag->len) == 0) {
+      start += etag->len;
+      while (start < end && (*start == ' ' || *start == '\t')) {
+        start++;
+      }
+      if (start == end || *start == ',') {
+        return 1;
+      }
+    }
+
+    while (start < end && *start != ',') {
+      start++;
+    }
+    while (start < end && (*start == ' ' || *start == '\t' || *start == ',')) {
+      start++;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * The first header filter. nginx's filter for If-Match and If-Unmodified-Since
+ * sends the 412 for a condition that does not hold from inside
+ * ngx_http_send_header, and ends the request at once then. While a subrequest is
+ * the active request of the connection, such as that of an mruby_set handler, for
+ * which nginx does not wait, or one whose end has resumed the handler that writes
+ * the response, what the main request sends waits behind the subrequest, and would
+ * not go out any more. Here the 412 is the result of ngx_http_send_header instead,
+ * as the 416 of nginx's range filter is, and the request ends with it as with
+ * another status. The connection closes after it, as it does after nginx's.
+ *
+ * The slice filter, which runs after this one, makes a 200 of the 206 for the first
+ * part of a response, and nginx reads the conditions after that.
+ */
+static ngx_int_t ngx_http_mruby_condition_filter(ngx_http_request_t *r)
+{
+  ngx_http_headers_in_t *in = &r->headers_in;
+  ngx_uint_t status = r->headers_out.status;
+
+  if (r->connection->data == r || r != r->main || r->disable_not_modified) {
+    return ngx_http_mruby_top_header_filter(r);
+  }
+  if (status != NGX_HTTP_OK && (status != NGX_HTTP_PARTIAL_CONTENT || ngx_http_mruby_slice_module == NULL ||
+                                ngx_http_get_module_ctx(r, (*ngx_http_mruby_slice_module)) == NULL)) {
+    return ngx_http_mruby_top_header_filter(r);
+  }
+
+  if ((in->if_unmodified_since == NULL ||
+       (r->headers_out.last_modified_time != (time_t)-1 &&
+        ngx_parse_http_time(in->if_unmodified_since->value.data, in->if_unmodified_since->value.len) >=
+            r->headers_out.last_modified_time)) &&
+      (in->if_match == NULL || ngx_http_mruby_etag_matches(r))) {
+    return ngx_http_mruby_top_header_filter(r);
+  }
+
+  ngx_http_clean_header(r);
+  r->allow_ranges = 0;
+  r->keepalive = 0;
+
+  return NGX_HTTP_PRECONDITION_FAILED;
 }
 
 static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r, ngx_chain_t *in, code_type_t type)

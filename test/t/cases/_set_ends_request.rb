@@ -21,6 +21,9 @@
 #
 # KEY_status=  $status in the access log, for a request whose response had started, or
 #           with the handler in the location of a post_action
+# KEY_fields=  the fields of the response header, but for those that nginx writes for every
+#           response, joined with " | ", for HTTP/1.1 and a place whose name starts with
+#           "fields_held"
 # after=    how many requests of a post_action the upstream has answered
 # errors=   how often the error log says that nginx has no response for the status 200
 # alerts=   the lines of the level alert in the error log, without duplicates
@@ -53,6 +56,19 @@ Thread.new do
       elsif head.start_with?('GET /late')
         # the header at once, and the body after 500 ms
         sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nContent-Length: 40\r\n\r\n")
+        sleep 0.5
+        sock.write('part' * 10)
+      elsif head.start_with?('GET /fields')
+        # the same, with more fields in the header
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\nContent-Type: text/up; charset=up\r\n" \
+                   "Content-Encoding: up\r\nSet-Cookie: up=1; Path=/\r\nSet-Cookie: up=2\r\nX-Up: 1\r\nLink: </up>\r\n" \
+                   "Cache-Control: no-cache\r\nETag: \"up\"\r\nX-Both: up\r\n\r\n")
+        sleep 0.5
+        sock.write('part' * 10)
+      elsif head.start_with?('GET /charset')
+        # the same, with a charset for nginx and a Location
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\nX-Accel-Charset: koi8-r\r\n" \
+                   "Location: /up\r\n\r\n")
         sleep 0.5
         sock.write('part' * 10)
       else
@@ -113,6 +129,8 @@ class Client
 end
 
 class Http1 < Client
+  attr_reader :fields
+
   # body has more bytes than arrive before the response, when it is given.
   def request(method, path, headers = '', body = nil)
     headers += "Content-Length: #{body.join.size}\r\n" if body
@@ -121,6 +139,7 @@ class Http1 < Client
     return head if head.is_a?(Symbol)
 
     status = head[%r{\AHTTP/1\.1 (\d+)}, 1]
+    @fields = head.split("\r\n").drop(1).grep_v(/\A(?:Server|Date|Connection|Content-Length):/)
     if head.match?(/^Transfer-Encoding: chunked/i)
       ended = read { @data.include?("0\r\n\r\n") }
       text = chunks
@@ -212,6 +231,10 @@ def after_sub_request(code)
   "mruby_set_code $first '#{SUB_REQUEST}; #{code}';"
 end
 
+def after_fast_sub_request(code)
+  "mruby_set_code $first 'Nginx::Async::HTTP.sub_request \"/fast_check\"; #{code}';"
+end
+
 def after_sleep(code)
   "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; " \
     "mruby_set_code $second 'Nginx::Async.sleep 100; #{code}';"
@@ -227,6 +250,12 @@ ENDS = {
   'close' => after_sub_request('Nginx.return 444'),
   'error' => after_sub_request('Nginx.return Nginx::ERROR'),
   'output' => after_sub_request('Nginx.rputs "refused"'),
+  # the code adds a field to the response, and replaces one of the upstream
+  'status_and_fields' => after_sub_request('h = Nginx::Request.new.headers_out; h["X-Code"] = "1"; h["X-Both"] = "code"; ' \
+                                           'Nginx.return Nginx::HTTP_FORBIDDEN'),
+  # a field that nginx sends for the Location of an upstream
+  'status_and_location' => after_sub_request('Nginx::Request.new.headers_out["Location"] = "/code"; ' \
+                                             'Nginx.return Nginx::HTTP_FORBIDDEN'),
   'output_ok' => after_sub_request('Nginx.rputs "refused"; Nginx.return Nginx::HTTP_OK'),
   'no_output' => after_sub_request('Nginx.return 202'),
   'both' => "#{after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN')} mruby_set_code $third " \
@@ -240,6 +269,12 @@ ENDS = {
   'no_output_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; " \
                         "mruby_set_code $second '#{SUB_REQUEST}; Nginx.return 202';",
   'value_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
+  # the subrequest ends at once, before a thread has read a file
+  'fast_status' => after_fast_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'fast_raise' => after_fast_sub_request('raise "refused"'),
+  'fast_redirect' => after_fast_sub_request('Nginx.redirect "http://localhost/login"'),
+  'fast_output' => after_fast_sub_request('Nginx.rputs "refused"'),
+  'fast_value' => after_fast_sub_request('"first"'),
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
@@ -315,6 +350,18 @@ PLACES = {
   'header_held_unbuffered' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/late;",
   # the page of the status is that of another location, which has no body filter
   'header_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; proxy_buffering off; #{PROXY}/late;",
+  # the filter holds a header with more fields, of which nginx has changed one
+  'fields_held' => "#{BODY_FILTER} proxy_cookie_path / /changed; #{PROXY}/fields;",
+  'fields_held_unbuffered' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/fields;",
+  'fields_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; #{PROXY}/fields;",
+  # the location has a charset, and nginx changes the Location of the upstream
+  'fields_held_charset' => "#{BODY_FILTER} charset utf-8; proxy_redirect /up /changed; #{PROXY}/charset;",
+  # the filter holds the header while a thread reads the file of the body, which nginx
+  # reads in one part or in several, or that of a response in the cache
+  'file_held' => "#{BODY_FILTER} aio threads; alias static/file;",
+  'file_held_large' => "#{BODY_FILTER} aio threads; alias static/large;",
+  'file_held_error_page' => "#{BODY_FILTER} aio threads; error_page 403 500 /page; alias static/file;",
+  'fields_held_cached' => "#{BODY_FILTER} aio threads; #{CACHE.sub('/slow', '/fast')}",
   # nginx runs a post_action before it closes the connection
   'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
@@ -412,18 +459,22 @@ AFTER = 'after_response'.freeze
 REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
+FILES_HELD = %w[file_held file_held_large file_held_error_page fields_held_cached].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
+FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY] +
+  'status_and_fields' => FIELDS_HELD,
+  'status_and_location' => %w[fields_held_charset],
+  'status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[fields_held_charset] + ANSWERED + COPIES.keys + [CHECKED_COPY] +
               %w[header_held_error_page answered_addition auth_answered_post_action],
-  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys +
+  'raise' => REFUSED + STARTED + HELD + FIELDS_HELD + ANSWERED + COPIES.keys +
              %w[header_held_error_page answered_addition auth_answered_post_action],
   'close' => %w[upstream parts] + ANSWERED,
   'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
-  'redirect' => %w[upstream],
+  'redirect' => %w[upstream fields_held],
   'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition auth_answered_post_action],
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
@@ -447,7 +498,7 @@ EXCHANGES = {
   'no_output_of_two' => %w[auth_answered_post_action],
   'value_of_two' => %w[auth_answered_post_action],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
+  'sleep_status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
                     %w[include include_upstream include_post_action auth_answered handler_answered handler_waits
                        handler_waits_headers],
   'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
@@ -461,10 +512,15 @@ EXCHANGES = {
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
+                header_held_unbuffered fields_held earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
                    %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],
+  'fast_status' => FILES_HELD,
+  'fast_raise' => FILES_HELD,
+  'fast_redirect' => FILES_HELD,
+  'fast_output' => FILES_HELD,
+  'fast_value' => FILES_HELD,
   'status_of_two' => %w[upstream copy_upstream],
   'sleeps_once' => %w[copy_returned]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
@@ -531,19 +587,20 @@ locations = EXCHANGES.map do |ending, place|
 end
 
 # One exchange: what the client gets for the request and for the next one.
-def exchange(nginx, ending, place, connection)
+def exchange(nginx, result, ending, place, connection)
   key = "#{ending}_#{place}_#{connection}"
   path = "/#{ending}/#{place}?key=#{key}"
   # the request before this one, for which limit_req does not wait, or that has
-  # the lock of the cache
-  before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}" }[place]
+  # the lock of the cache, or whose response the cache has
+  before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}",
+             'fields_held_cached' => "/cached_fast?key=#{key}" }[place]
   if before
     holder = Thread.new do
       sock = nginx.tcp(18370)
       Http1.new(sock).request('GET', before)
       sock.close
     end
-    place == 'limit_req' ? holder.join : sleep(0.05)
+    place == 'cache_lock' ? sleep(0.05) : holder.join
   end
 
   sock = nginx.tcp(18370)
@@ -552,6 +609,7 @@ def exchange(nginx, ending, place, connection)
   # the connection closes with what is left of the body
   body = %w[request_body reading].include?(place) ? ['first', "\r\n\r\nGET /next HTTP/1.1\r\nHost: b\r\n\r\n"] : nil
   parts = [client.request(body ? 'POST' : 'GET', path, headers, body)]
+  result["#{key}_fields"] = client.fields.to_a.join(' | ') if place.start_with?('fields_held') && connection != 'http2'
   parts << client.request('GET', '/next')
   sock.close
   holder&.join
@@ -585,6 +643,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           }
           location = /limited { limit_req zone=limited; #{PROXY}/fast; }
           location = /cached { #{CACHE} }
+          location = /cached_fast { #{CACHE.sub('/slow', '/fast')} }
           location @slow { rewrite ^ /slow break; #{PROXY}; }
           location @slow_text { mruby_set_code $text '#{SET_TEXT}'; rewrite ^ /slow break; #{PROXY}; }
           location @slow_declined {
@@ -600,10 +659,14 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
       }
   }
 CONF
+  static = File.join(nginx.dir, 'static')
+  FileUtils.mkdir_p(static)
+  File.write(File.join(static, 'file'), 'part' * 10)
+  File.write(File.join(static, 'large'), 'part' * 10_000)
   exchanges = EXCHANGES.flat_map { |ending, place| %w[keep close http2].map { |c| [ending, place, c] } }
   # nginx has 64 connections
   exchanges.each_slice(12) do |slice|
-    slice.to_h { |e| [e.join('_'), Thread.new { exchange(nginx, *e) }] }.each { |key, thread| result[key] = thread.value }
+    slice.to_h { |e| [e.join('_'), Thread.new { exchange(nginx, result, *e) }] }.each { |key, thread| result[key] = thread.value }
   end
   File.foreach(File.join(nginx.dir, 'logs', 'keyed.log')) do |line|
     key, status = line[/key=(.*)/, 1].to_s.split

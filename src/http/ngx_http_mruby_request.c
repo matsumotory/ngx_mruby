@@ -1639,6 +1639,83 @@ static ngx_int_t ngx_mrb_remove_request_headers(ngx_http_request_t *r, ngx_list_
   return NGX_OK;
 }
 
+/* Whether the field of the response is one that nginx has copied from the upstream. */
+static ngx_flag_t ngx_mrb_is_upstream_header(ngx_http_upstream_t *u, ngx_table_elt_t *header)
+{
+  ngx_list_part_t *part = &u->headers_in.headers.part;
+  ngx_table_elt_t *h;
+  ngx_uint_t i = 0;
+
+  while ((h = ngx_mrb_next_header(&part, &i)) != NULL) {
+    if (h->key.data == header->key.data) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * For a response that takes the place of the one of the upstream, or of the one
+ * that the cache has from it, whose header nginx has copied: the fields of the
+ * upstream go, and those that a script or nginx has added stay. nginx copies a
+ * field with the pointer to its name, also one whose value it changes
+ * (proxy_cookie_path), and a script that sets a field puts one with a name of its
+ * own in the place of the others.
+ */
+void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
+{
+  static u_char none[] = "";
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_http_headers_out_t *out = &r->headers_out;
+  ngx_list_part_t *part = &out->headers.part;
+  ngx_table_elt_t *header, *h, **field;
+  ngx_uint_t i = 0;
+  size_t offset;
+  ngx_flag_t copied = u != NULL && u->header_sent;
+
+#if (NGX_HTTP_CACHE)
+  copied = copied || (u != NULL && r->cached);
+#endif
+  if (!copied) {
+    return;
+  }
+
+  /* the fields that nginx knows, which are next to each other. One can point at a
+   * field that a script has taken out of the list. */
+  for (offset = offsetof(ngx_http_headers_out_t, server); offset <= offsetof(ngx_http_headers_out_t, etag);
+       offset += sizeof(ngx_table_elt_t *)) {
+    field = (ngx_table_elt_t **)((u_char *)out + offset);
+    if (*field != NULL && ngx_mrb_is_upstream_header(u, *field)) {
+      *field = NULL;
+    }
+  }
+  out->override_charset = NULL;
+  ngx_memzero(&out->cache_control, sizeof(out->cache_control));
+  ngx_memzero(&out->link, sizeof(out->link));
+
+  while ((header = ngx_mrb_next_header(&part, &i)) != NULL) {
+    if (ngx_mrb_is_upstream_header(u, header)) {
+      header->hash = 0;
+      header->key.len = 0;
+      header->key.data = none;
+    }
+  }
+  /* a field without a name does not go out, also when this fails */
+  (void)ngx_mrb_remove_request_headers(r, &out->headers, none, 0, NULL);
+
+  h = u->headers_in.content_type;
+  if (h != NULL && out->content_type.data == h->value.data) {
+    ngx_str_null(&out->content_type);
+    ngx_str_null(&out->charset);
+    out->content_type_len = 0;
+    out->content_type_hash = 0;
+    out->content_type_lowcase = NULL;
+  }
+  out->status_line.len = 0;
+  out->last_modified_time = -1;
+}
+
 /* The first header of the list that says how long a body is, or NULL. */
 static ngx_table_elt_t *ngx_mrb_find_body_length_header(ngx_list_t *headers)
 {

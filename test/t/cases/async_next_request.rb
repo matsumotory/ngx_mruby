@@ -70,6 +70,14 @@ single = {
     end
   end
 
+  { 'rewrite_output' => 'a rewrite handler', 'access_output' => 'an access handler',
+    'content_output' => 'a content handler' }.each do |key, name|
+    t.assert("async next request - #{name} that writes the response, for a subrequest that ends #{time}",
+             'a GET with If-Match that fails, and an error_page for 412') do
+      t.assert_equal '412 failed, closed', r["#{speed}_#{key}_412"]
+    end
+  end
+
   { 'cached_parts' => 'a rewrite handler', 'set_cached_parts' => 'an mruby_set handler' }.each do |key, name|
     t.assert("async next request - #{name}, for a subrequest that ends #{time}", 'slice with a cache') do
       t.assert_equal (['200 abcdefghijklmnopqrstuvwxy'] * 3).join(', '), r["#{speed}_#{key}"]

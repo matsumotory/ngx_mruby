@@ -24,6 +24,9 @@
 #include <mruby/class.h>
 #include <mruby/internal.h>
 
+// no header of nginx declares it
+extern ngx_module_t ngx_http_copy_filter_module;
+
 typedef struct {
   mrb_state *mrb;
   mrb_value *fiber;
@@ -816,6 +819,31 @@ static void ngx_mrb_async_phases_event_handler(ngx_http_request_t *r)
   ngx_http_core_run_phases(r);
 }
 
+/*
+ * For a response that takes the place of another one, whose header a body filter holds
+ * back while a thread reads the file of its body. What nginx's copy filter still has of
+ * that file does not go out, neither as the body of the response nor in front of it, and
+ * neither do the fields that describe the file. The thread has ended when this runs.
+ */
+static void ngx_mrb_async_drop_file(ngx_http_request_t *r)
+{
+  if (r->header_sent || !(r->buffered & NGX_HTTP_COPY_BUFFERED)) {
+    return;
+  }
+
+  ngx_http_set_ctx(r, NULL, ngx_http_copy_filter_module);
+  r->buffered &= ~NGX_HTTP_COPY_BUFFERED;
+
+  ngx_http_clear_accept_ranges(r);
+  ngx_http_clear_last_modified(r);
+  ngx_http_clear_etag(r);
+  // from gzip_static
+  if (r->headers_out.content_encoding != NULL) {
+    r->headers_out.content_encoding->hash = 0;
+    r->headers_out.content_encoding = NULL;
+  }
+}
+
 // For a handler that ends the request with a status, for which nginx answers, and
 // for an mruby_set handler that ends it (ngx_mrb_async_end_request), whose output
 // is the response for NGX_HTTP_OK. The module context has both. A new context
@@ -833,6 +861,7 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
     return;
   }
   ngx_mrb_async_leave_client(r);
+  ngx_mrb_async_drop_file(r);
 
   // limit_req and auth_delay hold the request back with this mark until their
   // timer clears it, and nginx writes nothing to the client as long as it is set
@@ -938,7 +967,9 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
  * mruby_output_body_filter holds the header back until it has the body. As long as
  * it has nothing of the body, nothing is in the way of the page for a status. The
  * output of the handler would go out with what the header says about the body of the
- * upstream.
+ * upstream. While a thread reads the file of the body, or that of a cached response,
+ * the filter has not been called for the body yet, and nothing is in the way of either
+ * (ngx_mrb_async_drop_file).
  */
 static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t rc)
 {
@@ -950,6 +981,9 @@ static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http
   }
   if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
     return rc == NGX_HTTP_OK || ctx->last != ctx->body;
+  }
+  if (r->buffered & NGX_HTTP_COPY_BUFFERED) {
+    return 0;
   }
 
   return u != NULL && u->cleanup != NULL && u->header_sent && (rc == NGX_HTTP_OK || mlcf->body_filter_handler == NULL);
@@ -1063,6 +1097,12 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
     r->keepalive = 1;
   }
   ngx_mrb_async_stop_request(r);
+
+  // A body filter holds the header of the upstream, which the page of a status takes
+  // the place of.
+  if (!closes) {
+    ngx_mrb_drop_upstream_header(r);
+  }
 
   // nginx does not wait any more for the body that a filter reads. The filter starts
   // again for the page of a status.

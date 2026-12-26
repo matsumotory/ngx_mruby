@@ -56,6 +56,10 @@ void ngx_mrb_no_body_set(ngx_http_request_t *sr, ngx_mrb_no_body_t *no_body);
  * when the one of ngx_mrb_no_body_prepare runs before it. */
 ngx_flag_t ngx_mrb_ends_with(ngx_http_request_t *r, ngx_http_post_subrequest_pt handler);
 
+/* Takes what the header of the response has from the upstream of r, or from the cache
+ * of it, out of it. */
+void ngx_mrb_drop_upstream_header(ngx_http_request_t *r);
+
 void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class);
 
 #endif // NGX_HTTP_MRUBY_REQUEST_H

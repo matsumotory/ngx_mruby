@@ -856,7 +856,7 @@ sh test.sh
 
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
 `--with-http_ssl_module`, `--with-http_auth_request_module`,
-`--with-http_realip_module`, `--with-http_v2_module`,
+`--with-http_realip_module`, `--with-http_v2_module`, `--with-threads`,
 `--with-http_slice_module`, `--with-http_dav_module`,
 `--with-http_addition_module`, `--with-http_sub_module`,
 `--with-http_gunzip_module`, `--with-stream`,
@@ -868,7 +868,8 @@ nginx was first configured with: the Makefile configures nginx again only when
 `build/nginx-X.Y.Z/objs/Makefile` does not exist (`build_dynamic/...` for
 `BUILD_DYNAMIC_MODULE`). After these options change, remove that file and run
 `test.sh` once without `ONLY_BUILD_NGX_MRUBY`; otherwise nginx stops at the
-test configuration with an "unknown directive" error. After changing
+test configuration with an "unknown directive" error, or the nginx of a test
+does not start ("aio threads" is unsupported on this platform). After changing
 `nginx_version` or `BUILD_DYNAMIC_MODULE`, run `test.sh` once without
 `ONLY_BUILD_NGX_MRUBY` as well: it then uses another build directory
 (`build/nginx-X.Y.Z` of the new version, or `build_dynamic/`), and configures
