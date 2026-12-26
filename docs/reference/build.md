@@ -72,6 +72,7 @@ modules: in it: `ngx_http_mruby_module`, `ngx_stream_mruby_module` with nginx's 
 | `OPENSSL_SRC_VERSION` | `build.sh` | downloads that version of OpenSSL and builds nginx with it |
 | `NGX_MRUBY_ALLOW_MISSING_CORE_GEMS=1` | `build_config.rb` | skips, with a notice, the names of `NGX_MRUBY_CORE_GEMS` that the mruby being built does not have |
 | `NGX_MRUBY_CFLAGS`, `NGX_MRUBY_LDFLAGS`, `NGX_MRUBY_LIBS` | `build_config.rb` | more compiler flags, linker flags and libraries for the mruby build |
+| `NGX_MRUBY_SYMBOL_MAX` | `build_config.rb` | the limit of the symbols that scripts make while a worker runs (`MRB_SYMBOL_MAX` of mruby), a decimal number; by default 65536. At the limit, mruby frees the symbols that no object refers to, and raises `RuntimeError` (`symbol table overflow`) when all of them are in use. With 0 or a negative number there is no limit, and a worker keeps every symbol until it ends. A value that is not a number stops the build. After a change of this value, remove `mruby/build` before the build: an mruby that is built already keeps its limit |
 
 ## Default mrbgems
 

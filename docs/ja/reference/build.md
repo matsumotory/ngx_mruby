@@ -53,6 +53,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 | `OPENSSL_SRC_VERSION` | `build.sh` | そのバージョンのOpenSSLをダウンロードし、nginxと一緒にビルドする |
 | `NGX_MRUBY_ALLOW_MISSING_CORE_GEMS=1` | `build_config.rb` | `NGX_MRUBY_CORE_GEMS`の名前のうち、ビルドするmrubyに無いものを、通知を出して読み飛ばす |
 | `NGX_MRUBY_CFLAGS`、`NGX_MRUBY_LDFLAGS`、`NGX_MRUBY_LIBS` | `build_config.rb` | mrubyのビルドに足すコンパイラのフラグ、リンカのフラグ、ライブラリ |
+| `NGX_MRUBY_SYMBOL_MAX` | `build_config.rb` | ワーカーの実行中にスクリプトが作るシンボルの上限(mrubyの`MRB_SYMBOL_MAX`)。10進の数で書き、デフォルトは65536。上限に達すると、mrubyは、どのオブジェクトも参照していないシンボルを解放する。すべて使われていれば、`RuntimeError`(`symbol table overflow`)が発生する。0か負の数では上限が無くなり、ワーカーは終わるまですべてのシンボルを持ち続ける。数でない値ではビルドが止まる。ビルド済みのmrubyは元の上限のままなので、値を変えたら`mruby/build`を消してからビルドする |
 
 ## デフォルトの<wbr>mrbgems
 
