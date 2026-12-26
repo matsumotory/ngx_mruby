@@ -18,6 +18,8 @@ export const photo = {
     if (!('moving' in dataset) || dataset.lights === 'done') return true;
     return dataset.lights === 'on' && performance.now() - home.litAt > LIGHTS;
   },
+  /** The lit photograph is there, and not only the dark or the small blurred one. */
+  get isThere() { return box.dataset.came === 'lit'; },
   /** Shows the end of the lights at once. */
   finish() {
     dataset.lights = 'done';
@@ -48,7 +50,7 @@ export const photo = {
   settle() {
     photo.finish();
     box.removeAttribute('style');
-    for (const layer of box.querySelectorAll('.dark, .patch, .lit ~ i')) layer.remove();
+    for (const layer of box.querySelectorAll(`${photo.isThere ? '.dark, ' : ''}.patch, .lit ~ i`)) layer.remove();
   },
   /**
    * Another paint, or the same one in another form (`isAgain`), when the
@@ -81,6 +83,7 @@ export const photo = {
     }
     for (const element of old) element.remove();
     layer.className = 'lit';
+    box.dataset.came = 'lit';
     photo.scheme = name;
     if (photo.next === name) photo.next = null;
   },

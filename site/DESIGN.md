@@ -451,7 +451,9 @@ a window lower than 35rem, when the program of the moving page does not come,
 and when it stops or draws too slowly. The reader stays at the same scene, and
 the console says the reason. When only the drawn engine or only its inside is
 missing, the page goes on moving, with the photograph of the engine or the
-finished picture of each scene in its place. A first reader who sees it with its words covered must be able to say what goes
+finished picture of each scene in its place. When a photograph of the first
+act does not come, the dark one or the small blurred one of the HTML stays,
+without the mark of a broken picture. A first reader who sees it with its words covered must be able to say what goes
 where, who decides and what came back.
 
 **Motion.** Three things move the machine, and nothing else:

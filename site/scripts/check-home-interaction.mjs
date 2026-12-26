@@ -491,6 +491,27 @@ async function checkNoScript(page) {
   await checkPictures(page);
 }
 
+// Photographs of the first act that do not come. The small blurred one of the
+// HTML stays, or the dark one, and no mark of a broken picture is drawn.
+async function checkMissing(page, missing, url) {
+  await page.route(missing, (route) => route.abort());
+  await page.goto(url);
+  await page.waitForFunction(() => !('moving' in document.documentElement.dataset) || document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  const got = await page.evaluate(() => {
+    const before = getComputedStyle(document.querySelector('.photo'), '::before'), images = [...document.querySelectorAll('.photo img')].filter((image) => image.checkVisibility({ visibilityProperty: true }));
+    return {
+      isBlurredThere: before.display !== 'none' && before.backgroundImage.startsWith('url("data:'),
+      broken: images.filter((image) => image.complete && !image.naturalWidth).length,
+      shown: images.map((image) => /\/(\w+)-/.exec(image.currentSrc)?.[1]).join(),
+      extra: [...document.querySelectorAll('.photo > i, .photo .patch')].filter((element) => element.checkVisibility()).length,
+    };
+  });
+  const isMoving = await page.evaluate(() => 'moving' in document.documentElement.dataset), isAll = missing.test('/dark-');
+  assert.deepEqual(got, { isBlurredThere: true, broken: 0, shown: isMoving && !isAll ? 'dark' : '', extra: 0 }, `without ${missing}`);
+  checkFirst(await measure(page), false);
+}
+
 // The not-found page has no reading column: the development notice takes
 // the content width and shares the edges of the 404 content (DESIGN.md,
 // "Components and interactions").
@@ -579,35 +600,6 @@ try {
             await page.close();
           }
         }
-        if (route === routes[0]) {
-          const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
-          try {
-            await page.goto(server.url + route);
-            await checkPatches(page);
-          } catch (error) {
-            await failed(`${engine.name()} ${route} ${viewport.width}px, the layers of the lights`, page, error);
-          } finally {
-            await page.close();
-          }
-        }
-        // Without WebGL 2, for a reader who has not asked for less motion
-        if (route === routes[0]) {
-          const page = await browser.newPage({ viewport }), asked = [];
-          page.on('request', (request) => asked.push(request.url()));
-          try {
-            await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-            await page.goto(server.url + route);
-            await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete && !document.getAnimations().length);
-            assert.deepEqual(await layers(page), FINISHED, 'the finished photograph takes the place of the lights');
-            await page.evaluate(() => document.fonts.ready);
-            await checkLayout(page, phone);
-            await checkStill(page, asked);
-          } catch (error) {
-            await failed(`${engine.name()} ${route} ${viewport.width}px without WebGL 2`, page, error);
-          } finally {
-            await page.close();
-          }
-        }
         // Twice the text in a narrow window, on this page and on one of the documentation
         if (phone) for (const width of [320, viewport.width]) for (const at of [route, `${route}guides/install/`]) {
           const page = await browser.newPage({ viewport: { width, height: 874 }, reducedMotion: 'reduce' }), what = `${at} at ${width}px`;
@@ -646,6 +638,46 @@ try {
             for (const label of lines) assert.ok(label.every((line) => line.includes(' ')), `a word stands alone on a line of a button: ${label.join(' / ')}`);
           } catch (error) {
             await failed(`${engine.name()} ${route} 320px, the lines of the buttons`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        if (route === routes[0]) {
+          const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+          try {
+            await page.goto(server.url + route);
+            await checkPatches(page);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px, the layers of the lights`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        if (route === routes[0]) for (const missing of [/\/(dark|see|gem\d|beam0)-/, /\/see-/]) for (const reducedMotion of ['reduce', 'no-preference']) {
+          const page = await browser.newPage({ viewport, reducedMotion });
+          try {
+            await pretend(page);
+            await checkMissing(page, missing, server.url + route);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px ${reducedMotion}, photographs that do not come`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        // Without WebGL 2, for a reader who has not asked for less motion
+        if (route === routes[0]) {
+          const page = await browser.newPage({ viewport }), asked = [];
+          page.on('request', (request) => asked.push(request.url()));
+          try {
+            await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+            await page.goto(server.url + route);
+            await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete && !document.getAnimations().length);
+            assert.deepEqual(await layers(page), FINISHED, 'the finished photograph takes the place of the lights');
+            await page.evaluate(() => document.fonts.ready);
+            await checkLayout(page, phone);
+            await checkStill(page, asked);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px without WebGL 2`, page, error);
           } finally {
             await page.close();
           }

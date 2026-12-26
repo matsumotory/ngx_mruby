@@ -291,8 +291,8 @@ export function createDescent({ showPictures, stayWithPictures }) {
       return;
     }
     await photo.change(director.name);
-    // Without the photograph of a new paint, the engine stays.
-    if (!isDrawn || photo.scheme !== director.name) return;
+    // Without the photograph, or the one of a new paint, the engine stays.
+    if (!isDrawn || !photo.isThere || photo.scheme !== director.name) return;
     if (state.into <= 0.001 && director.idle) giveBack();
     else resting = setTimeout(goToRest, 300);
   }
