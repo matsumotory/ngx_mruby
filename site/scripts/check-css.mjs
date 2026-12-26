@@ -6,7 +6,8 @@
 //   alpha 0 is the minified `transparent`;
 // - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography"),
 //   but for the paints of the machine on the home pages, which are in
-//   src/home-page/engine/paint.js and in no other file of the machine;
+//   src/home-page/engine/paint.js and in no other file of the machine
+//   (src/home-page/engine/ and src/home-page/inside/);
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
 //   the labels of diagrams and the prompts that a page hands to an agent
@@ -233,10 +234,11 @@ function main() {
   if (!following) problems.push('the built CSS has no animation-timeline of the scenes of the home pages (src/home-page/motion.css)');
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
-  const machine = path.join(SITE_ROOT, 'src/home-page/engine'), paints = path.join(machine, 'paint.js');
+  const paints = path.join(SITE_ROOT, 'src/home-page/engine/paint.js');
+  const machine = ['engine', 'inside'].map((folder) => path.join(SITE_ROOT, 'src/home-page', folder) + path.sep);
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {
     if ([path.resolve(TOKENS_CSS), paints].includes(path.resolve(f))) continue;
-    const isMachine = path.resolve(f).startsWith(machine + path.sep);
+    const isMachine = machine.some((folder) => path.resolve(f).startsWith(folder));
     const text = fs.readFileSync(f, 'utf8');
     for (const m of text.matchAll(/(?<![&\w])#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?\b(?![-\w])/g)) {
       const line = text.slice(0, m.index).split('\n').length;

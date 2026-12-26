@@ -1,12 +1,5 @@
 // WebGL 2 in the few forms that the machine needs: programs whose uniforms
 // are set by name, triangles, textures, and surfaces to draw into.
-import { VERTEX } from './mesh.js';
-
-export function context(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-  if (!gl) throw new Error('this browser has no WebGL 2');
-  return gl;
-}
 
 // ---- Programs, in two steps: `compile` only starts the work, so that the
 // browser prepares several shaders side by side, and `link` waits for it. ----
@@ -16,7 +9,7 @@ precision highp float;
 precision highp int;
 `;
 
-export function compile(gl, vertex, fragment) {
+function compile(gl, vertex, fragment) {
   const program = gl.createProgram();
   const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, text]) => {
     const shader = gl.createShader(type);
@@ -30,7 +23,7 @@ export function compile(gl, vertex, fragment) {
 }
 
 /** Resolves when the programs are prepared, without stopping the page. */
-export async function prepared(gl, programs) {
+async function prepared(gl, programs) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const isDone = ({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
   while (parallel && !programs.every(isDone)) await new Promise((resolve) => setTimeout(resolve, 16));
@@ -42,7 +35,7 @@ export async function prepared(gl, programs) {
  * the next one, but the textures of all programs share the same places, so
  * each use names all textures of its program.
  */
-export function link(gl, { program, shaders }) {
+function link(gl, { program, shaders }) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     throw new Error([...shaders.map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(program)].join('\n'));
   }
@@ -79,24 +72,67 @@ export function link(gl, { program, shaders }) {
   };
 }
 
+/**
+ * Opens a canvas for drawing: resolves with its context and the finished
+ * programs of `shaders`, { name: [vertex, fragment] }, by their names.
+ * onLost is called when the browser takes the context away.
+ */
+export async function openCanvas(canvas, shaders, onLost) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('this browser has no WebGL 2');
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    onLost?.();
+  });
+  const names = Object.keys(shaders), started = names.map((name) => compile(gl, ...shaders[name]));
+  await prepared(gl, started);
+  return { gl, programs: Object.fromEntries(names.map((name, i) => [name, link(gl, started[i])])) };
+}
+
 // ---- Vertices ----
+
+/** Tells the bound array where its attributes are: `sizes` numbers of each vertex in turn, one after the other. */
+function attributes(gl, sizes) {
+  const stride = 4 * sizes.reduce((sum, size) => sum + size);
+  let offset = 0;
+  sizes.forEach((size, location) => {
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
+    offset += 4 * size;
+  });
+}
 
 /** The triangles of a Mesh. Its attributes are those of mesh.js, VERTEX. */
 export function meshArray(gl, { vertices, indices }) {
-  const array = gl.createVertexArray(), stride = 4 * VERTEX;
-  let offset = 0;
+  const array = gl.createVertexArray();
   gl.bindVertexArray(array);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-  [3, 3, 2, 4].forEach((size, location) => {
-    gl.enableVertexAttribArray(location);
-    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
-    offset += 4 * size;
-  });
+  attributes(gl, [3, 3, 2, 4]);
   gl.bindVertexArray(null);
   return { bind: () => gl.bindVertexArray(array), length: indices.length };
+}
+
+/**
+ * Vertices that are new in every picture, with attributes of these sizes.
+ * fill(numbers) takes the place of all of them, and gives how many they are.
+ */
+export function changingArray(gl, sizes) {
+  const array = gl.createVertexArray(), buffer = gl.createBuffer(), length = sizes.reduce((sum, size) => sum + size);
+  gl.bindVertexArray(array);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  attributes(gl, sizes);
+  gl.bindVertexArray(null);
+  return {
+    fill(numbers) {
+      gl.bindVertexArray(array);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numbers), gl.DYNAMIC_DRAW);
+      return numbers.length / length;
+    },
+  };
 }
 
 /**
@@ -128,12 +164,15 @@ function bound(gl, filters) {
   return texture;
 }
 
-/** An empty texture. `soft` mixes neighbors; `levels` keeps smaller copies, for `shrink`. */
+/**
+ * An empty texture. `soft` mixes neighbors; `levels` keeps smaller copies,
+ * for `shrink`: true for all, or a number that counts the texture itself.
+ */
 export function emptyTexture(gl, format, width, height, { soft = false, levels = false } = {}) {
   const mag = soft ? gl.LINEAR : gl.NEAREST;
   const texture = bound(gl, [levels ? gl.LINEAR_MIPMAP_LINEAR : mag, mag]);
-  const count = levels ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1;
-  gl.texStorage2D(gl.TEXTURE_2D, count, format, width, height);
+  const all = Math.floor(Math.log2(Math.max(width, height))) + 1;
+  gl.texStorage2D(gl.TEXTURE_2D, levels === true ? all : levels || 1, format, width, height);
   return texture;
 }
 
@@ -144,10 +183,16 @@ export function shrink(gl, texture) {
   gl.generateMipmap(gl.TEXTURE_2D);
 }
 
-/** The texture of a canvas, readable also where it lies aslant */
-export function pictureTexture(gl, canvas, format) {
+/**
+ * The texture of a canvas, readable also where it lies aslant. `multiplied`
+ * is for a canvas with clear parts: its colors are multiplied by their alpha,
+ * so that no edge takes a color from what is clear.
+ */
+export function pictureTexture(gl, canvas, format, { multiplied = false } = {}) {
   const texture = bound(gl, [gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR]);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, multiplied);
   gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.generateMipmap(gl.TEXTURE_2D);
   const filter = gl.getExtension('EXT_texture_filter_anisotropic');
   if (filter) gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, 8);

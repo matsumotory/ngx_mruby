@@ -1,7 +1,7 @@
 // The paints of the machine and every other color in its drawn pictures. No
 // other file of the machine writes a color.
 
-/** The number of each material in the vertices. 8 is free. */
+/** The number of each material in the vertices. 8 is the enamel inside the engine (ENAMEL). */
 export const MATERIAL = {
   armor: 1, gold: 2, accent: 3, frame: 4, copper: 5, silver: 6, black: 7, trim: 9, red: 10, rubber: 11, pipe: 12,
 };
@@ -149,3 +149,48 @@ const vec3 FIN_GLOW = vec3(0.020, 0.0175, 0.015);
 export const BEAM = { middle: [1.0, 0.46, 0.50], glow: [0.95, 0.03, 0.10], mirrored: [1.0, 0.26, 0.37] };
 export const RUBY_GLOW = [0.85, 0.03, 0.08];
 export const REQUEST = { middle: [1, 1, 1], glow: [0.464, 0.522, 0.58] };
+
+// ---- Inside the engine (inside/), what the second act has besides ----
+
+/** White enamel, the plates of the flaps with a status: the same in every scheme */
+export const ENAMEL = 8;
+const ENAMEL_PAINT = { color: [0.66, 0.65, 0.60, 0.42], coat: [0.20, 0.95, 0, 0] };
+/** The paints there: those of the engine, and the enamel */
+export function insidePalette(name) {
+  const own = enginePalette(name);
+  own.color.set(ENAMEL_PAINT.color, ENAMEL * 4);
+  own.coat.set(ENAMEL_PAINT.coat, ENAMEL * 4);
+  return own;
+}
+/** The dark behind everything */
+export const DARK = [0.004, 0.005, 0.006];
+
+/** What shines there. A request is white, and red is left to what the ruby lets through. */
+export const INSIDE_LIGHT = {
+  request: [0.80, 0.90, 1.0],                          // REQUEST_LIGHT
+  fromRuby: [1, 0.30, 0.36],                           // a request that has just left the ruby
+  refused: [0.34, 0.37, 0.42],                         // its light has gone out: a ball of gray glass
+  token: [1, 0.80, 0.42], answer: [1.0, 0.72, 0.30],   // the tokens of an answer, and the light around them
+  sign: [1.0, 0.90, 0.76], signHaze: [1.0, 0.72, 0.40], // the destination that a request has reached
+  ruby: [1.0, 0.045, 0.085],                           // RUBY_LIGHT
+};
+/** The words there: their letters, and the haze around those that are lit */
+export const INSIDE_WORDS = {
+  sign: [1, 0.97, 0.90], signHaze: [0.55, 0.34, 0.14],
+  heading: [0.88, 0.70, 0.34], tool: [1, 0.98, 0.94], toolRead: [0.10, 0.12, 0.15], toolAllowed: [0.50, 0.32, 0.12],
+  request: [0.96, 0.98, 1], requestFrame: [0.62, 0.68, 0.76],
+  refused: [0.70, 0.73, 0.78], refusedFrame: [0.36, 0.39, 0.44],
+};
+/** What is printed or engraved there (inside/sheet.js) */
+export const PRINT = {
+  phase: '#e2bd58',                                    // the gold words on the panels
+  status: '#0c1426',                                   // 403 and 429 on the enamel
+  dial: '#efe9da', dialFaint: 'rgba(239, 233, 218, 0.80)', overLimit: '#d9a93f', limit: '#fff6e0',
+  engraved: '#0b0b0d',                                 // the ring around the ruby
+};
+export const INSIDE_NAMES = /* glsl */`
+const int ENAMEL = ${ENAMEL};
+const vec3 HAND = vec3(0.85, 0.80, 0.70);              // the hand of the gauge in the light of its dial
+const vec3 LINE_MIDDLE = vec3(1.0, 0.62, 0.64);        // the last red line
+const vec3 LABEL = vec3(0.020, 0.023, 0.030);          // the plate behind the name of a request
+`;

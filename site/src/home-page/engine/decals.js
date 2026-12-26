@@ -142,7 +142,7 @@ export const wayTo = (from, to) => [(CELLS[to].x - CELLS[from].x) / SHEET, (CELL
 
 // ---- The pen ----
 
-const FONT = '"Barlow Condensed","DIN Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif';
+export const FONT = '"Barlow Condensed","DIN Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif';
 /** A color of the sheet from its three amounts, 0 to 255 */
 const amounts = (first, second, groove) => `rgb(${first}, ${second}, ${groove})`;
 const FIRST = amounts(255, 0, 0), SECOND = amounts(0, 255, 0), GROOVE = amounts(0, 0, 255);

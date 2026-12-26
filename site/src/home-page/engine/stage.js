@@ -3,9 +3,7 @@
 import { aim, viewMatrix } from './camera.js';
 import { CELLS, SHEET, drawDecals, wayTo } from './decals.js';
 import { FLOOR, OUTLET, PART, RUBY, buildEngine, intakePoint, partMatrices, piecesApart } from './engine.js';
-import {
-  compile, context, cornerArray, emptyTexture, link, meshArray, pictureTexture, prepared, shrink, surface,
-} from './gl.js';
+import { cornerArray, emptyTexture, meshArray, openCanvas, pictureTexture, shrink, surface } from './gl.js';
 import { Mesh, VERTEX, clamp, mix, smooth } from './mesh.js';
 import { BEAM, MATERIAL, REQUEST, RUBY_GLOW, enginePalette } from './paint.js';
 import { addRuby, facets } from './ruby.js';
@@ -49,14 +47,8 @@ const BEHIND = { blur: 0.0025, brighter: 1.25 };
 
 /** Resolves with the stage once the browser has prepared the shaders. */
 export async function loadStage(canvas, { onLost } = {}) {
-  const gl = context(canvas);
-  canvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-    onLost?.();
-  });
-  const names = Object.keys(SHADERS), started = names.map((name) => compile(gl, ...SHADERS[name]));
-  await prepared(gl, started);
-  return createStage(canvas, gl, Object.fromEntries(names.map((name, i) => [name, link(gl, started[i])])));
+  const { gl, programs } = await openCanvas(canvas, SHADERS, onLost);
+  return createStage(canvas, gl, programs);
 }
 
 function createStage(canvas, gl, programs) {

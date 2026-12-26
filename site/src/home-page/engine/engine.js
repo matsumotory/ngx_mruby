@@ -36,7 +36,8 @@ const CYLINDERS = [135, 45, 225, 315].map((degrees) => degrees * Math.PI / 180);
  */
 export const PART = { body: 0, wheel: 1, rotor: 2, petal: 3, bank: 12, stride: 6, count: 36 };
 // Of a cylinder, counted from its first part (0: the cylinder itself)
-const ROD = 1, TRUMPET = 3, THROTTLE = 4;
+export const TRUMPET = 3;
+const ROD = 1, THROTTLE = 4;
 /**
  * The pieces of the cylinder itself, which go outwards one after the other
  * when the engine comes apart: `foot` stays, and a `lead` goes from the foot
@@ -69,9 +70,9 @@ const aroundCircle = (count, radius, start, make) => {
  * radii of the teeth and of the gaps, `inner` that of the hole. `spread`
  * opens the flat front a little to both sides, for the light. `corners` are
  * those of one tooth, in teeth, and `chamfer` makes its edge flat instead of
- * round.
+ * round. The vertices of the flat front come last, eight for each tooth.
  */
-function gear(m, teeth, outer, root, inner, z0, z1, edge, options = {}) {
+export function gear(m, teeth, outer, root, inner, z0, z1, edge, options = {}) {
   const { spread = 0, corners = [-0.40, -0.17, 0.17, 0.40], chamfer = false } = options, count = teeth * 4;
   const angle = (i) => ((Math.floor(i / 4) + corners[i % 4]) * TAU) / teeth;
   const ring = (radius) => Array.from({ length: count }, (_, i) =>

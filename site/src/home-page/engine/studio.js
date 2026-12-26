@@ -110,3 +110,19 @@ vec3 tone(vec3 c) {
 // The grain of a film, around 0. It also hides the steps in dark gradients.
 float grain(vec2 p) { return (random2(p) + random2(p + 71.7) - 1.0) * 0.8; }
 `;
+
+/** What a painted surface needs besides. It stands after STUDIO. */
+export const PAINTED = /* glsl */`
+// How far the direction R is inside the part of the sky that a point sees, a
+// cone around open.xyz whose width follows from open.w; soft blurs its edge.
+float cone(vec3 R, vec4 open, float soft) {
+  float width = acos(sqrt(1.0 - clamp(open.w, 0.0, 0.999)));
+  float angle = acos(clamp(dot(R, normalize(open.xyz + 1e-5)), -1.0, 1.0));
+  return 1.0 - smoothstep(width - soft, width + soft, angle);
+}
+// The grains of metal in the paint, always about as large as a pixel
+float grains(vec3 q, float size) {
+  float l = log2(max(size, 1e-5) * 1.1), s = exp2(-floor(l));
+  return mix(random3(floor(q * s + 0.37)), random3(floor(q * s * 0.5 + 0.37)), fract(l)) - 0.5;
+}
+`;

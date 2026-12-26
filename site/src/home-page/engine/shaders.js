@@ -7,7 +7,7 @@
 import { FLOOR, OUTLET, PART, PIECE } from './engine.js';
 import { ENGINE_NAMES, MATERIAL, MATERIALS } from './paint.js';
 import { RUBY } from './ruby.js';
-import { STUDIO } from './studio.js';
+import { PAINTED, STUDIO } from './studio.js';
 
 /** The width of the tables that hold two numbers of light for each vertex */
 export const TABLE = 1024;
@@ -121,7 +121,7 @@ float vignette(vec2 pixel) {
 }
 `;
 
-const MACHINE_FRAGMENT = STUDIO + LIGHTS + ENGINE_NAMES + /* glsl */`
+const MACHINE_FRAGMENT = STUDIO + PAINTED + LIGHTS + ENGINE_NAMES + /* glsl */`
 in vec3 vPoint, vOwn;
 centroid in vec3 vNormal;
 in vec2 vPlace;
@@ -134,19 +134,6 @@ uniform vec4 uNextColor[${MATERIALS}], uNextCoat[${MATERIALS}];  // those that a
 uniform vec3 uInks[2], uNextInks[2];
 uniform float uRepaint, uLoad, uMirror, uOpen, uExposure;
 uniform sampler2D uSheet, uAir;                                  // the decals (decals.js)
-
-// How far the direction R is inside the part of the sky that a point sees, a
-// cone around open.xyz whose width follows from open.w; soft blurs its edge.
-float cone(vec3 R, vec4 open, float soft) {
-  float width = acos(sqrt(1.0 - clamp(open.w, 0.0, 0.999)));
-  float angle = acos(clamp(dot(R, normalize(open.xyz + 1e-5)), -1.0, 1.0));
-  return 1.0 - smoothstep(width - soft, width + soft, angle);
-}
-// The grains of metal in the paint, always about as large as a pixel
-float grains(vec3 q, float size) {
-  float l = log2(max(size, 1e-5) * 1.1), s = exp2(-floor(l));
-  return mix(random3(floor(q * s + 0.37)), random3(floor(q * s * 0.5 + 0.37)), fract(l)) - 0.5;
-}
 
 void main() {
   vec3 P = vPoint;

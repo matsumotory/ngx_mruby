@@ -40,6 +40,7 @@ export const M4 = {
   },
   chain: (...matrices) => matrices.reduce((a, b) => M4.multiply(a, b)),
   move: (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
+  scale: (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1],
   rotateX(angle) {
     const c = Math.cos(angle), s = Math.sin(angle);
     return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1];

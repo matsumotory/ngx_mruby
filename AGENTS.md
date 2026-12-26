@@ -1351,6 +1351,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
   the time. `scripts/test-home-engine.mjs` (`npm test`) checks, without a
   graphics processor, the camera, the triangles, the places of the decals,
   the values that the shaders get, and the motion.
+  `src/home-page/inside/`, which no page loads yet either, draws the inside
+  of that engine, which the reader scrolls through next, with its light, its
+  paints and some of its parts. Everything there follows from one number, how
+  far the reader has come: `cues.js` is the timetable and all that the page
+  needs before the drawn part is loaded, `scenes.js` says what happens at one
+  moment, `places.js` where everything is in a wide and in a tall picture,
+  `set.js` builds the solid shape, and `stage.js` draws one picture.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
