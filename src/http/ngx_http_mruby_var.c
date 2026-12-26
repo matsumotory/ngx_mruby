@@ -6,6 +6,7 @@
 
 #include "ngx_http_mruby_var.h"
 
+#include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_request.h"
@@ -118,12 +119,15 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
   cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   v = ngx_hash_find(&cmcf->variables_hash, hash, low, len);
 
+  // on v2 these three were lines in error.log, and the code went on
   if (v == NULL) {
+    ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
     mrb_raisef(mrb, E_NAME_ERROR, "nginx variable $%l is not defined (declare it with set or mruby_variable)",
                (const char *)copy, len);
   }
 
   if (!(v->flags & NGX_HTTP_VAR_CHANGEABLE)) {
+    ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
     mrb_raisef(mrb, E_RUNTIME_ERROR, "nginx variable $%l cannot be changed by a script", (const char *)copy, len);
   }
 
@@ -131,6 +135,7 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
   // the configuration; a variable that nothing in the configuration refers
   // to has none, so the request has no place for its value
   if (v->set_handler == NULL && !(v->flags & NGX_HTTP_VAR_INDEXED)) {
+    ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
     mrb_raisef(mrb, E_RUNTIME_ERROR,
                "nginx variable $%l cannot be assigned by a script: the configuration does not refer to it",
                (const char *)copy, len);

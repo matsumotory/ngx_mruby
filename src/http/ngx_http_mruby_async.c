@@ -309,6 +309,19 @@ static ngx_http_mrb_fiber_t *ngx_http_mrb_fiber_prepare_wait(mrb_state *mrb, ngx
   return f;
 }
 
+// Whether exc is the SystemExit of exit, which the core gem mruby-exit defines
+static ngx_flag_t ngx_http_mrb_exception_is_exit(mrb_state *mrb, mrb_value exc)
+{
+  mrb_value c, object = mrb_obj_value(mrb->object_class);
+  mrb_sym name = mrb_intern_check_cstr(mrb, "SystemExit");
+
+  if (name == 0 || !mrb_const_defined(mrb, object, name)) {
+    return 0;
+  }
+  c = mrb_const_get(mrb, object, name);
+  return mrb_class_p(c) && mrb_obj_is_kind_of(mrb, exc, mrb_class_ptr(c));
+}
+
 // Logs the exception of a fiber that raised. The execution context that ran
 // before the fiber comes back first, as when the exception was logged after
 // the fiber returned: the inspect of the exception is Ruby code that runs
@@ -318,6 +331,10 @@ static void ngx_http_mrb_fiber_log_raise(mrb_state *mrb, mrb_value exc, void *da
   ngx_mrb_exec_t *exec = data;
 
   ngx_mrb_exec_pop(mrb, exec);
+  // exit ended the worker on v2, with the requests that it served
+  if (exec->kind == NGX_HTTP_MRUBY_HANDLER_SET && ngx_http_mrb_exception_is_exit(mrb, exc)) {
+    ngx_http_mrb_fiber_mark_set_refusal(exec);
+  }
   ngx_mrb_raise_error(mrb, exc, exec->on);
 }
 
