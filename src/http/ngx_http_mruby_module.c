@@ -3001,6 +3001,12 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   ngx_pool_cleanup_t *cln;
   ngx_int_t rc;
 
+  // The location can be another one than that of the filter that redirects: the
+  // response of an error_page comes here as well.
+  if (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED) {
+    return ngx_mrb_filter_redirect_drop_header(r);
+  }
+
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
 
   if (mlcf->header_filter_handler == NULL && mlcf->body_filter_handler == NULL) {

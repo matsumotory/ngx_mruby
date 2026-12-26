@@ -42,6 +42,8 @@ typedef struct ngx_mrb_filter_redirect_t {
   // the status and the status line of the response at the call
   ngx_uint_t status;
   ngx_str_t status_line;
+  // set from ngx_mrb_filter_redirect_start until the redirect
+  ngx_flag_t pending;
   // what ngx_mrb_filter_redirect_start changes in r until the redirect
   ngx_flag_t header_only;
   ngx_http_post_subrequest_t *post_subrequest;
@@ -289,6 +291,7 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 
 ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                         ngx_http_mruby_handler_kind_t kind);
+ngx_int_t ngx_mrb_filter_redirect_drop_header(ngx_http_request_t *r);
 ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in);
 
 // kind is the handler that ran: a content handler that ends without output
