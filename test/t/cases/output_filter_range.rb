@@ -56,19 +56,21 @@ end
   end
 end
 
-# The other headers go to the upstream as before, also those of a request
-# with so many that nginx keeps them in several pieces.
+# The other headers go to the upstream as before, If-Range included, also those
+# of a request with so many that nginx keeps them in several pieces.
 t.assert('output filter range', 'the headers of the request to the upstream') do
   many = Array.new(45) { |i| "X-Filler-#{i}: #{i}\r\n" }
+  if_range = "If-Range: \"x\"\r\n"
   [
-    [RANGE, ''],
-    ["If-Range: \"x\"\r\n", RANGE],
-    [RANGE, "If-Range: \"x\"\r\n", "range: bytes=0-0\r\n"],
+    [RANGE],
+    [if_range, RANGE],
+    [RANGE, if_range, "range: bytes=0-0\r\n"],
     [*many, RANGE, *many],
-    [RANGE, *many, "If-Range: \"x\"\r\n"]
+    [RANGE, *many, if_range]
   ].each do |headers|
+    body = "RANGE= IF_RANGE=#{headers.include?(if_range) ? '"X"' : ''} FIRST=1 LAST=2 GIVEN=!"
     ['buffered/asked', 'variables/', 'grpc/asked'].each do |path|
-      assert_whole t, 'RANGE= IF_RANGE= FIRST=1 LAST=2 GIVEN=!', range_request(t, "/#{path}", headers.join)
+      assert_whole t, body, range_request(t, "/#{path}", headers.join)
     end
   end
 end
@@ -85,9 +87,13 @@ t.assert('output filter range', 'a request with a body') do
 end
 
 t.assert('output filter range', 'FastCGI, uwsgi and SCGI') do
-  ["#{RANGE}If-Range: \"x\"\r\n", "#{RANGE}X-First: 3\r\n", ''].each do |headers|
+  {
+    "#{RANGE}If-Range: \"x\"\r\n" => 'HTTP_IF_RANGE HTTP_X_FIRST HTTP_X_LAST!',
+    "#{RANGE}X-First: 3\r\n" => 'HTTP_X_FIRST HTTP_X_LAST!',
+    '' => 'HTTP_X_FIRST HTTP_X_LAST!'
+  }.each do |headers, body|
     %w[fastcgi fastcgi_params uwsgi scgi].each do |name|
-      assert_whole t, 'HTTP_X_FIRST HTTP_X_LAST!', range_request(t, "/#{name}/", headers)
+      assert_whole t, body, range_request(t, "/#{name}/", headers)
     end
   end
 end
@@ -157,6 +163,20 @@ t.assert('output filter range', 'a Range that the configuration sends') do
   t.assert_equal '206', status
   t.assert_equal 'CDE!', body
   assert_whole t, UPPER, range_request(t, '/given/letters', '')
+end
+
+# The configuration sends Range alone: the upstream has the If-Range of the
+# client as well, and sends a part only when the client has the same version of
+# the file.
+t.assert('output filter range', 'If-Range with a Range that the configuration sends') do
+  _status, fields, _body = range_request(t, '/no_filter/letters')
+  t.assert_true fields['etag'].to_s != ''
+  status, _fields, body = range_request(t, '/given/letters', "#{RANGE}If-Range: #{fields['etag']}\r\n")
+  t.assert_equal '206', status
+  t.assert_equal 'CDE!', body
+  ["\"other\"", 'Thu, 01 Jan 1970 00:00:01 GMT'].each do |version|
+    assert_whole t, UPPER, range_request(t, '/given/letters', "#{RANGE}If-Range: #{version}\r\n")
+  end
 end
 
 # nginx uses a header that a script sets like one of the client.
