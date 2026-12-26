@@ -4,17 +4,17 @@ Status: in progress. The decisions of 2026-12-08 and 2026-12-09
 (section 1, and the name in section 6) are adopted; the cases and the order
 of work (sections 3 to 5) are a proposal. Steps 1 to 3 of section 5, and
 what decisions 7 to 10 ask of the kit, are built in the public repository
-`matsumotory/ngx-mruby-agent-kit`, whose eleven pull requests are merged
-(the last, pull request 11 of 2026-12-10, adds the check of the text that a
-pull request publishes); none is open. Step 1 (the API key track for one
-developer, with Claude Code and Codex) runs against the real APIs: with
-Codex CLI 0.174.0 and an OpenAI API key, and with Claude Code 2.1.221, run
-from the Claude Agent SDK 0.2.190, and an Anthropic API key, the proxy
-records session, model and tokens (for Claude Code, its counts of input,
-output and prompt cache writes equal what the SDK reports), refuses a
-request marked as a sign-in with 401 without sending it to the provider,
-and counts refusals on the dashboard by their reason (sign-in, no key,
-another credential). Step 2 (the subscription track, cases 1 to 3, for
+[`matsumotory/ngx-mruby-agent-kit`](https://github.com/matsumotory/ngx-mruby-agent-kit),
+whose `main` has version 0.2.0 since 2026-12-26 (pull request 14), on the
+image of `v3.0.0-rc.5`. No pull request of the kit is open. Step 1 (the API
+key track for one developer, with Claude Code and Codex) runs against the
+real APIs: with Codex CLI 0.174.0 and an OpenAI API key, and with Claude
+Code 2.1.221, run from the Claude Agent SDK 0.2.190, and an Anthropic API
+key, the proxy records session, model and tokens (for Claude Code, its
+counts of input, output and prompt cache writes equal what the SDK reports),
+refuses a request marked as a sign-in with 401 without sending it to the
+provider, and counts refusals on the dashboard by their reason (sign-in, no
+key, another credential). Step 2 (the subscription track, cases 1 to 3, for
 Claude Code) runs with Claude Code 2.1.221 from the Claude Agent SDK
 0.2.190, the kit loaded as a local plugin, and an Anthropic API key to the
 provider directly: the telemetry arrives as OTLP/HTTP JSON, the hook's
@@ -22,31 +22,33 @@ session equals the telemetry's session, the token counts equal the SDK's
 report, and `no-push-to-main` stops `git push origin main` with its reason
 reaching Claude. It has not been run with a subscription sign-in. Step 3
 (MCP, case 4 of section 4.2) is built in the kit's pull request 6: with
-Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, connected through
-the kit to its mock MCP server, an allowed tool ran, a tool outside the
+Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, connected through the
+kit to its mock MCP server, an allowed tool ran, a tool outside the
 allow-list was stopped with its reason, and a changed description stopped
-the calls of its tool; it has not been run against a real remote MCP
-server. The kit's pull request 7 adds the plugin for Antigravity CLI: the
-tool rules and record of tool calls through its hooks (decision 9) and
-the API key track for the Gemini API (decision 10), checked against the
-mock upstream of the kit's tests and with `agy plugin validate` of
-Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request
-8 adds Codex to the subscription track (decision 7) and the option of
-case 3 that reads the plan usage from Claude Code's status line
-(decision 8); it has not been checked with a real Claude Code session on
-that track, a real subscription's `rate_limits`, or a real Codex session
-with the counts of the merged code. What remains: the reading of a
-chunked JSON answer to `tools/list` with the body reader, which the images
-of `v3.0.0-rc.1` have (step 3 of section 5 says what the kit does until it
-uses them);
-the check that matches a `tool_use` of the model's stream with the
-`tools/call` that the agent sends, which step 3 keeps for later; the
-skills that add a metric or a control (section 3.3); and the runs with
-real sessions, APIs and servers named above.
+the calls of its tool; it has not been run against a real remote MCP server.
+The kit's pull request 7 adds the plugin for Antigravity CLI: the tool rules
+and record of tool calls through its hooks (decision 9) and the API key
+track for the Gemini API (decision 10), checked against the mock upstream of
+the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27,
+not against the real Gemini API. Its pull request 8 adds Codex to the
+subscription track (decision 7) and the option of case 3 that reads the plan
+usage from Claude Code's status line (decision 8); it has not been checked
+with a real Claude Code session on that track, a real subscription's
+`rate_limits`, or a real Codex session with the counts of the merged code.
+Version 0.2.0 reads a JSON answer to `tools/list` with the body reader, also
+in chunks, compares every list of tools that an agent may hold with the
+pins, judges a tool call by what the kit could read of its input, and writes
+settings only inside the project. It was checked with the kit's own tests on
+linux/arm64, not with a real agent. What remains: the check that matches a
+`tool_use` of the model's stream with the `tools/call` that the agent sends,
+which step 3 keeps for later; the skills that add a metric or a control
+(section 3.3); and the runs with real sessions, APIs and servers named
+above.
 
-Next step: the kit's `compose.yaml` moves from the image of
-`v3.0.0-beta.1` to one of `v3.0.0-rc.1` or a later release, whose body
-reader reads a chunked JSON answer to `tools/list` (step 3 of section 5).
+Next step: version 0.2.0 runs with real sessions of Claude Code and Codex,
+the update of an installed plugin from the earlier version included; then
+the check that matches a `tool_use` with its `tools/call` (step 3 of
+section 5).
 
 ## 1. Decisions of 2026-12-08 and 2026-12-09
 
@@ -692,12 +694,10 @@ unnecessary.
    `body_reader.rb`, #968) reads the JSON form of unknown length (chunked),
    which `mruby_output_body_filter` passes on unread. The body reader is
    on `next` since 2026-12-10 (05:15 JST, `e4d09540c`), and
-   `v3.0.0-rc.1` and its images, published on 2026-12-10, have it. Until
-   the kit uses an image of `v3.0.0-rc.1` or a later release, it reads a
-   `tools/list` answer sent as SSE or as JSON with a `Content-Length`,
-   and after an answer that it could not read, such as JSON in chunks, it
-   stops every call to that server, with the reason, until it reads a list
-   (`--allow-unpinned` lets those calls run).
+   `v3.0.0-rc.1` and its images, published on 2026-12-10, have it. The kit
+   reads the JSON form with it since its version 0.2.0. After a list that
+   the kit could not read, it stops every call to that server, with the
+   reason, until `agent-kit-mcp clear <name>`.
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter
