@@ -38,17 +38,18 @@ since v3.0.0-rc.4; the wider gateway uses are still planned.
 [The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
 and the existing order of work, with stability before new capabilities.
 
-The bilingual home page shows that direction in pictures: requests of AI
-applications and agents pass a decision in Ruby inside nginx on their way
-to model APIs and MCP servers. It holds the title, the pictures, the status
-of the versions, a prompt that hands the documentation to the reader's
-agent, and one command. It explains nothing in sentences and lists no
-documents: capabilities, builds, configuration examples, limits and the
-planned uses are in the documentation, whose entry is the documentation
-index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/`
-on the site), and which agents read through `llms.txt`.
+The bilingual home page shows that direction as one machine: an engine with
+a ruby at its center, in which requests of AI applications and agents pass a
+decision in Ruby on their way to model APIs and MCP servers. It holds the
+title, the pictures with the line of Ruby that decides, the versions, a
+prompt that hands the documentation to the reader's agent, and one command.
+It explains nothing in sentences and lists no documents: capabilities,
+builds, configuration examples, limits and the planned uses are in the
+documentation, whose entry is the documentation index (`docs/README.md` and
+`docs/ja/README.md`, `/docs/` and `/ja/docs/` on the site), and which agents
+read through `llms.txt`.
 [The home page](site/DESIGN.md#the-home-page) has its rules: the number of
-words, what each part of a picture means, and the motion.
+words, what each part of the machine means, the motion and the weight.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
@@ -65,7 +66,7 @@ through pull requests to this file:
   `check-home.mjs` fails without the link), not from the home page.
   Mark it as development-branch work until a pre-release contains it.
 - A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the documentation index and the guides that present v3 in the same pull request, or names the pull request that will.
-- The pictures of the home page show only what the newest pre-release does. A pull request that changes the behavior behind one of them (the table in [The pictures of the home page](site/DESIGN.md#the-pictures-of-the-home-page) names the sources) redraws it.
+- The pictures of the home page show only what the newest pre-release does. A pull request that changes the behavior behind one of them (the table in [The pictures of the home page](site/DESIGN.md#the-pictures-of-the-home-page) names the sources) changes it.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 - A sample, guide or page that names a provider's API or client (the Anthropic API, the OpenAI API, Claude Code, Codex and the like) is checked against that provider's published terms and brand rules before it is merged, and the pull request records the sources it read, with their dates. Product names appear in body text that states a fact of compatibility, not as the subject of a heading.
 
@@ -1179,9 +1180,8 @@ evidence for a change of a shared layout, style or generator.
 - The layout and wrapping checks of the site measure two patterns only, PC
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks,
-  but for the words inside the pictures of the home page, which
-  `check-home-interaction.mjs` measures at four more widths ("Measure two
-  patterns" in `site/DESIGN.md`).
+  but for the home page, which `check-home-interaction.mjs` measures in
+  seven more windows ("Measure two patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1330,37 +1330,37 @@ npm run preview           # serves dist/ at http://localhost:4321/
   that only they use is in `src/home-page/`; `build-v2.mjs` leaves both
   out. `HomePage.astro` puts the header, the menu, the search and the
   footer of every page around `Home.astro`, which is built from the words
-  (`text.mjs`), the pictures as inline SVG drawn at
-  build time (`art.mjs`, `geom.js`), their style and the motion that follows
-  the scroll position (`home.css`, `motion.css`), and the script of the
-  motion of the first picture (`play.js`), which stands inline directly
-  after the picture, so that it starts before the first paint. The band of
-  versions above them is in `src/components/Banner.astro`. The rules are in
-  [The home page](site/DESIGN.md#the-home-page). A shader in this folder is
-  a template string marked `/* glsl */` in a `.js` file: the build takes its
-  comments and whitespace away (`scripts/lib/glsl.mjs`), and `npm test`
-  fails on a shader without the mark. The faces in `src/home-page/fonts/`,
-  which no page loads yet, are subsets: the one for the words has the
-  characters of `chars.txt` there. After a change of that file, `npm test`
-  fails until `sh src/home-page/fonts/subset.sh` has made the faces again.
-  The script needs fonttools with brotli; the build of the site does not.
-  `src/home-page/engine/`, which no page loads yet, draws an engine with
-  WebGL 2 and no library: `engine.js` has its solid shape, `decals.js` the
-  words and the panel lines on it, `paint.js` every color, `stage.js` draws
-  one picture from one state, and `director.js` is the only file that knows
-  the time. `scripts/test-home-engine.mjs` (`npm test`) checks, without a
-  graphics processor, the camera, the triangles, the places of the decals,
-  the values that the shaders get, and the motion.
-  `src/home-page/inside/`, which no page loads yet either, draws the inside
-  of that engine, which the reader scrolls through next, with its light, its
-  paints and some of its parts. Everything there follows from one number, how
-  far the reader has come: `cues.js` is the timetable and all that the page
-  needs before the drawn part is loaded, `scenes.js` says what happens at one
-  moment, `places.js` where everything is in a wide and in a tall picture,
-  `set.js` builds the solid shape, and `stage.js` draws one picture.
-  `scripts/test-home-inside.mjs` (`npm test`) checks the order of the
-  timetable, that each status can be read, the way of everything that moves,
-  the triangles, the words, and the values that the shaders get.
+  (`text.mjs`, set into lines by `typeset.mjs`), the versions of the git tags
+  (`Versions.astro`) and the rendered photographs (`stills/`, `stills.mjs`).
+  The rules are in [The home page](site/DESIGN.md#the-home-page).
+  `head.js`, which stands inline in the head, decides before the first paint
+  whether the page moves or shows its pictures below each other; `lights.js`
+  puts the first photograph on the screen; `page.js` has what can be pressed,
+  and loads `descent/`, what moves with the scroll position, when the reader
+  goes down or presses the engine. `descent/index.js` sets everything of one
+  frame in one place, and loads the drawn parts.
+  `engine/` draws the engine with WebGL 2 and no library: `engine.js` has its
+  solid shape, `decals.js` the words and the panel lines on it, `paint.js`
+  every color, `stage.js` draws one picture from one state, and `director.js`
+  is the only file that knows the time. `inside/` draws the inside of that
+  engine, with its light, its paints and some of its parts. Everything there
+  follows from one number, how far the reader has come: `cues.js` is the
+  timetable, `scenes.js` says what happens at one moment, `places.js` where
+  everything is in a wide and in a tall picture, `set.js` builds the solid
+  shape, and `stage.js` draws one picture. A shader in this folder is a
+  template string marked `/* glsl */` in a `.js` file: the build takes its
+  comments and whitespace away (`scripts/lib/glsl.mjs`), and `npm test` fails
+  on a shader without the mark. The photographs show the engine of
+  `engine/`: after a change there, `check-home.mjs` fails until they are
+  rendered again and `stills/source.json` names the new engine.
+  The faces in `fonts/` are subsets: the one for the words has the characters
+  of `chars.txt` there. After a change of that file, `npm test` fails until
+  `sh src/home-page/fonts/subset.sh` has made the faces again. The script
+  needs fonttools with brotli; the build of the site does not.
+  `npm test` checks without a graphics processor and without a browser the
+  shape, the places, the colors and the timetable of both drawn parts
+  (`scripts/test-home-engine.mjs`, `test-home-inside.mjs`), and the
+  arithmetic of the page (`test-home-page.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
@@ -1455,10 +1455,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     Expressive Code's stylesheet, and site sources use hex colors only in
     `tokens.css`, and those of the machine on the home pages only in
     `src/home-page/engine/paint.js`. The check covers word breaking and wrapping, permitted
-    transition properties and durations, the SVG gradients, which only the
-    pictures of the home page may have, and the animations of the scenes
-    of the home page, which follow the scroll position, move three
-    properties only and stop under reduced motion. Every page names the
+    transition properties and durations, and the gradients, masks, blending
+    and animations that only the painted layers of the home page
+    (`data-paint`) may have, and that stop under reduced motion. Every page names the
     order of the cascade layers before its first stylesheet, and that
     stylesheet is the same on all pages. The palette of `data-home` is
     loaded by the pages with `data-home` and by no other. It rejects
@@ -1466,9 +1465,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence
     besides the prompt, at most 20 links, the versions of the git tags, the
-    prompt and its URL, the command (that of the model API proxy guide), and
-    a wide and a tall drawing of each picture with the same names and a
-    description. It rejects performance figures and SVG animation elements.
+    prompt and its URL, the command (that of the model API proxy guide), the
+    Ruby of the scenes, which stands word for word in its source, the
+    photographs of each act in the forms for every window with one
+    description each, the weight of the page and of each photograph, and the
+    engine that the photographs show. It rejects performance figures and SVG
+    animation elements.
     The documentation indexes have matching heading levels and link groups
     and link every guide, reference and concept. The check also compares
     the three nginx and Ruby pairs of the configuration examples guide
@@ -1552,7 +1554,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     664 px in WebKit: font sizes of the scale of each language, token colors (code
     blocks and the colors of highlighted spans included), monospace only
     for code and numbers, no shadow, gradient, filter or backdrop filter
-    but the gradients inside the pictures of the home page (also
+    but in the painted layers of the home page (also
     with the search dialog open, while its results load and after, and
     with the menu open), no border on one side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
@@ -1582,19 +1584,25 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the home page in both
-    engines: the title, the buttons and the first picture in the first
-    screen, the height of the page and the share of the pictures, the
-    shared edges, words of 14 px or more inside their places in the
-    pictures; the motion (once
-    after the load and within five seconds in the first picture, with the
-    scroll position in the scenes, none under reduced motion, in print and
-    without JavaScript), which ends in the picture of the HTML and is
-    finished at the end of the page also in high windows; the three
-    copy buttons with the mouse and the keyboard, at 100% and 200% text and
-    with a refused clipboard, which move nothing; the command as a reader
-    selects it, with its line breaks, which a shell must read; and every
-    link of the page. It then checks the six snippets of the configuration examples
-    guide, with the real clipboard in Chromium.
+    engines, in the two patterns and seven more windows: the title, the
+    buttons, the versions and the ruby in the first screen, none over
+    another, also at 200% text; the height of the page; the lights after the
+    load, which run once, end within five seconds in the finished photograph
+    and move nothing but painted layers; the page of pictures, under reduced
+    motion, in print, without JavaScript and without a graphics processor,
+    which loads nothing of the moving part; the three copy buttons with the
+    mouse and the keyboard, at 100% and 200% text and with a refused
+    clipboard, which move nothing; the command as a reader selects it, with
+    its line breaks, which a shell must read; and every link of the page. It
+    then checks the six snippets of the configuration examples guide, with
+    the real clipboard in Chromium;
+  - `node scripts/check-home-3d.mjs`: the way down through the home page in
+    Chromium with a graphics processor: the drawn engine takes the place of
+    its photograph without a jump, a scroll position gives the same picture
+    on the way down and up, nothing is drawn while nothing changes, the page
+    shows its pictures where drawing does not help or stops, and the words
+    keep their contrast. Without a graphics processor it says so and exits
+    with 77, and `check-ci.sh` lists it as skipped;
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;
@@ -1620,8 +1628,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
     (`npm run check:design`): the colors, radii, spacing, type and motion
     of the front matter of `site/DESIGN.md` are the values of `tokens.css`,
-    and the length of the motion of the first picture that of
-    `src/home-page/play.js`;
+    and those of the home page the values of `src/home-page/`;
   - `sh scripts/check-offline-build.sh [SITE_DIR]` (`npm run
     check:offline`): `npm run build` succeeds with network access blocked
     (`sudo unshare --net` on Linux, `sandbox-exec` on macOS), after a probe
@@ -1636,9 +1643,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains crops of the first picture through the first scene
-  heading, the prompt with the command, the
-  footer and the request phases diagram. `index.md` lists the captures.
+  `review/` contains the acts of the home page as pictures, the prompt with
+  the command, the footer and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests
   it, and keep generated images out of source history (`site/DESIGN.md`,
