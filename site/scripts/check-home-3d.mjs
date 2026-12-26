@@ -653,6 +653,7 @@ const CASES = {
 };
 
 try {
+  // Its name stays out of what this check says: the lines are quoted in pull requests.
   const page = await browser.newPage();
   const renderer = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
@@ -660,7 +661,7 @@ try {
   });
   await page.close();
   if (!renderer || /swiftshader|llvmpipe|software/i.test(renderer)) {
-    console.log(`check-home-3d: SKIPPED, nothing was looked at: no graphics processor (${renderer || 'no WebGL 2'})`);
+    console.log(`check-home-3d: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
     const isAsked = (what) => what.includes(options.only);
@@ -682,7 +683,7 @@ try {
       await context.close();
       cases++;
     }
-    console.log(`check-home-3d: ok on ${renderer}; ${notes.join(', ')}; ${cases} cases of what a reader does and what can fail end in the right picture, and nothing is drawn at rest${options.only ? ` (only "${options.only}")` : ''}`);
+    console.log(`check-home-3d: ok on a graphics processor; ${notes.join(', ')}; ${cases} cases of what a reader does and what can fail end in the right picture, and nothing is drawn at rest${options.only ? ` (only "${options.only}")` : ''}`);
   }
 } finally {
   await browser.close();
