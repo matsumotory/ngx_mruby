@@ -407,6 +407,26 @@ t.assert('mcp tool profiles: methods', 'a web page of another origin: 403, whate
   t.assert_equal ok, res[:status]
 end
 
+t.assert('mcp tool profiles: methods', 'tools/list with a control character in a header that goes on to the service: 400') do
+  before = McpProfiles.value('request')
+  json = 'application/json'
+  [{ 'Accept' => "#{json}\x01" }, { 'Accept' => "\x1f#{json}" }, { 'Accept' => "#{json}\x7f, text/event-stream" }, { 'Accept' => [json, "text/event-stream;\x02"] },
+   { 'Content-Type' => "#{json}; a=\x01" }].each do |headers|
+    message = "Invalid Request: the value of the header \"#{headers.keys[0]}\" holds a control character"
+    res = McpProfiles.request(38, 'tools/list', token: research, headers: headers)
+    t.assert_equal ['HTTP/1.1 400 Bad Request', { 'jsonrpc' => '2.0', 'id' => 38, 'error' => { 'code' => -32600, 'message' => message } }],
+                   [res[:status], McpProfiles.json(res)], headers.inspect
+  end
+  # no origin of the rules has one
+  res = McpProfiles.request(38, 'tools/list', token: research, headers: { 'Origin' => "https://app.example.com\x01" })
+  t.assert_equal 'HTTP/1.1 403 Forbidden', res[:status]
+  t.assert_equal before, McpProfiles.value('request')
+  # a tab is white space, and a field may come twice
+  [{ 'Accept' => "#{json},\ttext/event-stream" }, { 'Accept' => [json, 'text/event-stream'] }].each do |headers|
+    t.assert_equal search_tools, McpProfiles.names(McpProfiles.request(39, 'tools/list', token: research, headers: headers)), headers.inspect
+  end
+end
+
 t.assert('mcp tool profiles: methods', 'a client of an earlier revision of MCP: 400, and nothing reaches the service') do
   before = McpProfiles.value('request')
   fields = { 'Content-Type' => 'application/json', 'Authorization' => "Bearer #{research}" }
