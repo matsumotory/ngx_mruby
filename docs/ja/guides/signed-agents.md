@@ -9,7 +9,7 @@ v2系の設定でクローラーを見分ける手がかりは、`User-Agent`か
 ## v3系でできること
 
 - `Nginx::Signature::WebBotAuth.new`には、知っているエージェントの一覧と、自分のサーバーの名前(`authority:`)を渡します。一覧には、エージェントごとにURLと公開鍵を書きます。
-- [`Nginx::Signature::RemoteKeys`](../../class_and_method/README.md#nginxsignatureremotekeys)は、エージェントのURLから公開鍵を取得し、すべてのワーカーのためにshared dictに置きます。shared dictは、nginxの共有メモリに置くキーバリューの領域です。エージェントが加えた新しい鍵も、自分で見つけます。
+- [`Nginx::Signature::RemoteKeys`](../../class_and_method/README.md#nginxsignatureremotekeys)は、エージェントのURLから公開鍵を取得し、すべてのワーカーのためにshared dictに置きます。shared dictは、nginxの共有メモリに置くキーバリューストアです。エージェントが加えた新しい鍵も、自分で見つけます。
 - `verify`は、署名と、その時刻と、宛先のサーバーの名前を確かめて、エージェントのURLを持つオブジェクトを返します。1つでも合わなければ例外を出します。
 - 例外のクラスで、2つの場合を区別できます。`Invalid`は、署名が正しくない、期限が切れている、別のサーバー宛てである、のどれかです。`Unverified`と`Unavailable`は、エージェントか鍵がここでは分からない場合で、署名そのものは正しいかもしれません。
 

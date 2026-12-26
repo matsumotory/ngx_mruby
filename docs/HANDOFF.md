@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-26 (15:45 JST)
+## State as of 2026-12-26 (18:46 JST)
 
 - Heads: `master` and `v2.x` are `ef639aa59`, the merge of
   [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079): the test
@@ -10,10 +10,12 @@
   installation guide of v2 installs v2.8.3, and the notes of v2.8.3 link the
   published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` is
   `1799d3b33`, the merge of
-  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080), which merges
-  `master` at `ef639aa59`. Before it, `a28157af9`, the merge of
-  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078),
-  `c50f3fd94`, the merge of
+  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080) (2026-12-26
+  14:33 JST), which brings the change of #1079 to `next` and merges `master`
+  at `ef639aa59`; the runs of `test.yml`, `codeql.yml` and `site.yml` on its
+  push passed. Before it, `a28157af9`, the merge of
+  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078) (the notes of
+  v3.0.0 link the published advisories), `c50f3fd94`, the merge of
   [#1076](https://github.com/matsumotory/ngx_mruby/pull/1076) (the
   installation guides install v3.0.0-rc.5), and `24ea4f3c7`, the fixes of
   v3.0.0-rc.5. The fixes of both releases were merged on 2026-12-26 at 02:07
@@ -113,15 +115,21 @@
     the whole process, which valgrind counts as lost once nginx has unloaded
     the module.
   - All three are in the test harness. #1079 corrected them on `master`, and
-    #1080 brought the change to `next`:
+    #1080 on `next`:
     `test.sh` links `test/ubsan_options.c` into the nginx of a sanitizer
     build, so that `test/ubsan.supp` applies in worker processes as well; a
     request of `test/t/cases/_tcp_client.rb` may take `NGINX_HEATTIME`
     seconds, which the cells under valgrind set to 180; and valgrind keeps
     the names of the functions of an unloaded module
     (`--keep-debuginfo=yes`), which the two entries for Vedis in
-    `test/valgrind.supp` of `master` need. The nightly runs after the two
-    merges show whether every cell passes.
+    `test/valgrind.supp` of `master` need. The first nightly runs after the
+    two merges, which had not run on 2026-12-26 at 18:46 JST, show whether
+    every cell passes.
+- Code scanning: no alert is open, of CodeQL or of OpenSSF Scorecard. The
+  alerts that stay as they are were dismissed with their reason. The newest
+  of Scorecard is Pinned-Dependencies for `mruby/Dockerfile` (alert 86),
+  dismissed on 2026-12-26: the file comes with the vendored tree of mruby,
+  and no build of ngx_mruby uses it.
 - The site. `site.yml` deploys nothing while a guide installs a pre-release
   older than the newest tag
   ([run 51819456415](https://github.com/matsumotory/ngx_mruby/actions/runs/51819456415)

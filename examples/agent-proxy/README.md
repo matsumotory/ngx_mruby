@@ -277,6 +277,37 @@ Start provider A again without the option:
 $ docker compose up -d --wait --no-deps provider-a
 ```
 
+## The largest request
+
+`client_max_body_size 128m` takes the largest request of the Messages API,
+128 MB on the API of Anthropic itself (32 MB before 2026-10-28;
+[request size limits](https://platform.claude.com/docs/en/api/errors#request-size-limits),
+read on 2026-12-26). nginx answers 413 to a larger one. The memory of a
+worker hardly grows with the size of a request, but a large one takes disk
+and time. Medians of five runs with one worker (the image of v3.0.0-rc.5
+with nginx 1.31.11, linux/arm64, 2 CPUs), with a small request sent again
+and again beside the large one:
+
+| Request | Largest memory of the worker | Longest wait of the small request |
+|---|---|---|
+| 32 MiB, images in base64 | 7 MB | 30 ms |
+| 32 MiB, many small values | 7 MB | 85 ms |
+| 128 MiB, images in base64 | 7 MB | 122 ms |
+| 128 MiB, many small values | 7 MB | 401 ms |
+| 4 of 128 MiB at the same time, many small values | 10 MB | 749 ms |
+
+- Time: `body_json` checks the whole body as JSON, and the worker answers no
+  other request meanwhile. A body of many small values takes the longest.
+- Disk: a body above `client_body_buffer_size` stays in a temporary file of
+  nginx (`client_body_temp_path`) until the request ends. nginx writes the
+  body before `proxy.rb` checks the key, so a request with an unknown key
+  takes the disk as well.
+
+When your clients send no request of that size, set `client_max_body_size`
+in `nginx.conf` lower, for example to `32m`. For clients that you do not
+know, `limit_conn` of nginx limits the requests that one address has open at
+the same time.
+
 ## What the example leaves out
 
 - A response whose usage the proxy cannot read is charged by an estimate:
@@ -495,10 +526,10 @@ http {
     server {
         listen 8080;
 
-        # Request bodies up to the 32 MB of the Messages API. A body above
+        # Request bodies up to the 128 MB of the Messages API. A body above
         # 1m goes to a temporary file, where body_json reads it and from
         # where proxy_pass sends it.
-        client_max_body_size 32m;
+        client_max_body_size 128m;
         client_body_buffer_size 1m;
 
         # Read the usage of a stream from its events, or that of an answer

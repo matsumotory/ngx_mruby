@@ -1499,7 +1499,7 @@ The method reads the body in C where nginx keeps it, in memory or in the tempora
 
 ```nginx
 location /v1/messages {
-    client_max_body_size 32m;
+    client_max_body_size 128m;
     mruby_enable_read_request_body on;
     mruby_access_handler_code '
         r = Nginx::Request.new

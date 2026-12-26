@@ -285,8 +285,7 @@ t.assert('body_json', 'reject_case_variants: true compares a name of more than 2
   t.assert_equal [200, [json_s('a')]], body_json('/read', "{\"p\":{#{members}}}", [%w[p model]], 'X-Reject-Variants' => '1')
 end
 
-# Bodies above the 10 MiB of a Ruby String (MRB_STR_LENGTH_MAX), up to the
-# 32 MB of a Messages request.
+# Bodies above the 10 MiB of a Ruby String (MRB_STR_LENGTH_MAX), up to 32 MB.
 def body_json_large(size)
   head = '{"messages":[{"role":"user","content":"'
   tail = '"}],"model":"mock-large","max_tokens":1}'

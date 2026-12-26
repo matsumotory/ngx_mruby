@@ -328,6 +328,10 @@ t.assert('agent reference', 'a stream that the client leaves before its usage is
                  reference('left_budget')
 end
 
+t.assert('agent reference', 'a body of the 128 MB of the Messages API is accepted') do
+  t.assert_equal 'HTTP/1.1 100 Continue', reference('largest_body')
+end
+
 t.assert('agent reference', 'nginx ended without an error or a leak') do
   t.assert_equal 'master exited 0; 2 of 2 workers ended', reference('exit')
   t.assert_equal '0', reference('error_lines')

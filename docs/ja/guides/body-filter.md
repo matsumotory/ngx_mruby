@@ -39,4 +39,4 @@ response: test/html/guide_filter_rescue.response
 - upstreamから来た、HEADへのレスポンス、204、304には、nginxにボディがありません。フィルタは動き、`Nginx::Filter#body`は空の文字列になります。
 - フィルタがボディを設定すると、upstreamから来たHEADへのレスポンスには`Content-Length`が付きません。GETのときの新しいボディの長さが分からないためです。
 - `Nginx::Filter#body`は、10485760バイト（10MB）以上のボディで`ArgumentError`を発生させます。この大きさは、`build_config.rb`の`MRB_STR_LENGTH_MAX`が決めます。このとき、クライアントには500が届きます。この大きさ以上のファイルは、ボディフィルタの無いlocationから送るか、上のように`rescue`して、元のまま送ってください。
-- [ユースケース](../use_case/README.md)の[MarkdownをHTMLに変換する出力フィルタ](../use_case/README.md#markdownをhtmlに変換する出力フィルタ)は、同じ場所で、gemのmruby-discountを使ってMarkdownを変換します。
+- [ユースケース](../use_case/README.md)の[MarkdownをHTMLに変換する出力フィルタ](../use_case/README.md#markdownをhtmlに変換する出力フィルタ)は、同じ場所で、gemのmruby-discountを使ってMarkdownを変換します。このgemは今はビルドできません。
