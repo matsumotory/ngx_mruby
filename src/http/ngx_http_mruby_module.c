@@ -892,13 +892,6 @@ static ngx_http_mruby_phase_handlers_t ngx_http_mruby_phase_handlers[] = {NGX_HT
     NGX_HTTP_MRUBY_TABLE_SKIP, NGX_HTTP_MRUBY_PHASE_HANDLERS, NGX_HTTP_MRUBY_TABLE_SKIP)};
 
 /*
- * Adds the phase handler of each kind and form that a directive of the
- * configuration uses (uses of the main configuration), and no other: the
- * handler of a form that no directive uses would only return NGX_DECLINED,
- * in every request that passes its phase (section 2.4 of
- * docs/proposals/core-alpha1.md).
- */
-/*
  * An mruby body filter needs the whole body of the response. In its location,
  * nginx makes the request to an upstream without the Range and If-Range of the
  * client, as it does for a response that it puts into a cache, and the client
@@ -1122,6 +1115,13 @@ static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_co
   return NGX_OK;
 }
 
+/*
+ * Adds the phase handler of each kind and form that a directive of the
+ * configuration uses (uses of the main configuration), and no other: the
+ * handler of a form that no directive uses would only return NGX_DECLINED,
+ * in every request that passes its phase (section 2.4 of
+ * docs/proposals/core-alpha1.md).
+ */
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf)
 {
   ngx_uint_t i, form, n;
