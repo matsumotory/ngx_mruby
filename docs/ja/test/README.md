@@ -610,6 +610,24 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 2026年12月9日に、arm64のMacで動かしたUbuntu 22.04のコンテナ(Docker Desktop、CIと同じ`NUM_THREADS_ENV=4`)では、ビルドのディレクトリでの初回のモジュールのビルドに、gRPCとopentelemetry-cppの取得を含めて211秒かかりました。同じビルドのディレクトリでの2回目の`test.sh`では、4秒でした。初回のビルドの後、このケースを含む`test.sh`全体は221秒でした。
 
+OpenTelemetry Collectorで確かめるとき：ガイドには、Collectorの設定と、それを使った実行の出力があります。CollectorはCIのどのジョブも起動しません。ガイドの設定、イメージ、属性のどれかを変えたときに、この確認を流します。上の`docker run`のコマンドで、`--rm`の後に`--name ngx-otel`を、`sh test.sh`の後に` && sleep infinity`を書き、実行の後もコンテナを残します。次に、別の端末で、ガイドのCollectorをそのコンテナのネットワークで起動し、nginxの送り先をCollectorのポートに変えて、リクエストを送ります。
+
+```sh
+D=$HOME/ngx_mruby-otel   # the directory of the run above
+G="$D/docs/guides/observability.md"
+sed -n '/title="collector.yaml"/,/^```$/p' "$G" | sed '1d;$d' > "$D/collector.yaml"
+docker run -d --name ngx-otelcol --network container:ngx-otel -v "$D/collector.yaml:/etc/otelcol/config.yaml:ro" "$(grep -o 'otel/opentelemetry-collector:[^ ]*' "$G")"
+docker exec -w "$D" ngx-otel sh -c '
+  sed -i "s/127.0.0.1:18229/127.0.0.1:4317/" build_dynamic/nginx/conf/conf.d/101-guide-observability.conf
+  build_dynamic/nginx/sbin/nginx > /dev/null 2>&1 &
+  curl -sS --retry 20 --retry-connrefused --retry-delay 1 -H "Content-Type: application/json" -H "X-Mock-Cache-Read: 100" -d "{\"model\":\"mock-claude-large\",\"stream\":true}" http://127.0.0.1:18228/v1/messages
+  sleep 3'
+docker logs ngx-otelcol 2>&1 | grep -A 34 'Span #0'
+docker rm -f ngx-otelcol ngx-otel
+```
+
+出力には、ガイドに載せた属性が、別のIDと時刻で出ます。
+
 ### CIのvalgrind
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。

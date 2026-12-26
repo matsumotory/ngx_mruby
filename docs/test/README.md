@@ -1693,6 +1693,32 @@ opentelemetry-cpp included; a later run of `test.sh` in the same build
 directory built it in 4 seconds. The whole run of `test.sh` with the case,
 after the first build, took 221 seconds.
 
+With the OpenTelemetry Collector. The guide has a configuration of the
+Collector and the output of a run with it. No CI job starts the Collector;
+run this check when the configuration, the image or the attributes of the
+guide change. In the `docker run` command above, write `--name ngx-otel`
+after `--rm` and add ` && sleep infinity` after `sh test.sh`, so that the
+container stays after the run. Then, in another terminal, start the
+Collector of the guide in the network of that container, let nginx export
+to its port, and send a request:
+
+```sh
+D=$HOME/ngx_mruby-otel   # the directory of the run above
+G="$D/docs/guides/observability.md"
+sed -n '/title="collector.yaml"/,/^```$/p' "$G" | sed '1d;$d' > "$D/collector.yaml"
+docker run -d --name ngx-otelcol --network container:ngx-otel -v "$D/collector.yaml:/etc/otelcol/config.yaml:ro" "$(grep -o 'otel/opentelemetry-collector:[^ ]*' "$G")"
+docker exec -w "$D" ngx-otel sh -c '
+  sed -i "s/127.0.0.1:18229/127.0.0.1:4317/" build_dynamic/nginx/conf/conf.d/101-guide-observability.conf
+  build_dynamic/nginx/sbin/nginx > /dev/null 2>&1 &
+  curl -sS --retry 20 --retry-connrefused --retry-delay 1 -H "Content-Type: application/json" -H "X-Mock-Cache-Read: 100" -d "{\"model\":\"mock-claude-large\",\"stream\":true}" http://127.0.0.1:18228/v1/messages
+  sleep 3'
+docker logs ngx-otelcol 2>&1 | grep -A 34 'Span #0'
+docker rm -f ngx-otelcol ngx-otel
+```
+
+The output has the attributes that the guide shows, with other ids and
+times.
+
 ### valgrind in CI
 
 The `build` matrix of `.github/workflows/test.yml` runs `test.sh` in each

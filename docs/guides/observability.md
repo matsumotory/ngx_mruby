@@ -120,6 +120,59 @@ OpenTelemetry Collector on its default port 4317. The sample exports every
 second (`interval 1s`) so that the test ends quickly; the default is 5
 seconds.
 
+## See the spans in the OpenTelemetry Collector
+
+This configuration of the [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/)
+receives the spans over OTLP/gRPC and prints them. To store them, put the
+exporter of your tracing backend beside `debug`:
+
+```yaml title="collector.yaml"
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
+```
+
+Start it with the image that this configuration was tested with, on the
+host of nginx:
+
+```sh
+docker run -d --name otelcol -p 127.0.0.1:4317:4317 -v "$PWD/collector.yaml:/etc/otelcol/config.yaml:ro" otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+```
+
+Write `endpoint 127.0.0.1:4317;` in `otel_exporter`, send a request through
+the location, and read the output with `docker logs otelcol`. For the
+request of the test case, it has these lines among others:
+
+```text
+    Name           : /v1/messages
+    Kind           : Server
+Attributes:
+     -> http.status_code: Int(200)
+     -> gen_ai.operation.name: Str(chat)
+     -> gen_ai.provider.name: Str(anthropic)
+     -> gen_ai.request.model: Str(mock-claude-large)
+     -> gen_ai.request.stream: Str(true)
+     -> gen_ai.response.model: Str(claude-opus-5-5)
+     -> gen_ai.usage.input_tokens: Str(125)
+     -> gen_ai.usage.output_tokens: Str(12)
+```
+
+CI does not start a Collector;
+[the test documentation](../test/README.md#opentelemetry) has the steps of
+this check.
+
 ## What to keep in mind
 
 - The module exports over OTLP/gRPC only, not over OTLP/HTTP. Each worker

@@ -60,6 +60,52 @@ load_module modules/ngx_otel_module.so;
 
 `otel_exporter`には、OTLP/gRPCのコレクターのアドレスを書きます。OpenTelemetry Collectorなら、既定のポートは4317です。サンプルの設定は、テストを早く終えるために、spanを1秒ごとに送ります(`interval 1s`)。既定は5秒です。
 
+## OpenTelemetry Collectorで<wbr>spanを<wbr>見る
+
+次の[OpenTelemetry Collector](https://opentelemetry.io/docs/collector/)の設定は、spanをOTLP/gRPCで受け取って表示します。spanを保存するには、使っているトレースのバックエンドのエクスポーターを`debug`と並べて書きます。
+
+```yaml title="collector.yaml"
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
+```
+
+nginxと同じホストで、この設定を試したイメージを使って起動します。
+
+```sh
+docker run -d --name otelcol -p 127.0.0.1:4317:4317 -v "$PWD/collector.yaml:/etc/otelcol/config.yaml:ro" otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+```
+
+`otel_exporter`に`endpoint 127.0.0.1:4317;`と書き、locationにリクエストを送って、`docker logs otelcol`で出力を読みます。テストケースのリクエストでは、出力に次の行があります。
+
+```text
+    Name           : /v1/messages
+    Kind           : Server
+Attributes:
+     -> http.status_code: Int(200)
+     -> gen_ai.operation.name: Str(chat)
+     -> gen_ai.provider.name: Str(anthropic)
+     -> gen_ai.request.model: Str(mock-claude-large)
+     -> gen_ai.request.stream: Str(true)
+     -> gen_ai.response.model: Str(claude-opus-5-5)
+     -> gen_ai.usage.input_tokens: Str(125)
+     -> gen_ai.usage.output_tokens: Str(12)
+```
+
+CIはCollectorを起動しません。この確認の手順は、[テストのドキュメント](../../test/README.md#opentelemetry)にあります。
+
 ## 気を<wbr>つけること
 
 - このモジュールが送れるのはOTLP/gRPCだけで、OTLP/HTTPでは送れません。ワーカーごとにスレッドを1つ起動し、そのスレッドがバッチをコレクターへ送ります。
