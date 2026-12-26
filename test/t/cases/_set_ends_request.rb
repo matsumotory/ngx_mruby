@@ -65,6 +65,12 @@ Thread.new do
                    "Cache-Control: no-cache\r\nETag: \"up\"\r\nX-Both: up\r\n\r\n")
         sleep 0.5
         sock.write('part' * 10)
+      elsif head.start_with?('GET /charset')
+        # the same, with a charset for nginx and a Location
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\nX-Accel-Charset: koi8-r\r\n" \
+                   "Location: /up\r\n\r\n")
+        sleep 0.5
+        sock.write('part' * 10)
       else
         sleep 0.5 if head.match?(%r{\A[A-Z]+ /slow})
         # nginx has nothing else to wait for then
@@ -243,6 +249,9 @@ ENDS = {
   # the code adds a field to the response, and replaces one of the upstream
   'status_and_fields' => after_sub_request('h = Nginx::Request.new.headers_out; h["X-Code"] = "1"; h["X-Both"] = "code"; ' \
                                            'Nginx.return Nginx::HTTP_FORBIDDEN'),
+  # a field that nginx sends for the Location of an upstream
+  'status_and_location' => after_sub_request('Nginx::Request.new.headers_out["Location"] = "/code"; ' \
+                                             'Nginx.return Nginx::HTTP_FORBIDDEN'),
   'output_ok' => after_sub_request('Nginx.rputs "refused"; Nginx.return Nginx::HTTP_OK'),
   'no_output' => after_sub_request('Nginx.return 202'),
   'both' => "#{after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN')} mruby_set_code $third " \
@@ -335,6 +344,8 @@ PLACES = {
   'fields_held' => "#{BODY_FILTER} proxy_cookie_path / /changed; #{PROXY}/fields;",
   'fields_held_unbuffered' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/fields;",
   'fields_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; #{PROXY}/fields;",
+  # the location has a charset, and nginx changes the Location of the upstream
+  'fields_held_charset' => "#{BODY_FILTER} charset utf-8; proxy_redirect /up /changed; #{PROXY}/charset;",
   # nginx runs a post_action before it closes the connection
   'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
@@ -438,7 +449,8 @@ HELD = %w[header_held header_held_unbuffered].freeze
 FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
   'status_and_fields' => FIELDS_HELD,
-  'status' => REFUSED + STARTED + HELD + FIELDS_HELD + ANSWERED + COPIES.keys + [CHECKED_COPY] +
+  'status_and_location' => %w[fields_held_charset],
+  'status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[fields_held_charset] + ANSWERED + COPIES.keys + [CHECKED_COPY] +
               %w[header_held_error_page answered_addition auth_answered_post_action],
   'raise' => REFUSED + STARTED + HELD + FIELDS_HELD + ANSWERED + COPIES.keys +
              %w[header_held_error_page answered_addition auth_answered_post_action],
@@ -574,7 +586,7 @@ def exchange(nginx, result, ending, place, connection)
   # the connection closes with what is left of the body
   body = %w[request_body reading].include?(place) ? ['first', "\r\n\r\nGET /next HTTP/1.1\r\nHost: b\r\n\r\n"] : nil
   parts = [client.request(body ? 'POST' : 'GET', path, headers, body)]
-  result["#{key}_fields"] = client.fields.to_a.join(' | ') if FIELDS_HELD.include?(place) && connection != 'http2'
+  result["#{key}_fields"] = client.fields.to_a.join(' | ') if place.start_with?('fields_held') && connection != 'http2'
   parts << client.request('GET', '/next')
   sock.close
   holder&.join

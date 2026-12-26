@@ -102,6 +102,18 @@ t.assert('mruby_set ends the request - Nginx.redirect, while a body filter holds
     t.assert_equal "#{html} | Location: http://localhost/login", r["redirect_fields_held_#{connection}_fields"], connection
   end
 end
+{ 'status' => ['a status', ''], 'status_and_location' => ['a status and a Location of the code', ' | Location: /code'] }
+  .each do |key, (name, location)|
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds a charset and a Location of an upstream") do
+    connections.each do |connection, version|
+      t.assert_equal "403 -!, #{nexts.call(connection)}", r["#{key}_fields_held_charset_#{connection}"], version
+      next if connection == 'http2'
+
+      # the charset is that of the location
+      t.assert_equal "#{html}; charset=utf-8#{location}", r["#{key}_fields_held_charset_#{connection}_fields"], version
+    end
+  end
+end
 t.assert('mruby_set does not end the request - a value, while a body filter holds more fields of an upstream') do
   %w[keep close].each do |connection|
     t.assert_equal "200 part!, #{nexts.call(connection)}", r["value_fields_held_#{connection}"], connection
