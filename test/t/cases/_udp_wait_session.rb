@@ -6,6 +6,12 @@ require 'json'
 require 'fileutils'
 require 'tmpdir'
 
+# The upper bound, in seconds, of the exchanges, of each wait in them and of
+# the exit of nginx, as in _workers.rb: each ends as soon as what it waits for
+# happens. The session that nginx quits with waits for twice that time, so an
+# exit that waits for the session is past the bound.
+LIMIT = Float(ENV['NGINX_HEATTIME'] || 60)
+
 install = File.expand_path(ENV.fetch('NGINX_INSTALL_DIR'))
 prefix = Dir.mktmpdir('udp-wait-', File.join(install, 'logs'))
 log = File.join(prefix, 'error.log')
@@ -36,7 +42,7 @@ File.write(conf, head + <<~CONF)
       listen 127.0.0.1:12394 udp;
       mruby_stream_code '
         Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "shutdown started"
-        Nginx::Stream::Async.sleep 30000
+        Nginx::Stream::Async.sleep #{(LIMIT * 2000).to_i}
         Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "shutdown resumed"
       ';
       return "shutdown-ok";
@@ -55,10 +61,10 @@ File.write(conf, head + <<~CONF)
 CONF
 
 read_log = -> { File.exist?(log) ? File.read(log) : '' }
-wait_text = ->(text) { Timeout.timeout(3) { sleep 0.01 until read_log.call.include?(text) } }
+wait_text = ->(text) { Timeout.timeout(LIMIT) { sleep 0.01 until read_log.call.include?(text) } }
 wait_marker = ->(text) { wait_text.call("#{text} while initializing session") }
 counts = ->(labels) { labels.map { |label| read_log.call.scan("#{label} while initializing session").length } }
-receive = ->(socket) { IO.select([socket], nil, nil, 3) ? socket.recv(1024) : 'noreply' }
+receive = ->(socket) { IO.select([socket], nil, nil, LIMIT) ? socket.recv(1024) : 'noreply' }
 sockets = []
 connect = lambda do |port|
   u = UDPSocket.new
@@ -84,8 +90,7 @@ echo = Thread.new do
   end
 end
 begin
-  # 20 seconds for the exchanges, and 25 for the exit of nginx
-  Timeout.timeout(45) do
+  Timeout.timeout(LIMIT * 2) do
     pid = Process.spawn(File.join(install, 'sbin/nginx'), '-p', prefix + '/', '-c', conf, '-e', log,
                         out: File.join(prefix, 'stdout.log'), err: File.join(prefix, 'stderr.log'))
     wait_text.call('start worker process')
@@ -124,8 +129,9 @@ begin
     began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     Process.kill('QUIT', pid)
     status = nil
-    Timeout.timeout(25) { _, status = Process.waitpid2(pid) }
+    Timeout.timeout(LIMIT) { _, status = Process.waitpid2(pid) }
     reaped = true
+    result['limit'] = LIMIT
     result['quit_seconds'] = Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
     result['exit_status'] = status.exitstatus
     result['shutdown_counts'] = counts.call(['shutdown started', 'shutdown resumed'])
