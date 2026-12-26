@@ -388,8 +388,9 @@ CONF
 
 # Each inline *_code directive comes before the file version of the same
 # hook. nginx accepts both in a stream block, and the later one replaces the
-# earlier one, so only the file versions run. The empty http block is there
-# because the nginx built with this module does not start without one.
+# earlier one, so only the file versions run. nginx starts with these hooks
+# without an http block as well. The empty one makes the configuration hold
+# both blocks, as that of test.sh does.
 STREAM_CONF = <<'CONF'
 http {
 }
