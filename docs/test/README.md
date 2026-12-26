@@ -185,8 +185,9 @@ zizmor and the check of the text that the pull request publishes
 valgrind and the comparison need Linux; on macOS they run in a Linux
 container, as the sections of this file show. CI keeps for itself only
 what one machine does not hold, the other cells of the build matrix
-(with OpenSSL 1.1.1w built from source), the x86-64 runner and a clean
-environment, to which it spreads the local checks, and the checks that
+(with OpenSSL built from source: 1.1.1w, and 3.5.10 in one cell of the full
+matrix), the x86-64 runner and a clean environment, to which it spreads
+the local checks, and the checks that
 "Branches and pull requests" keeps in CI with their reason. These are
 two: CodeQL ([CodeQL](#codeql)), and the auto-ssl case for a change that
 touches none of `mrbgems/auto-ssl/`, the `Nginx::SSL` code and
@@ -269,14 +270,16 @@ The four standard cells build each link mode and each line of nginx
 The CI policy adopted on 2026-11-01 runs these four cells on pull requests
 instead of every cell. This covers both module modes, mainline and stable
 nginx, and both memory checks while keeping pull request runs short.
-Every cell builds OpenSSL 1.1.1w and installs it before it builds nginx;
+Each of them builds OpenSSL 1.1.1w and installs it before it builds nginx;
 the first cell builds it into nginx as well (`--with-openssl-src`), the path of
 `configure.in` and `Makefile.in` that the cell under valgrind, the same
 nginx and module against the installed OpenSSL, does not take. Every cell
-(the 16 combinations of nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, the
+(18: the 16 combinations of nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, the
 static and the dynamic module, and `--with-openssl-src` or not, among them
-the cell under valgrind, and the sanitizer cell) still runs in the nightly
-run under valgrind, on the push of a tag, before a tag on the tip of the
+the cell under valgrind; the sanitizer cell; and the cell of nginx 1.31.11
+with the static module and `--with-openssl-src` that builds OpenSSL 3.5.10
+in place of 1.1.1w, installs it and builds it into nginx) still runs in the
+nightly run under valgrind, on the push of a tag, before a tag on the tip of the
 base, in the run of the check pull request, which has the label
 `full-matrix`, or with "Run workflow" on the base when the check needs no
 pull request ("Before the tag" in
@@ -1170,8 +1173,8 @@ reap the processes that the tests leave when they exit.
 This form, and the form of the sanitizer section, differ from the cells
 of CI in two ways, and the cells cover the difference. They build
 against the OpenSSL of Ubuntu 22.04 (its `libssl-dev`, OpenSSL 3.0.2),
-while every cell removes `libssl-dev` and builds against OpenSSL 1.1.1w
-built from source ([Which jobs a run starts](#which-jobs-a-run-starts)).
+while every cell removes `libssl-dev` and builds against OpenSSL built from
+source, 1.1.1w or 3.5.10 ([Which jobs a run starts](#which-jobs-a-run-starts)).
 They do not start the services of the auto-ssl case, so
 `test/t/cases/auto_ssl.rb` skips, while every cell runs it. A change of
 `mrbgems/auto-ssl/`, of the `Nginx::SSL` code
