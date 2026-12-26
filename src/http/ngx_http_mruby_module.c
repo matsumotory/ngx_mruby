@@ -1270,6 +1270,19 @@ static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t statu
   }
 }
 
+// The empty value of the variable of an mruby_set handler. It is not NULL,
+// because nginx copies a value with memcpy and passes it to a regular
+// expression of "if" also when it is empty. $args without data is the state of
+// a request without a query, in which Nginx::Var#args is nil.
+static void ngx_mrb_set_empty_result(ngx_http_mruby_ctx_t *ctx, ngx_str_t *result)
+{
+  if (ngx_mrb_set_var_target_is_args(ctx->set_var_target)) {
+    ngx_str_null(result);
+  } else {
+    ngx_str_set(result, "");
+  }
+}
+
 // kind is the kind of handler that calls ngx_mrb_run; it decides whether
 // Nginx::Async may suspend the fiber (see ngx_http_mruby_handler_kind_t).
 // For an output filter, NGX_OK means that its code ran to its end, also when
@@ -1568,8 +1581,7 @@ resumed:
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: fiber done in request phase", MODULE_NAME,
                   __func__, __LINE__);
     if (mrb_nil_p(*mrb_result)) {
-      // not NULL: nginx copies the value with memcpy, also when it is empty
-      ngx_str_set(result, "");
+      ngx_mrb_set_empty_result(ctx, result);
     } else {
       // The value as a String. A value that cannot be converted (its to_s is
       // missing, raises or does not return a String) ends the handler with
@@ -1654,7 +1666,7 @@ resumed:
     if (ngx_http_mrb_fiber_set_refusal(record)) {
       return NGX_ERROR;
     }
-    ngx_str_set(result, "");
+    ngx_mrb_set_empty_result(ctx, result);
     return NGX_OK;
   }
 
