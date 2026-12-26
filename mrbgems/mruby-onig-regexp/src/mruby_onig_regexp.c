@@ -31,6 +31,7 @@ THE SOFTWARE.
 #include <mruby/variable.h>
 #include <mruby/array.h>
 #include <mruby/hash.h>
+#include <mruby/internal.h>
 #include <mruby/string.h>
 #include <mruby/data.h>
 #include <mruby/variable.h>
@@ -173,14 +174,19 @@ static struct mrb_data_type mrb_onig_region_type = {
   "OnigRegion", match_data_free
 };
 
+// The bytes of str from the byte position beg to beg + len, as a new String
+// that shares the memory of str when it is long: a method that takes the texts
+// before and after each match does not copy str each time.
 static mrb_value
 onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
 {
 #ifdef MRB_UTF8_STRING
-  /* Clamp beg and len to the string's range. A region that did not match
+  /* mrb_str_substr below counts characters in this build, so that it would
+     also go through str from its start each time.
+
+     Clamp beg and len to the string's range. A region that did not match
      leaves ONIG_REGION_NOTPOS (-1) in its beg/end; the clamp brings such an
-     index into range. The non-UTF-8 path below goes through mrb_str_substr,
-     which already clamps. */
+     index into range. mrb_str_substr clamps by itself. */
   mrb_int const slen = RSTRING_LEN(str);
   if (beg < 0) {
     beg = 0;
@@ -192,11 +198,11 @@ onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
   } else if (len > slen - beg) {
     len = slen - beg;
   }
-  if (len > 0) {
-    return mrb_str_new(mrb, RSTRING_PTR(str) + beg, len);
-  } else {
-    return mrb_str_new(mrb, NULL, 0);
-  }
+  mrb_value const part = mrb_str_byte_subseq(mrb, str, beg, len);
+  // The characters of a part are those of UTF-8, also when str is binary
+  // (String#b).
+  RSTR_ENCODING_SET(mrb_str_ptr(part), MRB_STR_ENCODING_DEFAULT);
+  return part;
 #else
   return mrb_str_substr(mrb, str, beg, len);
 #endif
