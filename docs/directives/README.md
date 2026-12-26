@@ -493,9 +493,8 @@ Phase:   NGX_HTTP_SERVER_REWRITE_PHASE, NGX_HTTP_REWRITE_PHASE
 
 'mruby_set' and 'mruby_set_code' are called at one of the rewrite phases to set a nginx variable.
 
-If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on. The exceptions of two calls end the request with 500 instead: `Nginx::Async::HTTP.sub_request` and `Nginx.redirect` with a local URI, below.
-Text that the code wrote with `Nginx.rputs` or `Nginx.echo` before the exception is not sent and does not count in the `Content-Length` of the response.
-If the code raises after the sleep, the request gets 500 and the output of `Nginx.rputs` is not sent, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
+If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on. For `$args`, `Nginx::Var#args` is then `nil`, as for a request without a query. When an exception ends the code after one of the calls and assignments that are named below, the request gets 500 instead.
+If the code raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
 
 The value of the code is converted to a String with `to_s`. When the value has no `to_s`, when `to_s` raises, or when it returns an object that is not a String, ngx_mruby logs the exception (a `TypeError` for the object that is not a String) and the request gets 500, with or without a sleep. Unlike an exception of the code, which leaves the variable empty, such a value ends the request: the code returned a value that the variable cannot hold.
 
