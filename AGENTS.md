@@ -1339,7 +1339,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   [The home page](site/DESIGN.md#the-home-page). A shader in this folder is
   a template string marked `/* glsl */` in a `.js` file: the build takes its
   comments and whitespace away (`scripts/lib/glsl.mjs`), and `npm test`
-  fails on a shader without the mark.
+  fails on a shader without the mark. The faces in `src/home-page/fonts/`,
+  which no page loads yet, are subsets: the one for the words has the
+  characters of `chars.txt` there. After a change of that file, `npm test`
+  fails until `sh src/home-page/fonts/subset.sh` has made the faces again.
+  The script needs fonttools with brotli; the build of the site does not.
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
