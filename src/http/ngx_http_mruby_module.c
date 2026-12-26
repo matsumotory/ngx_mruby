@@ -1568,8 +1568,8 @@ resumed:
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: fiber done in request phase", MODULE_NAME,
                   __func__, __LINE__);
     if (mrb_nil_p(*mrb_result)) {
-      result->data = NULL;
-      result->len = 0;
+      // not NULL: nginx copies the value with memcpy, also when it is empty
+      ngx_str_set(result, "");
     } else {
       // The value as a String. A value that cannot be converted (its to_s is
       // missing, raises or does not return a String) ends the handler with
@@ -1654,8 +1654,7 @@ resumed:
     if (ngx_http_mrb_fiber_set_refused(record)) {
       return NGX_ERROR;
     }
-    result->data = NULL;
-    result->len = 0;
+    ngx_str_set(result, "");
     return NGX_OK;
   }
 
