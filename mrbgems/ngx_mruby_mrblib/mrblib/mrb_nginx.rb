@@ -147,6 +147,9 @@ class Nginx
           options.each_key do |name|
             next if name == :method || name == :body || name == :headers
 
+            # An mruby_set handler gets the RuntimeError of the call: this Hash
+            # is a query on v2, where the call can refuse the request.
+            __check_sub_request
             raise ArgumentError, "#{name.inspect} is not an option of Nginx::Async::HTTP.sub_request, which takes method:, body: and headers:; give a query with such a name as a String or with String keys"
           end
 
