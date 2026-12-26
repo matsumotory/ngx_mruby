@@ -52,7 +52,9 @@ can live in files of its own:
   `test/conf/conf.d/111-async-sub-request-body.conf`).
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
-  12388 are taken by the second nginx; 12393-12396 belong to the independent
+  12388 are taken by the second nginx, and 12357 also by the mode
+  `stream_init` of `test/t/cases/_workers.rb`, which runs at another time;
+  12393-12396 belong to the independent
   UDP session checks in `_udp_wait_session.rb`, including its echo upstream).
   Every port of that range has a user on `master`, on `next` or in the
   performance comparison, so a new
