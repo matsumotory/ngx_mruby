@@ -427,6 +427,27 @@ t.assert('mcp tool profiles: methods', 'tools/list with a control character in a
   end
 end
 
+# The gateway writes the _meta and the cursor again for the service.
+t.assert('mcp tool profiles: methods', 'tools/list with a value that the gateway cannot write again: 400 and -32700') do
+  before = McpProfiles.value('request')
+  version = '"io.modelcontextprotocol/protocolVersion":"2026-07-28"'
+  fields = { 'Content-Type' => 'application/json', 'Accept' => 'application/json', 'Authorization' => "Bearer #{research}",
+             'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => 'tools/list' }
+  list = ->(params) { McpProfiles.http(18245, 'POST', '/mcp', fields, "{\"jsonrpc\":\"2.0\",\"id\":44,\"method\":\"tools/list\",\"params\":{#{params}}}") }
+  # a number that a Float cannot hold, half of a surrogate pair, and a name
+  # that comes twice
+  ["\"_meta\":{#{version},\"x\":1e400}", "\"_meta\":{#{version},\"x\":[-1e400]}", "\"_meta\":{#{version},\"x\":\"\\ud800\"}",
+   "\"_meta\":{#{version},\"x\":1,\"x\":2}", "\"_meta\":{#{version}},\"cursor\":1e400", "\"_meta\":{#{version}},\"cursor\":{\"x\":[1e400]}"].each do |params|
+    res = list.call(params)
+    t.assert_equal ['HTTP/1.1 400 Bad Request', { 'jsonrpc' => '2.0', 'id' => 44, 'error' => { 'code' => -32700, 'message' => 'Parse error' } }],
+                   [res[:status], McpProfiles.json(res)], params
+  end
+  t.assert_equal before, McpProfiles.value('request')
+  # the largest Float, a whole surrogate pair, and a name that comes in two objects
+  res = list.call("\"_meta\":{#{version},\"x\":[1.7976931348623157e308,\"\\ud83d\\ude00\",{\"x\":1}]}")
+  t.assert_equal search_tools, McpProfiles.names(res)
+end
+
 t.assert('mcp tool profiles: methods', 'a client of an earlier revision of MCP: 400, and nothing reaches the service') do
   before = McpProfiles.value('request')
   fields = { 'Content-Type' => 'application/json', 'Authorization' => "Bearer #{research}" }
