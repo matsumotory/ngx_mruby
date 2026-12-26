@@ -223,6 +223,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   // (ngx_http_mruby_range_init)
   ngx_module_t *slice_module;
   ngx_uint_t slice_offset;
+  // the configurations (void **) of the levels with an mruby body filter
+  ngx_array_t *body_filter_confs;
 } ngx_http_mruby_main_conf_t;
 
 #define NGX_HTTP_MRUBY_VAR_PREFIX_ACCESSORS_MAX 16
