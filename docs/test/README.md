@@ -4640,9 +4640,11 @@ quotes under "How was this tested". It runs:
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
    (the copy buttons of the code blocks, on the start page),
-   `check-home-interaction.mjs` (the pictures of the home page and their
-   motion, its copy buttons and its links; it waits for the end of the
-   motion, so it takes about three minutes), `check-cta-edges.mjs` (flat primary buttons:
+   `check-home-interaction.mjs` (the first screen of the home page, the
+   lights after the load, its page of pictures, its copy buttons and its
+   links), `check-home-3d.mjs` (the way down through the home page in
+   Chromium, with a graphics processor; without one it checks nothing, and
+   the script lists it as skipped), `check-cta-edges.mjs` (flat primary buttons:
    four borders in the color of the face, no gradient or shadow, at
    rest, hover, keyboard focus and active, including native button/submit
    probes, in both languages and themes), `check-code-layout.mjs` on the v3 and
@@ -4731,9 +4733,10 @@ tree.
 The layout and wrapping checks of the site (`check-styles.mjs`,
 `check-japanese-lines.mjs`) measure two patterns only, PC at full screen
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
-browsers or font combinations are added to the checks. The words inside the
-pictures of the home page are the one exception: `check-home-interaction.mjs`
-also measures them at 320, 375, 768 and 1024px in both engines.
+browsers or font combinations are added to the checks. The home page,
+whose words stand over a picture that fills the window, is the one exception:
+`check-home-interaction.mjs` also measures it in seven more windows, from 320
+by 640px to 1920 by 1080px, in both engines.
 `site/scripts/lib/patterns.mjs` holds them.
 
 The badges of the strip of the two v2 index pages (the workflows `test`,

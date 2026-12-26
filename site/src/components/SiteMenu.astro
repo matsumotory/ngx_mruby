@@ -9,6 +9,7 @@ import LanguageLink from './LanguageLink.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import { GITHUB_URL, sectionLinks, strings, currentSection } from '../site-nav.mjs';
 
+const { hasOneTheme = false } = Astro.props;
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
 const current = currentSection(lang, Astro.url.pathname);
@@ -34,5 +35,5 @@ const current = currentSection(lang, Astro.url.pathname);
       <li class="site-menu-more"><a class="site-menu-row github-link" href={GITHUB_URL}>GitHub</a></li>
     </ul>
   </section>
-  <div class="site-menu-more"><ThemeToggle row /></div>
+  {!hasOneTheme && <div class="site-menu-more"><ThemeToggle row /></div>}
 </div>

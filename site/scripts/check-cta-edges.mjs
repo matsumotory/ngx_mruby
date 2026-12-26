@@ -56,7 +56,8 @@ try {
     const browser = await { chromium, webkit }[engine].launch();
     try {
       for (const lang of ['en', 'ja']) for (const colorScheme of ['light', 'dark']) {
-        const context = await browser.newContext({ viewport: { width, height }, colorScheme, deviceScaleFactor: 2 });
+        // The page of pictures stands still. On the moving one, the picture behind a button changes after a scroll.
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme, deviceScaleFactor: 2, reducedMotion: 'reduce' });
         try {
           const page = await context.newPage();
           await page.goto(server.url + (lang === 'ja' ? '/ja/' : '/'));
@@ -74,7 +75,9 @@ try {
               if (tag === 'input') control.value = 'Continue'; else control.textContent = 'Continue';
               const row = document.createElement('p'); row.append(control); form.append(row);
             }
-            home.append(form);
+            // Between the shadow of the last plate and the footer, neither of which covers them
+            form.style.marginTop = '64px';
+            home.querySelector('.plates').append(form);
           });
           const controls = page.locator('.home .button:not(.quiet, .copy-link)');
           for (let index = 0; index < await controls.count(); index++) {

@@ -4542,6 +4542,25 @@ checking whether a decision fits the evidence and requirements.
   often as before with other sizes. Scope: this comparison of the tag only;
   a later `WARN` or `FAIL` is decided anew ("Design principles" in
   `AGENTS.md`).
+- **2026-12-26, the home page shows one machine.** Adopted: an engine,
+  painted all over, with a ruby at its center, takes the place of the line
+  drawings of 2026-12-24. The page has three acts: the engine with the
+  title, the setup prompt, the versions and three paints; its inside, in
+  which the scroll position moves requests through the ruby and each of
+  three scenes shows the line of Ruby that decides; and its cover with the
+  prompt and the command. The title says that the gateway runs in nginx and
+  is written in Ruby. The page has one palette, the dark studio, and faces
+  of its own. Rationale: the drawings were understood, but they could have
+  stood on the page of another gateway and gave no reason to look twice;
+  what has to be read is read by agents. Constraints: the limits of words,
+  links and weight in "The home page" of `site/DESIGN.md`; the finished
+  pictures say everything without JavaScript, in print, with reduced motion
+  and without a graphics processor; no library, no video, nothing from
+  another origin; a button stops the motion; no mark or shape of a real
+  maker. It replaces the pictures, the reading order and the limits of the
+  decision of 2026-12-24 below. What stays from it: no sentence that
+  explains, no list of documents, and the header and the footer of every
+  page.
 - **2026-12-24, a page of the documentation hands itself to an agent.**
   Adopted: below the title of every page made from a Markdown source, in
   both versions and languages, one row copies a request for an agent or the
@@ -5865,6 +5884,7 @@ rows of the queue below.
 | `StringIO` from mruby's own gem. ksss/mruby-stringio, which `mrbgems/rack-based-api` depends on, has moved into mruby as `mrbgems/mruby-stringio` ([mruby/mruby#8053](https://github.com/mruby/mruby/pull/8053)), and its repository is to be archived. mruby 4.1.1 does not have the gem, so `build_config.rb.lock` pins the last commit of the repository, `ce75107c48f4`, since [#1075](https://github.com/matsumotory/ngx_mruby/pull/1075). To do in the update of `mruby/` to a release that has it: depend on `core: 'mruby-stringio'` in `mrbgems/rack-based-api/mrbgem.rake`, delete the entry of the lock and the name in `dist/check_image.sh`, and compare what the methods return, because mruby's copy has changed since | `next` and `master` | A release of mruby with `mrbgems/mruby-stringio` |
 | The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) stays in `mruby/` until a release of mruby has the fix; the update of `mruby/` on `master` and `next` that takes such a release removes it and its entry under "Do not" in `AGENTS.md`. A pull request to mruby/mruby with the fix and a test in `mrbgems/mruby-fiber/test/fiber2.rb`, which resumes a fiber from C after a `break` or a `return` through `Proc.c_tunnel`, was prepared on 2026-12-20 and not submitted: on the `master` of mruby/mruby at `7aa431f9d277` (2026-12-19), the test ended `mrbtest` with a segmentation fault, and with the fix every test of `build_config/default.rb` passed (3433 in all, 3305 OK, 0 KO, 0 crashes), in an ubuntu:22.04 container on linux/arm64 | `master` and `next` | A release of mruby whose `mrb_vm_exec` no longer clears `vmexec` where it throws a break to the C caller; until then, each update of `mruby/` applies the line again, as "Do not" in `AGENTS.md` asks. Submitting the pull request to mruby/mruby is not ready to start: it waits until it is established that upstream mruby wants the change for its own users, and for a new decision under "Decisions" |
 | `$+` in the copy of mruby-onig-regexp (`mrbgems/mruby-onig-regexp`) is the last group of the expression also when that group took no part in the match, and the whole match without a group, where CRuby gives the last group that took part, and `nil`; and `$~` after `String#gsub` and `#scan` is mostly `nil`. `docs/class_and_method/README.md` describes both. The groups of `$~` in the block of these methods, which this row had, are those of the match of the block since v2.8.3 and v3.0.0-rc.5 | `master` and `next` | Ready to start, as a change of the copy on `master`, which reaches `next` by the merge; on the v2 line, it needs its entry under "Behavior changes" |
+| The scripts that render the photographs of the home page (`site/src/home-page/stills/`) from the engine of `site/src/home-page/engine/` with Blender, as `site/art/`, so that a change of the engine can be rendered again from the repository | `next` | Nothing: the scripts exist and are ported in a pull request of their own |
 | The npm packages of `site/`: (a) `overrides` in `site/package.json` gives svgo 4.1.0 the fixed css-select 7.0.0 and css-what 8.1.0; remove it when the lock has a release of svgo that asks for them ("The site" in [AGENTS.md](../AGENTS.md)). (b) A weekly check. `site/` is only on `next`, so the alerts of GitHub, which read the default branch, do not name its packages. `.github/dependabot.yml` of `master` can open update pull requests for `/site` with `target-branch: next`, but for npm it updates only the packages that `package.json` names; a published vulnerability in one that only the lock names needs `npm audit` on a checkout of `next`, in a workflow on `master` | (a) `next`, (b) `master` | (a) A release of svgo with css-select 7 and css-what 8.1; (b) ready to start |
 
 ## How a session continues

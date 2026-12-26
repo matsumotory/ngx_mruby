@@ -124,6 +124,17 @@ browser_checks() {
     run node scripts/check-japanese-lines.mjs --ja-face noto --pages /v2/ja/
     run node scripts/check-copy-idle.mjs
     run node scripts/check-home-interaction.mjs
+    # The drawn engine needs a graphics processor. Without one the check
+    # exits with 77, and the last lines say that nobody has looked at it.
+    echo
+    echo "== check:ci: node scripts/check-home-3d.mjs"
+    status=0
+    node scripts/check-home-3d.mjs || status=$?
+    case $status in
+        0) ;;
+        77) skip "check-home-3d.mjs: no graphics processor here, so the drawn engine of the home pages was not looked at" ;;
+        *) exit "$status" ;;
+    esac
     run node scripts/check-cta-edges.mjs
     run node scripts/check-code-layout.mjs
     run node scripts/check-focus.mjs

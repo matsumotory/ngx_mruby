@@ -11,6 +11,8 @@ import LanguageLink from './LanguageLink.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import { GITHUB_URL, sectionLinks, strings } from '../site-nav.mjs';
 
+// A page with one theme (the home pages) has no theme button.
+const { hasOneTheme = false } = Astro.props;
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
 const docs = sectionLinks(lang).find((link) => link.key === 'docs');
@@ -24,7 +26,7 @@ const docs = sectionLinks(lang).find((link) => link.key === 'docs');
   </a>
   <a class="header-link docs-link" href={docs.href}>{docs.label}</a>
   <div class="site-search print:hidden"><Search /></div>
-  <ThemeToggle />
+  {!hasOneTheme && <ThemeToggle />}
   <LanguageLink class="header-link print:hidden" />
   <a class="header-link github-link print:hidden" href={GITHUB_URL}>GitHub</a>
 </div>

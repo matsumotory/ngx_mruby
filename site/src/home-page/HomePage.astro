@@ -1,0 +1,87 @@
+---
+// The document of the home pages / and /ja/ of 3.x: the head, the header,
+// the menu, the search and the footer of every page around Home.astro. What
+// only these pages use is in this folder, and what only the documentation
+// uses, such as the sidebar and the outline (src/own/DocPage.astro), is not
+// loaded here. The 2.x build has no home page and leaves this folder out
+// (scripts/build-v2.mjs).
+import '../own/styles.mjs';
+import '../styles/tokens.css?home';
+import { getCollection } from 'astro:content';
+import Footer from '../components/Footer.astro';
+import Head from '../own/Head.astro';
+import Header from '../components/Header.astro';
+import Home from './Home.astro';
+import { SAMPLES } from './engine/paint.js';
+import { inline } from './inline.mjs';
+import { TALL, pictureOf, seeds } from './stills.mjs';
+import { HOME, plain } from './text.mjs';
+import arrange from './head.js?raw';
+import PageFrame from '../components/PageFrame.astro';
+import SkipLink from '../own/SkipLink.astro';
+import { makeRoute } from '../own/routes.mjs';
+import printHref from '../own/styles/print.css?url&no-inline';
+import { themeColors } from '../../scripts/lib/tokens.mjs';
+import titleFace from './fonts/zen-kaku-gothic-new-500.woff2?url&no-inline';
+
+interface Props {
+	lang: 'en' | 'ja';
+}
+const { lang } = Astro.props;
+// The page is an entry of the documentation, for the routes and the menu.
+// Its title and description are in text.mjs with its other words.
+const entries = await getCollection('docs');
+const own = entries.find(({ id }) => id === (lang === 'ja' ? 'ja' : 'index'));
+const { title, description } = HOME[lang];
+// The pictures go on beside the camera of a phone on its side.
+const viewport = { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' };
+const data = {
+	...own.data, title: plain(title.join(lang === 'ja' ? '' : ' ')), description,
+	head: [...own.data.head, { tag: 'meta', attrs: viewport }],
+};
+const entry = { ...own, data };
+Astro.locals.siteRoute = makeRoute(Astro, entry, entries);
+
+// head.js asks for the dark photograph before the styles are there.
+const files = ({ srcset, sizes }) => [srcset, sizes];
+const avif = pictureOf('dark-*').sources.filter(({ type }) => type === 'image/avif');
+const DARK = {
+	tall: files(avif.find(({ media }) => media)), wide: files(avif.find(({ media }) => !media)),
+	low: files(pictureOf('dark-*', true).sources[0]),
+};
+const seed = (name) => `--seed: url(${seeds[`./stills/seed-dark-${name}.webp`]})`;
+---
+
+{/* data-home gives the page its one palette (tokens.css), whatever theme the
+    reader has chosen for the documentation: that choice is neither read nor
+    changed here. */}
+<html lang={lang} dir="ltr" data-theme="dark" data-home data-scheme={Object.keys(SAMPLES)[0]}>
+	<head>
+		<Head />
+		{/* Before the stylesheets, for which a script would wait */}
+		<script is:inline set:html={`{const DARK=${JSON.stringify(DARK)};\n${inline(arrange)}}`} />
+		<link rel="preload" href={titleFace} as="font" type="font/woff2" crossorigin />
+		{/* The first act before its photograph comes */}
+		<style is:inline set:html={`:root{${seed('pc')}}@media ${TALL}{:root{${seed('phone')}}}:root[data-low]{${seed('low')}}`} />
+		<meta name="theme-color" content={themeColors('home')['--color-bg-primary']} />
+		{/* The mark by which the styles know that scripts run */}
+		<script is:inline>document.documentElement.dataset.themeScript = '';</script>
+		<style>
+			html {
+				/* The fixed header does not cover the target of a link. */
+				scroll-padding-top: calc(1.5rem + var(--header-height));
+			}
+		</style>
+		<link rel="stylesheet" href={printHref} media="print" />
+	</head>
+	<body>
+		<SkipLink />
+		<PageFrame hasOneTheme>
+			<Header slot="header" hasOneTheme />
+			<main data-pagefind-body lang={lang} dir="ltr">
+				<Home lang={lang} />
+			</main>
+			<Footer slot="footer" />
+		</PageFrame>
+	</body>
+</html>

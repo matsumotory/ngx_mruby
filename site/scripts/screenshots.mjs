@@ -13,6 +13,7 @@ import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { PC, PHONE } from './lib/patterns.mjs';
 import { serveBadgeFixture } from './lib/project-badges.mjs';
+import { loadPictures } from './lib/home-stills.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -72,6 +73,7 @@ async function main() {
                 const response = await tab.goto(server.url + page.path[lang], { waitUntil: 'load' });
                 if (!response?.ok()) throw new Error(`${page.path[lang]} responds ${response?.status()}`);
                 await tab.evaluate(() => document.fonts.ready);
+                if (page.id === 'home') await loadPictures(tab);
                 const take = async (dir, name, options = {}) => {
                   const file = path.join(dir, `${base}-${name}.png`);
                   await tab.screenshot({ ...options, path: file });
@@ -95,15 +97,17 @@ async function main() {
                   }
                 }
                 if (page.id === 'home') {
-                  // The first picture and the way into the first scene, and
-                  // the prompt with the command
-                  const clip = await tab.evaluate(() => {
-                    const at = (q) => document.querySelector(q).getBoundingClientRect();
-                    return [[0, at('.scene-route h2').bottom + 32], [at('.home-agent').top - 32, at('.home-docker').bottom + 32]]
-                      .map(([top, bottom]) => ({ x: 0, y: Math.floor(top + scrollY), width: innerWidth, height: Math.ceil(bottom - top) }));
+                  // The three acts, and the two seams between them with half
+                  // a screen of each side
+                  const clips = await tab.evaluate(() => {
+                    const at = (q) => { const { top, bottom } = document.querySelector(q).getBoundingClientRect(); return { top: top + scrollY, bottom: bottom + scrollY }; };
+                    const see = at('.see'), route = at('.scene-route'), tools = at('.scene-tools'), hand = at('.hand'), half = innerHeight / 2;
+                    return Object.entries({
+                      'act-1': [see.top, see.bottom], 'seam-1': [route.top - half, route.top + half], 'act-2': [route.top, tools.bottom],
+                      'seam-2': [hand.top - half, hand.top + half], 'act-3': [hand.top, hand.bottom],
+                    }).map(([name, [top, bottom]]) => [name, { x: 0, y: Math.floor(top), width: innerWidth, height: Math.ceil(bottom - top) }]);
                   });
-                  await take(reviewDir, 'first-picture', { fullPage: true, clip: clip[0] });
-                  await take(reviewDir, 'prompt-and-command', { fullPage: true, clip: clip[1] });
+                  for (const [name, clip] of clips) await take(reviewDir, name, { fullPage: true, clip });
                   const footer = path.join(reviewDir, `${base}-footer.png`);
                   await tab.locator('.site-footer').screenshot({ path: footer });
                   files.push(path.relative(opt.out, footer));

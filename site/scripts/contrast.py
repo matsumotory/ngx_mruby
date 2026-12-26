@@ -2,12 +2,14 @@
 """Check the color tokens of site/src/styles/tokens.css (site/DESIGN.md, "Color and typography").
 
 The script reads the light block (:root), the dark block of the media query
-(:root:not([data-theme="light"]) inside @media (prefers-color-scheme: dark))
-and the forced dark block (:root[data-theme="dark"][data-theme-script]) of
-tokens.css. Every page, the home pages included, uses this one palette.
+(:root:not([data-theme="light"]) inside @media (prefers-color-scheme: dark)),
+the forced dark block (:root[data-theme="dark"][data-theme-script]) and the
+block of a page with data-home on its html element, which is the same in both
+themes (:root[data-home][data-theme]), of tokens.css.
 
-For each theme it computes the WCAG 2.2 contrast ratio of every pair that a
-role needs and compares the unrounded ratio with the threshold of the pair:
+For each theme, and for the last block, it computes the WCAG 2.2 contrast
+ratio of every pair that a role needs and compares the unrounded ratio with
+the threshold of the pair:
 
 - 4.5:1 when a role draws text on the color or text in the color (WCAG 2.2
   SC 1.4.3, which DESIGN.md applies to text of every size);
@@ -25,11 +27,12 @@ It also checks that
 - the light and dark blocks hold exactly the roles of ROLES and the code
   colors, so that a new color gets its pairs here before a page can use it,
   and the two dark blocks hold the same values;
+- the block of data-home holds exactly the roles of ROLES and HOME_ROLES and
+  no code color, because such a page has no highlighted code;
 - there are at most four code colors besides text and text-muted, and each
   has an OKLCH hue at least MIN_HUE_APART degrees from accent-text, the
   color of the result mark;
-- tokens.css has no other block of colors (DESIGN.md has one palette; the
-  home pages once had their own, with gradient stops).
+- tokens.css has no other block of colors.
 
 Usage:
   python3 site/scripts/contrast.py [--tokens FILE]
@@ -51,6 +54,7 @@ BLOCKS = {
     'light': (':root', False),
     'dark': (':root[data-theme="dark"][data-theme-script]', False),
     'dark-media': (':root:not([data-theme="light"])', True),
+    'home': (':root[data-home][data-theme]', False),
 }
 
 # role: (custom property, what it colors)
@@ -68,6 +72,10 @@ ROLES = {
     'decision': ('--color-decision', 'the line of Ruby that decides, the selected row of a mapping'),
     'button-bg': ('--color-button-bg', 'fill of the primary button'),
     'button-text': ('--color-button-text', 'text of the primary button'),
+}
+# Only on a page with data-home
+HOME_ROLES = {
+    'plate': ('--color-bg-plate', 'the plates of the prompt and of the command'),
 }
 CODE_PREFIX = '--color-code-'
 NOT_SYNTAX = ('--color-code-mark',)  # a surface, not a syntax color
@@ -94,15 +102,16 @@ PAIRS = [
     ('button-bg', 'bg', 0.0, 'the primary button against the page (information)'),
     ('border-strong', 'bg', 3.0, 'outlines of controls'),
     ('border-strong', 'surface', 3.0, 'outlines of controls on surface'),
-    ('border-strong', 'decision', 3.0, 'the wall of nginx and the lines in it, in the pictures of the home pages'),
-    ('accent', 'decision', 3.0, 'the edge of the Ruby ring in the pictures of the home pages'),
-    # A request crosses the far half of the ring for 27 px and shows on both
-    # sides of it, so the pair has no threshold (light: 2.1:1).
-    ('text', 'button-bg', 0.0, 'a request across the far half of the ring (information)'),
     ('link-underline', 'bg', 3.0, 'inline link underline'),
     ('link-underline', 'surface', 3.0, 'inline link underline on surface'),
     ('border', 'bg', 0.0, 'decorative separator, no threshold'),
     ('border', 'surface', 0.0, 'decorative separator, no threshold'),
+]
+
+HOME_PAIRS = [
+    ('text', 'plate', 4.5, 'the prompt and the command'),
+    ('accent', 'plate', 3.0, 'focus ring on a plate'),
+    ('link-underline', 'plate', 3.0, 'inline link underline on a plate'),
 ]
 
 MIN_HUE_APART = 40
@@ -221,8 +230,12 @@ def main():
         failures.append('the two dark blocks of tokens.css differ')
     if syntax(blocks['light']) != syntax(blocks['dark']):
         failures.append('the light and dark blocks have different code colors')
-    role_props = {p for p, _ in ROLES.values()}
-    for theme in ('light', 'dark'):
+    for p in syntax(blocks['home']):
+        failures.append('home %s: a code color, but a page with data-home has no highlighted code' % p)
+    for theme in ('light', 'dark', 'home'):
+        roles = dict(ROLES, **HOME_ROLES) if theme == 'home' else ROLES
+        pairs = PAIRS + HOME_PAIRS if theme == 'home' else PAIRS
+        role_props = {p for p, _ in roles.values()}
         block = blocks[theme]
         codes = syntax(block)
         for p in sorted(set(block) - role_props - set(codes)):
@@ -234,9 +247,9 @@ def main():
             failures.append('%s: %d code colors, more than four' % (theme, len(codes)))
         if missing:
             continue
-        hexmap = {name: block[prop] for name, (prop, _) in ROLES.items()}
+        hexmap = {name: block[prop] for name, (prop, _) in roles.items()}
         print('== %s' % theme)
-        for fg, bg, threshold, why in PAIRS:
+        for fg, bg, threshold, why in pairs:
             check(why, hexmap[fg], hexmap[bg], threshold, '%s %s on %s' % (theme, fg, bg), failures)
         # The result mark (accent-text, weight 600) stands in code beside
         # the syntax colors: each syntax color keeps a hue at least

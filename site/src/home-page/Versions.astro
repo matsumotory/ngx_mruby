@@ -1,0 +1,23 @@
+---
+// The versions on the home pages, from the git tags: until v3.0.0 exists,
+// the newest pre-release, with which the AI gateway starts, and the stable
+// release, which leads to the documentation of 2.x; afterwards the stable
+// release only. The release procedure reads the attributes
+// (docs/releases/README.md, "The GitHub release").
+import { releaseUrl, repoTags } from '../../scripts/lib/release-notes.mjs';
+import { latestPrereleaseTag, latestReleaseTag } from '../../scripts/lib/release-state.mjs';
+import { repoDir } from '../../scripts/lib/site.mjs';
+import { strings, versionLink } from '../site-nav.mjs';
+import { HOME } from './text.mjs';
+
+const { lang } = Astro.props;
+const t = HOME[lang];
+const isDeveloping = !repoTags(repoDir).includes('v3.0.0');
+const prerelease = isDeveloping && latestPrereleaseTag(repoDir);
+const stable = latestReleaseTag(repoDir);
+---
+
+<div class="home-versions" role="group" aria-label={strings(lang).versions} data-banner="versions" data-pagefind-ignore>
+  {prerelease && <span>{t.gatewayFrom} <span class="unbroken"><a data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>{t.inDevelopment}</span></span>}
+  <span>{t.stable} <a data-release={stable} href={isDeveloping ? versionLink(lang).href : releaseUrl(stable)}>{stable}</a></span>
+</div>

@@ -1,44 +1,66 @@
 // The home pages in the browsers (site/DESIGN.md, "The home page"): the
-// place of the pictures and of the words, the motion, and the copy buttons.
-// Then the way into the guides, and the not-found page.
+// place of the words and of the pictures, the lights after the load, the page
+// of pictures, and the copy buttons. Then the way into the guides, and the
+// not-found page. The way down through the moving page needs a graphics
+// processor: check-home-3d.mjs. Its first screen is checked here, with a
+// browser that says that it has one.
 //
 // The motion is checked against "The pictures of the home page": what a
-// clock moves is in the first picture, runs once and ends within five
-// seconds in the picture that the HTML holds; everything else follows the
-// scroll position; reduced motion, print and a page without JavaScript show
-// the finished pictures.
+// clock moves is in a painted layer of the first act, runs once and ends
+// within five seconds in the finished photograph. Reduced motion, print, a
+// page without JavaScript and a browser without WebGL 2 or without a graphics
+// processor show the finished pictures and load nothing of the moving part.
+//
+//   node scripts/check-home-interaction.mjs [--engine chromium|webkit]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
+import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
+import { themeColors } from './lib/tokens.mjs';
 import { examples } from './lib/proxy-examples.mjs';
+import { COMMAND as LINES, GUIDES, HOME } from '../src/home-page/text.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
+const [option, only] = process.argv.slice(2);
+assert.ok(!option || (option === '--engine' && ['chromium', 'webkit'].includes(only)), 'usage: check-home-interaction.mjs [--engine chromium|webkit]');
+const engines = [chromium, webkit].filter((engine) => !only || engine.name() === only);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
-const COMMAND = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git && cd ngx_mruby/examples/agent-proxy && docker compose up --build --wait';
+const COMMAND = LINES.join(' ');
 // The command as a reader who copies it by hand gets it, with its line breaks
 const COMMAND_BY_HAND = COMMAND.replaceAll('&& ', '&&\n');
-// site/DESIGN.md, "The home page": the longest page, and the least share of
-// the first screen and of the page that the pictures take
-const HEIGHT = { pc: 2900, phone: 3300 };
-const SHARE = { first: 0.5, page: 0.4 };
+// site/DESIGN.md, "The home page": the longest page, the moving one and the one of pictures
+const HEIGHT = { moving: { pc: 5200, phone: 3950 }, pictures: { pc: 4200, phone: 3850 } };
+// What is loaded when the reader goes down
+const MOVING = /\/_astro\/(descent|engine-canvas|inside-canvas|studio)\./;
+/** The browser says that it has a graphics processor. Nothing is drawn before the page scrolls. */
+const pretend = (page) => page.addInitScript(() => {
+  const { getContext } = HTMLCanvasElement.prototype, { getParameter } = WebGL2RenderingContext.prototype;
+  HTMLCanvasElement.prototype.getContext = function (kind, attributes) {
+    return getContext.call(this, kind, attributes && { ...attributes, failIfMajorPerformanceCaveat: false });
+  };
+  WebGL2RenderingContext.prototype.getParameter = function (name) {
+    const value = getParameter.call(this, name);
+    return typeof value === 'string' && /swiftshader|llvmpipe|software/i.test(value) ? 'a graphics processor' : value;
+  };
+});
 const MOTION_END = 5000;
-// The words of the pictures, and nothing else, are measured at these widths
-// as well: a small phone, a phone, and a tablet in both directions.
-const WIDTHS = [320, 375, 768, 1024];
-// The end of the page in windows from the highest one with motion
-// (src/home-page/motion.css) to very high ones
-const TALL = [[1440, 1350], [2560, 1350], [1200, 1920], [2560, 1440], [3840, 2000]];
+// The greatest mean difference between a layer of the lights and the picture
+// that it was cut from, of 255
+const PATCH_LIGHT = 3;
+const PAGE_COLOR = `rgb(${/(..)(..)(..)$/.exec(themeColors('home')['--color-bg-primary']).slice(1).map((x) => parseInt(x, 16)).join(', ')})`;
+// The words are measured in these windows as well: a small phone, two phones
+// with the bars of their browser, a phone on its side, a tablet in both ways
+// and a large screen.
+const WINDOWS = [[320, 640], [390, 664], [402, 664], [844, 390], [768, 1024], [1024, 1366], [1920, 1080]];
+const LARGE_TEXT = [[1440, 900], [402, 874], [390, 664], [1024, 1366]];
 
-// The sections of the configuration examples that the first two scenes open
-const SECTIONS = {
-  '/': ['1-route-by-model-name', '3-charge-usage-to-the-key'],
-  '/ja/': ['1-モデル名で転送先を選ぶ', '3-使用量をキーに加算する'],
-};
+const SCENES = Object.keys(HOME.en.scenes);
+const guidesOf = (route) => GUIDES[route === '/ja/' ? 'ja' : 'en'];
 
 const codeText = (pre) => pre.locator('.ec-line').allTextContents().then((lines) => lines.map((line) => line.replace(/\n$/, '')).join('\n'));
 
@@ -60,124 +82,199 @@ async function checkCopies(page, scope, expected, copy) {
   }
 }
 
-function checkWords(words, width) {
-  assert.ok(words.length >= 15, 'the words of the pictures are measured');
-  for (const [word, size, { left, right, top, bottom }, frame] of words) {
-    assert.ok(size >= 13.95, `"${word}" in a picture is ${size.toFixed(1)} px at ${width} px, under 14`);
-    assert.ok(left >= 0 && right <= width, `"${word}" in a picture is cut at the edge of the screen at ${width} px`);
-    if (frame) assert.ok(left >= frame.left && right <= frame.right && top >= frame.top && bottom <= frame.bottom, `"${word}" stands outside its plate, tag or circle at ${width} px (${left.toFixed(0)} to ${right.toFixed(0)} of ${frame.left.toFixed(0)} to ${frame.right.toFixed(0)})`);
-  }
-}
-
 async function measure(page) {
-  return page.evaluate(() => {
+  return page.evaluate((scenes) => {
     const box = (el) => { const { left, right, top, bottom, width, height } = el.getBoundingClientRect(); return { left, right, top: top + scrollY, bottom: bottom + scrollY, width, height }; };
     const shown = (q) => [...document.querySelectorAll(q)].filter((el) => el.checkVisibility() && el.getClientRects().length);
     const one = (q) => box(shown(q)[0]);
+    // What can be pressed may be higher than the word (::after).
+    const target = (el) => {
+      const after = getComputedStyle(el, '::after');
+      return Math.max(box(el).height, after.position === 'absolute' ? parseFloat(after.height) || 0 : 0);
+    };
+    // The space that a face leaves before the first letter of a line is taken back (home.css).
+    const start = (el) => el.getBoundingClientRect().left - (el.matches('.phrase') ? parseFloat(getComputedStyle(el).marginLeft) : 0);
+    // Where the ruby is in the first picture, as a share of it (descent/path.js)
+    const photo = one('.photo'), isLow = 'low' in document.documentElement.dataset, wide = photo.width > photo.height;
+    const [x, y, radius] = isLow ? [0.6402, 0.456, 0.0438] : wide ? [0.6324, 0.456, 0.0274] : [0.6547, 0.3678, 0.0811];
+    const ruby = { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width };
     return {
       viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
+      isMoving: 'moving' in document.documentElement.dataset,
       scroll: document.documentElement.scrollWidth,
       height: document.documentElement.scrollHeight,
-      header: one('.site-header'), footer: one('.footer-inner'), band: one('.version-band > div'), bandBottom: one('.version-band').bottom,
-      title: one('.home h1 .phrase'), primary: one('.home-actions .button'), first: one('.art.first'),
-      left: ['.home h1 .phrase', '.home-actions .button', '.scene h2 .phrase', '.home-box', '.home-command', '.home-next'].flatMap((q) => shown(q).filter((el) => !el.matches('.phrase, .button') || [...el.parentElement.children].find((e) => e.checkVisibility()) === el).map((el) => [q, box(el).left])),
-      wide: ['.home-box', '.home-command'].map((q) => [q, one(q).right]),
-      stages: shown('.stage').map(box),
-      pictures: shown('.art').length,
-      controls: shown('.home a, .home button, .version-band a').map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), box(el).height]),
-      // The size on the screen of each word in a picture: its font size, the
-      // scale of its tag and that of the drawing; and the plate, the tag or
-      // the circle that the word stands in.
-      words: shown('.art text').map((el) => {
-        const scale = new DOMMatrix(getComputedStyle(el.closest('.tag') ?? el).transform).a;
-        const frame = el.closest('.plate, .tag, .sender')?.querySelector('rect, circle');
-        return [el.textContent, parseFloat(getComputedStyle(el).fontSize) * scale * el.ownerSVGElement.getBoundingClientRect().width / el.ownerSVGElement.viewBox.baseVal.width, box(el), frame && box(frame)];
-      }),
+      header: one('.site-header'), footer: one('.footer-inner'),
+      positions: ['header.header', 'button.site-menu-button'].map((q) => getComputedStyle(document.querySelector(q)).position),
+      title: shown('.home h1 .phrase').map(box), buttons: shown('.home-actions > :is(.button, .quiet)').map(box), versions: one('.home-versions'), schemes: shown('.schemes').map(box), samples: shown('.schemes > *').map(box), ruby,
+      left: ['.home h1 .phrase', '.home-actions > *', '.home-versions', '.scene h2 .phrase:first-child', '.ruby'].flatMap((q) => shown(q).map((el) => [q, start(el)])),
+      plates: shown('.plates .rim').map(box), // the frames of the two plates
+      acts: [['.see', '.frame', '.photo .lit img'], ...scenes.map((name) => [`.scene-${name}`, `.scene-${name} .scene-still`, `.scene-${name} .scene-still img`]), ['.hand', '.cover', '.cover img']]
+        .map(([act, picture, images]) => ({ name: act, act: one(act), picture: shown(picture).map(box)[0], loaded: shown(images).length > 0 && shown(images).every((image) => image.complete && image.naturalWidth > 0) })),
+      controls: shown('.home a, .home button, .home label').map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), target(el)]),
+      headings: scenes.map((name) => shown(`.scene-${name} h2`).map(box)[0]),
     };
-  });
+  }, SCENES);
 }
 
-async function checkLayout(page, phone) {
-  const got = await measure(page);
-  const { viewport } = got;
+// Two boxes that meet may share a pixel through rounding.
+const overlaps = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+/**
+ * The first act: the title, the buttons, the versions and the ruby, none over
+ * another. A low window scrolls, and there a much larger text may stand on
+ * the ruby, which is dark behind it.
+ */
+function checkFirst(got, isLow, isLargeText = false) {
+  const { viewport, title, buttons, versions, schemes, samples, ruby } = got;
   assert.ok(got.scroll <= viewport.width, `no overall horizontal scroll (${got.scroll} px)`);
-  for (const [name, part] of [['band', got.band], ['footer', got.footer]]) for (const edge of ['left', 'right']) assert.ok(Math.abs(part[edge] - got.header[edge]) <= 1, `the ${name} and the header share the ${edge} edge`);
-  assert.ok(got.left.length >= 8, 'the title, the button, the headings, the box and the command are measured');
-  for (const [name, left] of got.left) assert.ok(Math.abs(left - got.header.left) <= 1, `${name} starts at ${left}, not at the common left edge ${got.header.left}`);
-  for (const [name, right] of got.wide) assert.ok(Math.abs(right - got.header.right) <= 1, `${name} ends at the common right edge`);
-  assert.equal(got.pictures, 5, 'one drawing of each picture is visible');
-  for (const stage of got.stages) assert.ok(stage.left <= 0.5 && stage.right >= viewport.client - 0.5, 'the pictures use the width of the screen');
+  const stone = { left: ruby.x - ruby.radius, right: ruby.x + ruby.radius, top: ruby.y - ruby.radius, bottom: ruby.y + ruby.radius };
+  const parts = [['the ruby', stone], ...title.map((line) => ['the title', line]), ...buttons.map((button) => ['a button', button]), ['the versions', versions], ...schemes.map((box) => ['the paints', box])];
+  for (const [i, [what, part]] of parts.entries()) {
+    if (!i && isLargeText) continue;
+    if (i) assert.ok(part.left >= 0 && part.right <= viewport.client + 0.5, `${what} is cut at the edge of the screen (${part.left.toFixed(0)} to ${part.right.toFixed(0)})`);
+    for (const [other, box] of parts.slice(i + 1)) assert.ok(!overlaps(part, box), `${what} and ${other} lie over each other`);
+    if (!isLow) assert.ok(part.bottom <= viewport.height, `${what} ends at ${part.bottom.toFixed(0)} px, below the first screen of ${viewport.height} px`);
+  }
+  for (const [i, sample] of samples.slice(1).entries()) {
+    const before = samples[i], middle = ({ top, bottom }) => (top + bottom) / 2;
+    assert.ok(sample.left >= before.right && Math.abs(middle(sample) - middle(before)) <= 1, 'the word and the samples of paint stand in one row');
+  }
+  if (isLow) return;
+  assert.ok(stone.top >= got.header.bottom && stone.bottom <= viewport.height, 'the first screen holds the whole ruby');
+}
+
+async function checkLayout(page, phone, isMoving = false) {
+  const got = await measure(page);
+  const { viewport, header } = got;
+  checkFirst(got, false);
+  assert.equal(...got.positions, 'the menu button goes where the header goes');
+  for (const edge of ['left', 'right']) assert.ok(Math.abs(got.footer[edge] - header[edge]) <= 1, `the footer and the header share the ${edge} edge`);
+  assert.ok(got.left.length >= 10, 'the title, the buttons, the versions, the headings and the Ruby are measured');
+  assert.equal(got.isMoving, isMoving, `the page ${isMoving ? 'moves' : 'is one of pictures'}`);
+  for (const [name, left] of got.left) assert.ok(Math.abs(left - header.left) <= 1, `${name} starts at ${left}, not at the common left edge ${header.left}`);
+  const [first, second] = got.plates;
+  assert.ok(got.plates.length === 2 && Math.abs(first.left - second.left) <= 1 && Math.abs(first.right - second.right) <= 1 && first.bottom <= second.top, 'the two plates share both edges and follow each other');
+  // On a phone the cover begins over the end of the last scene.
+  if (!isMoving) for (const [i, { name, act, picture }] of got.acts.entries()) {
+    const end = Math.min(act.bottom, got.acts[i + 1]?.picture.top ?? Infinity);
+    assert.ok(picture && picture.left <= 0.5 && picture.right >= viewport.client - 0.5 && picture.top <= act.top + 0.5 && picture.bottom >= end - 0.5, `the picture of ${name} covers its act`);
+  }
   for (const [name, height] of got.controls) assert.ok(height >= 24, `${name}: a target of ${height} px, under 24`);
-  checkWords(got.words, viewport.width);
-  // The first screen holds the title, the button and the whole picture.
-  assert.ok(got.title.top >= got.bandBottom && got.primary.top > got.title.bottom && got.first.top >= got.primary.bottom - 0.5, 'the title, the buttons and the picture follow the band');
-  assert.ok(got.first.bottom <= viewport.height, `the first picture ends at ${got.first.bottom} px, below the first screen of ${viewport.height} px`);
-  const share = got.stages[0].height / (viewport.height - got.bandBottom);
-  assert.ok(share >= SHARE.first, `the first picture takes ${(share * 100).toFixed(0)}% of the first screen below the band, under ${SHARE.first * 100}%`);
-  const all = got.stages.reduce((sum, stage) => sum + stage.height, 0) / got.height;
-  assert.ok(all >= SHARE.page, `the pictures take ${(all * 100).toFixed(0)}% of the page, under ${SHARE.page * 100}%`);
-  const limit = phone ? HEIGHT.phone : HEIGHT.pc;
+  const limit = HEIGHT[isMoving ? 'moving' : 'pictures'][phone ? 'phone' : 'pc'];
   assert.ok(got.height <= limit, `the page is ${got.height} px high, over ${limit}`);
 }
 
-// The picture that the HTML holds, and what is on the screen.
-const drawn = (page) => page.evaluate(async () => {
-  const source = new DOMParser().parseFromString(await (await fetch(location.href)).text(), 'text/html');
-  const state = (root) => [...root.querySelectorAll('.art')].map((art) => [...art.querySelectorAll('path')].map((el) => el.getAttribute('d')).join());
-  const hidden = [...document.querySelectorAll('.art.first :is(.one, .request, .gap, .tube, .ring, text)')].filter((el) => el.closest('.art').checkVisibility() && (Number(getComputedStyle(el).opacity) < 1 || (getComputedStyle(el).strokeDasharray !== 'none'))).length;
-  return { same: state(source).join('|') === state(document).join('|'), hidden };
-});
+// What a clock or the scroll position moves, and the layers of the lights
+// after the load that are there
 const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
-  const { endTime, iterations, progress } = a.effect.getComputedTiming();
-  const target = a.effect.target;
-  return { clock: a.timeline instanceof DocumentTimeline, first: !!target.closest?.('.art.first'), scene: !!target.closest?.('.scene .art, .art.gather'), end: Number(endTime), iterations, progress };
+  const { endTime, iterations } = a.effect.getComputedTiming(), target = a.effect.target;
+  return { clock: a.timeline instanceof DocumentTimeline, painted: !!target.closest('.engine-layer[data-paint]'), end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
 }));
+const layers = (page) => page.evaluate(() => {
+  const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit);
+  return {
+    extra: [...document.querySelectorAll('.photo > :not(.lit, noscript), .photo .patch')].filter((element) => element.checkVisibility()).length,
+    isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
+  };
+});
+const FINISHED = { extra: 0, isWhole: true };
 
 async function checkMotion(page, reduced) {
   if (reduced) {
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => document.querySelector('.photo .lit img').complete);
+    await page.waitForTimeout(300);
     assert.deepEqual(await animations(page), [], 'reduced motion stops every animation');
-    assert.deepEqual(await drawn(page), { same: true, hidden: 0 }, 'reduced motion shows the finished pictures');
+    assert.deepEqual(await layers(page), FINISHED, 'reduced motion shows the finished picture');
     return;
   }
-  const start = await animations(page);
-  const clock = start.filter((a) => a.clock);
-  assert.ok(clock.length && !(await drawn(page)).same, 'the first picture moves after the load');
-  for (const a of clock) assert.ok(a.first && a.iterations === 1 && a.end <= MOTION_END, `a clock moves only the first picture, once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
-  const scroll = start.filter((a) => !a.clock);
-  if (await page.evaluate(() => CSS.supports('animation-timeline: view()'))) assert.ok(scroll.length >= 25, `the scenes follow the scroll position (${scroll.length} animations)`);
-  assert.ok(scroll.every((a) => a.scene), 'only the scenes and the lines above the prompt follow the scroll position');
+  await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
+  const moving = await animations(page);
+  assert.ok(moving.length >= 10, `the lights of the first act go on after the load (${moving.length} animations)`);
+  for (const a of moving) assert.ok(a.clock && a.painted && a.iterations === 1 && a.end <= MOTION_END, `the lights are painted layers of the first act, run once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
   await page.waitForTimeout(MOTION_END);
-  assert.deepEqual((await animations(page)).filter((a) => a.clock), [], `nothing moves on its own ${MOTION_END} ms after the load`);
-  assert.deepEqual(await drawn(page), { same: true, hidden: 0 }, 'the motion ends in the picture of the HTML');
-  // Each scene is finished when it stands in the middle of the screen.
-  for (const scene of ['route', 'budget', 'tools']) {
-    const open = await page.evaluate(async (name) => {
-      const section = document.querySelector(`.scene-${name}`);
-      const { top, height } = section.getBoundingClientRect();
-      scrollTo(0, scrollY + top + height / 2 - innerHeight / 2 + innerHeight * 0.05);
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      return document.getAnimations().filter((a) => section.contains(a.effect.target) && a.effect.target.checkVisibility() && a.effect.getComputedTiming().progress !== 1).length;
-    }, scene);
-    assert.equal(open, 0, `the scene ${scene} is finished in the middle of the screen (${open} animations are not)`);
+  assert.deepEqual(await animations(page), [], `nothing moves on its own ${MOTION_END} ms after the load`);
+  assert.deepEqual(await layers(page), FINISHED, 'the lights end in the finished photograph');
+}
+
+// Before their light, the ruby and the way of the red light are patches on the
+// picture (lights.js). They must come from the same photograph: a patch that
+// an older one left behind shows another stand until the light comes down.
+// The patches are compared where no light falls.
+async function checkPatches(page) {
+  const [ruby, beam] = await page.evaluate(async () => {
+    const photo = document.querySelector('.photo'), lit = photo.querySelector('.lit');
+    const patches = [...window.ngxHome.picture('lights').querySelectorAll('.lit .patch')];
+    photo.prepend(window.ngxHome.picture('dark'));
+    lit.append(...patches);
+    await Promise.all([...photo.querySelectorAll('img')].map((image) => image.decode()));
+    return patches.map((patch) => {
+      const { x, y, width, bottom } = patch.getBoundingClientRect();
+      return { x, y, width, height: Math.min(bottom, innerHeight) - y };
+    });
+  });
+  await page.addStyleTag({ content: 'header, .see, .shade, [data-only="lit"] .patch, [data-only="dark"] .lit { visibility: hidden !important }' });
+  const shot = async (clip, only) => {
+    await page.evaluate((layer) => { document.documentElement.dataset.only = layer; }, only);
+    // Without the finest edges, which depend on how far each picture is scaled down
+    return sharp(await page.screenshot({ clip })).greyscale().blur(1.5).raw().toBuffer({ resolveWithObject: true });
+  };
+  for (const [what, clip, picture, isCompared] of [
+    ['the ruby', ruby, 'dark', (x, y) => Math.hypot(x, y) < 0.4],
+    ['the way of the red light', beam, 'lit', (x) => Math.abs(x) > 0.1 && Math.abs(x) < 0.34],
+  ]) {
+    const patch = await shot(clip, 'nothing'), under = await shot(clip, picture), { width, height } = patch.info;
+    let sum = 0, count = 0;
+    patch.data.forEach((gray, i) => {
+      if (!isCompared((i % width) / width - 0.5, Math.floor(i / width) / height - 0.5)) return;
+      sum += Math.abs(gray - under.data[i]);
+      count++;
+    });
+    assert.ok(count > 1000 && sum / count <= PATCH_LIGHT, `${what} before its light is not from the picture that it lies on: it differs by ${(sum / count).toFixed(1)} of 255, over ${PATCH_LIGHT}`);
   }
-  await page.emulateMedia({ media: 'print' });
-  assert.equal((await animations(page)).length, 0, 'a printed page has the finished pictures');
-  await page.emulateMedia({ media: 'screen' });
+}
+
+// The page of pictures: nothing of the moving part is asked for, a press and
+// another paint work, and every act has its picture.
+async function checkStill(page, asked) {
+  const { ruby } = await measure(page);
+  await page.mouse.click(ruby.x, ruby.y);
+  await page.locator('.schemes input').nth(1).check({ force: true });
+  await page.waitForFunction(() => {
+    const images = [...document.querySelectorAll('.photo .lit img')];
+    return images.length === 1 && images[0].currentSrc.includes(`-${document.querySelector('.schemes input:checked').value}-`);
+  });
+  await checkPictures(page);
+  assert.deepEqual(asked.filter((url) => MOVING.test(url)), [], 'nothing of the moving part is loaded');
+  assert.equal(await page.locator('.drawn').count(), 0);
+}
+async function checkPictures(page) {
+  for (const name of ['.scene-still', '.cover']) {
+    for (const picture of await page.locator(name).all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await picture.locator('img').first().evaluate((el) => el.decode());
+    }
+  }
+  const { acts } = await measure(page);
+  for (const { name, loaded } of acts) assert.ok(loaded, `the picture of ${name} is there`);
   await page.evaluate(() => scrollTo(0, 0));
 }
 
-// At the end of the page, every picture is finished: in a high window the
-// page ends before its last pictures come to the middle of the screen.
-async function checkEnd(page) {
-  const { moving, open } = await page.evaluate(async () => {
-    scrollTo(0, document.documentElement.scrollHeight);
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    const all = document.getAnimations().filter((a) => !(a.timeline instanceof DocumentTimeline) && a.effect.target.checkVisibility());
-    return { moving: all.length, open: all.filter((a) => a.effect.getComputedTiming().progress !== 1).map((a) => `${a.effect.target.closest('section').className} ${a.effect.target.getAttribute('class')}`) };
-  });
-  assert.deepEqual(open, [], 'every picture is finished at the end of the page');
-  return moving;
+/** A printed page has the words, dark on white, and no picture. */
+async function checkPrint(page) {
+  await page.emulateMedia({ media: 'print' });
+  const got = await page.evaluate((scenes) => {
+    const isSeen = (q) => document.querySelector(q).checkVisibility();
+    const words = ['.home h1', ...scenes.map((name) => `.scene-${name} h2`), '#home-prompt', '#home-command', '.home-versions'];
+    const color = (q) => getComputedStyle(document.querySelector(q)).color;
+    return {
+      painted: [...document.querySelectorAll('.home [data-paint], .home button, .schemes')].filter((el) => el.checkVisibility()).length,
+      lost: words.filter((q) => !isSeen(q)), light: words.filter((q) => color(q) !== 'rgb(0, 0, 0)'),
+      height: document.documentElement.scrollHeight,
+    };
+  }, SCENES);
+  await page.emulateMedia({ media: 'screen' });
+  assert.equal(got.painted, 0, 'a printed page has no painted layer and no button');
+  assert.deepEqual([got.lost, got.light], [[], []], 'a printed page has its words, dark on white');
+  assert.ok(got.height < 1600, `a printed page has no empty acts (${got.height} px)`);
 }
 
 // The command as text that the reader selects, in the words and the lines
@@ -188,10 +285,38 @@ async function checkCommandByHand(page) {
   execFileSync('sh', ['-n'], { input: text });
 }
 
-// The places of everything that a press must not move, in the document
-const places = (page) => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('.home .button, .home-command button, .home-box, .scene, .art')].filter((el) => el.checkVisibility()).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); })]));
+/**
+ * No word is cut at an edge of the window, or stands outside its act. When
+ * only the root has a larger text, the header of the site does not know it:
+ * its links go into the menu by the width of the window in em.
+ */
+async function checkCuts(page, what, isRootOnly = false) {
+  const cut = await page.evaluate((acts) => {
+    const found = [], { clientWidth } = document.documentElement;
+    for (const act of document.querySelectorAll(acts)) {
+      const box = act.getBoundingClientRect(), walker = document.createTreeWalker(act, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const element = node.parentElement;
+        if (!node.data.trim() || element.closest('.sr-only, noscript, [hidden]') || !element.checkVisibility()) continue;
+        const range = document.createRange(), line = element.closest('.phrase');
+        range.selectNodeContents(node);
+        // The room that a face leaves before the first letter of a line is taken back (home.css).
+        const taken = line ? parseFloat(getComputedStyle(line).marginLeft) : 0;
+        for (const { left, right, top, bottom, width } of range.getClientRects()) {
+          if (width > 1 && (left - taken < -1 || right > clientWidth + 1 || top < box.top - 4 || bottom > box.bottom + 4)) found.push(`"${node.data.trim()}" of ${act.className}`);
+        }
+      }
+    }
+    return found;
+  }, `.see, .scene, .plates > section, .footer-inner${isRootOnly ? '' : ', header.header'}`);
+  assert.deepEqual(cut, [], `a word is cut ${what}`);
+}
 
-async function checkCopy(page, engine) {
+// The places of everything that a press must not move, in the document
+const places = (page) => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('.home .button, .home-command button, .home-versions, .plates > section, .scene, .hand')].filter((el) => el.checkVisibility()).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); })]));
+
+/** Presses the copy buttons, or only the one in the first screen, which a page that must not scroll has. */
+async function checkCopy(page, engine, isFirstOnly = false) {
   const buttons = page.locator('.home button[data-copy]');
   assert.equal(await buttons.count(), 3);
   const prompt = await page.locator('#home-prompt').textContent();
@@ -199,11 +324,12 @@ async function checkCopy(page, engine) {
   const status = page.locator('#home-status');
   const copied = await status.getAttribute('data-copied'), failed = await status.getAttribute('data-failed');
   const read = (text) => page.waitForFunction(async (want) => (await navigator.clipboard.readText()) === want, text);
-  for (const enlarged of [false, true]) {
+  for (const enlarged of isFirstOnly ? [false] : [false, true]) {
     if (enlarged) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${enlarged ? 200 : 100}% text`);
+    await checkCuts(page, `at ${enlarged ? 200 : 100}% text`, enlarged);
     const before = await places(page);
-    for (const [i, key] of [[0, 'Enter'], [0, 'Space'], [1, null], [2, null]]) {
+    for (const [i, key] of [[0, 'Enter'], [0, 'Space'], ...(isFirstOnly ? [] : [[1, null], [2, null]])]) {
       const button = buttons.nth(i);
       const label = await button.textContent();
       if (engine === chromium) await page.evaluate(() => navigator.clipboard.writeText(''));
@@ -229,6 +355,7 @@ async function checkCopy(page, engine) {
     }
   }
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  if (isFirstOnly) return;
   // The command, selected and copied with the keys of the browser
   await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('home-command')));
   await checkCommandByHand(page);
@@ -246,7 +373,8 @@ async function checkCopy(page, engine) {
     if (i < 2) assert.equal((await button.textContent()).trim(), failed, 'the pressed button says that it failed');
     assert.equal(await status.textContent(), await status.getAttribute('data-select'));
     if (i === 2) await checkCommandByHand(page);
-    else assert.equal((await page.evaluate(() => getSelection().toString())).trim(), prompt, 'the text to copy by hand is selected');
+    // Its sentences may stand on lines of their own.
+    else assert.equal((await page.evaluate(() => getSelection().toString())).replace(/\s/g, ''), prompt.replace(/\s/g, ''), 'the text to copy by hand is selected');
     assert.equal(await places(page), before, 'a failure moves nothing');
     await page.mouse.click(2, 2);
     assert.equal(await button.getAttribute('data-state'), null, 'a click elsewhere ends the failure');
@@ -255,7 +383,7 @@ async function checkCopy(page, engine) {
 }
 
 async function checkGuide(page, route, copy, scripts = true) {
-  const href = `${route === '/ja/' ? '/ja' : ''}/guides/proxy-examples/#${SECTIONS[route][1]}`;
+  const href = `${route === '/ja/' ? '/ja' : ''}${guidesOf(route).budget}`;
   const link = page.locator(`.scene-budget h2 a[href="${href}"]`);
   await link.focus();
   await page.keyboard.press('Enter');
@@ -317,13 +445,11 @@ async function followLinks(page, route) {
   await page.waitForURL(homeUrl + '#docker');
   assert.ok(await page.locator('.home-command').evaluate(inView), 'the second button brings the command into view below the header');
   const destinations = [
-    ['.scene-route h2', `${prefix}/guides/proxy-examples/#${SECTIONS[route][0]}`],
-    ['.scene-budget h2', `${prefix}/guides/proxy-examples/#${SECTIONS[route][1]}`],
-    ['.scene-tools h2', `${prefix}/guides/mcp-tool-authorization/`],
+    ...SCENES.map((name) => [`.scene-${name} h2`, prefix + guidesOf(route)[name]]),
     ['.home-docker', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
     ['.site-header', `${prefix}/docs/`],
   ];
-  if (await page.locator('.version-band a[href^="/v2/"]').count()) destinations.push(['.version-band', `/v2${prefix}/`]);
+  if (await page.locator('.home-versions a[href^="/v2/"]').count()) destinations.push(['.home-versions', `/v2${prefix}/`]);
   for (const [from, href] of destinations) {
     await page.goto(homeUrl);
     await page.locator(`${from} a[href="${href}"]`).click();
@@ -347,9 +473,10 @@ async function checkNoScript(page) {
   assert.ok(await link.isVisible());
   await link.click();
   assert.ok(await page.locator('#home-prompt').isVisible());
-  assert.ok(await page.locator('.home-box').evaluate((el) => el.getBoundingClientRect().top < innerHeight), 'the link leads to the prompt');
-  const hidden = await page.locator('.art.first :is(.one, .ring, .tube, text)').evaluateAll((all) => all.filter((el) => el.closest('.art').checkVisibility() && Number(getComputedStyle(el).opacity) < 1).length);
-  assert.equal(hidden, 0, 'the first picture is finished without JavaScript');
+  assert.ok(await page.locator('.home-box').evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'the link leads to the prompt');
+  assert.equal(await page.locator('.schemes').isVisible(), false, 'no paint to choose without JavaScript');
+  assert.deepEqual(await layers(page), FINISHED, 'the first picture is finished without JavaScript');
+  await checkPictures(page);
 }
 
 // The not-found page has no reading column: the development notice takes
@@ -379,12 +506,14 @@ const failed = async (label, page, error) => {
   throw error;
 };
 try {
-  for (const engine of [chromium, webkit]) {
+  for (const engine of engines) {
     const browser = await engine.launch();
     try {
       for (const route of routes) for (const viewport of patternsFor(engine.name())) {
         const phone = viewport.width === PHONE.width;
-        for (const colorScheme of ['light', 'dark']) for (const reducedMotion of ['reduce', 'no-preference']) {
+        // The page has one palette: the theme of the system changes nothing,
+        // which the light one shows once.
+        for (const [colorScheme, reducedMotion] of [['light', 'reduce'], ['dark', 'reduce'], ['dark', 'no-preference']]) {
           const copy = engine === chromium;
           const reduced = reducedMotion === 'reduce';
           const context = await browser.newContext({
@@ -392,14 +521,20 @@ try {
             ...(copy ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}),
           });
           const page = await context.newPage();
-          const errors = [];
+          if (!reduced) await pretend(page);
+          const errors = [], asked = [];
           page.on('pageerror', (error) => errors.push(error.message));
+          page.on('request', (request) => asked.push(request.url()));
           try {
             await page.goto(server.url + route);
+            assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), PAGE_COLOR, 'the page keeps its own palette');
             await checkMotion(page, reduced);
             await page.evaluate(() => document.fonts.ready);
-            await checkLayout(page, phone);
-            await checkCopy(page, engine);
+            await checkLayout(page, phone, !reduced);
+            await checkCopy(page, engine, !reduced);
+            if (reduced) await checkStill(page, asked);
+            else assert.deepEqual(asked.filter((url) => MOVING.test(url)), [], 'nothing of the moving part is loaded before the reader goes down');
+            await checkPrint(page);
             // Read before the page is left: WebKit reports the prefetches of
             // Astro that a navigation ends as errors.
             assert.deepEqual(errors, [], 'no page exception');
@@ -415,32 +550,48 @@ try {
             await context.close();
           }
         }
-        // Between the two patterns the words of the pictures have a scale of
-        // their own, and WebKit once drew them outside their plates there.
-        for (const width of WIDTHS) {
-          const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+        // The words of the first act find their place in every window, on both pages.
+        for (const [width, height] of WINDOWS) for (const reducedMotion of ['reduce', 'no-preference']) {
+          const page = await browser.newPage({ viewport: { width, height }, reducedMotion });
           try {
+            await pretend(page);
             await page.goto(server.url + route);
             await page.evaluate(() => document.fonts.ready);
-            const got = await measure(page);
-            assert.ok(got.scroll <= width, `no overall horizontal scroll at ${width} px (${got.scroll} px)`);
-            checkWords(got.words, width);
+            const got = await measure(page), isLow = height < 560;
+            assert.equal(got.isMoving, reducedMotion !== 'reduce' && !isLow, 'a window that is high enough has the moving page');
+            checkFirst(got, isLow);
+            await checkCuts(page, `at ${width}x${height}`);
           } catch (error) {
-            await failed(`${engine.name()} ${route} ${width}px, the words of the pictures`, page, error);
+            await failed(`${engine.name()} ${route} ${width}x${height} ${reducedMotion}, the first act`, page, error);
           } finally {
             await page.close();
           }
         }
-        // The height of the window decides, not the language or the theme.
-        if (route === routes[0]) for (const [width, height] of TALL) {
-          const page = await browser.newPage({ viewport: { width, height } });
+        if (route === routes[0]) {
+          const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
           try {
             await page.goto(server.url + route);
-            await page.evaluate(() => document.fonts.ready);
-            const moving = await checkEnd(page);
-            if (await page.evaluate(() => CSS.supports('animation-timeline: view()'))) assert.equal(moving > 0, height <= 1350, `the scenes move in a window of ${height} px (${moving} animations), and only up to 1350 px`);
+            await checkPatches(page);
           } catch (error) {
-            await failed(`${engine.name()} ${route} ${width}x${height}, the end of the page`, page, error);
+            await failed(`${engine.name()} ${route} ${viewport.width}px, the layers of the lights`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        // Without WebGL 2, for a reader who has not asked for less motion
+        if (route === routes[0]) {
+          const page = await browser.newPage({ viewport }), asked = [];
+          page.on('request', (request) => asked.push(request.url()));
+          try {
+            await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+            await page.goto(server.url + route);
+            await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete && !document.getAnimations().length);
+            assert.deepEqual(await layers(page), FINISHED, 'the finished photograph takes the place of the lights');
+            await page.evaluate(() => document.fonts.ready);
+            await checkLayout(page, phone);
+            await checkStill(page, asked);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px without WebGL 2`, page, error);
           } finally {
             await page.close();
           }
@@ -477,7 +628,27 @@ try {
       await browser.close();
     }
   }
+  // Text of twice the size through the setting of the browser, which the widths and heights of the styles follow
+  const large = await chromium.launch({ args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] });
+  try {
+    if (engines.includes(chromium)) for (const route of routes) for (const [width, height] of LARGE_TEXT) for (const reducedMotion of ['reduce', 'no-preference']) {
+      const page = await large.newPage({ viewport: { width, height }, reducedMotion });
+      try {
+        await pretend(page);
+        await page.goto(server.url + route);
+        await page.evaluate(() => document.fonts.ready);
+        checkFirst(await measure(page), true, true);
+        await checkCuts(page, 'with text of twice the size');
+      } catch (error) {
+        await failed(`${route} ${width}x${height} ${reducedMotion} with text of twice the size`, page, error);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await large.close();
+  }
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared edges, words of 14px or more inside their places in the pictures (also at ${WIDTHS.join(', ')} px), the first screen and the height of the page; the motion runs once within ${MOTION_END} ms, only in the first picture, and ends in the picture of the HTML; every picture is finished at the end of the page in windows up to ${Math.max(...TALL.map(([, height]) => height))} px high; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, the buttons, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);

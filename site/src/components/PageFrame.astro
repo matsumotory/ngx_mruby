@@ -9,6 +9,7 @@ import { getSiteRoute, routeLabel } from '../route.mjs';
 import SiteMenu from './SiteMenu.astro';
 import { strings } from '../site-nav.mjs';
 
+const { hasOneTheme = false } = Astro.props;
 const { hasSidebar } = getSiteRoute(Astro.locals);
 const t = strings(getSiteRoute(Astro.locals).locale);
 const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
@@ -25,7 +26,7 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
     </button>
     <site-sidebar-pane popover="" id="site__sidebar" class="sidebar-pane">
       <div class="sidebar-content site-flex">
-        <SiteMenu />
+        <SiteMenu hasOneTheme={hasOneTheme} />
         <slot name="sidebar" />
       </div>
     </site-sidebar-pane>
