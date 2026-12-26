@@ -55,7 +55,7 @@ EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
   ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
-curl http://127.0.0.1:8080/hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
@@ -721,6 +721,10 @@ performance or a production rollout.
 
 ## Upgrading
 
+From v2, read [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md)
+first: scripts, configurations and a `build_config.rb` of your own can need
+changes.
+
 `nginx -s reload` does not start a new ngx_mruby: the master process keeps the
 nginx binary and the dynamic module that it started with, and its new workers
 run the same code. Stop nginx and start it again:
@@ -768,7 +772,7 @@ example configuration of `docker/conf/`:
 ```sh
 docker build -t ngx_mruby .
 docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
-curl http://127.0.0.1:10080/mruby-hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:10080/mruby-hello
 docker stop ngx_mruby
 ```
 

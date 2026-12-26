@@ -1054,6 +1054,9 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     // sends the response, so none of them can end with a redirect, and the
     // call raises there (decision 1 of docs/proposals/core-alpha1.md): no
     // handler of a request runs inside the Ruby call of another one.
+    if (exec->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+      ngx_http_mrb_fiber_raise_set_refusal(mrb, exec, "Nginx.redirect with a local URI");
+    }
     ngx_mrb_exec_require(mrb, NGX_MRB_EXEC_HTTP_PHASES, "Nginx.redirect with a local URI");
     ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
 

@@ -71,6 +71,10 @@ typedef struct {
  *   which gets the value of the code after a wait, and next_set the next one
  *   of the handlers of the same script that wait (ctx->wait is the first).
  *   nginx goes on with the script while they wait.
+ * - set_refusal: the code of an mruby_set handler called Nginx.redirect with
+ *   a local URI or Nginx::Async::HTTP.sub_request, which raise there
+ *   (ngx_http_mrb_fiber_raise_set_refusal); set_refused: that exception
+ *   ended the code.
  *
  * Every wait ends through the wake and nginx's phase checker: the timer only
  * marks the record READY and posts the request with posted, and the end of a
@@ -100,6 +104,8 @@ struct ngx_http_mrb_fiber_s {
   unsigned has_result : 1;
   unsigned has_response : 1;
   unsigned after_redirect : 1;
+  unsigned set_refusal : 1;
+  unsigned set_refused : 1;
   ngx_mrb_reentrant_t sleep;
   ngx_http_posted_request_t *posted;
   // the local URI of Nginx.redirect, which takes effect when the handler
@@ -312,8 +318,13 @@ static ngx_http_mrb_fiber_t *ngx_http_mrb_fiber_prepare_wait(mrb_state *mrb, ngx
 static void ngx_http_mrb_fiber_log_raise(mrb_state *mrb, mrb_value exc, void *data)
 {
   ngx_mrb_exec_t *exec = data;
+  ngx_http_mrb_fiber_t *f = exec->record;
 
   ngx_mrb_exec_pop(mrb, exec);
+  if (f->set_refusal && mrb_exception_p(exc)) {
+    // mruby knows the symbol since the call raised
+    f->set_refused = mrb_iv_defined(mrb, exc, NGX_HTTP_MRUBY_SYM(mrb, IV_SET_REFUSAL));
+  }
   ngx_mrb_raise_error(mrb, exc, exec->on);
 }
 
@@ -857,6 +868,31 @@ void ngx_http_mrb_fiber_set_status(ngx_mrb_exec_t *exec, ngx_int_t status)
 ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record)
 {
   return record != NULL ? record->status : 0;
+}
+
+void ngx_http_mrb_fiber_raise_set_refusal(mrb_state *mrb, ngx_mrb_exec_t *exec, const char *method)
+{
+  ngx_http_mrb_fiber_t *f = exec->record;
+  mrb_value exc;
+
+  exc = mrb_exc_new_str(mrb, E_RUNTIME_ERROR,
+                        mrb_format(mrb, "%s is not available in %s", method, ngx_mrb_exec_kind_name(exec->kind)));
+  // Without a record, the code runs outside the fiber of the handler: the to_s
+  // of its value, whose exception answers 500, or the inspect of an exception
+  if (f != NULL) {
+    // The object carries the mark, which Ruby code does not see: the code can
+    // rescue it, and raise it again or end with another exception, for which
+    // the memory of this one may have been used again.
+    mrb_iv_set(mrb, exc, NGX_HTTP_MRUBY_SYM(mrb, IV_SET_REFUSAL), mrb_true_value());
+    f->set_refusal = 1;
+  }
+
+  mrb_exc_raise(mrb, exc);
+}
+
+ngx_flag_t ngx_http_mrb_fiber_set_refused(ngx_http_mrb_fiber_t *record)
+{
+  return record != NULL && record->set_refused;
 }
 
 // The timer of Nginx::Async.sleep: the wake. The record waits for nginx to
@@ -1473,7 +1509,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   // rewrite module goes on with its script and the phases without the
   // variable (Q5 of section 9 of docs/proposals/core-stabilization.md)
   if (exec->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
-    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Async::HTTP.sub_request is not available in an mruby_set handler");
+    ngx_http_mrb_fiber_raise_set_refusal(mrb, exec, "Nginx::Async::HTTP.sub_request");
   }
 
   if (RSTRING_LEN(path) == 0) {

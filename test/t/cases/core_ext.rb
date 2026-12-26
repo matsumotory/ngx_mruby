@@ -27,6 +27,35 @@ CORE_EXT_LINES = [
   'index with a block, a subclass: 2',
   'Array.new with a block, a subclass: [0, 1]',
   'delete with a block, a subclass: [5, [1]]',
+  'Array#concat: [[1, 2, 3, 4], [1], [1, 2]]',
+  'Array#concat, an argument that is no Array: [1]',
+  'Array#concat, 20 arguments: 21',
+  'String#concat: ["abc", "a", "abc"]',
+  'Hash#merge, #merge! and #update without an argument: [{"a" => 1}, false, true, true, {"a" => 1}, {"a" => 1}, {"a" => 1}]',
+  'Hash#merge, keywords: [{a: 1, b: 2}, {a: 1, b: 2}, {a: 1}]',
+  'Hash#merge, 20 arguments: 20',
+  'Array#fill, a start behind the end: [[1, 2], [], [1, 2], [1, 2], [1, 2]]',
+  'Array#fill, a start behind the end and a length: [[1, 2], [1, 2], [1, nil, nil], [1, nil, 0]]',
+  'Array#fill, a start in the Array: [[1, 0, 0], [1, 2, 0], [1, 0, 3], [1, 2, 3], [1, 0, 0, 0]]',
+  'Array#fill, a frozen Array: :frozen',
+  'flatten(nil): [[1, 2, 3], [1, 2, 3], [1, 2, 3], [1, 2, [3]], [1, 2, 3], nil]',
+  'flatten(nil) from super: [1, 2, 3]',
+  'File.expand_path(path, nil): ["/b", "/a/c", true]',
+  'File.expand_path(nil): :type_error',
+  'Set#join(nil): ["12", "1-2", "12", ""]',
+  'Proc#parameters: [[[:req, :a], [:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:key, :x], [:key, :y], [:key, :z]], [[:key, :a], [:block, :b]], [[:keyrest, :k], [:block, :b]], [[:block, :b]], [[:req, :a], [:req, :b]]]',
+  'Method#parameters: [[[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:req, :a], [:opt, :b], [:rest, :c], [:req, :d], [:key, :e]], [[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]]]',
+  'UnboundMethod#parameters: [[[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:req, :a], [:opt, :b], [:rest, :c], [:req, :d], [:key, :e]], [[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]]]',
+  'a Hash whose [] calls fetch: [1, nil, 2, 2, {"a" => 1, "B" => 2}, {"a" => [1, 3], "B" => 2}, 2]',
+  'a Hash with a [] as the argument: [{"Host" => ["c", "a"]}, true, true]',
+  'an Array with a [] of its own: ["A", ["a", "b"], "b", "a", ["b", "a"], ["a", "b"], ["a1", "b1"]]',
+  'a [] of a module and of an object: [[:aref, [1, 2]], [:aref, [3]], [:aref, [4]], [:aref, 1]]',
+  'a [] from alias and define_method: [[:other, 1, [1]], [:defined, 1, [1]]]',
+  'a [] of a class with a method_added of its own: [[:[]], :aref, [1]]',
+  'a [] that is defined in Array again: [:aref, [4, 5], [1, 2], 5]',
+  'the hooks of all classes and objects: [[["CoreExtHooked", :a], ["CoreExtHooked", :[]], ["Array", :c]], [1]]',
+  'the Method of a []: [-2, [[:req, :key], [:opt, :other]], [5, 1], [[:req, :key], [:opt, :other]]]',
+  'a [] called by its name: [1, 1, [1]]',
   'helpers are not public: [:no_method, :no_method, :no_method]',
   '5000 symbols kept: 5000',
 ].freeze
@@ -35,6 +64,16 @@ t.assert('core methods', 'each check, with the values of CRuby') do
   res = HttpRequest.new.get base(CORE_EXT_PORT) + '/core'
   t.assert_equal 200, res.code
   t.assert_equal CORE_EXT_LINES, res['body'].split("\n")
+end
+
+# test/html/core_ext_aref.rb writes a line for each method that differs, and
+# then the number of the methods that it called.
+t.assert('core methods', 'no method of Array, Hash and String calls the [] of a subclass') do
+  res = HttpRequest.new.get base(CORE_EXT_PORT) + '/aref'
+  lines = res['body'].split("\n")
+  t.assert_equal 200, res.code
+  t.assert_equal [], lines[0..-2]
+  t.assert_true lines.last.to_i > 300
 end
 
 t.assert('core methods', 'the blocks of Array.new, index and delete wait for a timer') do

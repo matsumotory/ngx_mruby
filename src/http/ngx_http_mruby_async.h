@@ -70,6 +70,18 @@ void ngx_http_mrb_fiber_set_status(ngx_mrb_exec_t *exec, ngx_int_t status);
 ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 
 /*
+// The calls with which the code of an mruby_set handler refuses a request on
+// v2, Nginx.redirect with a local URI and Nginx::Async::HTTP.sub_request, can
+// not work there on v3 and raise a RuntimeError (method names the call). When
+// that exception ends the code, the request ends with 500 instead of going on
+// with an empty variable, as after another exception: a request that the code
+// meant to refuse must not reach its upstream. The first function raises, and
+// the second one tells whether such an exception ended the run of record.
+*/
+mrb_noreturn void ngx_http_mrb_fiber_raise_set_refusal(mrb_state *mrb, ngx_mrb_exec_t *exec, const char *method);
+ngx_flag_t ngx_http_mrb_fiber_set_refused(ngx_http_mrb_fiber_t *record);
+
+/*
 // Nginx.redirect with a local URI in a post_read, server rewrite, rewrite,
 // access or content handler: the URI is kept in the record of the handler
 // whose fiber runs now in exec, and the internal redirect is made when the handler

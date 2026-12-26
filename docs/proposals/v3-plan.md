@@ -28,20 +28,24 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: `v3.0.0-rc.5`, the release candidate with the four parts of
-step 9 of section 6. (a), the MCP gateway parts
-([mcp-gateway.md](archive/mcp-gateway.md)), is in `v3.0.0-rc.4`, part A
-since #1034 and part B since #1038. On `next` are (b),
-`Nginx::Async::HTTP.sub_request` with a method, a body and headers
-([sub-request-options.md](archive/sub-request-options.md)), (c), the
-event filter that changes events
-([sse-event-edit.md](archive/sse-event-edit.md)), and (d), the signature
-verification API
-([signature-verification.md](archive/signature-verification.md)).
-v3.0.0 follows when rc.5, or a
-later release candidate, has been out for two weeks without a defect that
-blocks the release (items 19 and 20 of section 7); then the steps of
+Next step: `v3.0.0-rc.6`, with the results of v2.8.3 that scripts need at the
+move to v3 (500 for `mruby_set` code that refuses a request with a call that
+raises there, and the methods in `mrbgems/core-ext`); then v3.0.0. Each comes
+after the check of "Before the tag" in `docs/releases/README.md`, and after
+v3.0.0 come the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
+`v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
+section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
+`Nginx::Async::HTTP.sub_request` with a method, a body and headers
+([sub-request-options.md](archive/sub-request-options.md)), the event filter
+that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
+signature verification API
+([signature-verification.md](archive/signature-verification.md)).
+
+Waits for: v3.0.0 waits for two weeks of `v3.0.0-rc.6` without a report of a
+defect that blocks the release (items 19 and 20 of section 7). The two weeks
+of `v3.0.0-rc.5` do not count, because `v3.0.0-rc.6` changes the binary; a
+later release candidate that changes it starts them again.
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory

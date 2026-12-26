@@ -363,6 +363,16 @@ next run.
   `ngx_mrb_exec_require` with the mask of the phase handlers, and makes no
   redirect: no handler of a request runs inside the Ruby call of another
   one (decision 1 of [docs/proposals/archive/core-alpha1.md](proposals/archive/core-alpha1.md)).
+- In `mruby_set` handlers, that exception and the one of
+  `Nginx::Async::HTTP.sub_request` come from
+  `ngx_http_mrb_fiber_raise_set_refusal`, which marks the exception object.
+  When a marked exception ends the code, `ngx_mrb_run_request` returns
+  `NGX_ERROR`, for which ngx_devel_kit ends the rewrite script with 500; after
+  any other exception it gives the variable an empty value and returns
+  `NGX_OK`. These two calls are how the code of v2 could refuse a request, so
+  a request must not go on after them. The object carries the mark, not the
+  record alone, because the code can rescue the exception and then end with
+  another one.
 
 ### Stream: a wait and its end
 

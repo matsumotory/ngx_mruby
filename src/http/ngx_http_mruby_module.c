@@ -1568,8 +1568,8 @@ resumed:
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: fiber done in request phase", MODULE_NAME,
                   __func__, __LINE__);
     if (mrb_nil_p(*mrb_result)) {
-      result->data = NULL;
-      result->len = 0;
+      // not NULL: nginx copies the value with memcpy, also when it is empty
+      ngx_str_set(result, "");
     } else {
       // The value as a String. A value that cannot be converted (its to_s is
       // missing, raises or does not return a String) ends the handler with
@@ -1641,15 +1641,20 @@ resumed:
     return NGX_DONE;
   }
 
-  // Only the mruby_set handlers pass a result. After an exception the
-  // variable gets an empty string, as for a handler that returns nil. NDK has
-  // no case for the 500 that ngx_mrb_finalize_rputs returns, so nginx stored
-  // whatever value was on its script stack in the variable; NGX_DECLINED
-  // would do the same, because ngx_http_script_set_var_code takes the length
-  // and the data of that value and marks the variable as found.
+  // Only the mruby_set handlers pass a result. After the exception of a call
+  // that does not work there, and with which the code can refuse the request
+  // (ngx_http_mrb_fiber_raise_set_refusal), the request gets 500: NDK ends the
+  // script for NGX_ERROR. After another exception the variable gets an empty
+  // string, as for a handler that returns nil. NDK has no case for the 500
+  // that ngx_mrb_finalize_rputs returns, so nginx stored whatever value was on
+  // its script stack in the variable; NGX_DECLINED would do the same, because
+  // ngx_http_script_set_var_code takes the length and the data of that value
+  // and marks the variable as found.
   if (raised && result != NULL) {
-    result->data = NULL;
-    result->len = 0;
+    if (ngx_http_mrb_fiber_set_refused(record)) {
+      return NGX_ERROR;
+    }
+    ngx_str_set(result, "");
     return NGX_OK;
   }
 

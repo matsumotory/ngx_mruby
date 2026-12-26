@@ -186,11 +186,10 @@ entries in the same order, and each entry says what its English entry says
 adding to, editing, moving, copying or renaming the file of a release or its
 entries applies to the Japanese file as well, in the same pull request.
 
-The v3 migration guide (planned in `docs/proposals/v3-plan.md` on `next`) is
-built on the "Behavior changes" section of `v3.0.0.md`: it covers every entry
-of that section, links to it, and adds the steps and examples. It does not
-keep a second list, so each behavior change of v3.0.0 is recorded once, in
-`v3.0.0.md`.
+[The v3 migration guide](../migration/README.md) is built on the "Behavior
+changes" section of `v3.0.0.md`: it covers every entry of that section,
+links to it, and adds the steps and examples. It does not keep a second list,
+so each behavior change of v3.0.0 is recorded once, in `v3.0.0.md`.
 
 ## Template
 

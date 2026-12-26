@@ -493,7 +493,7 @@ Phase:   NGX_HTTP_SERVER_REWRITE_PHASE, NGX_HTTP_REWRITE_PHASE
 
 'mruby_set' and 'mruby_set_code' are called at one of the rewrite phases to set a nginx variable.
 
-If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on.
+If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on. The exceptions of two calls end the request with 500 instead: `Nginx::Async::HTTP.sub_request` and `Nginx.redirect` with a local URI, below.
 Text that the code wrote with `Nginx.rputs` or `Nginx.echo` before the exception is not sent and does not count in the `Content-Length` of the response.
 If the code raises after the sleep, the request gets 500 and the output of `Nginx.rputs` is not sent, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
 
@@ -501,9 +501,15 @@ The value of the code is converted to a String with `to_s`. When the value has n
 
 Since v3.0.0, when the variable is `$args`, a value that contains a CR, an LF or a NUL is rejected in the same way as a value that cannot be converted: ngx_mruby logs an `ArgumentError` and the request gets 500, with or without a sleep. Other variables keep such a value.
 
-`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in `mruby_set` and `mruby_set_code`, because nginx does not wait for a subrequest of the rewrite script: call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set`. Since v3.0.0; on v2 nginx went on without waiting for the variable (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in `mruby_set` and `mruby_set_code`, because nginx does not wait for a subrequest of the rewrite script: call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set`. When the code does not rescue the exception, the request gets 500, with or without a sleep, and does not reach the upstream of its location (since v3.0.0-rc.6; up to v3.0.0-rc.5 the variable was empty and the request went on). Since v3.0.0; on v2 nginx went on without waiting for the variable (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
 
-`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). The handler ends as after any other exception: the variable is empty and the request goes on. A redirect with a URL works there. To send the request to another location, call `Nginx.redirect` in a rewrite or access handler.
+`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). When the code does not rescue the exception, the request gets 500 as after `sub_request` (since v3.0.0-rc.6), so that a request that the code meant to refuse does not go on:
+
+```
+mrb_run failed: return 500 HTTP status code to client: error: #<RuntimeError: Nginx.redirect with a local URI is not available in an mruby_set handler>
+```
+
+A redirect with a URL works there. To send the request to another location, or to refuse it, call `Nginx.redirect` or `Nginx.return` in a rewrite or access handler.
 
 When the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. When the code returns, the variable is set and the request goes on with the next handler of its phase, as without the sleep, so the later phases (`proxy_pass`, a content handler) read the value. A status that the code sets with `Nginx.return` does not end the request, with or without the sleep. Since v3.0.0; on v2, a request whose code slept ended without a response, unless an earlier handler of the request had returned `Nginx::DECLINED`, and a status set after the sleep ended the request with that status (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)).
 
@@ -686,7 +692,7 @@ server {
 }
 ```
 
-There is no directive that turns an inherited filter off: give the filter in the locations that should run it instead.
+There is no directive that turns an inherited filter off. Give the filter in the locations that should run it instead, or give the location that should not run it a filter of the same kind that does nothing, such as `mruby_output_body_filter_code 'nil';`. The response still goes through that filter, so what this section says of a location with a body filter, for example on `Range`, holds there.
 
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.

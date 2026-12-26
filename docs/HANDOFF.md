@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-26 (07:51 JST)
+## State as of 2026-12-26 (15:45 JST)
 
 - Heads: `master` and `v2.x` are `ef639aa59`, the merge of
   [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079): the test
@@ -8,11 +8,12 @@
   `fe8a4db1f`, the merge of
   [#1077](https://github.com/matsumotory/ngx_mruby/pull/1077) (the
   installation guide of v2 installs v2.8.3, and the notes of v2.8.3 link the
-  published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` was
-  `a28157af9`, the merge of
-  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078), when the
-  pull request that brings this text was made; it merges `master` at
-  `ef639aa59`. Before it, `c50f3fd94`, the merge of
+  published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` is
+  `1799d3b33`, the merge of
+  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080), which merges
+  `master` at `ef639aa59`. Before it, `a28157af9`, the merge of
+  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078),
+  `c50f3fd94`, the merge of
   [#1076](https://github.com/matsumotory/ngx_mruby/pull/1076) (the
   installation guides install v3.0.0-rc.5), and `24ea4f3c7`, the fixes of
   v3.0.0-rc.5. The fixes of both releases were merged on 2026-12-26 at 02:07
@@ -112,7 +113,7 @@
     the whole process, which valgrind counts as lost once nginx has unloaded
     the module.
   - All three are in the test harness. #1079 corrected them on `master`, and
-    the pull request that brings this text brings the change to `next`:
+    #1080 brought the change to `next`:
     `test.sh` links `test/ubsan_options.c` into the nginx of a sanitizer
     build, so that `test/ubsan.supp` applies in worker processes as well; a
     request of `test/t/cases/_tcp_client.rb` may take `NGINX_HEATTIME`
@@ -129,6 +130,22 @@
   ([run 51825760970](https://github.com/matsumotory/ngx_mruby/actions/runs/51825760970),
   success) deployed `c50f3fd94`, and the home page names v2.8.3 and
   v3.0.0-rc.5 in both languages.
+- The move from v2.8.3 to v3. Configurations, scripts and builds of v2.8.3
+  were run on v3.0.0-rc.5 as well, and the results compared (nginx 1.31.11,
+  the static module, linux/arm64). The pull request that brings this text is
+  for `v3.0.0-rc.6` and does two things:
+  - It gives scripts back what v2.8.3 did, where v3.0.0-rc.5 differed from
+    Ruby as well or let a request pass ("Decisions", 2026-12-26):
+    `mruby_set` code that ends with the exception of
+    `Nginx::Async::HTTP.sub_request` or of `Nginx.redirect` with a path
+    answers 500, and `mrbgems/core-ext` corrects the arguments of
+    `Array#concat`, `Hash#merge`, `Array#fill` and others, the names of
+    `Proc#parameters`, and the methods that called a `[]` of a subclass.
+  - It writes the other differences that were missing or wrong into the
+    notes of v3.0.0 and the migration guide, in both languages: results of
+    the core classes, code that no longer compiles, the lines of a
+    `build_config.rb` of v2.8.3, and the changes that the v2 line already
+    has.
 - `mruby-master.yml` starts on "Run workflow" only, on both branches: the
   suite against the `master` of mruby/mruby is run by hand when it is
   needed.
@@ -4523,6 +4540,24 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-26, scripts of v2.8.3 on v3.** Adopted, for `v3.0.0-rc.6`:
+  - `mruby_set` and `mruby_set_code`: when the code does not rescue the
+    `RuntimeError` of `Nginx::Async::HTTP.sub_request` or of
+    `Nginx.redirect` with a path, the request gets 500, as for a value that
+    cannot be converted to a String (#735). Reason: on v2 such code can
+    refuse a request, and with an empty variable the request went on to the
+    upstream. Other exceptions keep the empty variable, which is the
+    behavior of both versions.
+  - `mrbgems/core-ext` gives the results of v2.8.3 where they are also those
+    of Ruby: the number of arguments of `Array#concat`, `String#concat`,
+    `Hash#merge` and `#update`, `nil` for an argument that is left out,
+    `Array#fill` with a start behind the end, the names of
+    `Proc#parameters`, and methods that do not call a `[]` of a subclass.
+    Constraint: the calls without such arguments or such a `[]` keep their
+    speed. Results of mruby 3.3 that Ruby does not give stay out.
+  - A wait in the block of `Array#sort` and `#sort!` stays an exception:
+    they are C functions of mruby 4.1, and the block of `sort_by` can wait
+    on both versions. The documentation says so.
 - **2026-12-26, the suite against the `master` of mruby.** Adopted:
   `mruby-master.yml` starts on "Run workflow" only, on both branches, in
   place of the nightly schedule of
@@ -5842,7 +5877,7 @@ rows of the queue below.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | Candidate for v2.8.4: a v2 build takes fixed commits of the gems that it clones. `master` commits no gem lock, so a build takes the head of the default branch of each gem on the day of the build: two builds of one tag can differ, and a change of a gem reaches every later build of a released version without a release here. The default build clones mruby-redis, mruby-vedis, mruby-localmemcache, mruby-userdata, mruby-uname, mruby-mutex, mruby-secure-random, mruby-pointer (for mruby-redis), mruby-stringio (for `mrbgems/rack-based-api`), and mruby-forwardable and mruby-base64 (for `mrbgems/mruby-acme-client`); the `test` build also clones mruby-uname and mruby-simpletest, and mruby its list of gems (`mruby/mgem-list`). To do: name a commit for each, by a lock as on `next` or by a copy under `mrbgems/`, keep a `build_config.rb` of the users working, and rewrite the sentences of "Other repositories" in `AGENTS.md` and of the guides that say that a build takes the head | `master` | In preparation: a table of commits in `mrbgems/v2-build.rb` for the gems of matsumotory, and copies under `mrbgems/` for the others |
-| Link the advisories on v2 at the entries of `docs/releases/v3.0.0.md` and its Japanese version whose "Before" they describe, for readers who come from v2: GHSA-x7q2-px8x-cm75 at the handler that writes output (#715), and GHSA-xvqg-jr7x-7jhr at the three on `Nginx.redirect` with a local URI (#728, #770 and #833). Read the entries on handlers that wait, such as #722 and #735, against GHSA-32gr-hq83-jmrx and GHSA-4vc2-2x3j-qpmh too | `next` | Ready to start |
+| `v3.0.0-rc.6`: the check of "Before the tag" in `docs/releases/README.md`, the release, and then the installation guides and the pages that name the newest pre-release | `next` | The merge of the pull request that brings this text (the state above) |
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `ef639aa59` (#1079) |
 | Follow-ups of [#1060](https://github.com/matsumotory/ngx_mruby/pull/1060) and [#1063](https://github.com/matsumotory/ngx_mruby/pull/1063) on the test harness: the seven "should fix" items of [the review of #1060](https://github.com/matsumotory/ngx_mruby/pull/1060#issuecomment-7995317775); the comment at the top of `test.yml` that the branches take changes only through pull requests, which does not hold for `v2.x` until v3 is promoted; and the cases that stop an nginx with four workers (`mcp_gateway.rb`, `shared_dict.rb`, `workers.rb`), which can fail in a sanitizer build with 2 CPUs, because the check of LeakSanitizer at the exit of a worker outlasts the wait of the master before it sends SIGKILL (12 of 20 runs of the mode `mcp_limit`, on `next` at `bf9f032f2`) | `next` | Ready to start |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. Its pull request 13 (2026-12-23, `79ecc5cdc`) moves the image to v3.0.0-rc.4. Its pull request 14 (2026-12-26 at 02:31 JST, `5d356b8c8`) is version 0.2.0, on the image of v3.0.0-rc.5: it reads a `tools/list` answer in chunks with the body reader, compares every list of tools that an agent may hold with the pins, judges a tool call by what the kit could read of its input, and writes the settings only inside the project; pull request 12 was closed for it. No pull request of the kit is open. What remains: the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, real sessions of Claude Code and Codex with the changes of pull request 8, and the update of an installed plugin to 0.2.0) |

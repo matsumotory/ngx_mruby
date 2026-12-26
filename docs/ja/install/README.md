@@ -37,7 +37,7 @@ EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
   ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
-curl http://127.0.0.1:8080/hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
@@ -450,6 +450,8 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 
 ## 更新の<wbr>しかた
 
+v2系から更新するときは、先に[v3.0.0への移行](../migration/README.md)を読んでください。スクリプト、設定、自前の`build_config.rb`に、変更が必要なことがあります。
+
 `nginx -s reload`では、新しいngx_mrubyは動きません。masterプロセスは、起動したときのnginxのバイナリと動的モジュールを使い続け、新しいワーカーも同じコードを動かします。nginxを止めて、起動し直してください。
 
 1. 新しいリリースをビルドし、ファイルを置きます。`make install`は、先に古いバイナリとモジュールの名前を`*.old`に変えます。自分でモジュールをコピーするときは、別の名前で置いてから`mv`で名前を変えてください。古いファイルに上書きでコピーすると、動いているワーカーのコードが変わり、ワーカーがクラッシュします。
@@ -480,7 +482,7 @@ v3系のリリースのイメージは、[イメージで導入する](#イメ�
 ```sh
 docker build -t ngx_mruby .
 docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
-curl http://127.0.0.1:10080/mruby-hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:10080/mruby-hello
 docker stop ngx_mruby
 ```
 
