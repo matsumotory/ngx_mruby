@@ -203,6 +203,11 @@ void ngx_mrb_raise_error(mrb_state *mrb, mrb_value exc, ngx_http_request_t *r)
 #endif
 }
 
+ngx_flag_t ngx_mrb_is_search_limit_error(mrb_state *mrb, mrb_value exc)
+{
+  return mrb_test(mrb_iv_get(mrb, exc, mrb_intern_lit(mrb, "search_limit")));
+}
+
 void ngx_mrb_raise_connection_error(mrb_state *mrb, mrb_value exc, ngx_connection_t *c)
 {
   u_char buf[NGX_MRB_LOG_TEXT_MAX];

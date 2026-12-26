@@ -1483,6 +1483,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   int result_len;
   int ai = 0;
   ngx_flag_t raised = 0;
+  ngx_flag_t limit_over = 0;
   ngx_mrb_rputs_chain_list_t *rputs_chain;
   ngx_chain_t **rputs_last;
   off_t rputs_length;
@@ -1774,6 +1775,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
 
   if (state->mrb->exc) {
     raised = 1;
+    limit_over = ngx_mrb_is_search_limit_error(state->mrb, mrb_obj_value(state->mrb->exc));
     ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
     r->headers_out.status_line.len = 0;
@@ -1843,8 +1845,14 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // no case for the 500 that ngx_mrb_finalize_rputs returns, so nginx stored
   // whatever value was on its script stack in the variable; NGX_DECLINED
   // would do the same, because ngx_http_script_set_var_code takes the length
-  // and the data of that value and marks the variable as found.
+  // and the data of that value and marks the variable as found. Whether a
+  // search takes too many steps depends on the value that the code looks at,
+  // so a client could keep the code from an answer: the request gets 500, for
+  // which NDK ends the script.
   if (raised && result != NULL) {
+    if (limit_over) {
+      return NGX_ERROR;
+    }
     ngx_mrb_set_empty_result(ctx, result);
     return NGX_OK;
   }

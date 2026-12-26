@@ -397,7 +397,7 @@ The variable gets the value of the code as a String: a String as it is, `nil` as
 Since 2.7.6, a value whose `to_s` is missing (a `BasicObject`, for example), raises, or returns something other than a String counts as an exception of the code, as described below: ngx_mruby logs the exception, which is a `TypeError` when `to_s` returns something other than a String.
 Up to 2.7.5 such a value could end the worker process.
 
-If the code raises an exception before it waits in `Nginx::Async.sleep` or `Nginx::Async::HTTP.sub_request`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on.
+If the code raises an exception before it waits in `Nginx::Async.sleep` or `Nginx::Async::HTTP.sub_request`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on. The `RegexpError` of a search that takes more steps than [its limit](../class_and_method/README.md#the-limit-of-the-steps-of-a-regular-expression) gives 500 instead: whether it comes depends on the value that the code looks at, which can be one of the client.
 Text that the code wrote with `Nginx.rputs` or `Nginx.echo` before the exception is not sent and does not count in the `Content-Length` of the response.
 If the code raises after such a call returned, the request gets 500 and the output of `Nginx.rputs` is not sent, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
 
