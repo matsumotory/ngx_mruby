@@ -522,6 +522,37 @@ that line. In the content handler of a subrequest
 logs that line too. A content handler of a subrequest that writes nothing and
 sets no status or another status below 300 ends the subrequest without a
 response body, and the parent request answers.
+A content handler of a subrequest that returns `Nginx::AGAIN` or `Nginx::DONE`, or
+that calls `Fiber.yield` itself, does the same (since v3.0.0-rc.6; up to
+v3.0.0-rc.5, a parent request that waits for the subrequest got no response after
+`Nginx::DONE` or a direct `Fiber.yield` there).
+
+A post_read, server rewrite, rewrite or access handler ends the request without
+a response when it writes no output and returns a status below 300 other than
+`Nginx::HTTP_OK`, `Nginx::HTTP_CREATED` and `Nginx::HTTP_NO_CONTENT`, such as
+`Nginx::HTTP_ACCEPTED`. So does a server rewrite or rewrite handler that returns
+`Nginx::AGAIN`, or `Nginx::OK` after output, and a content handler that returns
+`Nginx::AGAIN` or `Nginx::DONE`, or that calls `Fiber.yield` itself, and any of
+these handlers that returns `Nginx::ERROR`, or `Nginx::HTTP_REQUEST_TIME_OUT` or
+`Nginx::HTTP_CLIENT_CLOSED_REQUEST` without output. nginx then closes the
+connection of the client, also when the client asked to keep it alive, and does
+not handle a request that the client has already sent after this one on the same
+connection. With HTTP/2 and HTTP/3, only the stream of the request ends. Since
+v3.0.0-rc.6; up to v3.0.0-rc.5 a kept-alive connection stayed open, after the
+last three values only in a location with a `post_action`. To let the request go
+on, end the handler with `Nginx.return Nginx::DECLINED`; to answer it, write the
+response with `Nginx.rputs`, or return a status that nginx answers, such as
+`Nginx::HTTP_NO_CONTENT`.
+
+Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
+with the request by itself", and nothing in a script does that. After a
+post_read, server rewrite, rewrite or access handler, of a subrequest as well,
+nginx leaves the request as it is: the client gets no response, and its
+connection stays open. A content handler ends the request, as above. The value
+means the same with and without a wait in `Nginx::Async` before it, and so does a
+`Fiber.yield` that the code calls itself. When a subrequest of the handler still
+runs, because `Nginx::Async::HTTP.sub_request` raised in a block that a method
+written in C calls and the code went on, the request ends after it.
 
 On the v2 line, a content handler that ends without output and with no
 status or a status from 200 to 299 that nginx does not answer by itself
