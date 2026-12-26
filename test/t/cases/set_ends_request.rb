@@ -115,6 +115,27 @@ end
   end
 end
 
+# The page of a status is longer than a part of the response that it replaces.
+{ 'status' => ['403', 'a status after a subrequest', ''], 'sleep_status' => ['403', 'a status after a sleep', ''],
+  'raise' => ['500', 'an exception after a subrequest', ''],
+  'redirect' => ['302', 'Nginx.redirect', ' | Location: http://localhost/login'] }
+  .each do |key, (status, name, location)|
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds the header of a response in short parts") do
+    connections.each do |connection, version|
+      t.assert_equal "#{status} -!, #{nexts.call(connection, status == '500')}", r["#{key}_fields_held_slice_#{connection}"],
+                     version
+      next if connection == 'http2'
+
+      t.assert_equal "#{html}#{location}", r["#{key}_fields_held_slice_#{connection}_fields"], version
+    end
+  end
+end
+t.assert('mruby_set does not end the request - a value, while a body filter holds the header of a response in short parts') do
+  connections.each do |connection, version|
+    t.assert_equal "200 part!, #{nexts.call(connection)}", r["value_fields_held_slice_#{connection}"], version
+  end
+end
+
 # The file, and the response in the cache, do not reach the client either. The filter
 # adds "!" to the page that nginx makes, and not to that of the location of the error_page.
 { 'fast_status' => ['403', 'a status'], 'fast_raise' => ['500', 'an exception'],

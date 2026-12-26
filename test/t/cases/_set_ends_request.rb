@@ -65,6 +65,14 @@ Thread.new do
                    "Cache-Control: no-cache\r\nETag: \"up\"\r\nX-Both: up\r\n\r\n")
         sleep 0.5
         sock.write('part' * 10)
+      elsif head.start_with?('GET /sliced')
+        # a part of the body for the slice module: the header of the first one at once,
+        # and its body after 500 ms
+        first, last = head[/^Range: bytes=([\d-]+)/i, 1].split('-').map(&:to_i)
+        sock.write("HTTP/1.1 206 Partial Content\r\nConnection: close\r\nContent-Length: #{last - first + 1}\r\n" \
+                   "Content-Range: bytes #{first}-#{last}/40\r\nETag: \"up\"\r\n\r\n")
+        sleep 0.5 if first.zero?
+        sock.write(('part' * 10)[first..last])
       elsif head.start_with?('GET /charset')
         # the same, with a charset for nginx and a Location
         sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\nX-Accel-Charset: koi8-r\r\n" \
@@ -356,6 +364,11 @@ PLACES = {
   'fields_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; #{PROXY}/fields;",
   # the location has a charset, and nginx changes the Location of the upstream
   'fields_held_charset' => "#{BODY_FILTER} charset utf-8; proxy_redirect /up /changed; #{PROXY}/charset;",
+  # nginx asks the upstream for the body in parts of 5 bytes, which are shorter than the
+  # page of a status. $slice_range is empty as long as the request has the status of the
+  # handler of the server.
+  'fields_held_slice' => "mruby_access_handler_code 'Nginx.return Nginx::OK'; #{BODY_FILTER} slice 5; " \
+                         "proxy_set_header Range $slice_range; #{PROXY}/sliced;",
   # the filter holds the header while a thread reads the file of the body, which nginx
   # reads in one part or in several, or that of a response in the cache
   'file_held' => "#{BODY_FILTER} aio threads; alias static/file;",
@@ -468,13 +481,13 @@ EXCHANGES = {
   'status_and_fields' => FIELDS_HELD,
   'status_and_location' => %w[fields_held_charset],
   'status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[fields_held_charset] + ANSWERED + COPIES.keys + [CHECKED_COPY] +
-              %w[header_held_error_page answered_addition auth_answered_post_action],
+              %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action],
   'raise' => REFUSED + STARTED + HELD + FIELDS_HELD + ANSWERED + COPIES.keys +
-             %w[header_held_error_page answered_addition auth_answered_post_action],
+             %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action],
   'close' => %w[upstream parts] + ANSWERED,
   'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
-  'redirect' => %w[upstream fields_held],
+  'redirect' => %w[upstream fields_held fields_held_slice],
   'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition auth_answered_post_action],
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
@@ -498,7 +511,7 @@ EXCHANGES = {
   'no_output_of_two' => %w[auth_answered_post_action],
   'value_of_two' => %w[auth_answered_post_action],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
+  'sleep_status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[fields_held_slice rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
                     %w[include include_upstream include_post_action auth_answered handler_answered handler_waits
                        handler_waits_headers],
   'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
@@ -512,7 +525,7 @@ EXCHANGES = {
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                header_held_unbuffered fields_held earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
+                header_held_unbuffered fields_held fields_held_slice earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
                    %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],
