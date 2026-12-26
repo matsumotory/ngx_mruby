@@ -797,6 +797,14 @@ static void ngx_mrb_async_leave_client(ngx_http_request_t *r)
   }
 }
 
+// Ends the request r with the result rc of a handler that has waited. nginx may have
+// no response for it.
+static void ngx_mrb_async_finalize_request(ngx_http_request_t *r, ngx_int_t rc)
+{
+  ngx_mrb_close_unanswered(r, NGX_HTTP_MRUBY_HANDLER_CONTENT, rc);
+  ngx_http_finalize_request(r, rc);
+}
+
 // For a handler that lets the request go on.
 static void ngx_mrb_async_phases_event_handler(ngx_http_request_t *r)
 {
@@ -839,7 +847,7 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   if (rc == NGX_HTTP_OK) {
     rc = ngx_mrb_finalize_rputs(r, ctx, NGX_HTTP_MRUBY_HANDLER_CONTENT);
   }
-  ngx_http_finalize_request(r, rc);
+  ngx_mrb_async_finalize_request(r, rc);
 }
 
 static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc);
@@ -880,7 +888,7 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
   }
   ngx_mrb_async_leave_client(r);
   if (ctx == NULL || ctx->redirect == NULL) {
-    ngx_http_finalize_request(r, NGX_OK);
+    ngx_mrb_async_finalize_request(r, NGX_OK);
     return;
   }
   ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
@@ -1016,6 +1024,10 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   ctx->async_request_ended = 1;
   f->ctx->async_request_ended = 1;
 
+  // the request had ended without a response, and gets one now
+  if (ctx->closes_unanswered && !closes) {
+    r->keepalive = 1;
+  }
   ngx_mrb_async_stop_request(r);
 
   // nginx does not wait any more for the body that a filter reads. The filter starts
@@ -1333,7 +1345,7 @@ static void ngx_mrb_timer_handler(ngx_event_t *ev)
   rc = ngx_mrb_post_fiber(re, ctx);
 
   if (rc != NGX_DECLINED && rc != NGX_DONE) {
-    ngx_http_finalize_request(re->r, rc);
+    ngx_mrb_async_finalize_request(re->r, rc);
   }
 
   // This timer runs outside ngx_http_request_handler, which runs the posted
@@ -1555,6 +1567,11 @@ static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
       ngx_http_finalize_request(r, NGX_ERROR);
       return;
     }
+  }
+  if (pr == NULL) {
+    // no subrequest is left, and the handler waits for nothing
+    ngx_mrb_async_finalize_request(r, NGX_AGAIN);
+    return;
   }
   ngx_http_finalize_request(r, NGX_AGAIN);
 }
@@ -1824,7 +1841,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   // An mruby_set handler that slept before the subrequest ends the request, as
   // it does when it ends after the sleep: no phase handler takes its result.
   if (rc != NGX_DECLINED && (rc != NGX_OK || kind == NGX_HTTP_MRUBY_HANDLER_SET)) {
-    ngx_http_finalize_request(re->r, rc);
+    ngx_mrb_async_finalize_request(re->r, rc);
     return NGX_DONE;
   }
 

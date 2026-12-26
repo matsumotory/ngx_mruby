@@ -535,6 +535,20 @@ location /accepted {
 }
 ```
 
+A rewrite or server rewrite handler ends the request without a response when it
+sets no status and writes no output, or when it ends with `Nginx::OK` or a
+status below 300 other than `Nginx::HTTP_OK`, `Nginx::HTTP_CREATED` and
+`Nginx::HTTP_NO_CONTENT`, such as `Nginx::HTTP_ACCEPTED`, also after output. An
+access or post-read handler does so with such a status, and, after
+`Nginx::Async.sleep`, without a result or with `Nginx::OK`. nginx then closes
+the connection of the client, also when the client asked to keep it alive, and
+does not handle a request that the client has already sent after this one on
+the same connection. With HTTP/2 and HTTP/3, only the stream of the request
+ends. Since 2.8.4; up to 2.8.3 a kept-alive connection stayed open. To let the
+request go on, end the handler with `Nginx.return Nginx::DECLINED`; to answer
+it, write the response with `Nginx.rputs`, or return a status that nginx
+answers, such as `Nginx::HTTP_NO_CONTENT`.
+
 In a subrequest (`Nginx::Async::HTTP.sub_request`, an SSI include,
 `auth_request`), only `Nginx::HTTP_OK` without output answers 500. A content
 handler that writes nothing there and sets no status or another status below
@@ -2097,7 +2111,7 @@ Output that the handler wrote before the sleep and the subrequest is the respons
 A rewrite or access handler that did not itself sleep is unaffected: when it issues a subrequest after a handler of an earlier phase of the same request slept, the subrequest starts at once (since 2.7.6). Up to 2.7.5 it started only when the next event of the client connection arrived, for example when the client closed it, and until then the client got no response.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since 2.7.5; up to 2.7.4 the request went on with the status 500, see [the 2.7.5 release notes](../releases/v2.7.5.md)).
 While the handler waits, its code does not start again (since 2.8.3). Up to 2.8.2, nginx could start the code of a set, post_read, rewrite or access handler again during the sleep when it had an event for the request.
-To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response. Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
+To let the request go on after the sleep, end the handler with `Nginx.return Nginx::DECLINED`. When an access or post-read handler ends after the sleep without a result, or with `Nginx.return Nginx::OK`, the client gets no response, and nginx closes the connection (since 2.8.4 also a kept-alive one, see [Nginx.return](#nginxreturnnginx_status_code)). Without the sleep, or after `Nginx::Async::HTTP.sub_request`, the same end lets the request go on. For `mruby_set*`, see [mruby_set and mruby_set_code](../directives/README.md#mruby_set-and-mruby_set_code).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
 nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since 2.7.1; in 2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).
