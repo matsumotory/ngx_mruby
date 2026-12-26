@@ -659,12 +659,14 @@ onig_regexp_inspect(mrb_state *mrb, mrb_value self) {
   return str;
 }
 
+// The options of the expression, then its whole source as it is, also when the
+// source starts with options of its own: "(?-mix:(?i:a))" for /(?i:a)/. The
+// source can be a part of a longer String, which has no NUL at its end, and can
+// have a NUL in it.
 static mrb_value
 onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   int options;
   const int embeddable = ONIG_OPTION_MULTILINE|ONIG_OPTION_IGNORECASE|ONIG_OPTION_EXTEND;
-  long len;
-  const char* ptr;
   mrb_value str = mrb_str_new_lit(mrb, "(?");
   char optbuf[5];
 
@@ -672,50 +674,6 @@ onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
   options = onig_get_options(reg);
   mrb_value src = mrb_iv_get(mrb, self, MRB_IVSYM(source));
-  ptr = RSTRING_PTR(src);
-  len = RSTRING_LEN(src);
-
- again:
-  if (len >= 4 && ptr[0] == '(' && ptr[1] == '?') {
-    int err = 1;
-    ptr += 2;
-    if ((len -= 2) > 0) {
-      do {
-        if(strchr(ptr, 'i')) { options |= ONIG_OPTION_IGNORECASE; }
-        if(strchr(ptr, 'x')) { options |= ONIG_OPTION_EXTEND; }
-        if(strchr(ptr, 'm')) { options |= ONIG_OPTION_MULTILINE; }
-        ++ptr;
-      } while (--len > 0);
-    }
-    if (len > 1 && *ptr == '-') {
-      ++ptr;
-      --len;
-      do {
-        if(strchr(ptr, 'i')) { options &= ~ONIG_OPTION_IGNORECASE; }
-        if(strchr(ptr, 'x')) { options &= ~ONIG_OPTION_EXTEND; }
-        if(strchr(ptr, 'm')) { options &= ~ONIG_OPTION_MULTILINE; }
-        ++ptr;
-      } while (--len > 0);
-    }
-    if (*ptr == ')') {
-      --len;
-      ++ptr;
-      goto again;
-    }
-    if (*ptr == ':' && ptr[len-1] == ')') {
-      OnigRegex rp;
-      ++ptr;
-      len -= 2;
-      err = onig_new(&rp, (OnigUChar*)ptr, (OnigUChar*)ptr + len, ONIG_OPTION_DEFAULT,
-                     ONIG_ENCODING_UTF8, OnigDefaultSyntax, NULL);
-      onig_free(rp);
-    }
-    if (err) {
-      options = onig_get_options(reg);
-      ptr = RSTRING_PTR(src);
-      len = RSTRING_LEN(src);
-    }
-  }
 
   if (*option_to_str(optbuf, options)) mrb_str_cat_cstr(mrb, str, optbuf);
 
@@ -726,7 +684,7 @@ onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   }
 
   mrb_str_cat_cstr(mrb, str, ":");
-  regexp_expr_str(mrb, str, ptr, len);
+  regexp_expr_str(mrb, str, RSTRING_PTR(src), RSTRING_LEN(src));
   mrb_str_cat_cstr(mrb, str, ")");
   return str;
 }
