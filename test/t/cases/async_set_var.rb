@@ -2,7 +2,8 @@
 # and the request goes on as without the wait: the status that the code sets
 # with Nginx.return does not end the handler, and an exception after the
 # sleep answers 500 (without a wait, the variable is empty then, except after
-# Nginx::Async::HTTP.sub_request, which answers 500).
+# a call that raises there on v3, such as Nginx::Async::HTTP.sub_request, which
+# answers 500: test/t/cases/set_refusal.rb).
 # Config: test/conf/conf.d/83-async-set-var.conf (port 18182) and
 # test/html/async_set_var.rb.
 

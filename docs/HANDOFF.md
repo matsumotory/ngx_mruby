@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-26 (23:56 JST)
+## State as of 2026-12-27 (01:37 JST)
 
 - Heads: `master` and `v2.x` are `ef639aa59`, the merge of
   [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079): the test
@@ -145,9 +145,9 @@
   both languages:
   - The move from v2.8.3. Configurations, scripts and builds of v2.8.3 were
     run on v3.0.0-rc.5 as well, and the results compared (nginx 1.31.11, the
-    static module, linux/arm64). `mruby_set` code that refuses a request
-    with a call that raises on v3 answers 500 ("Decisions", 2026-12-26), and
-    `mrbgems/core-ext` corrects the arguments of `Array#concat`,
+    static module, linux/arm64). `mruby_set` code that an exception ends after
+    a call that could answer or end the request on v2 and raises on v3
+    answers 500 ("Decisions", 2026-12-26), and `mrbgems/core-ext` corrects the arguments of `Array#concat`,
     `Hash#merge`, `Array#fill` and others, the names of `Proc#parameters`,
     and the methods that called a `[]` of a subclass. The other differences
     that were missing or wrong in the notes and the migration guide are
@@ -167,6 +167,11 @@
   - Guides: the span attributes of the OpenTelemetry semantic conventions for
     generative AI in the observability guide, `server/discover` in the MCP
     gateway of two tenants, and the errors of the MCP tool profiles.
+  - The test harness: the cell under valgrind runs as three jobs with fewer
+    repeated requests, the servers of `test/conf/` listen on 127.0.0.1, and
+    the nginx with several workers waits for the end of its workers. The first
+    run of the pull request measures the time of the jobs, which
+    `docs/test/README.md` has as estimates.
 - Since 2026-12-26, the settings of the repository require a full commit SHA
   for every action that a workflow uses ("Static analysis of the workflows"
   in `docs/test/README.md`).
@@ -4565,13 +4570,18 @@ decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
 - **2026-12-26, scripts of v2.8.3 on v3.** Adopted, for `v3.0.0-rc.6`:
-  - `mruby_set` and `mruby_set_code`: when the code does not rescue the
-    `RuntimeError` of `Nginx::Async::HTTP.sub_request` or of
-    `Nginx.redirect` with a path, the request gets 500, as for a value that
-    cannot be converted to a String (#735). Reason: on v2 such code can
-    refuse a request, and with an empty variable the request went on to the
-    upstream. Other exceptions keep the empty variable, which is the
-    behavior of both versions.
+  - `mruby_set` and `mruby_set_code`: when a call that could answer or end
+    the request on v2 raises on v3 and an exception ends the code, that of
+    the call or another one, the request gets 500, as for a value that
+    cannot be converted to a String (#735). The calls are
+    `Nginx::Async::HTTP.sub_request`, `Nginx.redirect` with a path,
+    `Nginx.rputs`, `Nginx.echo` and `exit`. The same holds after the calls
+    that did nothing on v2 and raise on v3: `Nginx::Filter#body` (#826) and
+    an assignment that nginx does not take (#854). Reason: on v2 the code can
+    refuse a request with these calls or after them, and with an empty
+    variable the request went on to the upstream. Code that rescues the
+    exception and ends without one goes on, and other exceptions keep the
+    empty variable, which is the behavior of both versions.
   - `mrbgems/core-ext` gives the results of v2.8.3 where they are also those
     of Ruby: the number of arguments of `Array#concat`, `String#concat`,
     `Hash#merge` and `#update`, `nil` for an argument that is left out,

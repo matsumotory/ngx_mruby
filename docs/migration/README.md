@@ -1346,10 +1346,17 @@ not enough, and show the change.
   `to_s` returns a String instead. v2.7.6 does the same.
 - [`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set` handler](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735):
   look for `Nginx::Async::HTTP.sub_request` in `mruby_set` and
-  `mruby_set_code`. On v3.0.0 every request that runs the call gets 500.
-  Call it in a rewrite or access handler, which waits for the subrequest,
-  and set the variable there with `Nginx::Var#set`. Code that refuses
-  requests belongs in an access handler:
+  `mruby_set_code`. When a call that could answer or end the request on v2
+  raises in the code of an `mruby_set` handler on v3 and an exception ends
+  the code, that of the call or another one, the request gets 500. These
+  calls are `Nginx::Async::HTTP.sub_request`, `Nginx.redirect` with a path,
+  `Nginx.rputs`, `Nginx.echo` and `exit`. Look for a `rescue` around them
+  too: code that rescues the exception and ends without one, such as
+  `Nginx.redirect("/denied") rescue nil`, refuses the request on v2.8.3, and
+  on v3.0.0 the request goes on to its upstream. Call `sub_request` in a
+  rewrite or access handler, which waits for the subrequest, and set the
+  variable there with `Nginx::Var#set`. Code that refuses requests belongs
+  in an access handler:
 
   ```nginx
   # v2: the code of mruby_set refuses the request   v3.0.0: 500 for every request
@@ -1504,8 +1511,10 @@ not enough, and show the change.
   methods of the rows below whose handler is in the third column, and for
   `Nginx::Filter#body` outside a body filter. On v3.0.0 each such call
   raises a `RuntimeError` that names the method and the handler, where v2
-  returned without an effect on the response. In an output filter, the client
-  then gets 500 without the response, as after every exception of a filter.
+  returned, in most cases without an effect on the response. In an output
+  filter, the client then gets 500 without the response, as after every
+  exception of a filter, and in `mruby_set` the request gets 500, as after
+  `sub_request` above.
   Remove the call, or move it to a handler of the second column.
 
   | Methods | Where they work | New raise |
@@ -1530,9 +1539,10 @@ not enough, and show the change.
   `mruby_set_code`, `mruby_output_header_filter*` and
   `mruby_output_body_filter*`. On v3.0.0 the call raises a `RuntimeError`
   and makes no internal redirect, where v2 ran the handlers of the other
-  location inside the call, and the request gets 500 when the code does not
-  rescue it. Move the call to a rewrite or access handler, where the
-  redirect takes effect when the handler ends:
+  location inside the call, and the request gets 500: in `mruby_set` when an
+  exception then ends the code, as after `sub_request` above, and in a filter
+  when the code does not rescue it. Move the call to a rewrite or access
+  handler, where the redirect takes effect when the handler ends:
 
   ```ruby
   # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, and the request gets 500
@@ -1549,7 +1559,8 @@ not enough, and show the change.
   an assignment missed. On v3.0.0 the assignment raises `NameError` for a
   name that nginx does not know and `RuntimeError` for a variable that
   nginx does not let scripts change, or keeps no value of, where v2
-  logged the line, returned `nil` and went on. Declare the variable with
+  logged the line, returned `nil` and went on. In `mruby_set`, the request
+  gets 500 when an exception then ends the code. Declare the variable with
   `set` or `mruby_variable`, or change the request with the setters of
   `Nginx::Request` and `Nginx::Headers_in`:
 

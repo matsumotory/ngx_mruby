@@ -70,16 +70,37 @@ void ngx_http_mrb_fiber_set_status(ngx_mrb_exec_t *exec, ngx_int_t status);
 ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 
 /*
-// The calls with which the code of an mruby_set handler refuses a request on
-// v2, Nginx.redirect with a local URI and Nginx::Async::HTTP.sub_request, can
-// not work there on v3 and raise a RuntimeError (method names the call). When
-// that exception ends the code, the request ends with 500 instead of going on
-// with an empty variable, as after another exception: a request that the code
-// meant to refuse must not reach its upstream. The first function raises, and
-// the second one tells whether such an exception ended the run of record.
+// Nginx.redirect with a local URI, Nginx::Async::HTTP.sub_request, Nginx.rputs
+// and Nginx.echo could answer or end the request in an mruby_set handler on
+// v2, and raise a RuntimeError there on v3. When the code made such a call and
+// an exception ends it, that of the call or another one, the request ends with
+// 500 instead of going on with an empty variable: a request that the code
+// meant to refuse must not reach its upstream.
+//
+// ngx_http_mrb_fiber_mark_set_refusal keeps in the record of the handler that
+// the code made such a call, before the call raises; it does nothing in the
+// other handlers and without a context. ngx_http_mrb_fiber_set_refusal reads
+// it. ngx_http_mrb_set_refusal_require is ngx_mrb_exec_require for these
+// calls.
+//
+// The same holds for exit, which ended the worker on v2, and for the calls
+// that did nothing on v2 and raise on v3, Nginx::Filter#body and an assignment
+// that nginx does not take (ngx_mrb_var_assign): on v2 the code after them
+// could refuse the request.
 */
-mrb_noreturn void ngx_http_mrb_fiber_raise_set_refusal(mrb_state *mrb, ngx_mrb_exec_t *exec, const char *method);
-ngx_flag_t ngx_http_mrb_fiber_set_refused(ngx_http_mrb_fiber_t *record);
+void ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_t *exec);
+ngx_flag_t ngx_http_mrb_fiber_set_refusal(ngx_http_mrb_fiber_t *record);
+
+static ngx_inline ngx_mrb_exec_t *ngx_http_mrb_set_refusal_require(mrb_state *mrb, ngx_uint_t allowed, const char *name)
+{
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_current(mrb);
+
+  if (exec == NULL || !(allowed & NGX_MRB_EXEC_BIT(exec->kind))) {
+    ngx_http_mrb_fiber_mark_set_refusal(exec);
+    ngx_mrb_exec_raise(mrb, exec, allowed, name);
+  }
+  return exec;
+}
 
 /*
 // Nginx.redirect with a local URI in a post_read, server rewrite, rewrite,

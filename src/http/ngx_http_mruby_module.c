@@ -1641,9 +1641,9 @@ resumed:
     return NGX_DONE;
   }
 
-  // Only the mruby_set handlers pass a result. After the exception of a call
-  // that does not work there, and with which the code can refuse the request
-  // (ngx_http_mrb_fiber_raise_set_refusal), the request gets 500: NDK ends the
+  // Only the mruby_set handlers pass a result. When the code made a call that
+  // could answer or end the request on v2 and raises there on v3
+  // (ngx_http_mrb_fiber_mark_set_refusal), the request gets 500: NDK ends the
   // script for NGX_ERROR. After another exception the variable gets an empty
   // string, as for a handler that returns nil. NDK has no case for the 500
   // that ngx_mrb_finalize_rputs returns, so nginx stored whatever value was on
@@ -1651,7 +1651,7 @@ resumed:
   // ngx_http_script_set_var_code takes the length and the data of that value
   // and marks the variable as found.
   if (raised && result != NULL) {
-    if (ngx_http_mrb_fiber_set_refused(record)) {
+    if (ngx_http_mrb_fiber_set_refusal(record)) {
       return NGX_ERROR;
     }
     ngx_str_set(result, "");

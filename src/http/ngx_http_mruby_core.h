@@ -254,8 +254,7 @@ typedef struct ngx_http_mruby_ctx_t {
   X(HEADERS_OUT_OBJ, "headers_out_obj")                                                                                \
   X(IV_HEADERS, "@headers")                                                                                            \
   X(IV_STATUS, "@status")                                                                                              \
-  X(IV_BODY, "@body")                                                                                                  \
-  X(IV_SET_REFUSAL, "ngx_set_refusal")
+  X(IV_BODY, "@body")
 
 #define NGX_HTTP_MRUBY_SYM_ENUM(id, name) NGX_HTTP_MRUBY_SYM_##id,
 typedef enum { NGX_HTTP_MRUBY_SYM_LIST(NGX_HTTP_MRUBY_SYM_ENUM) NGX_HTTP_MRUBY_SYM_COUNT } ngx_http_mruby_sym_t;
