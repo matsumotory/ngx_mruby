@@ -262,6 +262,13 @@ t.assert('set refusal', 'a regular expression of an if matches the empty value o
   end
 end
 
+t.assert('set refusal', 'Nginx::Var#args is nil after the mruby_set of $args whose code returns nil or raises') do
+  %w[/args?a=1 /args?raise].each do |path|
+    line, _headers, body, _errors = set_refusal_get(path)
+    t.assert_equal ['HTTP/1.1 200 OK', 'args=nil'], [line, body]
+  end
+end
+
 t.assert('set refusal', 'Nginx.redirect with a URL raises nothing, and the request goes on') do
   _line, _headers, body, errors = set_refusal_get('/end/url')
   t.assert_equal 'value=url', body
