@@ -85,6 +85,9 @@ Methods:
   and `String#concat` take any number of arguments, also none;
   `Hash#default_proc=` takes any object with a method `call`, and
   `Hash#default_proc` then returns a Proc that calls it.
+- In a build with `MRB_UTF8_STRING`, which mruby-encoding defines as well and
+  the default build does not, `String#strip` and `#rstrip` remove all the white
+  space at the end of a String with multibyte characters.
 - `Set` is the class of mruby 3.3: `to_a`, `each`, `first`, `join`, `inspect`
   and the others give the elements in the order in which they were added, where
   mruby 4.1 gives them in the order of its table. A subclass can have instance
