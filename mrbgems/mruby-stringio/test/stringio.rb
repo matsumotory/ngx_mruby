@@ -730,6 +730,12 @@ assert 'StringIO#each and #readlines with the limit 0' do
   strio.close
   assert_raise(IOError) { strio.each(0) {} }
 
+  # gets checks the separator and the number of the arguments first
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").each(1, 0) {} }
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").each_line(:a, 0.5) {} }
+  assert_raise(TypeError) { StringIOForTenCalls.new("ab").readlines([","], 0) }
+  assert_raise(ArgumentError) { StringIOForTenCalls.new("ab").each(1, 2, 0) {} }
+
   strio = StringIO.new("ab\nc")
   assert_equal "", strio.gets(0)
   assert_equal ["ab\n", "c"], strio.readlines(-1)
@@ -746,6 +752,9 @@ assert 'StringIO#gets with a limit of another type' do
     assert_raise(TypeError) { strio.gets(limit) }
     assert_raise(TypeError) { strio.readlines(limit) }
   end
+  # a number that is no mrb_int
+  assert_raise(RangeError) { strio.gets(1e30) }
+  assert_raise(RangeError) { strio.each_line("\n", 1e30) {} }
   assert_raise(ArgumentError) { strio.gets("\n", 1, 2) }
   assert_equal 0, strio.pos
   assert_equal "ab", strio.gets("\n", 2.9)
