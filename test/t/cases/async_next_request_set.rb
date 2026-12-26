@@ -61,6 +61,29 @@ handlers = {
     t.assert_equal '401 -, 200 file', r["#{speed}_auth_delay"]
   end
 
+  # the location answers before the handler ends, and nginx closes the connection
+  # after a 412
+  { 'condition' => ['an mruby_set handler', '412 -'],
+    'condition_page' => ['an mruby_set handler, and an error_page for 412', '412 failed'],
+    'condition_and_two' => ['two mruby_set handlers', '412 -'] }.each do |key, (name, get)|
+    { 'match' => 'If-Match', 'since' => 'If-Unmodified-Since' }.each do |header, condition|
+      t.assert("async next request - #{name}, for a first subrequest that ends #{time}", "#{condition} that fails") do
+        t.assert_equal "#{get}, closed", r["#{speed}_#{key}_GET_#{header}_fails"]
+        t.assert_equal '412, closed', r["#{speed}_#{key}_HEAD_#{header}_fails"]
+      end
+    end
+  end
+  { 'match' => 'If-Match with the ETag', 'any' => 'If-Match with *', 'since' => 'If-Unmodified-Since' }
+    .each do |header, condition|
+    t.assert("async next request - an mruby_set handler, for a subrequest that ends #{time}", "#{condition} that holds") do
+      t.assert_equal '200 file, 200 file', r["#{speed}_condition_GET_#{header}_holds"]
+    end
+  end
+  t.assert("async next request - an mruby_set handler, for a subrequest that ends #{time}",
+           'If-Match, and a response from the cache') do
+    t.assert_equal '200 file, 200 file, 412 -, closed', r["#{speed}_condition_cached"]
+  end
+
   { 'body' => 'an mruby_set handler', 'body_and_two' => 'two mruby_set handlers',
     'body_and_sleep' => 'two mruby_set handlers and an access handler that sleeps' }.each do |key, name|
     t.assert("async next request - #{name}, for a first subrequest that ends #{time}",
