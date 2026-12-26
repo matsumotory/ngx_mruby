@@ -347,6 +347,14 @@ confirmed the query `?beta=true` and the 404 of `HEAD /api/hello`:
   sends the query on.
 - `anthropic-version` and `anthropic-beta` reach the provider unchanged; the
   proxy replaces only the two credential headers.
+- In auto mode, Claude Code can ask the provider to review tool calls: a
+  value of `anthropic-beta` goes with the field `safeguards` of the body, and
+  the review comes back in `safeguard_results`, in the last `message_delta`
+  or at the top of an answer without a stream (from the documentation of
+  2026-12-26). The proxy passes the header, the body and the response on byte
+  for byte, which `agent_reference.rb` checks for both forms of the response.
+  An event filter with the parameter `change` keeps the field as long as its
+  code does not replace the data of that event.
 - The discovery request has a timeout of 3 seconds, and a redirect fails
   it, so `/v1/models` is answered by the proxy itself.
 - `retry-after` is read as seconds; above 60, Claude Code shows the error

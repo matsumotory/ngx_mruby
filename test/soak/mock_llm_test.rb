@@ -266,6 +266,19 @@ begin
     check("x-mock-hold-bytes: #{bytes}: closed by the client", wait_for(server, :held_closed, i + 1), i + 1)
   end
 
+  # safeguard_results in the answer to a Messages request with safeguards.
+  [true, false].each do |streamed|
+    request = { model: 'mock-model-a', stream: streamed, safeguards: { b: 1, a: 2 }, messages: [] }.to_json
+    status, _headers, answer, = post(port, { 'anthropic-beta' => 'x-1,y-2' }, request)
+    expected = streamed ? MockLLM.stream_body(request, events: 2, beta: 'x-1,y-2') : MockLLM.message_body(request, beta: 'x-1,y-2')
+    check("safeguards, stream #{streamed}", [status, answer], [200, expected])
+    json = streamed ? answer[/^event: message_delta\ndata: (.*)$/, 1] : answer
+    results = JSON.parse(json)['safeguard_results']
+    check("safeguard_results, stream #{streamed}", results,
+          { 'z_first' => 1.5, 'request_sha256' => Digest::SHA256.hexdigest(request), 'anthropic_beta' => 'x-1,y-2',
+            'a_last' => ["\u00e9/", nil, 100.0, { 'b' => true, 'a' => {} }] })
+  end
+
   # The cache fields of the Messages API, with and without the long part.
   events_of = lambda do |text|
     text.split("\n\n").to_h { |e| name, data = e.split("\n", 2); [name.delete_prefix('event: '), JSON.parse(data.delete_prefix('data: '))] }

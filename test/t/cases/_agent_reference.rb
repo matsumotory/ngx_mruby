@@ -354,6 +354,25 @@ def run_agent_reference(nginx)
   charged.call('answer_budget')
   send.call('answer_over_budget', '/v1/messages', answers, body)
 
+  # the safeguards field of a request, which goes with a value of
+  # anthropic-beta, and the safeguard_results of its answer. The body is
+  # written by hand, so that a proxy that wrote it again would change it. The
+  # third request goes to the server whose event filter changes events.
+  beta = 'dangerous-tool-use-2026-09-03,other-2026-01-01'
+  body = '{"model":"mock-claude-large", "stream":true,"safeguards":{"z":[1.50,{"b":null,"a":"\\u00e9\\/"}],"a":1e2},"messages":[]}'
+  send.call('safeguards_stream', '/v1/messages?beta=true', team.merge('anthropic-beta' => beta, 'x-mock-events' => '2'), body,
+            expected: MockLLM.stream_body(body, events: 2, beta: beta))
+  out 'safeguards_results', MockLLM.stream_body(body, events: 2, beta: beta).scan('"safeguard_results":{').size
+  charged.call('safeguards_stream')
+  _, seen, answer, = reference_request(port, 'POST', '/v1/messages',
+                                       { 'host' => 'change.test', 'anthropic-beta' => beta, 'x-mock-events' => '2' }, body)
+  out 'safeguards_change_headers', seen
+  out 'safeguards_change_same', answer == MockLLM.stream_body(body, events: 2, beta: beta, delta_text: 'HELLO ')
+  body = body.sub('"stream":true', '"stream":false')
+  send.call('safeguards_answer', '/v1/messages?beta=true', team.merge('anthropic-beta' => beta), body,
+            expected: MockLLM.message_body(body, beta: beta))
+  charged.call('safeguards_answer')
+
   # background responses of the Responses API, whose answer comes before the
   # work and without its usage; the last two do not ask for one
   { 'background' => '"background":true', 'background_stream' => '"stream":true,"background":true',

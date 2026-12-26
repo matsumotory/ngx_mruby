@@ -189,6 +189,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、クエリは`proxy_pass`の`$is_args$args`で送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
+- autoモードのClaude Codeは、ツールの呼び出しの確認をプロバイダに頼むことがあります。そのとき、`anthropic-beta`の値と一緒に、ボディの`safeguards`を送ります。確認の結果は、ストリームでは最後の`message_delta`の、ストリームでないレスポンスでは最上位の`safeguard_results`に入ります(2026年12月26日の公式ドキュメントより)。プロキシは、ヘッダ、ボディ、レスポンスを1バイトも変えずに通します。両方の形のレスポンスを、`agent_reference.rb`で確かめています。`change`を付けたイベントフィルタも、コードがそのイベントのデータを置き換えないかぎり、この欄を変えません。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
 - `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeはそのリクエストを再試行しません。
 - プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。529以外のエラーは、プロキシが変えずにそのままClaude Codeへ届けます。

@@ -59,7 +59,17 @@
 # x-mock-text-bytes N makes its text N times "x", and x-mock-hold-bytes N
 # writes its head and the first N bytes of its body, or nothing at all for 0,
 # and then waits until the other side closes the connection (held and
-# held_closed count these requests as well). Without these headers every
+# held_closed count these requests as well).
+#
+# A Messages request with a "safeguards" field, which Claude Code sends together
+# with a value of anthropic-beta, gets an answer with a "safeguard_results"
+# field, in message_delta or at the top of an answer without a stream (the
+# places that the Claude Code gateway compatibility guide names). The guide does
+# not say what the two fields hold. The mock does not read the first, and the
+# second holds what a test can compare: the SHA-256 of the request body and the
+# anthropic-beta header as they arrived, and values that a proxy would write in
+# another way if it read and wrote them again. Without these headers and
+# without that field every
 # answer is byte for byte what it was before they were added.
 # test/soak/mock_llm_test.rb checks these rules and the answers below.
 #
@@ -125,6 +135,7 @@
 #   write_failed       answers that could not be written in full because the
 #                      other side closed the connection
 
+require 'digest'
 require 'io/wait'
 require 'json'
 require 'socket'
@@ -178,7 +189,7 @@ module MockLLM
   # The events of a stream, each a String that ends with an empty line.
   # terminal is used by the Responses API only.
   def stream_events(request_body, api: :messages, events: DEFAULTS[:events], delta_text: DEFAULTS[:delta_text],
-                    terminal: DEFAULTS[:terminal], cache: nil)
+                    terminal: DEFAULTS[:terminal], cache: nil, beta: nil)
     if api == :responses
       return responses_stream_events(request_body, events: events, delta_text: delta_text, terminal: terminal,
                                                    cache: cache)
@@ -198,9 +209,23 @@ module MockLLM
     end
     list << sse('content_block_stop', { type: 'content_block_stop', index: 0 })
     delta_usage = cache ? messages_usage(request_body, events, cache) : { output_tokens: events }
-    list << sse('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: nil },
-                                   usage: delta_usage })
+    delta = JSON.generate({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: nil }, usage: delta_usage })
+    list << "event: message_delta\ndata: #{with_safeguard_results(delta, safeguard_results(request_body, beta))}\n\n"
     list << sse('message_stop', { type: 'message_stop' })
+  end
+
+  # The text of the safeguard_results of the answer to a Messages request, or
+  # nil for a request without safeguards.
+  def safeguard_results(request_body, beta)
+    return unless JSON.parse(request_body).key?('safeguards')
+
+    %({"z_first":1.50, "request_sha256":"#{Digest::SHA256.hexdigest(request_body)}","anthropic_beta":#{JSON.generate(beta)},) \
+      '"a_last":["\\u00e9\\/",null,1e2,{"b":true,"a":{}}]}'
+  end
+
+  # The text of a JSON object with safeguard_results as its last member.
+  def with_safeguard_results(json, results)
+    results ? "#{json.delete_suffix('}')},\"safeguard_results\":#{results}}" : json
   end
 
   # The decoded body of a complete stream.
@@ -231,10 +256,11 @@ module MockLLM
   end
 
   # The JSON body of a Messages answer without "stream": true.
-  def message_body(request_body, cache: nil, text: MESSAGE_TEXT)
-    JSON.generate({ id: 'msg_mock', type: 'message', role: 'assistant', model: model_of(JSON.parse(request_body)),
-                    content: [{ type: 'text', text: text }], stop_reason: 'end_turn', stop_sequence: nil,
-                    usage: messages_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache, split: true) })
+  def message_body(request_body, cache: nil, text: MESSAGE_TEXT, beta: nil)
+    json = JSON.generate({ id: 'msg_mock', type: 'message', role: 'assistant', model: model_of(JSON.parse(request_body)),
+                           content: [{ type: 'text', text: text }], stop_reason: 'end_turn', stop_sequence: nil,
+                           usage: messages_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache, split: true) })
+    with_safeguard_results(json, safeguard_results(request_body, beta))
   end
 
   def error_body(status, message, api: :messages)
@@ -568,7 +594,9 @@ module MockLLM
       end
       unless json['stream'] == true
         text = opts[:text_bytes] ? 'x' * opts[:text_bytes] : MESSAGE_TEXT
-        answer = MockLLM.answer_body(req[:body], api: api, cache: opts[:cache], text: text)
+        options = { cache: opts[:cache], text: text }
+        options[:beta] = req[:headers]['anthropic-beta'] if api == :messages
+        answer = MockLLM.answer_body(req[:body], api: api, **options)
         answer = Zlib.gzip(answer) if gzip
         data = head(200, 'application/json', extra, answer)
         return write_full(sock, data) unless opts[:hold_bytes]
@@ -577,7 +605,7 @@ module MockLLM
         return hold(sock)
       end
 
-      write_stream(sock, extra, req[:body], opts, api, gzip)
+      write_stream(sock, extra, req[:body], opts.merge(beta: req[:headers]['anthropic-beta']), api, gzip)
     end
 
     # Whether an Accept-Encoding value names gzip.
@@ -660,7 +688,7 @@ module MockLLM
 
     def write_stream(sock, extra, request_body, opts, api, gzip = false)
       events = MockLLM.stream_events(request_body, api: api, events: opts[:events], delta_text: opts[:delta_text],
-                                                   terminal: opts[:terminal], cache: opts[:cache])
+                                                   terminal: opts[:terminal], cache: opts[:cache], beta: opts[:beta])
       stop_at = [opts[:hold_after], opts[:reset_after]].compact.min
       cut = stop_at && stop_at < events.size
       events = gzip_events(events, finish: !cut) if gzip

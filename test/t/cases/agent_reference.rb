@@ -261,6 +261,25 @@ t.assert('agent reference', 'the budget of a key counts the requests of both API
   t.assert_equal reference_line('shared_messages', 'shared', '-', '-', 429, ''), reference_log('shared_messages')
 end
 
+# The mock puts the SHA-256 of the request body that it got in
+# safeguard_results, so the comparison covers the request as well.
+t.assert('agent reference', 'safeguards and safeguard_results of the Messages API pass byte for byte') do
+  t.assert_equal '1', reference('safeguards_results')
+  t.assert_equal 'true', reference('safeguards_stream_same')
+  # 118 bytes: 30 * 3 + 2 * 15
+  t.assert_equal reference_line('safeguards_stream', 'team', 'mock-claude-large', 'a', 200, '200', '30', '2', '120'),
+                 reference_log('safeguards_stream')
+  t.assert_equal 'true', reference('safeguards_answer_same')
+  # 119 bytes: 30 * 3 + 6 * 15
+  t.assert_equal reference_line('safeguards_answer', 'team', 'mock-claude-large', 'a', 200, '200', '30', '6', '180'),
+                 reference_log('safeguards_answer')
+end
+
+t.assert('agent reference', 'safeguard_results passes byte for byte through an event filter that changes other events') do
+  t.assert_equal 'x-mock-port:12372,content-type:text/event-stream', reference('safeguards_change_headers')
+  t.assert_equal 'true', reference('safeguards_change_same')
+end
+
 t.assert('agent reference', 'a background response of the Responses API gets 400 and does not reach the provider') do
   %w[background background_stream background_twice background_case background_text].each do |id|
     t.assert_equal '400|{"error":{"message":"background responses are not supported",' \
