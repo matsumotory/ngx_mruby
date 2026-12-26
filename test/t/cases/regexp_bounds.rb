@@ -48,6 +48,14 @@ t.assert('regexp bounds', 'the options of an expression from a part of a String'
   t.assert_equal [200, '0 1'], regexp_bounds('options')
 end
 
+t.assert('regexp bounds', 'an expression whose source is a part of a String') do
+  code, body = regexp_bounds('source')
+  t.assert_equal 200, code
+  t.assert_equal ['["(?-mix:(?i:A))", "/(?i:A)/", true, 0, nil, nil]',
+                  '["(?-mix:(?i)A)", "/(?i)A/", true, 0, nil, nil]',
+                  '["(?-mix:(?i:A\\\\000b))", "/(?i:A\\\\000b)/", true, 0, nil, nil]'], body.to_s.split("\n")
+end
+
 t.assert('regexp bounds', 'a text with a part of a character, in a search without case') do
   t.assert_equal [200, "nil nil nil 2 0 1\nnil nil nil nil 0 1\nnil nil nil nil 0 1"], regexp_bounds('incomplete-character')
 end

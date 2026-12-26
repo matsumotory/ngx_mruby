@@ -72,8 +72,12 @@ t.assert('mruby with MRB_UTF8_STRING', 'the options of an expression from a part
   t.assert_equal '[0, 1]', regexp_out[11]
 end
 
+t.assert('mruby with MRB_UTF8_STRING', 'an expression whose source is a part of a String') do
+  t.assert_equal ['[true, true, true, 0, nil]'] * 2, regexp_out[12, 2]
+end
+
 t.assert('mruby with MRB_UTF8_STRING', 'the time and the memory of a method with many matches') do
-  lines = regexp_out[12..-1] || []
+  lines = regexp_out[14..-1] || []
   t.assert_equal 22, lines.size
   t.assert_equal([], lines.reject { |line| line.end_with?(': in proportion"') })
 end
