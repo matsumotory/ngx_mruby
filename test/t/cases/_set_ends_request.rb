@@ -23,12 +23,13 @@
 #           with the handler in the location of a post_action
 # KEY_fields=  the fields of the response header, but for those that nginx writes for every
 #           response, joined with " | ", for HTTP/1.1 and a place whose name starts with
-#           "fields_held"
+#           "fields_held" or "answered"
 # after=    how many requests of a post_action the upstream has answered
 # errors=   how often the error log says that nginx has no response for the status 200
 # alerts=   the lines of the level alert in the error log, without duplicates
 # resumed=  how often a handler of a later phase ran after the request had ended
 
+require 'zlib'
 require_relative '_private_nginx'
 
 WAIT = 10
@@ -156,6 +157,7 @@ class Http1 < Client
       ended = read { @data.bytesize >= length }
       text = @data.slice!(0, length)
     end
+    text = Zlib.gunzip(text) if ended == true && head.match?(/^Content-Encoding: gzip/i)
     @sock.write(body.last) if body
     answer(status, text, ended == true)
   rescue Errno::EPIPE, Errno::ECONNRESET
@@ -344,6 +346,9 @@ PROXY = 'proxy_pass http://127.0.0.1:18371'.freeze
 CACHE = "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_lock on; #{PROXY}/slow;".freeze
 BODY_FILTER = 'mruby_output_body_filter_code \'f = Nginx::Filter.new; f.body = f.body + "!"\';'.freeze
 
+# The fields of the response that the location makes.
+ANSWERED_FIELDS = 'add_header X-Location 1; add_header Cache-Control max-age=60; charset utf-8;'.freeze
+
 # Where nginx is with the request then.
 PLACES = {
   # an upstream that takes 500 ms to answer
@@ -404,6 +409,18 @@ PLACES = {
   'other_location_declined' => 'try_files /none @slow_declined;',
   # the location has answered before the handler ends
   'answered' => 'return 200 "answered";',
+  # the same, for longer than nginx waits for a client that reads nothing
+  'answered_send_timeout' => 'send_timeout 50ms; return 200 "answered";',
+  # with a status, and with fields that nginx and an earlier handler have set
+  'answered_redirect' => 'return 301 http://localhost/moved;',
+  'answered_file' => "#{ANSWERED_FIELDS} alias static/file;",
+  'answered_file_large' => "#{ANSWERED_FIELDS} alias static/larger;",
+  'answered_error_page' => "#{ANSWERED_FIELDS} error_page 403 500 /page; alias static/file;",
+  'answered_cached' => "#{ANSWERED_FIELDS} #{CACHE.sub('/slow', '/fast')}",
+  # filters of nginx and of ngx_mruby have changed the response
+  'answered_gzip' => 'gzip on; gzip_min_length 1; gzip_types *; error_page 403 500 /page; alias static/file;',
+  'answered_body_filter' => "#{BODY_FILTER} mruby_output_header_filter_code " \
+                            "'Nginx::Headers_out.new[\"X-Filtered\"] = \"1\"'; alias static/file;",
   # so it has, and nginx makes another subrequest for what follows
   'answered_addition' => 'add_after_body /slow_check; addition_types *; ' \
                          'mruby_content_handler_code \'Nginx.rputs "part" * 1_000\';'
@@ -475,20 +492,23 @@ STARTED = %w[parts body_filter].freeze
 FILES_HELD = %w[file_held file_held_large file_held_error_page fields_held_cached].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
+ANSWERED_BY = %w[answered_send_timeout answered_redirect answered_file answered_file_large answered_error_page
+                 answered_cached answered_gzip answered_body_filter].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
-  'status_and_fields' => FIELDS_HELD,
+  'status_and_fields' => FIELDS_HELD + %w[answered_file answered_cached],
   'status_and_location' => %w[fields_held_charset],
   'status' => REFUSED + STARTED + HELD + FIELDS_HELD + %w[fields_held_charset] + ANSWERED + COPIES.keys + [CHECKED_COPY] +
-              %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action],
+              %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action] + ANSWERED_BY,
   'raise' => REFUSED + STARTED + HELD + FIELDS_HELD + ANSWERED + COPIES.keys +
-             %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action],
+             %w[fields_held_slice header_held_error_page answered_addition auth_answered_post_action] + ANSWERED_BY,
   'close' => %w[upstream parts] + ANSWERED,
   'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
-  'redirect' => %w[upstream fields_held fields_held_slice],
-  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition auth_answered_post_action],
+  'redirect' => %w[upstream fields_held fields_held_slice answered answered_redirect answered_file],
+  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys +
+              %w[answered_addition auth_answered_post_action] + ANSWERED_BY,
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -525,7 +545,8 @@ EXCHANGES = {
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                header_held_unbuffered fields_held fields_held_slice earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
+                header_held_unbuffered fields_held fields_held_slice earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER] +
+             ANSWERED_BY - %w[answered_send_timeout answered_file_large],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
                    %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],
@@ -606,7 +627,8 @@ def exchange(nginx, result, ending, place, connection)
   # the request before this one, for which limit_req does not wait, or that has
   # the lock of the cache, or whose response the cache has
   before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}",
-             'fields_held_cached' => "/cached_fast?key=#{key}" }[place]
+             'fields_held_cached' => "/cached_fast?key=#{key}",
+             'answered_cached' => "/cached_fast?key=#{key}" }[place]
   if before
     holder = Thread.new do
       sock = nginx.tcp(18370)
@@ -619,10 +641,11 @@ def exchange(nginx, result, ending, place, connection)
   sock = nginx.tcp(18370)
   client = (connection == 'http2' ? Http2 : Http1).new(sock)
   headers = connection == 'close' ? "Connection: close\r\n" : ''
+  headers += "Accept-Encoding: gzip\r\n" if place == 'answered_gzip'
   # the connection closes with what is left of the body
   body = %w[request_body reading].include?(place) ? ['first', "\r\n\r\nGET /next HTTP/1.1\r\nHost: b\r\n\r\n"] : nil
   parts = [client.request(body ? 'POST' : 'GET', path, headers, body)]
-  result["#{key}_fields"] = client.fields.to_a.join(' | ') if place.start_with?('fields_held') && connection != 'http2'
+  result["#{key}_fields"] = client.fields.to_a.join(' | ') if place.start_with?('fields_held', 'answered') && connection != 'http2'
   parts << client.request('GET', '/next')
   sock.close
   holder&.join
@@ -676,6 +699,7 @@ CONF
   FileUtils.mkdir_p(static)
   File.write(File.join(static, 'file'), 'part' * 10)
   File.write(File.join(static, 'large'), 'part' * 10_000)
+  File.write(File.join(static, 'larger'), 'part' * 50_000)
   exchanges = EXCHANGES.flat_map { |ending, place| %w[keep close http2].map { |c| [ending, place, c] } }
   # nginx has 64 connections
   exchanges.each_slice(12) do |slice|
