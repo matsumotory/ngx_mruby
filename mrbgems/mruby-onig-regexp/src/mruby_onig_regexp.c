@@ -953,7 +953,7 @@ append_replace_str(mrb_state* mrb, mrb_value result, mrb_value replace,
                    mrb_value src, OnigRegex reg, OnigRegion* match)
 {
   if (mrb_hash_p(replace)) {
-    mrb_value v = mrb_hash_get(mrb, replace, mrb_str_substr(mrb, src, match->beg[0], match->end[0] - match->beg[0]));
+    mrb_value v = mrb_hash_get(mrb, replace, onig_str_substr(mrb, src, match->beg[0], match->end[0] - match->beg[0]));
     v = mrb_str_to_str(mrb, v);
     mrb_str_cat_str(mrb, result, v);
     return;
