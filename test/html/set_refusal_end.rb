@@ -116,6 +116,32 @@ when "query_with_method"
   # v2 takes the Hash as the query; on v3 a Hash with the key :method is the
   # options, where :token has no meaning
   Nginx::Async::HTTP.sub_request "/auth", {token: "t", method: "GET"}
+when "exit"
+  begin
+    exit
+  rescue => e
+    "rescued #{e.class}"
+  end
+when "filter_body"
+  Nginx::Filter.new.body
+  Nginx.redirect "/denied"
+when "assign_unknown"
+  v.set_refusal_no_such = "x"
+  Nginx.redirect "/denied"
+when "assign_unknown_with_set"
+  v.set "set_refusal_no_such", "x"
+when "assign_not_changeable"
+  v.uri = "/x"
+when "assign_without_place"
+  v.var_assign_mapped = "x" # the map of 99-var-assign.conf
+when "assign_then_other"
+  begin
+    v.set_refusal_no_such = "x"
+  ensure
+    raise "set refusal: in the ensure"
+  end
+when "assign_rescued"
+  (v.set_refusal_no_such = "x") rescue "nothing"
 when "ordinary"
   raise "set refusal: an exception of the code"
 when "ordinary_type"
