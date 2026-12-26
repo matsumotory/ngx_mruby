@@ -248,9 +248,10 @@ release notes as a behavior change.
   public records hold"). CI keeps for itself only what one machine does not hold and
   the checks kept in CI with their reason written here. What one machine
   does not hold: the other cells of the build matrix (nginx versions, link
-  modes, `--with-openssl-src`, OpenSSL 1.1.1w built from source), the
-  x86-64 runner and a clean environment; CI spreads the local checks to
-  them. The checks kept in CI are two. CodeQL (the `codeql` job): the
+  modes, `--with-openssl-src`, OpenSSL 1.1.1w built from source, and 3.5.10
+  in one cell of the full matrix), the x86-64 runner and a clean
+  environment; CI spreads the local checks to them. The checks kept in CI
+  are two. CodeQL (the `codeql` job): the
   job uploads its results to GitHub's code scanning, and GitHub shows the
   new alerts on the changed lines in the PR; a local run would need the
   CodeQL bundle (about 550 MB), whose support for Linux on arm64 and for
@@ -888,7 +889,12 @@ sh test.sh
   so take a port that is free on both branches (`git grep` the number on
   `origin/master` and on `origin/next`), from 18080 to 18399 for HTTP and
   from 12345 to 12399 for stream, the ranges that `TEST_SH_PORT_OFFSET`
-  moves on `next`; ports below 18110 are allowed. Edit `test/conf/nginx.conf` and
+  moves on `next`; ports below 18110 are allowed. When no port is free on
+  both branches, do not widen the ranges: add a `location` to the `server {}`
+  of an existing fragment, or a `server {}` with a `server_name` of its own on
+  the port of one; for stream, add a mode to
+  `test/t/cases/_second_instance.rb` on port 12357 ("Add a test as a fragment
+  and a case file" in `docs/test/README.md`). Edit `test/conf/nginx.conf` and
   `test/t/ngx_mruby.rb` only for tests that need the main server.
 - A bug fix comes as two commits: the first adds the regression test and
   nothing else, the second adds the fix.

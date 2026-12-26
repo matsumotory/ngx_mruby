@@ -389,7 +389,15 @@ load_module /absolute/path/to/ngx_mruby/build_dynamic/nginx/modules/ngx_http_mru
 ```
 
 Use the nginx binary built with this module, and check with `nginx -t`
-before starting it. To adapt the trial below, set `NGX_BIN` to that binary
+before starting it.
+
+When you add the `load_module` line to the configuration of a running nginx for
+the first time, check the configuration with `nginx -t` before the reload. If
+that reload fails all the same, correct the configuration and restart nginx
+instead of reloading it again, because nginx unloads the module when the reload
+fails.
+
+To adapt the trial below, set `NGX_BIN` to that binary
 and add the absolute `load_module` line to its configuration. With a custom
 nginx build, the corresponding steps are `--enable-dynamic-module` for
 ngx_mruby's configure, `make generate_gems_config_dynamic`, and

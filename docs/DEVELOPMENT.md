@@ -78,7 +78,8 @@ context, not prerequisites for continuing work.
    They build against the OpenSSL of Ubuntu 22.04 and skip the auto-ssl
    case, where the cells of
    [.github/workflows/test.yml](../.github/workflows/test.yml) build
-   OpenSSL 1.1.1w from source and run that case ("valgrind in CI" in
+   OpenSSL from source (1.1.1w, and 3.5.10 in one cell of the full matrix) and
+   run that case ("valgrind in CI" in
    [docs/test/README.md](test/README.md)). The root Dockerfile is a runtime
    image, not that test environment.
 
