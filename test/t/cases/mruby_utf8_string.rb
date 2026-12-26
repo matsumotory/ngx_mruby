@@ -41,4 +41,29 @@ t.assert('mruby with MRB_UTF8_STRING', 'the characters of a String') do
   ], out.split("\n")
 end
 
+# What the String methods with a regular expression give, and how their time
+# and memory grow with the length of the text (test/t/cases/_regexp_utf8.rb)
+regexp_out = `#{mruby} test/t/cases/_regexp_utf8.rb 2>&1`.split("\n")
+
+t.assert('mruby with MRB_UTF8_STRING', 'the parts of a String around a match') do
+  t.assert_equal [
+    '[true, true, 20, 20, "-"]',
+    '[true, true, 1, 1, "-"]',
+    '[true, true, 0, 0, "-"]',
+    '[20, 20, 1]',
+    '[20, 20, 1]',
+    'true'
+  ], regexp_out[0, 6]
+end
+
+t.assert('mruby with MRB_UTF8_STRING', 'a String and its parts change on their own') do
+  t.assert_equal ['[true, true, true, false]', '[true, true]', '[20, 1]'], regexp_out[6, 3]
+end
+
+t.assert('mruby with MRB_UTF8_STRING', 'the time and the memory of a method with many matches') do
+  lines = regexp_out[9..-1] || []
+  t.assert_equal 20, lines.size
+  t.assert_equal([], lines.reject { |line| line.end_with?(': in proportion"') })
+end
+
 t.report

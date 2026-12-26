@@ -86,8 +86,12 @@ can live in files of its own:
   itself goes there, because the two builds of `build_config.rb` have the
   gem.
   `mruby_utf8_string.rb` does the same with `test/mruby_utf8_string.rb`, which
-  has the core gems of the default build and `mrbgems/mruby3-compat` and
-  defines `MRB_UTF8_STRING`, under `build/nginx/mruby_utf8_string/`.
+  has the core gems of the default build, `mrbgems/mruby3-compat` and
+  `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, under
+  `build/nginx/mruby_utf8_string/`. `_regexp_utf8.rb` is the script that the
+  case runs with this mruby for the regular expressions: it prints results,
+  and whether the time and the memory of each method stay in proportion to the
+  length of the text.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
