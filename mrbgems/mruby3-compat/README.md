@@ -220,6 +220,7 @@ When the script runs:
   | `"aあ".succ`, `"aあ".next` | `"bあ"` | `"aぃ"` |
   | `"x\xe3\x81".size`: each byte of a character that is not whole is one element, also for `[]` and `each_char` | `2` | `3` |
   | `"あい".byteindex("い", 1)`, and `byterindex`, with a position inside of a character | `3` | `IndexError` |
+  | `"aあbいa".gsub(/[ab]/, {"a" => "X", "b" => "Y"})`, and `sub`, with a regular expression and a Hash | `"XあXい"` | `"XあYいX"` |
   | `"\xed\xa0\x80".valid_encoding?` (a surrogate), and the same for a character above U+10FFFF or with more bytes than it needs | `true` | `false` |
 - `hash` of a String, a number, an Array and the like is another number, so
   `key.hash % n` picks another one of n servers. mruby can change it again. A
