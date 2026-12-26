@@ -73,4 +73,38 @@ RUBY
   ], out
 end
 
+# As the mruby of 2.7.22 in such a build
+t.assert('mruby with MRB_UTF8_STRING', 'String#insert at the index of a character') do
+  out = mruby_with_utf8.call(letters + <<'RUBY')
+s = a + i + u
+p [s.dup.insert(0, e) == e + a + i + u, s.dup.insert(1, e) == a + e + i + u, s.dup.insert(3, e) == a + i + u + e]
+p [s.dup.insert(-1, e) == a + i + u + e, s.dup.insert(-2, e) == a + i + e + u, s.dup.insert(-4, e) == e + a + i + u]
+p [s.insert(1, 'x').equal?(s), s == a + 'x' + i + u, s.size]
+t = a * 100
+t.insert(50, t)
+p [t == a * 200, 'abcd'.insert(3, 'X'), 'abcd'.insert(-3, 'X'), ''.insert(0, 'X')]
+[4, -5].each do |n|
+  begin
+    p((a + i + u).insert(n, 'x'))
+  rescue IndexError => error
+    puts error.message
+  end
+end
+begin
+  a.freeze.insert(1, 'x')
+rescue FrozenError
+  p a.size
+end
+RUBY
+  t.assert_equal [
+    '[true, true, true]',
+    '[true, true, true]',
+    '[true, true, 4]',
+    '[true, "abcXd", "abXcd", "X"]',
+    'index 4 out of string',
+    'index -4 out of string',
+    '1'
+  ], out
+end
+
 t.report
