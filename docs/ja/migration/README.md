@@ -195,7 +195,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   }
   ```
 - [出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても、接続を次のリクエストに使える](../../releases/v3.0.0.ja.md#出力ボディフィルタを通ったレスポンスを後ろのnginxのフィルタがチャンク形式にしても接続を次のリクエストに使える)：必要な変更はありません。v2.8.3も同じです。
-- [`image_filter_buffer`より大きい画像は、出力ボディフィルタがあっても415になる](../../releases/v3.0.0.ja.md#image_filter_bufferより大きい画像は出力ボディフィルタがあっても415になる)：`mruby_output_body_filter`か`mruby_output_body_filter_code`のあるlocationで、`image_filter`を探してください。コードは415のHTMLでも動くので、ボディを画像として読む前に、レスポンスの種類を確かめてください。v2.8.4も同じです。
+- [`image_filter_buffer`より大きい画像は、ボディフィルタがあっても415になる](../../releases/v3.0.0.ja.md#image_filter_bufferより大きい画像はボディフィルタがあっても415になる)：`mruby_output_body_filter`か`mruby_output_body_filter_code`のあるlocationで、`image_filter`を探してください。コードは415のHTMLでも動くので、ボディを画像として読む前に、レスポンスの種類を確かめてください。v2.8.4も同じです。
 - [失敗したリロードの後に起動したワーカーでも、nginxが使い続ける設定の出力フィルタが動く](../../releases/v3.0.0.ja.md#失敗したリロードの後に起動したワーカーでもnginxが使い続ける設定の出力フィルタが動く)：変えるものはありません。v2.8.3も同じです。v2.8.2までは、リロードが失敗したら、設定を直してもう一度リロードするか、nginxを再起動してください。
 - [`mruby_upstream_keepalive`のあるupstreamブロックで、`least_time header inflight`がレスポンスのヘッダを受け取るまでの時間を集計する](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveのあるupstreamブロックでleast_time-header-inflightがレスポンスのヘッダを受け取るまでの時間を集計する)：`least_time header inflight`と`mruby_upstream_keepalive`の両方がある`upstream {}`のブロックを探してください。
 
@@ -217,7 +217,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   ```
 
   `proxy_ssl_certificate`、`proxy_ssl_verify`、`proxy_ssl_name`、`proxy_http_version`がlocationごとに違うときは、`shared`を書かないでください。
-- [`mruby_upstream_keepalive`は、終了する途中のワーカーで接続を残さない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveは終了する途中のワーカーで接続を残さない)：変えるものはありません。v2.8.4も同じです。
+- [`mruby_upstream_keepalive`は、終了する途中のワーカーではupstreamとの接続を残さない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveは終了する途中のワーカーではupstreamとの接続を残さない)：変えるものはありません。v2.8.4も同じです。
 - [変数を展開する引数を持つ`mruby_set`と`mruby_set_code`で、ワーカープロセスが終わらず、レスポンスが返る](../../releases/v3.0.0.ja.md#変数を展開する引数を持つmruby_setとmruby_set_codeでワーカープロセスが終わらずレスポンスが返る921-923)：設定で変えるものはありません。nginx 1.31.3、1.30.4、1.30.5でモジュールをビルドする場合は、ディレクティブを探し、
 
   ```sh
@@ -1013,7 +1013,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   JSON.generate({ "id" => 2**64 })        # up to v2.8.3: {"id":"18446744073709551616"}   v3.0.0: {"id":18446744073709551616}
   JSON.generate({ "id" => (2**64).to_s }) # {"id":"18446744073709551616"} on both
   ```
-- [`String#match`と`String#match?`が、文字列を正規表現として受け取る](../../releases/v3.0.0.ja.md#stringmatchとstringmatchが文字列を正規表現として受け取る)：クライアントの値を引数にした`.match(`と`.match?(`を探して、値をエスケープしてください。v2.8.4も同じです。
+- [`String#match`と`#match?`が、文字列を正規表現として受け取る](../../releases/v3.0.0.ja.md#stringmatchとmatchが文字列を正規表現として受け取る)：クライアントの値を引数にした`.match(`と`.match?(`を探して、値をエスケープしてください。v2.8.4も同じです。
 
   ```ruby
   "order-42".match?('\d+')            # up to v2.8.3: TypeError   v3.0.0: true
