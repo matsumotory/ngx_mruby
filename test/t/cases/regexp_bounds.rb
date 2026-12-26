@@ -48,6 +48,21 @@ t.assert('regexp bounds', 'the options of an expression from a part of a String'
   t.assert_equal [200, '0 1'], regexp_bounds('options')
 end
 
+t.assert('regexp bounds', 'an expression with an escaped slash or with white space inside another one') do
+  code, body = regexp_bounds('inside')
+  t.assert_equal 200, code
+  t.assert_equal <<~'TEXT'.split("\n"), body.to_s.split("\n")
+    [0, 0, nil, "(?-mix:\\Aa\\/b\\z)", "/\\Aa\\/b\\z/"]
+    [0, 0, 0, "(?-mix:[\\/]a\\/)", "/[\\/]a\\//"]
+    [0, 0, 0, "(?x-mi:a\tb\r\n c)", "/a\\tb\\r\\n c/x"]
+    [0, 0, 0, "(?x-mi:a # \\/\n b)", "/a # \\/\\n b/x"]
+    [0, 0, 0, "(?-mix:(?x: a\n b))", "/(?x: a\\n b)/"]
+    [0, 0, 0, "(?x-mi:a\\\nb\\ c)", "/a\\nb\\ c/x"]
+    [0, 0, 0, "(?-mix:a\n\tb)", "/a\\n\\tb/"]
+    [0, 0, 0, "(?-mix:\\U\\\\)", "/\\U\\\\/"]
+  TEXT
+end
+
 t.assert('regexp bounds', 'an expression whose source is a part of a String') do
   code, body = regexp_bounds('source')
   t.assert_equal 200, code
