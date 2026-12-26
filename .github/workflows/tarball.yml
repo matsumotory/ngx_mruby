@@ -54,6 +54,7 @@ on:
       - 'mrbgems/mruby-http/**'
       - 'mrbgems/mruby-json/**'
       - 'mrbgems/mruby-onig-regexp/**'
+      - 'mrbgems/mruby-stringio/**'
       - 'mruby/lib/mruby/build/load_gems.rb'
       - 'mruby/lib/mruby/build/command.rb'
       - 'mruby/lib/mruby/lockfile.rb'

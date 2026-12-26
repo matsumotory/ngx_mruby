@@ -172,6 +172,10 @@ MRuby::Build.new('host') do |conf|
   # Exception#message calls to_s, and the blocks of Array.new, #index and
   # #delete can wait in Nginx::Async, as in Ruby (mrbgems/core-ext).
   conf.gem './mrbgems/core-ext'
+  # Depends on mrbgems/mruby-stringio, the copy of ksss/mruby-stringio at a
+  # fixed commit (mrbgems/mruby-stringio/README.md), which the build takes
+  # without a line here. A line for a mruby-stringio of another place, github:
+  # for example, takes that one in place of the copy.
   conf.gem './mrbgems/rack-based-api'
   # Digest and Digest::HMAC on the EVP and EVP_MAC APIs of OpenSSL 3, and
   # SecureRandom on RAND_bytes; both need OpenSSL 3.0 or later.

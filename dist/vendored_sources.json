@@ -47,6 +47,14 @@
     "linked": true
   },
   {
+    "path": "mrbgems/mruby-stringio",
+    "repository": "https://github.com/ksss/mruby-stringio",
+    "commit": "ce75107c48f43d6b23d28935e6ec77fdeed47afe",
+    "license": "MIT",
+    "license_file": "mrbgems/mruby-stringio/LICENCE.txt",
+    "linked": true
+  },
+  {
     "path": "mrbgems/mruby-http",
     "repository": "https://github.com/mattn/mruby-http",
     "commit": "003c2af0a059c50a3546001860108ff4bf3a2cac",

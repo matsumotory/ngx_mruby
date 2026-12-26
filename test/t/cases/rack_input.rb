@@ -1,5 +1,5 @@
 # env["rack.input"] of mrbgems/rack-based-api, and the StringIO of
-# ksss/mruby-stringio that it reads the request body with.
+# mrbgems/mruby-stringio that it reads the request body with.
 # Config: test/conf/conf.d/71-rack-logger.conf (port 18157).
 # Script: test/html/rack_input.rb, one line for each result, as inspect
 # writes it.
