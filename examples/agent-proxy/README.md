@@ -186,9 +186,12 @@ x-mock-authorization: Bearer local-upstream-b-trial
 
 A request without a known key gets 401, a model that the key may not use,
 or that is not on the path of its API, gets 403, a method other than `POST`
-gets 405, and a body that is not JSON with one `model` gets 400. The proxy
-writes these errors in the format of the API of the path, so that the client
-shows the message; errors of the providers reach the client unchanged.
+gets 405, and a body that is not JSON with one `model` gets 400. A request
+of the Responses API with `"background": true` gets 400 as well: the
+provider answers it before the work is done, without the usage, so the
+proxy could not charge it. The proxy writes these errors in the format of
+the API of the path, so that the client shows the message; errors of the
+providers reach the client unchanged.
 
 ```console
 $ curl -sS localhost:8080/v1/messages --data-binary @message.json -w '\n%{http_code}\n'
@@ -199,6 +202,9 @@ $ curl -K trial.conf localhost:8080/v1/messages --data-binary @message.json -w '
 403
 $ curl -K team.conf localhost:8080/v1/messages -d '{"model":' -w '\n%{http_code}\n'
 {"type":"error","error":{"type":"invalid_request_error","message":"the request body is not valid JSON with one model"}}
+400
+$ curl -K team.conf localhost:8080/v1/responses -d '{"model": "mock-gpt", "background": true, "input": "Say hello."}' -w '\n%{http_code}\n'
+{"error":{"message":"background responses are not supported","type":"invalid_request_error","param":null,"code":null}}
 400
 ```
 
@@ -304,6 +310,7 @@ $ docker compose up -d --wait --no-deps provider-a
   every other path gets 404, `/v1/messages/count_tokens` included.
 - A request to upgrade to WebSocket gets 400: the proxy relays the
   Responses API over HTTP only.
+- A background response of the Responses API (`"background": true`) gets 400.
 - The keys and prices are in `tables.rb`, which nginx reads when it starts.
   A model of `tables.rb` without its five prices stops the workers at the
   start, with the model in the error log. A `tables.rb` copied from
@@ -597,8 +604,8 @@ module AgentProxy
   end
 
   # The access handler of /v1/messages and /v1/responses: the key, the
-  # method, the model of the body and the budgets of the key decide whether
-  # the request goes on to the provider of its model.
+  # method, the model of the body, a background response and the budgets of the
+  # key decide whether the request goes on to the provider of its model.
   def admit(r)
     return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
 
@@ -625,6 +632,8 @@ module AgentProxy
     unless spec && spec['api'] == r.uri && client['models'].include?(model)
       return reject(r, 403, "this key may not use the model on #{r.uri}")
     end
+    return reject(r, 400, 'background responses are not supported') if r.uri == '/v1/responses' && background?(r)
+
     # tables.rb stops the worker when a model lacks its prices; a tables.rb
     # copied from 3.0.0-beta.1 has no such check, so its models are refused
     # here instead of going through uncharged.
@@ -644,6 +653,17 @@ module AgentProxy
     v.agent_model = model
     route(r, spec['provider'])
     Nginx.return Nginx::DECLINED
+  end
+
+  # Whether a request of the Responses API asks for a background response. The
+  # provider answers it before the work is done, without the usage, and the
+  # client gets the result later, by a request that this proxy does not relay:
+  # the key could not be charged. A body with the name twice or in another case
+  # counts as one that asks.
+  def background?(r)
+    r.body_json('background', reject_case_variants: true)
+  rescue Nginx::JSONError
+    true
   end
 
   # The access handler of @fallback, where error_page sends a request whose

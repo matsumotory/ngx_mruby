@@ -46,7 +46,7 @@ JSONが不正な場合や、文字列のモデル名がない場合は400を返�
 
 <nav class="example-sources" aria-label="振り分けの出典">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L121-L125">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L83">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L85">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 
@@ -110,7 +110,7 @@ dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 
 <nav class="example-sources" aria-label="集計の出典">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L263-L266">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L276-L279">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 

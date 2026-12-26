@@ -221,7 +221,8 @@ budgets of each key in a shared dictionary, charged by the log handler
 from the usage of the response, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. The usage comes from the events of a stream, or from
+upgrade to WebSocket and for a background response of the Responses API,
+whose answer comes without the usage. The usage comes from the events of a stream, or from
 the JSON of an answer without one. A response whose usage the proxy cannot
 read, such as a stream that the client leaves before the event with the
 usage, is charged by an estimate;

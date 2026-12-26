@@ -35,8 +35,8 @@ module AgentProxy
   end
 
   # The access handler of /v1/messages and /v1/responses: the key, the
-  # method, the model of the body and the budgets of the key decide whether
-  # the request goes on to the provider of its model.
+  # method, the model of the body, a background response and the budgets of the
+  # key decide whether the request goes on to the provider of its model.
   def admit(r)
     return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
 
@@ -63,6 +63,8 @@ module AgentProxy
     unless spec && spec['api'] == r.uri && client['models'].include?(model)
       return reject(r, 403, "this key may not use the model on #{r.uri}")
     end
+    return reject(r, 400, 'background responses are not supported') if r.uri == '/v1/responses' && background?(r)
+
     # tables.rb stops the worker when a model lacks its prices; a tables.rb
     # copied from 3.0.0-beta.1 has no such check, so its models are refused
     # here instead of going through uncharged.
@@ -82,6 +84,17 @@ module AgentProxy
     v.agent_model = model
     route(r, spec['provider'])
     Nginx.return Nginx::DECLINED
+  end
+
+  # Whether a request of the Responses API asks for a background response. The
+  # provider answers it before the work is done, without the usage, and the
+  # client gets the result later, by a request that this proxy does not relay:
+  # the key could not be charged. A body with the name twice or in another case
+  # counts as one that asks.
+  def background?(r)
+    r.body_json('background', reject_case_variants: true)
+  rescue Nginx::JSONError
+    true
   end
 
   # The access handler of @fallback, where error_page sends a request whose

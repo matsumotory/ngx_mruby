@@ -46,7 +46,7 @@ An invalid JSON body or missing string-valued model gets 400. A model that is un
 
 <nav class="example-sources" aria-label="Routing sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L121-L125">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L83">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L85">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 
@@ -110,7 +110,7 @@ Later requests check these counters in the access handler. Once either the token
 
 <nav class="example-sources" aria-label="Accounting sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L263-L266">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L276-L279">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 
