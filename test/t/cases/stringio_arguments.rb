@@ -20,6 +20,10 @@ t.assert('StringIO - each and readlines raise for the limit 0', 'POST /stringio/
   t.assert_equal ['ArgumentError'] * 3, stringio_arguments_lines(t, 'lines?0')
 end
 
+t.assert('StringIO - each and readlines raise for a limit that is too large', 'POST /stringio/lines?99999999999999999999') do
+  t.assert_equal ['RangeError'] * 3, stringio_arguments_lines(t, 'lines?99999999999999999999')
+end
+
 t.assert('StringIO - gets raises for a limit that is not a number', 'POST /stringio/gets?2') do
   t.assert_equal ['"ab"', 'TypeError', 'TypeError', '"c\n"'], stringio_arguments_lines(t, 'gets?2')
 end
