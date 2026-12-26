@@ -143,15 +143,26 @@ The build writes the commits of the mrbgems that it cloned to
 the one in this file. For the mrbgems above, the commit of `mrbgems/v2-build.rb`
 comes first. When the file has another one, the build prints a line that starts
 with `ngx_mruby: build_config.rb`, with both commits and the line of
-`build_config.rb` that builds the other.
+`build_config.rb` that builds the other. Write it in place of the line that
+names the mrbgem now.
 
 An mrbgem with `branch:` has the head of the branch at the first build, and
-stays at that commit. The same holds when you add `branch: 'master'` after a
-build that took the commit of `mrbgems/v2-build.rb`; for the mrbgems above, the
-build then prints a line that says so. To take the head of the branch, remove
-both the clones (`rm -rf mruby/build`) and the entry of the mrbgem in
-`build_config.rb.lock` (or the whole file), and build again. With only one of
-them removed, the mrbgem stays at its commit.
+stays at that commit as long as `branch:` names the same branch. When you name
+another branch for one of the mrbgems above, the next build fetches it and takes
+its head. For every other mrbgem, the build keeps the commit of
+`build_config.rb.lock` also after a change of `branch:`. An mrbgem also stays at
+its commit when you add `branch: 'master'` after a build that took the commit of
+`mrbgems/v2-build.rb`; for the mrbgems above, the build then prints a line that
+says so.
+
+To take the head of the branch, remove both the clones (`rm -rf mruby/build`)
+and the entry of the mrbgem in `build_config.rb.lock` (or the whole file), and
+build again. With only one of them removed, the mrbgem stays at its commit.
+
+When two lines of a `build_config.rb` name the same mrbgem, mruby builds the
+first one if it has `canonical: true`, and otherwise stops when the second line
+names another version. For the four mrbgems with a copy in `mrbgems/`, the line
+with `checksum_hash:` or `branch:` counts when the other line has neither.
 
 ## 3. Building a binary
 

@@ -373,8 +373,9 @@ merge: when the base has moved since that run, CI runs again only when both
 the pull request and the base's new commits change `code` or `tests`. The
 rulesets require `ci-ok` and one approval, but not that the
 branch is up to date with its base. To build and test the tip of a branch
-by itself, use "Run workflow" (`gh workflow run test.yml --ref master`); the nightly run under valgrind is such
-a run on `master` and `next` ([valgrind in CI](#valgrind-in-ci)). The other
+by itself, use "Run workflow" (`gh workflow run test.yml --ref master`); the
+nightly run under valgrind is such a run on `master` and `next`
+([valgrind in CI](#valgrind-in-ci)). The other
 workflows decide on their own when they run: `site-dispatch` starts the
 build and deploy of the site on `next` after every push to `master`,
 `codeql` scans pushes to `master` and `next` that change `src/`,
@@ -1244,12 +1245,13 @@ pull request is marked ready.
 `test/gem_commits_test.sh` checks which version of each gem
 `mrbgems/v2-build.rb` gives to a build: the commits of its list and the copies
 under `mrbgems/` for each way to name a gem, what a `build_config.rb` can choose
-itself (a fork, `checksum_hash:`, `branch:`), and a build on top of an earlier
-one, with its `build_config.rb.lock` and its clones at depth 1, also without
-network and with clones that belong to another user. Small git repositories in
-a directory of its own stand for those of GitHub. It runs the rakefile of mruby
-until every gem is in place, and compiles nothing. It takes 20 seconds in a container on Linux, and needs git 2.32 or
-later, Ruby with `rake` and a C compiler:
+itself (a fork, `checksum_hash:`, `branch:`, two lines for a gem), and a build
+on top of an earlier one, with its `build_config.rb.lock` and its clones at
+depth 1, also without network and with clones that belong to another user. Small
+git repositories in a directory of its own stand for those of GitHub. It runs
+the rakefile of mruby until every gem is in place, and compiles nothing. It
+takes 20 seconds in a container on Linux, and needs git 2.32 or later, Ruby with
+`rake` and a C compiler:
 
 ```console
 $ sh test/gem_commits_test.sh
