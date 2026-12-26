@@ -313,6 +313,7 @@ ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *
 // kind is the handler that ran: a content handler that ends without output
 // answers 500 there (see ngx_mrb_content_ends_without_response)
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind);
+void ngx_mrb_keep_unanswered(ngx_http_request_t *r);
 void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect);

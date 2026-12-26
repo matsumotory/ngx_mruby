@@ -362,6 +362,20 @@ static ngx_int_t ngx_mrb_end_replaced_response(ngx_http_request_t *r, ngx_uint_t
 }
 
 /*
+ * Called for a request that nginx leaves as it is, for Nginx::DONE. A subrequest can
+ * still run, for which the handler does not wait, and nginx wakes the request at its
+ * end: the phases, and the handler, would run again. When the handler has slept after
+ * it made the subrequest, ngx_http_writer would end the request of the client without a
+ * response. A subrequest, and the location of a post_action, end in that way.
+ */
+void ngx_mrb_keep_unanswered(ngx_http_request_t *r)
+{
+  if (r->write_event_handler == ngx_http_core_run_phases || (r == r->main && !r->header_sent)) {
+    r->write_event_handler = ngx_http_request_empty_handler;
+  }
+}
+
+/*
  * Called with the result rc of a handler of the kind that has sent no response:
  * closes the connection of the client when nginx ends the request with it.
  *
@@ -386,12 +400,17 @@ void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind
   case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
   case NGX_HTTP_MRUBY_HANDLER_REWRITE:
     if (rc == NGX_DONE) {
+      ngx_mrb_keep_unanswered(r);
       return;
     }
     break;
   case NGX_HTTP_MRUBY_HANDLER_POST_READ:
   case NGX_HTTP_MRUBY_HANDLER_ACCESS:
-    if (rc == NGX_OK || rc == NGX_AGAIN || rc == NGX_DONE) {
+    if (rc == NGX_AGAIN || rc == NGX_DONE) {
+      ngx_mrb_keep_unanswered(r);
+      return;
+    }
+    if (rc == NGX_OK) {
       return;
     }
     break;

@@ -1394,10 +1394,15 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     // content handler (ngx_http_finalize_request).
     re->r->write_event_handler = ngx_http_core_run_phases;
     ngx_http_core_run_phases(re->r);
-  } else if (rc == NGX_DONE && re->sr == NULL && kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
-    // Nginx::DONE. A handler of another phase keeps the request with it.
-    ngx_mrb_async_end_unanswered(re->r, ctx);
-    re->r->write_event_handler(re->r);
+  } else if (rc == NGX_DONE && re->sr == NULL) {
+    // Nginx::DONE. A handler of another phase than the content phase keeps the request
+    // with it.
+    if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+      ngx_mrb_async_end_unanswered(re->r, ctx);
+      re->r->write_event_handler(re->r);
+    } else {
+      ngx_mrb_keep_unanswered(re->r);
+    }
   }
   return rc;
 }
