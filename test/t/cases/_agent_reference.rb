@@ -353,6 +353,15 @@ def run_agent_reference(nginx)
   send.call('stream_failed', '/v1/responses', bearer.merge('x-mock-events' => '3', 'x-mock-terminal' => 'failed'), failed,
             expected: MockLLM.stream_body(failed, api: :responses, events: 3, terminal: 'failed'))
   charged.call('stream_failed')
+  # a stream that the provider compresses although the request does not ask
+  # for it, as answer_gzip above
+  _, seen, answer, = reference_request(port, 'POST', '/v1/responses',
+                                       bearer.merge('x-request-id' => 'stream_gzip', 'x-mock-gzip' => 'always',
+                                                    'x-mock-events' => '3', 'accept-encoding' => 'gzip'), failed)
+  out 'stream_gzip_headers', seen
+  out 'stream_gzip_same', Zlib.gunzip(answer) == MockLLM.stream_body(failed, api: :responses, events: 3)
+  out 'stream_gzip_bytes', answer.bytesize
+  charged.call('stream_gzip')
   # one answer uses up the 100 tokens of the key
   answers = { 'x-api-key' => 'local-key-answers' }
   send.call('answer_budget', '/v1/messages', answers, body, expected: MockLLM.message_body(body))

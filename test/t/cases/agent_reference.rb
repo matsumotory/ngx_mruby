@@ -124,6 +124,18 @@ t.assert('agent reference', 'a stream whose last event has no usage is charged b
                  reference_log('stream_failed')
 end
 
+t.assert('agent reference', 'a stream that the provider compressed is charged by its size') do
+  t.assert_equal 'true', reference('stream_gzip_same')
+  t.assert_true reference('stream_gzip_headers').to_s.end_with?('content-encoding:gzip'), reference('stream_gzip_headers')
+  # a token for each byte; nginx counts the chunk sizes of the provider as
+  # well, at most 8 bytes for each of the 11 events and 5 at the end
+  output = reference_log('stream_gzip')['output_tokens'].to_i
+  bytes = reference('stream_gzip_bytes').to_i
+  t.assert_true output >= bytes && output <= bytes + 11 * 8 + 5, "#{output} tokens for #{bytes} bytes"
+  t.assert_equal reference_line('stream_gzip', 'team', 'mock-gpt', 'b', 200, '200', '256', output.to_s,
+                                (256 * 2 + output * 8).to_s), reference_log('stream_gzip')
+end
+
 t.assert('agent reference', 'an answer without a stream counts for the budget of the key') do
   t.assert_equal 'true', reference('answer_budget_same')
   # 134 tokens of the 100 of the key

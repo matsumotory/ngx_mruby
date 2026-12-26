@@ -282,21 +282,28 @@ $ docker compose up -d --wait --no-deps provider-a
 - A response whose usage the proxy cannot read is charged by an estimate:
   - A stream that ends before the event with its usage, as the client closes
     the connection or the provider fails, or whose last event has no usage, as
-    `response.failed`: one output token for each event that passed.
+    `response.failed`, or is longer than 4 MB (`max_size` of the event
+    filter): one output token for each event that passed.
   - An answer without a stream that is longer than 4 MB (`max_size` of the
     body reader), that ends early or that has no usage: one output token for
-    each four bytes that the provider sent. When the provider compressed the
-    answer although the proxy did not ask for it: one for each byte.
+    each four bytes that the provider sent.
+  - A stream or an answer that the provider compressed although the proxy did
+    not ask for it: one output token for each byte that the provider sent.
   - A request that the provider got and did not answer, as the client closed
-    the connection before the response or the provider sent no response
-    header in time: its input tokens.
+    the connection before the response, or the provider sent no response
+    header in time (504) or closed the connection before it (502): its input
+    tokens.
 
   The input tokens are those that the stream reported, or one for each four
   bytes of the request. An event can hold several tokens, so the provider may
   count more. A request that the provider answers with an error is not
   charged.
+- The estimate of an answer longer than 4 MB is more than a million output
+  tokens, which can use up the budget of a key at once. For models that
+  return large data in an answer, such as images, raise `max_size` of the
+  body reader above the size of the answers.
 - The body reader keeps a copy of each response, a stream included, until
-  its end, up to 4 MB in the memory of the worker.
+  its end, up to `max_size` (4 MB) in the memory of the worker.
 - The proxy asks the providers for uncompressed responses (it clears
   `Accept-Encoding`), so that the event filter and the body reader can read
   them, and the clients get them uncompressed too.
