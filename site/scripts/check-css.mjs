@@ -6,8 +6,7 @@
 //   alpha 0 is the minified `transparent`;
 // - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography"),
 //   but for the paints of the machine on the home pages, which are in
-//   src/home-page/engine/paint.js and in no other file of the machine
-//   (src/home-page/engine/ and src/home-page/inside/);
+//   src/home-page/engine/paint.js and in no other file of the machine;
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
 //   the labels of diagrams and the prompts that a page hands to an agent
@@ -234,6 +233,7 @@ function main() {
   if (!following) problems.push('the built CSS has no animation-timeline of the scenes of the home pages (src/home-page/motion.css)');
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
+  // The machine on the home pages has its colors in one file.
   const paints = path.join(SITE_ROOT, 'src/home-page/engine/paint.js');
   const machine = ['engine', 'inside'].map((folder) => path.join(SITE_ROOT, 'src/home-page', folder) + path.sep);
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {

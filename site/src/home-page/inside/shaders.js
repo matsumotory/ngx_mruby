@@ -40,7 +40,7 @@ const SOLID_VERTEX = INPUT + /* glsl */`
 uniform mat4 uParts[${PART.count}];
 uniform sampler2D uOpenness, uReach;  // of each vertex (bake.js)
 uniform float uFallen;                // how far a flap is down
-out vec3 vPoint, vOwn;                // on the set, and on the part itself
+out vec3 vPoint, vOwn;                // where it is, and where it was before its part moved
 centroid out vec3 vNormal;
 out vec2 vPlace;
 out float vBrightness;
@@ -234,7 +234,8 @@ void main() {
     + 0.022 * openness;
 #ifndef PANELS
   if (vKind.y == TURNED) {
-    // The circles of the lathe spread the light along them, into two bright sectors.
+    // The circles of the lathe spread the light along them, into two bright
+    // sectors. They start at the axis of the ruby, on the other gears as well.
     vec2 outwards = normalize(vOwn.xy + 1e-5);
     float around = atan(outwards.y, outwards.x), sector = pow(0.5 + 0.5 * cos(2.0 * (around - 2.02)), 2.2);
     ground *= 0.5 + 1.6 * sector;
