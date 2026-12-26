@@ -28,9 +28,18 @@ ngx_http_variable_value_t *ngx_mrb_script_variable(ngx_http_request_t *r, ngx_st
 
 /* Range and If-Range out of the list of the request headers (with slice, Range
  * alone), and back. The first returns NGX_ERROR, and leaves the list, when there
- * is no memory. The second does nothing for a request whose list has them. */
+ * is no memory. The last keeps what a module has changed in the list, and does
+ * nothing for a request whose list has them: ngx_mrb_range_request is the one
+ * whose list has not. */
+extern ngx_http_request_t *ngx_mrb_range_request;
 ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r, ngx_flag_t slice);
-void ngx_mrb_range_show(ngx_http_request_t *r);
+void ngx_mrb_range_restore(ngx_http_request_t *r);
+static ngx_inline void ngx_mrb_range_show(ngx_http_request_t *r)
+{
+  if (ngx_mrb_range_request == r) {
+    ngx_mrb_range_restore(r);
+  }
+}
 
 /* What a subrequest that sends no body has in the place of what nginx copies
  * from the request that makes it: ngx_mrb_no_body_prepare makes it before
