@@ -2899,9 +2899,11 @@ A tool for whose record `max_size`, or the zone, has no room gets none: its
 calls are refused as those of a tool that the backend does not list, and the
 number of these tools goes to the error log at the level `error`. The tools
 that have a record are still compared, and a backend that fills its
-`max_size` leaves the room of the others. Workers that read the same new tool at
-the same moment each count its record, until nginx is restarted, so leave some
-room above the size of the records.
+`max_size` leaves the room of the others. When several workers read the same new
+tool at the same moment, the first record stays and counts once, and the
+definitions that the others read are compared with it. Each of them needs the
+room of the record until then, so leave room for one more record per worker
+above the size of the records.
 
 Declare the zone without `evict`, so that no record goes away while nginx
 runs, and with room for the `max_size` of every backend, and a few KiB

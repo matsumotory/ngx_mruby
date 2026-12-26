@@ -1383,20 +1383,26 @@ class Nginx
         false
       end
 
-      # Writes the record of a new tool. Returns nil, or why it has none: the
-      # zone is full, or the records of the backend would take more than
-      # max_size, so that one backend does not take the room of the others.
+      # Writes the record of a tool that has none. Returns true; false when
+      # another worker, which read the tool at the same time, wrote its record
+      # first, which then stays; or why the tool gets no record: the zone is
+      # full, or the records of the backend would take more than max_size, so
+      # that one backend does not take the room of the others. The bytes of a
+      # record count before it is written, and are given back when it is not,
+      # so that the records never take more than max_size.
       def self.add(dict, prefix, key, record, max_size)
         # as the slab allocator of nginx rounds the size of an entry
         size = 128
         size *= 2 while size < ENTRY_HEAD + key.bytesize + record.bytesize
         if dict.incr(prefix + ':n', size) > max_size
           dict.incr(prefix + ':n', -size)
-          return "the records take the #{max_size} bytes of the backend"
+          # the record of another worker may be what took the room
+          return dict.get(key).nil? ? "the records take the #{max_size} bytes of the backend" : false
         end
         begin
-          dict.set(key, record)
-          nil
+          added = dict.add(key, record)
+          dict.incr(prefix + ':n', -size) unless added
+          added
         rescue Nginx::SharedDict::FullError => e
           dict.incr(prefix + ':n', -size)
           e.message
@@ -1442,17 +1448,21 @@ class Nginx
             # A client excludes a tool with a mark that is not valid
             # (Streamable HTTP, "Schema Extension"), so the gateway refuses
             # its calls.
-            record = marks.nil? ? 'i' + digest.to_s : 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks))
-            refusal = Pin.add(dict, prefix, key, record, max_size)
-            if refusal
+            text = marks.nil? ? 'i' + digest.to_s : 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks))
+            added = Pin.add(dict, prefix, key, text, max_size)
+            if added.is_a?(String)
               left_out += 1
-              why = refusal
+              why = added
+            elsif !added
+              # compared below, as a record from an earlier answer is
+              record = dict.get(key)
             elsif digest.nil?
               Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} cannot be read; its calls are refused"
             elsif marks.nil?
               Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{Pin.quoted(name)} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
             end
-          elsif record[0] == 'p' && record.byteslice(1, 64) != digest
+          end
+          if record && record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
             Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} changed; its calls are refused"
           end
