@@ -16,8 +16,9 @@
 #   and each end of the content handler of that subrequest;
 # - one line "set SET END=VALUE" for a location with an mruby_set handler that waits
 #   in Nginx::Async.sleep, and each end of its content handler;
-# - one line "status HANDLER=VALUE" for a handler that ends without a response in
-#   another way than with Nginx::DONE, while two subrequests of it still run.
+# - one line "status HANDLER END=VALUE" for a handler that ends without a response
+#   after it has made two subrequests that it does not wait for: while both run, or,
+#   with "_waited" in END, after a wait in which both have ended.
 # In the last three, VALUE is the status and the text of each response, to that request
 # and to the next one of the connection, with " later" after END when the rest of the
 # body of the request comes while the handlers wait. "next" is the first line of the
@@ -49,6 +50,20 @@ ENDS = {
   'yield' => 'Fiber.yield',
   'sleep_yield' => "#{SLEEP}Fiber.yield"
 }.freeze
+
+# The other ends without a response, after two subrequests that the handler does not
+# wait for. The sleep of the last ones is longer than the subrequests.
+STATUSES = {
+  'rewrite 202' => 'Nginx.return 202',
+  'access 202' => 'Nginx.return 202',
+  'content AGAIN' => 'Nginx.return Nginx::AGAIN'
+}.freeze
+WAITED = {
+  **STATUSES,
+  'rewrite AGAIN' => 'Nginx.return Nginx::AGAIN',
+  'content DONE' => DONE,
+  'content yield' => 'Fiber.yield'
+}.to_h { |key, code| ["#{key}_waited", "Nginx::Async.sleep 150; #{code}"] }.freeze
 
 # The requests that make a subrequest for IN.
 SUBREQUESTS = {
@@ -99,10 +114,10 @@ LOCATIONS = [
   *SETS.to_a.product(ENDS.to_a).map do |(set, set_code), (ending, code)|
     location("set_#{set}_#{ending}", "mruby_set_code $value '#{set_code}'; mruby_content_handler_code '#{code}';")
   end,
-  *%w[rewrite access content].map do |handler|
+  *{ **STATUSES, **WAITED }.map do |key, code|
+    handler, = key.split
     answer = %q(mruby_content_handler_code 'Nginx.rputs "location"';) unless handler == 'content'
-    ending = handler == 'content' ? 'Nginx::AGAIN' : '202'
-    location("status_#{handler}", "mruby_#{handler}_handler_code '#{LEFT * 2}Nginx.return #{ending}'; #{answer}")
+    location("status_#{key.tr(' ', '_')}", "mruby_#{handler}_handler_code '#{LEFT * 2}#{code}'; #{answer}")
   end,
   location('slow', "mruby_content_handler_code 'Nginx::Async.sleep 50; Nginx.rputs \"slow\"';"),
   *%w[sub leaf next].map { |path| location(path, "mruby_content_handler_code 'Nginx.rputs \"#{path}\"';") }
@@ -160,7 +175,7 @@ CONF
 
 private_nginx('handler_done', blocks) do |nginx, result|
   paths = SETS.keys.product(ENDS.keys).map { |set, ending| ["set #{set} #{ending}", "/set_#{set}_#{ending}"] } +
-          %w[rewrite access content].map { |handler| ["status #{handler}", "/status_#{handler}"] } +
+          [*STATUSES.keys, *WAITED.keys].map { |key| ["status #{key}", "/status_#{key.tr(' ', '_')}"] } +
           SUBREQUESTS.keys.product(ENDS.keys).map { |request, ending| ["subrequest #{request} #{ending}", "/#{request}_#{ending}"] }
   # the handlers that do not wait for a subrequest come last
   others, left = paths.partition { |key, _| key !~ /left|^status/ }

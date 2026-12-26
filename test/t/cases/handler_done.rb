@@ -75,13 +75,19 @@ end
 end
 
 {
-  'rewrite' => 'a rewrite handler with the status 202',
-  'access' => 'an access handler with the status 202',
-  'content' => 'a content handler with Nginx::AGAIN'
-}.each do |handler, name|
-  t.assert('an end without a response', "#{name}, while two subrequests run") do
-    t.assert_equal '', r["status #{handler}"]
-    t.assert_equal '', r["status #{handler} later"], 'the rest of the body comes later'
+  'rewrite 202' => 'a rewrite handler with the status 202, while two subrequests run',
+  'access 202' => 'an access handler with the status 202, while two subrequests run',
+  'content AGAIN' => 'a content handler with Nginx::AGAIN, while two subrequests run',
+  'rewrite 202_waited' => 'a rewrite handler with the status 202, when two subrequests have ended',
+  'rewrite AGAIN_waited' => 'a rewrite handler with Nginx::AGAIN, when two subrequests have ended',
+  'access 202_waited' => 'an access handler with the status 202, when two subrequests have ended',
+  'content AGAIN_waited' => 'a content handler with Nginx::AGAIN, when two subrequests have ended',
+  'content DONE_waited' => 'a content handler with Nginx::DONE, when two subrequests have ended',
+  'content yield_waited' => 'a content handler with a direct Fiber.yield, when two subrequests have ended'
+}.each do |key, name|
+  t.assert('an end without a response', name) do
+    t.assert_equal '', r["status #{key}"]
+    t.assert_equal '', r["status #{key} later"], 'the rest of the body comes later'
   end
 end
 
