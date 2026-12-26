@@ -900,6 +900,76 @@ def checks_many(server, path)
   before + [checks_list(server, path: path)[:body].include?('send them')]
 end
 
+# Search with a property of an x-mcp-header mark, whose name the record has.
+def search_marked(length)
+  schema = { 'type' => 'object', 'properties' => { 'q' * length => { 'type' => 'string', 'x-mcp-header' => 'Q' } } }
+  SEARCH.merge('inputSchema' => schema)
+end
+
+# The server lists the tools and Search with a record of more than length
+# bytes, and then the tools and Search with a small one. Returns the answers of
+# a call of Search after each, and how many calls the server got.
+def checks_left_out(server, path, tools, length)
+  calls = [search_marked(length), SEARCH].map do |search|
+    checks_set("list #{server}", checks_tools(*tools, search))
+    checks_list(server, path: path)
+    checks_refusal(checks_call(server, path: path))
+  end
+  calls << checks_count(server, 'tools/call')
+end
+
+NO_CALL = [UNLISTED, UNLISTED, 0].freeze
+
+t.assert('mcp checks: records', 'a tool whose first definition had no room for its record gets none for a later one') do
+  # larger than the max_size alone
+  t.assert_equal NO_CALL, checks_left_out('left-out', '/pin_shared', [], 17_000)
+  # the default max_size, 262144, with room for one more record of 256 bytes
+  tools = Array.new(1023) { |i| { 'name' => format('tool-%04d', i) } }
+  t.assert_equal NO_CALL, checks_left_out('left-out-many', '/pin', tools, 200)
+  t.assert_equal [200], checks_refusal(checks_call('left-out-many', 'tool-1022', path: '/pin'))
+  # larger than the zone
+  t.assert_equal NO_CALL, checks_left_out('left-out-zone', '/pin_full', [], 66_000)
+end
+
+t.assert('mcp checks: records', 'after a tool without room, new tools get no record until the max_size is larger') do
+  other = { 'name' => 'other' }
+  added = { 'name' => 'added' }
+  checks_pinned_at = lambda do |max_size, *tools|
+    checks_set('list room', checks_tools(*tools))
+    checks_list('room', path: '/pin_shared', headers: { 'X-Max-Size' => max_size })
+  end
+  call = ->(name) { checks_refusal(checks_call('room', name, path: '/pin_shared')) }
+  # two records of 256 bytes
+  checks_pinned_at.call(512, other, search_marked(200))
+  t.assert_equal [[200], UNLISTED], [call.call('other'), call.call('search')]
+  checks_pinned_at.call(512, other, added)
+  t.assert_equal [[200], UNLISTED], [call.call('other'), call.call('added')]
+  checks_pinned_at.call(768, other, added, SEARCH)
+  t.assert_equal [[200], [200], [200]], [call.call('other'), call.call('added'), call.call('search')]
+  # the records that are there are still compared
+  checks_pinned_at.call(768, other, { 'name' => 'third' }, SEARCH_CHANGED)
+  t.assert_equal [[200], UNLISTED, DEFINED], [call.call('other'), call.call('third'), call.call('search')]
+end
+
+t.assert('mcp checks: records', 'a server gets a record for each tool that its max_size has room for') do
+  tools = Array.new(64) { |i| { 'name' => format('tool-%02d', i) } }
+  checks_set('list exact', checks_tools(*tools))
+  2.times { checks_list('exact', path: '/pin_shared') }
+  t.assert_equal [[200]], tools.map { |tool| checks_refusal(checks_call('exact', tool['name'], path: '/pin_shared')) }.uniq
+end
+
+t.assert('mcp checks: records', 'the error log names once what to change when a tool has no room for its record') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')
+  before = File.size(log)
+  checks_left_out('noted-size', '/pin_shared', [], 17_000)
+  checks_left_out('noted-zone', '/pin_full', [], 66_000)
+  lines = File.binread(log, nil, before).split("\n")
+  size, zone = %w[noted-size noted-zone].map { |server| lines.select { |line| line.include?("the backend #{server} have no record") } }
+  t.assert_equal [1, 1], [size.size, zone.size]
+  t.assert_true size[0].include?('max_size of 16384 bytes, give Nginx::MCP::Pin.new a larger one'), size[0]
+  t.assert_true zone[0].include?('"mcp_checks_full" has no room') && zone[0].include?('make the zone larger'), zone[0]
+end
+
 t.assert('mcp checks: records', 'in a full zone, a definition that changed is stopped') do
   t.assert_equal [200, 200, true], checks_many('server-full', '/pin_full')
   t.assert_equal DEFINED, checks_refusal(checks_call('server-full', path: '/pin_full'))

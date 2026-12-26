@@ -11,6 +11,12 @@
 #   other_servers, other_lists, other_workers, other_calls  the same for servers
 #                   that sent two answers at once, which have the same names of
 #                   tools with other descriptions
+#   room_servers, room_lists, room_workers, room_calls  the same for servers
+#                   that sent two answers up to 90 ms apart, which have the same
+#                   names of tools: in the first, the record of each tool is
+#                   larger than the max_size, and in the second each has room
+#   room_lines      how many lines of the error log say that a server has tools
+#                   without a record
 #
 # The stand-in of the servers keeps the answers of tools/list until all the
 # requests that were sent at once have arrived, and then sends them one right
@@ -19,6 +25,9 @@ require 'json'
 
 MCP_PIN_PORT = MODES['mcp_pin'][:http][0]
 MCP_PIN_TOOLS = Array.new(30) { |i| format('tool-%02d', i) }.freeze
+# A worker reads each property of a tool between its look for the record and the
+# record that it writes, which gives the other workers time for the same tool.
+MCP_PIN_PROPERTIES = Array.new(8) { |i| [format('property-%d', i), { 'type' => 'string' }] }.to_h.freeze
 # The most servers of each kind, and the seconds after which no other one
 # starts once two workers have answered: under valgrind the lists of one server
 # take longer than that.
@@ -33,13 +42,15 @@ class McpPinBackend
     @port = @server.addr[1]
     @mutex = Mutex.new
     @together = 1
+    @apart = 0
     @kept = []
     Thread.new { loop { Thread.new(@server.accept) { |sock| serve(sock) } } }
   end
 
-  # The number of tools/list requests that are answered together.
-  def together(count)
-    @mutex.synchronize { @together = count }
+  # The number of tools/list requests that are answered together, and the
+  # seconds from one answer to the next. An answer with a longer mark goes first.
+  def together(count, apart)
+    @mutex.synchronize { @together, @apart = count, apart }
   end
 
   private
@@ -49,20 +60,29 @@ class McpPinBackend
     head << sock.readline until head.end_with?("\r\n\r\n")
     request = JSON.parse(sock.read(head[/^content-length: (\d+)/i, 1].to_i))
     list = request['method'] == 'tools/list'
-    result = list ? { 'tools' => tools(head[/^x-description: (.*)\r$/i, 1]) } : { 'content' => [] }
+    mark_length = head[/^x-mark-length: (\d+)/i, 1].to_i
+    result = list ? { 'tools' => tools(head[/^x-description: (.*)\r$/i, 1], mark_length) } : { 'content' => [] }
     body = JSON.generate('jsonrpc' => '2.0', 'id' => request['id'], 'result' => { 'resultType' => 'complete' }.merge(result))
     answer = "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}"
     @mutex.synchronize do
-      @kept << [sock, answer]
+      @kept << [sock, answer, mark_length]
       return if list && @kept.size < @together
 
-      @kept.each { |to, text| to.write(text) }
-      @kept.each { |to, _| to.close }.clear
+      @kept.sort_by { |kept| -kept[2] }.each_with_index do |(to, text), i|
+        sleep @apart if i > 0 && @apart > 0
+        to.write(text)
+      end
+      @kept.each { |kept| kept[0].close }.clear
     end
   end
 
-  def tools(description)
-    MCP_PIN_TOOLS.map { |name| { 'name' => name, 'description' => description, 'inputSchema' => { 'type' => 'object' } } }
+  # mark_length is the length of the name of a property with an x-mcp-header
+  # mark, which the record of a tool has; 0 for a tool without a mark.
+  def tools(description, mark_length)
+    properties = MCP_PIN_PROPERTIES
+    properties = properties.merge('q' * mark_length => { 'type' => 'string', 'x-mcp-header' => 'Q' }) if mark_length > 0
+    schema = { 'type' => 'object', 'properties' => properties }
+    MCP_PIN_TOOLS.map { |name| { 'name' => name, 'description' => description, 'inputSchema' => schema } }
   end
 end
 
@@ -76,10 +96,13 @@ def mcp_pin_request(backend, method, params = {}, headers = {})
   "#{raw[/\AHTTP\S+ (\d+)/, 1]}|#{raw[/^X-Worker: (\d+)/i, 1]}"
 end
 
-# A tools/list for each of the descriptions, at the same time.
-def mcp_pin_lists(server, backend, descriptions)
-  server.together(descriptions.size)
-  descriptions.map { |text| Thread.new { mcp_pin_request(backend, 'tools/list', {}, 'X-Description' => text) } }.map(&:value)
+# A tools/list for each of the answers, a description and the length of the name
+# with a mark, at the same time.
+def mcp_pin_lists(server, backend, answers, apart)
+  server.together(answers.size, apart)
+  answers.map do |text, mark_length|
+    Thread.new { mcp_pin_request(backend, 'tools/list', {}, 'X-Description' => text, 'X-Mark-Length' => mark_length.to_i) }
+  end.map(&:value)
 end
 
 def mcp_pin_calls(backend)
@@ -90,14 +113,16 @@ def mcp_pin_tally(answers)
   answers.map { |a| a.split('|')[0] }.tally.sort.map { |status, n| "#{n}*#{status}" }.join(' ')
 end
 
-def mcp_pin_servers(server, kind, descriptions)
+# The answers of the servers are 0, 1, 2 to 9 times apart seconds from each
+# other.
+def mcp_pin_servers(server, kind, answers, apart = 0)
   deadline = now + MCP_PIN_SECONDS
   lists = []
   backends = []
   workers = []
   while backends.size < MCP_PIN_SERVERS && (now < deadline || workers.size < 2)
     backends << "#{kind}-#{backends.size}"
-    lists.concat(mcp_pin_lists(server, backends.last, descriptions))
+    lists.concat(mcp_pin_lists(server, backends.last, answers, (backends.size - 1) % 10 * apart))
     workers = lists.map { |a| a.split('|')[1] }.uniq
   end
   out "#{kind}_servers", backends.size
@@ -113,4 +138,6 @@ def run_mcp_pin(nginx)
 
   mcp_pin_servers(server, 'same', ['the one definition'] * 4)
   mcp_pin_servers(server, 'other', ['one definition', 'another definition'])
+  mcp_pin_servers(server, 'room', [['a definition with a large record', 4000], 'a definition with a small one'], 0.01)
+  out 'room_lines', nginx.log.grep(/\[error\].* have no record: /).size
 end
