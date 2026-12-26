@@ -634,9 +634,8 @@ three:
 The owner checks that all of these hold and gives the go before step 1:
 
 1. A `v3.0.0-rc.N` pre-release is tagged on `next`, CI passed on it, and no
-   defect reported against it blocks the release. The last release
-   candidate has been out for at least two weeks without such a report (see
-   "Decisions on the promotion" below).
+   defect reported against it blocks the release. No date and no period is
+   set for the release (see "Decisions on the promotion" below).
 2. The v3 migration guide and the release notes of v3.0.0 are complete.
 3. The last v2 release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. v2 fixes merged after that tag
@@ -821,10 +820,11 @@ before step 1.
   branch of the next minor release (v3.1), with pre-release tags, so that
   `master` is the released v3 line that users of the default branch build, as
   it is the released v2 line today.
-- **How long the last release candidate stays out before v3.0.0.** At least
-  two weeks without a new report that blocks the release. After nginx 1.31.11
-  and 1.30.9 and mruby 4.1.1 land on `next`, `v3.0.0-rc.2` is tagged, and the
-  two weeks count from the last release candidate.
+- **How long the last release candidate stays out before v3.0.0.** No date
+  and no period is set. When v3.0.0 is released is decided at that time, from
+  the state of the last release candidate and the reports against it, which
+  a period set in advance does not show (amended on 2026-12-27; before, it
+  was to be out for two weeks).
 - **How a fix that both lines need travels after the promotion.** It is
   merged into `master` first and backported to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.

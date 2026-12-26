@@ -43,10 +43,10 @@ that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
 signature verification API
 ([signature-verification.md](archive/signature-verification.md)).
 
-Waits for: v3.0.0 waits for two weeks of `v3.0.0-rc.6` without a report of a
-defect that blocks the release (items 19 and 20 of section 7). The two weeks
-of `v3.0.0-rc.5` do not count, because `v3.0.0-rc.6` changes the binary; a
-later release candidate that changes it starts them again.
+Waits for: the decision to release v3.0.0, which is made at that time (item 19
+of section 7, amended on 2026-12-27). No date and no period is set. What has
+to hold is that no defect reported against the last release candidate blocks
+the release.
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory
@@ -803,8 +803,7 @@ demand from users.
    [the guide](../guides/signed-agents.md)).
    Their rows are in section 4, "Agent proxy: the v3 use case", except
    (a), whose design is in its proposal, as are those of (b) and (c). `v3.0.0-rc.5` is tagged when the
-   four are on `next`, and v3.0.0 follows two weeks after the last release
-   candidate (item 19).
+   four are on `next`. When v3.0.0 follows is decided at that time (item 19).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 
@@ -1032,12 +1031,13 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
     - nginx 1.31.11 and 1.30.9 and mruby 4.1.1, a security release of
       mruby, all released on 2026-12-09 (UTC), change the binary after
       `v3.0.0-rc.1`. They land on `next` first; then `v3.0.0-rc.2` is
-      tagged, and v3.0.0 follows when the last release candidate has been
-      out for two weeks without a reported defect that blocks the
-      release. The fix of such a defect leads to a new release candidate,
-      and the two weeks count from it. Reason: the updates reach users in
-      a release candidate before the stable tag, and its users have time
-      to report.
+      tagged, and v3.0.0 follows a release candidate without a reported
+      defect that blocks the release. The fix of such a defect leads to a
+      new release candidate. Reason: the updates reach users in a release
+      candidate before the stable tag. No date and no period is set:
+      when v3.0.0 is released is decided at that time, from the state of
+      the last release candidate and the reports against it (amended on
+      2026-12-27; before, it was to be out for two weeks).
     - The last v2 release on `master` (condition 3 of the promotion) is
       v2.8.0, or a later v2 release when one is tagged on `master` before
       step 1 of the promotion. v2.8.0 moves the bundled mruby of the v2
@@ -1106,10 +1106,10 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
       2026-12-21; before, `v3.0.0-rc.4` was to have the four).
       `v3.0.0-rc.4` was published before that, with (a) and the other
       changes since `v3.0.0-rc.3`, so that users can try them while (b)
-      to (d) are built. v3.0.0 follows when rc.5, or a later release
-      candidate, has been out for two weeks without a defect that blocks
-      the release, the condition of item 19: (b) to (d) change the binary,
-      and each such change reaches users in a release candidate first.
+      to (d) are built. v3.0.0 follows rc.5, or a later release
+      candidate, without a defect that blocks the release, the condition
+      of item 19: (b) to (d) change the binary, and each such change
+      reaches users in a release candidate first.
     - Rationale, from a survey of primary sources on 2026-12-20 (section 9):
       - Most model API and MCP gateways offer external guardrails, a
         semantic cache and the validation of tokens. Each needs a call

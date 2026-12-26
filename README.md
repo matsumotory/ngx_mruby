@@ -92,7 +92,7 @@ v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0
 - `v3.0.0-beta.1`: when the migration guide and the examples exist.
 - `v3.0.0-rc.1`: when the site and the examples are complete.
 
-`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. At least one `v3.0.0-rc.N` comes first, and the last one stays out for at least two weeks without a report that blocks the release. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
+`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. At least one `v3.0.0-rc.N` comes first. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
 
 ### For existing users
 
