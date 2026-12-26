@@ -69,7 +69,8 @@ value =
     # The bytes after the end of a part of a String are not a part of the
     # expression.
     whole = 'a' * 40 + "\xF0\x90\x8D\x88" + 'b' * 40
-    [whole[0, 41], Regexp.escape(whole[0, 41])].map do |source|
+    part = whole.byteslice(0, 41)
+    [part, Regexp.escape(part)].map do |source|
       regexp_raised { Regexp.new(source) =~ whole }
     end.join(' ')
   when 'incomplete-character'
