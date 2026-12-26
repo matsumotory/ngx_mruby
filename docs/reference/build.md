@@ -106,8 +106,9 @@ has, are comments in `build_config.rb` since v3.0.0
 The check `site/scripts/check-reference.mjs` compares this list with the
 lines `conf.gem` of the host build in `build_config.rb` that are not
 comments and have no condition. The lines that are comments name gems that the default build
-leaves out, such as mruby-discount and mruby-memcached: to build with one,
-uncomment its line and remove `mruby/build`.
+leaves out, such as mruby-memcached: to build with one,
+uncomment its line and remove `mruby/build`. mruby-discount, one of them,
+[does not build at present](../use_case/README.md#output-filter-converting-markdown-to-html).
 
 ## Supported nginx versions
 

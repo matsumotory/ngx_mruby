@@ -28,7 +28,7 @@ accessハンドラは、ファイルに載ったクライアントに403を返�
 
 ボディフィルタが、`.md`のファイルのボディをHTMLに変換します。フィルタの部分は、ガイドの[レスポンスのボディを変える](../guides/body-filter.md)のサンプルです。そのサンプルは、テキストファイルをHTMLのページで包みます。
 
-**テストしていません**。Markdownの変換には、gemのmruby-discountが要ります。`build_config.rb`ではmruby-discountの行がコメントになっていて、このgemはビルドに入りません。このgemをビルドするCIのジョブもありません。試すには、`build_config.rb`のmruby-discountの行のコメントを外し、ビルドし直してください。
+**テストしていません**。Markdownの変換には、gemのmruby-discountが要ります。このgemは今はビルドできず、`build_config.rb`ではその行がコメントになっています。コメントを外すと、mrubyのビルドが止まります。このgemが、discountのライブラリを`git://github.com`からcloneし、GitHubがこのプロトコルでの配布をやめているためです。`https://`のアドレスに変えるだけでは足りません。そのリポジトリの中身は今はdiscount 3で、C APIがこのgemの呼ぶものと違います。Ruby 3.2以降では、そのRubyに無くなった`File.exists?`で、ビルドがもっと早く止まります。次の設定とスクリプトは、フィルタがこのgemを使う形を示しています。
 
 ```nginx
 location ~ \.md$ {
@@ -70,7 +70,7 @@ mruby-redisは、Redisのサーバの応答をワーカーの中で1つずつ待
 
 このcontentハンドラは、MarkdownのテキストをHTMLのページに変換します。
 
-**テストしていません**。gemのmruby-discountが要ります。`build_config.rb`ではmruby-discountの行がコメントになっていて、このgemはビルドに入りません。このgemをビルドするCIのジョブもありません。試すには、mruby-discountの行のコメントを外し、ビルドし直してください。
+**テストしていません**。gemのmruby-discountが要りますが、このgemは今はビルドできません。理由は[MarkdownをHTMLに変換する出力フィルタ](#markdownをhtmlに変換する出力フィルタ)にあります。
 
 ```nginx
 location ~ \.rb$ {

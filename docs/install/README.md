@@ -203,8 +203,10 @@ with the classes that each one adds. To add a gem, add a `conf.gem` line
 to the host build of `build_config.rb`; the
 [list of mrbgems](https://github.com/mruby/mruby/wiki/Related-Projects)
 of mruby names more. The lines that are comments in `build_config.rb` name
-gems that the default build leaves out, such as mruby-discount and
-mruby-memcached: uncomment one to build with it.
+gems that the default build leaves out, such as mruby-memcached: uncomment
+one to build with it. mruby-discount, one of them, does not build at present
+([Output filter converting Markdown to HTML](../use_case/README.md#output-filter-converting-markdown-to-html)
+says why).
 
 The mruby build stops when a gem that `NGX_MRUBY_CORE_GEMS` lists is not in
 the `mrbgems` directory of the mruby it builds, for example an mruby of
