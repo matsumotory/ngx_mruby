@@ -58,7 +58,9 @@ The parts of a String that the methods give (`pre_match`, `post_match`, the
 groups, the elements of `String#scan` and `#split`) share the memory of the
 String, as in the other builds, so that the time and the memory of a call stay
 in proportion to its length. `test/t/cases/mruby_utf8_string.rb` of ngx_mruby
-tests it. `MatchData#begin`, `#end` and `#offset` count bytes in every build.
+tests it. In every build, a part of 28 bytes or more keeps the memory of the
+whole String for as long as a script keeps the part; `part + ''` is a copy.
+`MatchData#begin`, `#end` and `#offset` count bytes in every build.
 
 ## License
 
