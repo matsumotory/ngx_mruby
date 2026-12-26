@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-26 (07:51 JST)
+## State as of 2026-12-26 (15:45 JST)
 
 - Heads: `master` and `v2.x` are `ef639aa59`, the merge of
   [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079): the test
@@ -8,11 +8,12 @@
   `fe8a4db1f`, the merge of
   [#1077](https://github.com/matsumotory/ngx_mruby/pull/1077) (the
   installation guide of v2 installs v2.8.3, and the notes of v2.8.3 link the
-  published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` was
-  `a28157af9`, the merge of
-  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078), when
-  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080) was made,
-  which merges `master` at `ef639aa59`. Before it, `c50f3fd94`, the merge of
+  published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` is
+  `1799d3b33`, the merge of
+  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080), which merges
+  `master` at `ef639aa59`. Before it, `a28157af9`, the merge of
+  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078),
+  `c50f3fd94`, the merge of
   [#1076](https://github.com/matsumotory/ngx_mruby/pull/1076) (the
   installation guides install v3.0.0-rc.5), and `24ea4f3c7`, the fixes of
   v3.0.0-rc.5. The fixes of both releases were merged on 2026-12-26 at 02:07
@@ -112,7 +113,7 @@
     the whole process, which valgrind counts as lost once nginx has unloaded
     the module.
   - All three are in the test harness. #1079 corrected them on `master`, and
-    #1080 brings the change to `next`:
+    #1080 brought the change to `next`:
     `test.sh` links `test/ubsan_options.c` into the nginx of a sanitizer
     build, so that `test/ubsan.supp` applies in worker processes as well; a
     request of `test/t/cases/_tcp_client.rb` may take `NGINX_HEATTIME`
@@ -131,8 +132,8 @@
   v3.0.0-rc.5 in both languages.
 - The move from v2.8.3 to v3. Configurations, scripts and builds of v2.8.3
   were run on v3.0.0-rc.5 as well, and the results compared (nginx 1.31.11,
-  the static module, linux/arm64). The pull request that brings this text,
-  made on top of #1080, is for `v3.0.0-rc.6` and does two things:
+  the static module, linux/arm64). The pull request that brings this text is
+  for `v3.0.0-rc.6` and does two things:
   - It gives scripts back what v2.8.3 did, where v3.0.0-rc.5 differed from
     Ruby as well or let a request pass ("Decisions", 2026-12-26):
     `mruby_set` code that ends with the exception of
