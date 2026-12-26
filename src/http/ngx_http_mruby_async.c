@@ -1102,6 +1102,12 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   // the place of.
   if (!closes) {
     ngx_mrb_drop_upstream_header(r);
+    // nor is the page one of the parts from which the slice module puts a response
+    // together: the filter would compare its length with that of a part
+    ctx->body_slices = 0;
+    if (r == r->main) {
+      r->subrequest_ranges = 0;
+    }
   }
 
   // nginx does not wait any more for the body that a filter reads. The filter starts
