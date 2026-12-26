@@ -2656,7 +2656,7 @@ names, and returns `false`:
 | Another HTTP method than POST, with which MCP sends every JSON-RPC message | 405, -32600 (`Invalid Request: an MCP request is a POST`), with `Allow: POST` |
 | A `Content-Type` other than `application/json`, with another `charset` than `utf-8`, or given twice; a request without the header passes | 415, -32600 (`Invalid Request: the body must be application/json in UTF-8`) |
 | A `Content-Encoding` other than `identity` | 415, -32600 (`Invalid Request: the body must have no Content-Encoding`), with `Accept-Encoding: identity` |
-| A body that is not JSON, or that has a name that the parts read twice, or also in another case or with a NUL after it (`"name"` and `"Name"` or `"name\u0000"`) | -32700, without an `id` |
+| A body that is not JSON, or that has a name that the parts read twice, or also in another case or with a NUL after it (`"name"` and `"Name"` or `"name\u0000"`), or more values in what the parts read than [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) makes (524,288) | -32700, without an `id` |
 | A body that is not a JSON-RPC request, or whose `method` differs only in case, or in what follows a NUL, from one that the parts check | -32600 |
 | A header `MCP-Protocol-Version` that differs from the protocol version in the body | -32020 |
 | A protocol version that `versions` does not hold | -32022, with `data` `{"supported": versions, "requested": the version}` |
