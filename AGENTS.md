@@ -250,7 +250,8 @@ release notes as a behavior change.
   does not hold: the other cells of the build matrix (nginx versions, link
   modes, `--with-openssl-src`, OpenSSL 1.1.1w built from source, and 3.5.10
   in one cell of the full matrix), the x86-64 runner and a clean
-  environment; CI spreads the local checks to them. The checks kept in CI are two. CodeQL (the `codeql` job): the
+  environment; CI spreads the local checks to them. The checks kept in CI
+  are two. CodeQL (the `codeql` job): the
   job uploads its results to GitHub's code scanning, and GitHub shows the
   new alerts on the changed lines in the PR; a local run would need the
   CodeQL bundle (about 550 MB), whose support for Linux on arm64 and for

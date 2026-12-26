@@ -1174,11 +1174,11 @@ reports" below requires. The SSL cases of the suite request with `curl`,
 so the container installs it. `--init` makes a process of the container
 reap the processes that the tests leave when they exit.
 
-This form, and the form of the sanitizer section, differ from the cells
-of CI in two ways, and the cells cover the difference. They build
-against the OpenSSL of Ubuntu 22.04 (its `libssl-dev`, OpenSSL 3.0.2),
-while every cell removes `libssl-dev` and builds against OpenSSL built from
-source, 1.1.1w or 3.5.10 ([Which jobs a run starts](#which-jobs-a-run-starts)).
+This form, and the form of the sanitizer section, differ from the cells of
+CI in two ways, and the cells cover the difference. They build against the
+OpenSSL of Ubuntu 22.04 (its `libssl-dev`, OpenSSL 3.0.2), while every
+cell removes `libssl-dev` and builds against OpenSSL built from source,
+1.1.1w or 3.5.10 ([Which jobs a run starts](#which-jobs-a-run-starts)).
 They do not start the services of the auto-ssl case, so
 `test/t/cases/auto_ssl.rb` skips, while every cell runs it. A change of
 `mrbgems/auto-ssl/`, of the `Nginx::SSL` code
