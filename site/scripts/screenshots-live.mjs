@@ -77,6 +77,10 @@ const retries = [];
 let browser;
 let complete = false;
 
+// A page at rest loads the code of its search. A browser reports an error of
+// the page when it is left in the middle of that.
+const atRest = page => page.waitForLoadState('networkidle');
+
 async function visitContext(engine, width, height, lang, pages) {
   // Less motion: the home page shows its finished pictures on every machine.
   const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1, reducedMotion: 'reduce' }, BADGE_FIXTURES);
@@ -84,7 +88,11 @@ async function visitContext(engine, width, height, lang, pages) {
   let closing = false, htmlDiffers = null, closeFailed = false, closeError, failure;
   try {
     const page = await context.newPage();
-    page.on('pageerror', error => { errors.push(error.message); issues.push({ kind: 'pageerror' }); });
+    page.on('pageerror', error => {
+      if (closing) return;
+      errors.push(error.message);
+      issues.push({ kind: 'pageerror' });
+    });
     page.on('response', response => {
       if (response.status() < 400) return;
       errors.push(`HTTP ${response.status()} ${response.url()}`);
@@ -100,6 +108,7 @@ async function visitContext(engine, width, height, lang, pages) {
       assert.equal(response.status(), 200, route);
       if (!(await response.body()).equals(fs.readFileSync(path.join(dist, route.slice(1), 'index.html')))) {
         htmlDiffers = route;
+        await atRest(page);
         assert.fail(`${route}: live HTML differs from the verified artifact`);
       }
       await page.evaluate(() => document.fonts.ready);
@@ -131,9 +140,7 @@ async function visitContext(engine, width, height, lang, pages) {
         assert.equal(await snippets.locator('pre:visible').count(), 6, 'all guide snippets are visible without disclosure');
         await snippets.first().screenshot({ path: path.join(out, `${base}-example.png`) });
       }
-      // A page at rest loads the code of its search. WebKit reports an error
-      // when the page is left in the middle of that.
-      await page.waitForLoadState('networkidle');
+      await atRest(page);
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');
       visited.push({ route, engine, width, height, html_matches_artifact: true, files: base });
