@@ -456,6 +456,9 @@ Up to 2.8.2, the filter ran for each part on its own, and a response of more tha
 A body filter runs when it has the whole body, and the header of the response waits for it.
 When the upstream ends the response before its `Content-Length`, the filter does not run, and nginx closes the connection of the client without a response. Since 2.8.3 it does so at once; up to 2.8.2 the client waited for `send_timeout`. With `fastcgi_pass`, up to 2.8.2 the filter could also run on the part of the body that had arrived, with NUL bytes after it up to the `Content-Length`, and the client got the result as a whole response (see [the 2.8.3 release notes](../releases/v2.8.3.md)).
 
+A filter of nginx can answer with a status instead of sending the header, as `image_filter` does with 415 for an image larger than `image_filter_buffer` when nginx knows the length of the response: a file, a response of an upstream with `Content-Length`, or a body written with `Nginx.rputs`. The client then gets the response for that status, which `error_page` can replace, and the output filters of the location run once more, on that response (since 2.8.4); up to 2.8.3, nginx closed the connection without a response in a location with a body filter.
+When nginx does not know the length, as with a chunked response of an upstream, `image_filter` measures the image while it reads the body. The client gets 415 there with or without a body filter, in earlier versions as well. The connection does not stay for the next request then, and a page that `error_page` takes from an upstream does not reach the client.
+
 A response whose length nginx does not know when it sends the header, such as a chunked response of an upstream or one that ends when the upstream closes the connection, reaches the client without running the body filter, and `error.log` gets `body filter don't support chunked response` at the `notice` level.
 Do not rely on a body filter to hide a value in such a response.
 
@@ -581,6 +584,7 @@ Since nginx 1.29.7, nginx's own `keepalive 32 local` is on by default and does n
 Before 2.7.17, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 2.7.17 it was kept and reused for a later request.
+A worker that is ending, after a reload or `nginx -s quit`, keeps no connection either (since 2.8.4). Up to 2.8.3 it kept the connection of a response that it finished then, and `error.log` got `open socket #... left in connection ...` at the `alert` level when the worker ended.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 2.7.17, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 # Stream module directives
