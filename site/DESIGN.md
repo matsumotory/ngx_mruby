@@ -841,12 +841,16 @@ JavaScript off.
 
 Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the v2
 pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
-`ngx-mruby-share-v3-4.png` for the v3 pages and the README ("ngx_mruby
-3.x", in development, "Model API routing in nginx."). They make no
-performance claim; page titles, descriptions and canonical URLs stay
-page-specific. `site/scripts/render-brand.mjs` draws them from the flat C
-mark in the ruby accent, the light palette of `tokens.css`, Schibsted
-Grotesk and the Geist Mono wordmark, with no gradient. Run `node scripts/render-brand.mjs` and `node
+`ngx-mruby-share-v3-5.png` for the v3 pages in both languages and the README.
+They make no performance claim; page titles, descriptions and canonical URLs
+stay page-specific. The one for v3 is the first act of the home page: the
+photograph in the first paint, with the logo and the English title of
+`src/home-page/text.mjs` at its dark side, set as they are there, and "v3, in
+development" below them until v3.0.0. A change of the photograph, of the title
+or of the state needs a new card. The one for v2 has the flat C mark in the
+ruby accent, the light palette of `tokens.css`, Schibsted Grotesk and the Geist
+Mono wordmark, with no gradient. `site/scripts/render-brand.mjs` draws both.
+Run `node scripts/render-brand.mjs` and `node
 scripts/render-brand.mjs --v3` from `site/` after `npm ci` and the
 Playwright Chromium install; the renderer uses only embedded local assets,
 and the PNGs are committed for offline builds. A new drawing gets a new file
