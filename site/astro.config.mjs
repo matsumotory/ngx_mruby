@@ -9,6 +9,7 @@ import { satteri, satteriHeadingIdsPlugin } from '@astrojs/markdown-satteri';
 import { satteriRtlCodeSupportPlugin, satteriAutolinkHeadingsPlugin } from './src/own/markdown.mjs';
 import { SITE_URL, SITE_VERSION } from './scripts/lib/site.mjs';
 import themeColors from './scripts/lib/postcss-theme-colors.mjs';
+import homeTokens from './scripts/lib/postcss-home-tokens.mjs';
 import glsl from './scripts/lib/glsl.mjs';
 export default defineConfig({
   site: SITE_URL,
@@ -20,7 +21,7 @@ export default defineConfig({
   vite: {
     plugins: [glsl()],
     resolve: { alias: { 'virtual:site/Search': fileURLToPath(new URL('./src/own/Search.astro', import.meta.url)) } },
-    css: { postcss: { plugins: [themeColors()] } },
+    css: { postcss: { plugins: [themeColors(), homeTokens()] } },
   },
   integrations: [expressiveCode(), mdx(), sitemap({ i18n: { defaultLocale: 'en', locales: { en: 'en', ja: 'ja' } }, filter: page=>!page.endsWith('/404/') })],
 });

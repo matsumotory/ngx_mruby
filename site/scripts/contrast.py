@@ -2,12 +2,14 @@
 """Check the color tokens of site/src/styles/tokens.css (site/DESIGN.md, "Color and typography").
 
 The script reads the light block (:root), the dark block of the media query
-(:root:not([data-theme="light"]) inside @media (prefers-color-scheme: dark))
-and the forced dark block (:root[data-theme="dark"][data-theme-script]) of
-tokens.css. Every page, the home pages included, uses this one palette.
+(:root:not([data-theme="light"]) inside @media (prefers-color-scheme: dark)),
+the forced dark block (:root[data-theme="dark"][data-theme-script]) and the
+block of a page with data-home on its html element, which is the same in both
+themes (:root[data-home][data-theme]), of tokens.css.
 
-For each theme it computes the WCAG 2.2 contrast ratio of every pair that a
-role needs and compares the unrounded ratio with the threshold of the pair:
+For each theme, and for the last block, it computes the WCAG 2.2 contrast
+ratio of every pair that a role needs and compares the unrounded ratio with
+the threshold of the pair:
 
 - 4.5:1 when a role draws text on the color or text in the color (WCAG 2.2
   SC 1.4.3, which DESIGN.md applies to text of every size);
@@ -25,11 +27,12 @@ It also checks that
 - the light and dark blocks hold exactly the roles of ROLES and the code
   colors, so that a new color gets its pairs here before a page can use it,
   and the two dark blocks hold the same values;
+- the block of data-home holds exactly the roles of ROLES and no code color,
+  because such a page has no highlighted code;
 - there are at most four code colors besides text and text-muted, and each
   has an OKLCH hue at least MIN_HUE_APART degrees from accent-text, the
   color of the result mark;
-- tokens.css has no other block of colors (DESIGN.md has one palette; the
-  home pages once had their own, with gradient stops).
+- tokens.css has no other block of colors.
 
 Usage:
   python3 site/scripts/contrast.py [--tokens FILE]
@@ -51,6 +54,7 @@ BLOCKS = {
     'light': (':root', False),
     'dark': (':root[data-theme="dark"][data-theme-script]', False),
     'dark-media': (':root:not([data-theme="light"])', True),
+    'home': (':root[data-home][data-theme]', False),
 }
 
 # role: (custom property, what it colors)
@@ -221,8 +225,10 @@ def main():
         failures.append('the two dark blocks of tokens.css differ')
     if syntax(blocks['light']) != syntax(blocks['dark']):
         failures.append('the light and dark blocks have different code colors')
+    for p in syntax(blocks['home']):
+        failures.append('home %s: a code color, but a page with data-home has no highlighted code' % p)
     role_props = {p for p, _ in ROLES.values()}
-    for theme in ('light', 'dark'):
+    for theme in ('light', 'dark', 'home'):
         block = blocks[theme]
         codes = syntax(block)
         for p in sorted(set(block) - role_props - set(codes)):

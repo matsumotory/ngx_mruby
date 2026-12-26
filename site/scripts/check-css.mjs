@@ -26,6 +26,8 @@
 //   before the first stylesheet and names every layer (src/own/Head.astro),
 //   and all pages of a version start with the same stylesheet, that of
 //   src/own/styles.mjs, so that a route cannot change the look of another;
+// - the palette of data-home on the pages that have data-home on their html
+//   element, and on no other page (scripts/lib/postcss-home-tokens.mjs);
 // - no element with the class is-terminal on any page (site/DESIGN.md, "Components and interactions");
 // - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography").
 //
@@ -117,6 +119,15 @@ function main() {
   const inline = new Map();
   const layerOrders = new Map();
   const firstSheets = new Map();
+  // Whether a stylesheet has the palette of data-home, by its address. A
+  // stylesheet that is not in the build is a problem of check-built-links.mjs
+  // or of the hosts below.
+  const homePalette = new Map();
+  const hasHomePalette = (href) => {
+    const file = path.join(opt.dist, href);
+    if (!homePalette.has(href)) homePalette.set(href, fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('[data-home]'));
+    return homePalette.get(href);
+  };
   for (const p of pages) {
     const html = fs.readFileSync(p, 'utf8');
     const links = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)];
@@ -129,6 +140,9 @@ function main() {
       const first = /\bhref="([^"]*)"/.exec(links.find(([tag]) => !/\bmedia="print"/.test(tag))?.[0] ?? '')?.[1];
       if (!firstSheets.has(version)) firstSheets.set(version, new Map());
       if (!firstSheets.get(version).has(first)) firstSheets.get(version).set(first, file);
+      const wants = /<html\b[^>]*\sdata-home\b/.test(html);
+      const has = links.some(([tag]) => hasHomePalette(/\bhref="([^"]*)"/.exec(tag)[1])) || /<style\b[^>]*>[^<]*\[data-home\]/.test(html);
+      if (wants !== has) problems.push(`${file}: ${wants ? 'data-home without its palette: import src/styles/tokens.css?home in the document of the page' : 'the palette of data-home on a page without data-home'}`);
     }
     for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) if (!inline.has(m[1])) inline.set(m[1], path.relative(opt.dist, p));
     if (/class="[^"]*\bis-terminal\b/.test(html)) problems.push(`${path.relative(opt.dist, p)}: an element with the class is-terminal (a terminal frame; site/DESIGN.md, "Components and interactions")`);

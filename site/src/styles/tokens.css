@@ -11,7 +11,8 @@
  * :root[data-theme="dark"][data-theme-script], which only the theme script
  * sets (src/components/ThemeProvider.astro): without JavaScript the OS
  * setting decides, with it the theme toggle does. The two dark blocks hold
- * the same values (contrast.py checks that).
+ * the same values (contrast.py checks that). A page with data-home on its
+ * html element has a palette of its own, the same in both themes.
  */
 :root {
   color-scheme: light;
@@ -80,6 +81,39 @@
   --color-code-number: #e8ba78;
   --color-code-name: #c6a8f0;
   --shade: var(--color-bg-primary);
+}
+/* A page with data-home on its html element: the black of a studio, a warm
+   white and one gray, whatever the theme is, in the same roles, so that the
+   header, the search and the menu take them without rules of their own. No
+   syntax colors: such a page has no highlighted code. The block has to win
+   over the forced dark one: it is as strong through data-theme, which every
+   page has, and stands after it. The sizes and the weight are those of the
+   title, the headings of the scenes and the prompt of that page.
+   The other pages do not load this block: the document of a page with
+   data-home imports it as `tokens.css?home`, after styles.mjs
+   (scripts/lib/postcss-home-tokens.mjs). */
+:root[data-home][data-theme] {
+  color-scheme: dark;
+  --color-bg-primary: #050608;
+  --color-bg-tertiary: #14161a;
+  --color-text-primary: #f3f1ec;
+  --color-text-muted: #a6a7ab;
+  --color-accent-text: #f3f1ec;
+  --color-accent: #f3f1ec;
+  --color-border-strong: #858991;
+  --color-border: #373a40;
+  --color-link-underline: #70737b;
+  --color-code-mark: #a01228;
+  --color-decision: #2c2f35;
+  --color-button-bg: #f3f1ec;
+  --color-button-text: #0b0b0d;
+  --text-home: clamp(2rem, max(1.45rem + 2vw, 3.6vw), 5.25rem);
+  --text-scene: clamp(1.75rem, max(1.42rem + 1.2vw, 2.77vw), 4rem);
+  --text-prompt: clamp(1.0625rem, max(0.94rem + 0.485vw, 1.53vw), 2.125rem);
+  --leading-home: 1.25;
+  --leading-scene: 1.4;
+  --leading-prompt: 1.8;
+  --weight-home: 500;
 }
 /* Everything that does not depend on the theme */
 :root {

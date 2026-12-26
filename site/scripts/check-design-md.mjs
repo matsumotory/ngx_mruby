@@ -2,10 +2,11 @@
 // src/styles/tokens.css holds the values that the pages use. This check
 // fails when the two differ:
 //
-// - colors: every color of the light and dark groups of the front matter is
-//   the --color-<name> of the light block (:root) and of the forced dark
-//   block (:root[data-theme="dark"][data-theme-script]) of tokens.css, and
-//   every --color-* of those blocks is in the front matter;
+// - colors: every color of the light, dark and home groups of the front
+//   matter is the --color-<name> of the light block (:root), of the forced
+//   dark block (:root[data-theme="dark"][data-theme-script]) and of the
+//   block of a page with data-home (:root[data-home][data-theme]) of
+//   tokens.css, and every --color-* of those blocks is in the front matter;
 // - rounded: none, frame, control and pill are --radius-code,
 //   --radius-frame, --radius-control and --radius-pill;
 // - spacing: space-1 to space-9, gutter, gutter-narrow (the --gutter of
@@ -16,9 +17,12 @@
 //   of --font-latin, --font-ja-faces or --font-mono-face, without
 //   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
 //   400);
-// - typography.home: the title and the scenes of the home pages are
-//   --text-home, --leading-home, --text-scene and --leading-scene, in both
-//   languages;
+// - typography.home: the title, the headings of the scenes and the prompt
+//   of a page with data-home are --text-home, --text-scene and
+//   --text-prompt with their --leading-*, and --weight-home, of its block,
+//   in both languages; typography.home-pictures: the title and the scenes
+//   of the home pages without data-home are the same roles of :root, with
+//   --weight-heading;
 // - motion: state-change is --duration-short, and first-picture is the
 //   length that src/home-page/play.js gives the motion of the first picture;
 // - pictures.ring-far-side: the colors that --shade takes in both themes.
@@ -92,6 +96,8 @@ const design = frontMatter(fs.readFileSync(designFile, 'utf8'));
 const blocks = tokenBlocks(tokensFile);
 const block = (selector, media = '') => blocks.get(`${media}|${selector}`) ?? {};
 const root = block(':root');
+const DARK = ':root[data-theme="dark"][data-theme-script]';
+const HOME = ':root[data-home][data-theme]';
 const ja = block(':root[lang="ja"]');
 const narrow = block(':root', '(max-width: 640px)');
 const resolve = (decls, value) => {
@@ -105,7 +111,7 @@ const same = (what, want, got) => {
 let compared = 0;
 
 // Colors
-for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
+for (const [theme, selector] of [['light', ':root'], ['dark', DARK], ['home', HOME]]) {
   const yaml = design.colors?.[theme] ?? {};
   const css = Object.fromEntries(Object.entries(block(selector)).filter(([k]) => k.startsWith('--color-')));
   for (const [name, value] of Object.entries(yaml)) { compared++; same(`colors.${theme}.${name}`, value, css[`--color-${name}`]); }
@@ -159,16 +165,22 @@ compared += 2;
 same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
 same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
 
-// The home pages
-for (const [role, name] of [['title', 'home'], ['scene', 'scene']]) {
-  const t = design.typography?.home?.[role] ?? {};
-  compared += 3;
-  same(`typography.home.${role}.fontSize`, t.fontSize, root[`--text-${name}`]);
-  same(`typography.home.${role}.lineHeight`, t.lineHeight, root[`--leading-${name}`]);
-  same(`typography.home.${role}.fontWeight`, t.fontWeight, root['--weight-heading']);
-  for (const prop of [`--text-${name}`, `--leading-${name}`]) if (prop in ja) problems.push(`${prop}: one value for both languages, but the block of Japanese has ${ja[prop]}`);
+// The home pages: a page with data-home, and the pages of pictures without it
+for (const [group, decls, weight, roles] of [
+  ['home', block(HOME), '--weight-home', [['title', 'home'], ['scene', 'scene'], ['prompt', 'prompt']]],
+  ['home-pictures', root, '--weight-heading', [['title', 'home'], ['scene', 'scene']]],
+]) {
+  for (const [role, name] of roles) {
+    const t = design.typography?.[group]?.[role] ?? {};
+    compared += 3;
+    same(`typography.${group}.${role}.fontSize`, t.fontSize, decls[`--text-${name}`]);
+    same(`typography.${group}.${role}.lineHeight`, t.lineHeight, decls[`--leading-${name}`]);
+    same(`typography.${group}.${role}.fontWeight`, t.fontWeight, decls[weight]);
+    for (const prop of [`--text-${name}`, `--leading-${name}`]) if (prop in ja) problems.push(`${prop}: one value for both languages, but the block of Japanese has ${ja[prop]}`);
+  }
+  for (const role of Object.keys(design.typography?.[group] ?? {})) if (!roles.some(([known]) => known === role)) problems.push(`typography.${group}.${role}: not a role that this check compares`);
 }
-for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
+for (const [theme, selector] of [['light', ':root'], ['dark', DARK]]) {
   compared++;
   const [, group, color] = /^\{colors\.(\w+)\.([\w-]+)\}$/.exec(design.pictures?.['ring-far-side']?.[theme] ?? '') ?? [];
   same(`pictures.ring-far-side.${theme}`, group === theme ? `var(--color-${color})` : undefined, block(selector)['--shade']);
@@ -185,4 +197,4 @@ if (problems.length) {
   console.log(`check-design-md: ${problems.length} difference(s) between ${path.relative(SITE, designFile)} and ${path.relative(SITE, tokensFile)}`);
   process.exit(1);
 }
-console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes, radii, spacing, type sizes, line heights, weights and families, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);
+console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes and of a page with data-home, radii, spacing, type sizes, line heights, weights and families, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);

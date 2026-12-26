@@ -1436,8 +1436,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     of the home page, which follow the scroll position, move three
     properties only and stop under reduced motion. Every page names the
     order of the cascade layers before its first stylesheet, and that
-    stylesheet is the same on all pages. It rejects terminal
-    frames and external fonts.
+    stylesheet is the same on all pages. The palette of `data-home` is
+    loaded by the pages with `data-home` and by no other. It rejects
+    terminal frames and external fonts.
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence
     besides the prompt, at most 20 links, the versions of the git tags, the
@@ -1588,7 +1589,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   The others:
   - `python3 scripts/contrast.py [--tokens FILE]` (`npm run
     check:contrast`): the pairs of color roles that it lists, for the
-    contrast of "Color and typography" in `site/DESIGN.md`, and
+    contrast of "Color and typography" in `site/DESIGN.md`, in both themes
+    and in the palette of a page with `data-home`, and
     the code colors in both themes, read from `tokens.css`, with each code
     color at least 40 degrees of hue from `accent-text`;
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`

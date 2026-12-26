@@ -45,8 +45,38 @@ colors:
     code-string: "#8ed4a2"
     code-number: "#e8ba78"
     code-name: "#c6a8f0"
-typography:
+  # A page with data-home on its html element, in both themes
   home:
+    bg-primary: "#050608"
+    bg-tertiary: "#14161a"
+    text-primary: "#f3f1ec"
+    text-muted: "#a6a7ab"
+    accent-text: "#f3f1ec"
+    accent: "#f3f1ec"
+    border-strong: "#858991"
+    border: "#373a40"
+    link-underline: "#70737b"
+    code-mark: "#a01228"
+    decision: "#2c2f35"
+    button-bg: "#f3f1ec"
+    button-text: "#0b0b0d"
+typography:
+  # A page with data-home on its html element
+  home:
+    title:
+      fontSize: clamp(2rem, max(1.45rem + 2vw, 3.6vw), 5.25rem)
+      fontWeight: 500
+      lineHeight: 1.25
+    scene:
+      fontSize: clamp(1.75rem, max(1.42rem + 1.2vw, 2.77vw), 4rem)
+      fontWeight: 500
+      lineHeight: 1.4
+    prompt:
+      fontSize: clamp(1.0625rem, max(0.94rem + 0.485vw, 1.53vw), 2.125rem)
+      fontWeight: 500
+      lineHeight: 1.8
+  # The home pages of pictures, which have no data-home
+  home-pictures:
     title:
       fontSize: clamp(2.375rem, 1.6rem + 3vw, 4rem)
       fontWeight: 700
