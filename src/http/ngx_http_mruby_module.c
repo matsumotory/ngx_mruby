@@ -65,6 +65,8 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf);
+static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_conf_t *cmcf,
+                                           ngx_http_mruby_main_conf_t *mmcf);
 static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
@@ -597,6 +599,27 @@ static void ngx_http_mruby_merge_uri_prefix(ngx_conf_t *cf, ngx_http_mruby_loc_c
   }
 }
 
+// Keeps the configuration that is being merged for ngx_http_mruby_range_init.
+static ngx_int_t ngx_http_mruby_add_body_filter_conf(ngx_conf_t *cf)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
+  void ***conf;
+
+  if (mmcf->body_filter_confs == NULL) {
+    mmcf->body_filter_confs = ngx_array_create(cf->pool, 4, sizeof(void **));
+    if (mmcf->body_filter_confs == NULL) {
+      return NGX_ERROR;
+    }
+  }
+  conf = ngx_array_push(mmcf->body_filter_confs);
+  if (conf == NULL) {
+    return NGX_ERROR;
+  }
+  *conf = ((ngx_http_conf_ctx_t *)cf->ctx)->loc_conf;
+
+  return NGX_OK;
+}
+
 static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *child)
 {
   ngx_http_mruby_loc_conf_t *prev = parent;
@@ -641,6 +664,9 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_http_mruby_merge_max_body_size(cf);
   ngx_conf_merge_msec_value(conf->upstream_first_byte_timeout, prev->upstream_first_byte_timeout, 0);
   ngx_http_mruby_merge_uri_prefix(cf, prev, conf);
+  if (conf->body_filter_handler != NULL && ngx_http_mruby_add_body_filter_conf(cf) != NGX_OK) {
+    return NGX_CONF_ERROR;
+  }
 
   return NGX_CONF_OK;
 }
@@ -683,6 +709,11 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   }
 
   if (ngx_http_mruby_handler_init(cmcf, mmcf) != NGX_OK) {
+    return NGX_ERROR;
+  }
+
+  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER) &&
+      ngx_http_mruby_range_init(cf, cmcf, mmcf) != NGX_OK) {
     return NGX_ERROR;
   }
 
@@ -861,6 +892,215 @@ static ngx_http_mruby_phase_handlers_t ngx_http_mruby_phase_handlers[] = {NGX_HT
     NGX_HTTP_MRUBY_TABLE_SKIP, NGX_HTTP_MRUBY_PHASE_HANDLERS, NGX_HTTP_MRUBY_TABLE_SKIP)};
 
 /*
+ * An mruby body filter needs the whole body of the response. In its location,
+ * nginx makes the request to an upstream without the Range of the client, as it
+ * does for a response that it puts into a cache, and the client gets the whole
+ * new body with 200, as for a file and a cached response. A Range that the
+ * configuration sends, with proxy_set_header for example, stays: the slice
+ * module asks for its parts that way, and with "proxy_set_header Range
+ * $http_range" the filter gets the part that the upstream sends. The If-Range of
+ * the client goes on in every case. A server ignores it without a Range, and with
+ * one of the configuration the upstream needs it, to send no part of another
+ * version of the response than the one that the client has.
+ *
+ * The modules of nginx make that request from the list of the request headers
+ * (create_request of the upstream), in the call of the content handler or later,
+ * when the body of the request has come. Range is out of the list for the time
+ * of these calls only. nginx does not say which content handlers are
+ * those of an upstream, so this holds for every handler that a module gives to
+ * the location.
+ *
+ * A cache keeps a response for the values of the request headers that its Vary
+ * names. nginx takes them from the list when it looks for the response, in the
+ * same call, and when it puts the response into the cache, and both have to be
+ * the values of the client. So the list has all the headers from the look-up on
+ * (ngx_http_mruby_range_cache_code), except for create_request.
+ */
+static ngx_int_t ngx_http_mruby_upstream_create_request(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_int_t rc;
+
+  if (ctx == NULL || ctx->create_request == NULL || ngx_mrb_range_hide(r) != NGX_OK) {
+    return NGX_ERROR;
+  }
+  rc = ctx->create_request(r);
+  ngx_mrb_range_show(r);
+
+  return rc;
+}
+
+// Has r->upstream make its request in ngx_http_mruby_upstream_create_request.
+static void ngx_http_mruby_upstream_wrap(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_http_upstream_t *u = r->upstream;
+
+  if (ctx == NULL || ctx->content_handler == NULL || u == NULL || u->create_request == NULL ||
+      u->create_request == ngx_http_mruby_upstream_create_request) {
+    return;
+  }
+  ctx->create_request = u->create_request;
+  u->create_request = ngx_http_mruby_upstream_create_request;
+}
+
+// The code of the first condition of proxy_cache_bypass and the like
+// (ngx_http_mruby_range_cache). nginx evaluates them once, right before it looks
+// for the response in the cache. The value is empty: this one never bypasses it.
+static size_t ngx_http_mruby_range_cache_code(ngx_http_script_engine_t *e)
+{
+  e->ip += sizeof(uintptr_t);
+  ngx_http_mruby_upstream_wrap(e->request);
+  ngx_mrb_range_show(e->request);
+
+  return 0;
+}
+
+static ngx_int_t ngx_http_mruby_upstream_content_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_int_t rc;
+
+  if (ctx == NULL || ctx->content_handler == NULL || ngx_mrb_range_hide(r) != NGX_OK) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+  r->content_handler = ctx->content_handler;
+  rc = r->content_handler(r);
+  ngx_mrb_range_show(r);
+
+  // Nginx can still wait for the body of the request before it makes the
+  // request to the upstream. The call can also have ended in another location
+  // (error_page), with another context.
+  if (r->upstream != u) {
+    ngx_http_mruby_upstream_wrap(r);
+  }
+
+  return rc;
+}
+
+// Runs in the precontent phase, after which the location and its content
+// handler stay the ones of the response.
+static ngx_int_t ngx_http_mruby_upstream_range_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  ngx_http_mruby_ctx_t *ctx;
+
+  if (r->headers_in.range == NULL || mlcf->body_filter_handler == NULL || r->content_handler == NULL ||
+      r->content_handler == ngx_http_mruby_upstream_content_handler) {
+    return NGX_DECLINED;
+  }
+
+  ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  if (ctx == NULL) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+  ctx->content_handler = r->content_handler;
+  r->content_handler = ngx_http_mruby_upstream_content_handler;
+
+  return NGX_DECLINED;
+}
+
+// The first handler of the rewrite phase: the call of a content handler above
+// can take the request to another location, which can be one without a body
+// filter.
+static ngx_int_t ngx_http_mruby_range_rewrite_handler(ngx_http_request_t *r)
+{
+  ngx_mrb_range_show(r);
+
+  return NGX_DECLINED;
+}
+
+// Puts a condition with ngx_http_mruby_range_cache_code in front of those of the
+// directive (proxy_cache_bypass and the like) whose array is at this offset of a
+// module's configuration. Another level can have the same array, so this one gets
+// its own.
+static ngx_int_t ngx_http_mruby_range_cache(ngx_conf_t *cf, void *conf, ngx_uint_t offset)
+{
+  static uintptr_t lengths[] = {(uintptr_t)ngx_http_mruby_range_cache_code, (uintptr_t)NULL};
+  static uintptr_t values[] = {(uintptr_t)NULL};
+  ngx_array_t **conditions = (ngx_array_t **)((u_char *)conf + offset), *all;
+  ngx_http_complex_value_t *value;
+  ngx_uint_t n;
+
+  if (*conditions == NGX_CONF_UNSET_PTR) {
+    return NGX_OK;
+  }
+  n = *conditions != NULL ? (*conditions)->nelts : 0;
+
+  all = ngx_array_create(cf->pool, n + 1, sizeof(ngx_http_complex_value_t));
+  if (all == NULL) {
+    return NGX_ERROR;
+  }
+  value = ngx_array_push_n(all, n + 1);
+  if (value == NULL) {
+    return NGX_ERROR;
+  }
+  ngx_memzero(value, sizeof(ngx_http_complex_value_t));
+  value->lengths = lengths;
+  value->values = values;
+  if (n != 0) {
+    ngx_memcpy(&value[1], (*conditions)->elts, n * sizeof(ngx_http_complex_value_t));
+  }
+  *conditions = all;
+
+  return NGX_OK;
+}
+
+static ngx_flag_t ngx_http_mruby_is_cache_bypass(ngx_command_t *cmd)
+{
+  size_t len = sizeof("_cache_bypass") - 1;
+
+  return cmd->name.len > len && ngx_strncmp(cmd->name.data + cmd->name.len - len, "_cache_bypass", len) == 0 &&
+         cmd->set == ngx_http_set_predicate_slot && cmd->conf == NGX_HTTP_LOC_CONF_OFFSET;
+}
+
+static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_conf_t *cmcf,
+                                           ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_http_handler_pt *h;
+  ngx_module_t **modules = cf->cycle->modules;
+  ngx_command_t *cmd;
+  ngx_uint_t i, j;
+  void ***confs = NULL;
+  ngx_uint_t n = 0;
+
+  if (mmcf->body_filter_confs != NULL) {
+    confs = mmcf->body_filter_confs->elts;
+    n = mmcf->body_filter_confs->nelts;
+  }
+
+  // the modules of nginx have no other name for this part of their
+  // configuration than the ones of the directives
+  for (i = 0; modules[i] != NULL; i++) {
+    if (modules[i]->type != NGX_HTTP_MODULE) {
+      continue;
+    }
+    for (cmd = modules[i]->commands; cmd != NULL && cmd->name.len != 0; cmd++) {
+      for (j = 0; j < n && ngx_http_mruby_is_cache_bypass(cmd); j++) {
+        if (ngx_http_mruby_range_cache(cf, confs[j][modules[i]->ctx_index], cmd->offset) != NGX_OK) {
+          return NGX_ERROR;
+        }
+      }
+    }
+  }
+
+  h = ngx_array_push(&cmcf->phases[NGX_HTTP_REWRITE_PHASE].handlers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = ngx_http_mruby_range_rewrite_handler;
+
+  h = ngx_array_push(&cmcf->phases[NGX_HTTP_PRECONTENT_PHASE].handlers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = ngx_http_mruby_upstream_range_handler;
+
+  return NGX_OK;
+}
+
+/*
  * Adds the phase handler of each kind and form that a directive of the
  * configuration uses (uses of the main configuration), and no other: the
  * handler of a form that no directive uses would only return NGX_DECLINED,
@@ -1027,6 +1267,9 @@ ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_cod
   if (state == NGX_CONF_UNSET_PTR) {
     return NGX_DECLINED;
   }
+
+  // the code reads the headers of the client
+  ngx_mrb_range_show(r);
 
   exec.kind = kind;
   exec.on = r;
@@ -1955,7 +2198,10 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
 
   filter.type = NDK_SET_VAR_MULTI_VALUE_DATA;
   filter.func = cmd->post;
-  filter.size = cf->args->nelts - 3;
+  // The handler has no use for arguments after the script. Their values would
+  // go to the stack of the scripts of the rewrite module, whose size in an "if"
+  // block is the one of the location around it.
+  filter.size = 0;
 
   filter_data = ngx_pcalloc(cf->pool, sizeof(ngx_http_mruby_set_var_data_t));
   if (filter_data == NULL) {
@@ -2756,6 +3002,36 @@ static void ngx_http_mruby_slice_error(ngx_http_request_t *r, const char *what)
   ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR: a part of a sliced response %s", MODULE_NAME, what);
 }
 
+// Gives the response to a Range that the slice module asked for, of a body of
+// this length, the header of the 416 of nginx's range filter.
+static ngx_int_t ngx_http_mruby_slice_refuse_range(ngx_http_request_t *r, off_t length)
+{
+  ngx_table_elt_t *h;
+
+  ngx_http_clean_header(r);
+  r->allow_ranges = 0;
+  r->subrequest_ranges = 0;
+  r->single_range = 0;
+
+  h = ngx_list_push(&r->headers_out.headers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  h->hash = 0;
+  h->next = NULL;
+  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
+  if (h->value.data == NULL) {
+    return NGX_ERROR;
+  }
+  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
+  h->hash = 1;
+  ngx_str_set(&h->key, "Content-Range");
+  h->lowcase_key = (u_char *)"content-range";
+  r->headers_out.content_range = h;
+
+  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+}
+
 /*
  * Prepares the body filter for a response that the slice module of nginx puts
  * together. Its header filter gives the header of the first part with the
@@ -2780,7 +3056,6 @@ static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mru
 {
   off_t length = r->headers_out.content_length_n;
   off_t end = ngx_http_mruby_slice_end(r);
-  ngx_table_elt_t *h;
 
   // a further part, which the main request collects unless its header has gone
   // on without the body filter
@@ -2817,28 +3092,7 @@ static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mru
                 "needs from its start",
                 MODULE_NAME, __func__, __LINE__);
 
-  ngx_http_clean_header(r);
-  r->allow_ranges = 0;
-  r->subrequest_ranges = 0;
-  r->single_range = 0;
-
-  h = ngx_list_push(&r->headers_out.headers);
-  if (h == NULL) {
-    return NGX_ERROR;
-  }
-  h->hash = 0;
-  h->next = NULL;
-  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
-  if (h->value.data == NULL) {
-    return NGX_ERROR;
-  }
-  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
-  h->hash = 1;
-  ngx_str_set(&h->key, "Content-Range");
-  h->lowcase_key = (u_char *)"content-range";
-  r->headers_out.content_range = h;
-
-  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+  return ngx_http_mruby_slice_refuse_range(r, length);
 }
 
 /*
@@ -2875,6 +3129,11 @@ static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
  * next request. A status that a filter of nginx answers instead of sending the
  * header, such as the 416 of the range filter, goes back to the caller of
  * ngx_http_send_header, which makes the response for it.
+ *
+ * nginx cuts no range out of a response whose status the code has changed. When
+ * the slice module has only the parts from the first byte of the range on, the
+ * whole body that the header describes would not follow it, and the client gets
+ * the 416 as well.
  *
  * rc is the result of the code. When the code did not run to its end, the
  * response is refused. Nobody gets the response of a request in the
@@ -2919,6 +3178,13 @@ static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_ht
     }
     ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
     ctx->header_passed = 1;
+  } else if (r == r->main && r->subrequest_ranges && r->headers_out.content_offset > 0 &&
+             r->headers_out.status != NGX_HTTP_OK && ngx_http_mruby_slice_end(r) >= 0) {
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+                  "%s INFO %s:%d: a range that starts after the first part of a sliced response, whose status the "
+                  "header filter has changed",
+                  MODULE_NAME, __func__, __LINE__);
+    return ngx_http_mruby_slice_refuse_range(r, r->headers_out.content_length_n);
   }
 
   ngx_http_mruby_reconcile_content_length(r, ctx);
@@ -2978,6 +3244,9 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   if (mlcf->body_filter_handler != NULL) {
     r->filter_need_in_memory = 1;
   }
+  // a content handler that makes the response itself sends it from here
+  // (ngx_http_mruby_upstream_content_handler)
+  ngx_mrb_range_show(r);
 
   ctx = ngx_mrb_http_get_module_ctx(NULL, r);
   if (ctx == NULL) {

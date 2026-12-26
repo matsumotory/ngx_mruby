@@ -1099,8 +1099,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   that of `test/t/cases/_event_change_client.rb`, 18308 to the FastCGI server that
   `test/t/cases/_filter_stop_client.rb` starts, 18232 to the
   raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18318 to the
-  server that `test/t/cases/mcp_checks.rb` starts, 18319 to that of
-  `test/t/cases/_response_framing_client.rb`, 18341 and 18342 to the upstream
+  server that `test/t/cases/mcp_checks.rb` starts, 18319 to those of
+  `test/t/cases/_response_framing_client.rb` and
+  `test/t/cases/_output_filter_range_client.rb`, 18341 and 18342 to the upstream
   servers of `test/t/cases/_upstream_server_request.rb`, 18351 and 18352 to those
   of `test/t/cases/_upstream_server_session.rb`, 18370 to 18379 to the nginx that
   the cases with `test/t/cases/_private_nginx.rb` start and to the servers of
