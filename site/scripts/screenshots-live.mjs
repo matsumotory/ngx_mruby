@@ -129,6 +129,9 @@ async function visitContext(engine, width, height, lang, pages) {
         assert.equal(await snippets.locator('pre:visible').count(), 6, 'all guide snippets are visible without disclosure');
         await snippets.first().screenshot({ path: path.join(out, `${base}-example.png`) });
       }
+      // A page at rest loads the code of its search. WebKit reports an error
+      // when the page is left in the middle of that.
+      await page.waitForLoadState('networkidle');
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');
       visited.push({ route, engine, width, height, html_matches_artifact: true, files: base });
