@@ -597,8 +597,12 @@ option_to_str(char str[4], int options) {
   return str;
 }
 
+// Adds the source of an expression to str, as the text of one. A backslash goes
+// with the character after it, so that "\/" stays as it is; a slash without one
+// gets it. With space, white space stays as it is too: with the option x, it is
+// no part of what the expression matches.
 static mrb_value
-regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len) {
+regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len, mrb_bool space) {
   const char *pend;
   char buf[5];
 
@@ -607,12 +611,22 @@ regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len) {
     unsigned char c, cc;
 
     c = *p;
+    if (c == '\\' && pend - p > 1) {
+      const char *start = p;
+      // written as \n and the like below, which has a backslash already
+      if (!space && p[1] != ' ' && ISSPACE((unsigned char)p[1])) continue;
+      p++;
+      // all the bytes of a character outside ASCII
+      while ((unsigned char)*p >= 0x80 && pend - p > 1 && ((unsigned char)p[1] & 0xc0) == 0x80) p++;
+      mrb_str_cat(mrb, str, start, p - start + 1);
+      continue;
+    }
     if (c == '/') {
       buf[0] = '\\'; buf[1] = c;
       mrb_str_cat(mrb, str, buf, 2);
       continue;
     }
-    if (ISPRINT(c)) {
+    if (ISPRINT(c) || (space && ISSPACE(c))) {
       buf[0] = c;
       mrb_str_cat(mrb, str, buf, 1);
       continue;
@@ -647,7 +661,7 @@ onig_regexp_inspect(mrb_state *mrb, mrb_value self) {
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
   mrb_value str = mrb_str_new_lit(mrb, "/");
   mrb_value src = mrb_iv_get(mrb, self, MRB_IVSYM(source));
-  regexp_expr_str(mrb, str, (const char *)RSTRING_PTR(src), RSTRING_LEN(src));
+  regexp_expr_str(mrb, str, (const char *)RSTRING_PTR(src), RSTRING_LEN(src), FALSE);
   mrb_str_cat_lit(mrb, str, "/");
   char opts[4];
   if (*option_to_str(opts, onig_get_options(reg))) {
@@ -684,7 +698,7 @@ onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   }
 
   mrb_str_cat_cstr(mrb, str, ":");
-  regexp_expr_str(mrb, str, RSTRING_PTR(src), RSTRING_LEN(src));
+  regexp_expr_str(mrb, str, RSTRING_PTR(src), RSTRING_LEN(src), TRUE);
   mrb_str_cat_cstr(mrb, str, ")");
   return str;
 }
