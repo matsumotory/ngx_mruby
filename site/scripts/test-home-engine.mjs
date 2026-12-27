@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   anything, at3, canvasOf, isClosed, looksOutwards, near, seen, solid, standIn,
 } from './lib/home-machine.mjs';
+import { engineMark, isSameEngine } from './lib/home-stills.mjs';
 
 const folder = new URL('../src/home-page/engine/', import.meta.url);
 const read = (name) => import(new URL(name, folder));
@@ -317,6 +318,25 @@ director.visible(true);
 globalThis.document.hidden = true;
 assert.equal(play(1).length, 0, 'an engine in a hidden tab is drawn');
 director.dispose();
+
+// ---- The mark by which the rendered pictures are known to show this engine.
+// The last digit of a number depends on the processor. ----
+const mark = await engineMark(), movedBy = (way) => ({ ...mark, sums: mark.sums.map((sum) => sum + way) });
+assert.ok(isSameEngine(await engineMark(), mark), 'one engine has two marks');
+assert.ok(isSameEngine(movedBy(0.000001), mark), 'the last digits make another engine');
+// The smallest numbers of the paints, which move the sums least, one at a time, by a hundredth of themselves
+const numbersOf = (paint) => Object.entries(paint).flatMap(([key, value]) => (typeof value === 'number' ? [[paint, key]] : value && typeof value === 'object' ? numbersOf(value) : []));
+const size = ([paint, key]) => Math.abs(paint[key]);
+for (const [paint, key] of numbersOf(SCHEMES).filter(size).sort((a, b) => size(a) - size(b)).slice(0, 12)) {
+  const value = paint[key];
+  paint[key] = value * 1.01;
+  const isSame = isSameEngine(await engineMark(), mark);
+  paint[key] = value;
+  assert.ok(!isSame, `another ${key} (${value}) leaves the same engine`);
+}
+assert.ok(isSameEngine(await engineMark(), mark), 'a paint has not come back');
+assert.ok(!isSameEngine({ ...mark, kind: mark.kind.replace(/^./, 'x') }, mark), 'another word leaves the same engine');
+assert.ok(!isSameEngine(undefined, mark), 'pictures without a mark show the engine');
 
 const count = body.triangles + 4 * bank.triangles + stone.triangles;
 const slits = (worst * 100).toFixed(2), shaders = browser.programs.length;

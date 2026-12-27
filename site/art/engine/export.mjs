@@ -6,9 +6,9 @@
 //   paint.json            the numbers of the paints in every scheme, for materials.py
 //   studio.json           the cameras, the floor, and the places of the ruby and of its red light
 //   atlas.png, air.png    the two sheets of decals (decals.js), larger than on the page
-//   source.json           the number of this engine, which encode.mjs puts beside the finished pictures
+//   source.json           the mark of this engine, which encode.mjs puts beside the finished pictures
 import fs from 'node:fs';
-import { engineNumber } from '../../scripts/lib/home-stills.mjs';
+import { engineMark } from '../../scripts/lib/home-stills.mjs';
 import { aim, compose } from '../../src/home-page/engine/camera.js';
 import { CELLS, SHEET, wayTo } from '../../src/home-page/engine/decals.js';
 import { FLOOR, OUTLET, PART, RUBY, buildEngine, partMatrices } from '../../src/home-page/engine/engine.js';
@@ -222,5 +222,5 @@ export async function exportEngine() {
   exportShapes(paints[FIRST_PAINT]);
   exportStudio();
   await exportDecals(2);
-  writeJson(work('source.json'), { engine: await engineNumber() });
+  writeJson(work('source.json'), { engine: await engineMark() });
 }
