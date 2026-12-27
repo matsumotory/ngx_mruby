@@ -48,33 +48,54 @@ for (const link of document.querySelectorAll('a[data-ask]')) {
     link.click();
   });
 }
-// The menu covers the whole page. So the browser's step back closes it, and
-// does not leave the page.
+// The menu covers the whole page. So it is a step of its own in the browser's
+// history: the step back closes it, and does not leave the page. The menu is
+// open whenever the browser is at that step, also after a step forward, or when
+// the page is loaded there again.
 let isStepping; // back, after the menu has closed in another way
-const keepStep = () => { if (!history.state?.menu) history.pushState({ menu: true }, ''); };
+let place; // where the reader is on the page
+const isAtStep = () => Boolean(history.state?.menu);
+const keepStep = () => { if (!isAtStep()) history.pushState({ menu: true, place: scrollY }, ''); };
+/** With a step back, a browser can go to where the page was before that step, also in the next frame. */
+function stay() {
+  const top = place;
+  if (top === undefined) return;
+  const go = () => scrollTo({ top, behavior: 'instant' });
+  go();
+  requestAnimationFrame(go);
+  place = undefined;
+}
 addEventListener('popstate', () => {
-  const isOpen = menu.matches(':popover-open');
-  if (isOpen && isStepping) keepStep();
-  else if (isOpen) menu.hidePopover();
+  if (menu.matches(':popover-open') === isAtStep()) isStepping && stay();
+  else if (isAtStep()) menu.showPopover();
+  else if (isStepping) keepStep();
+  else menu.hidePopover();
   isStepping = false;
 });
 menu.addEventListener('toggle', ({ newState }) => {
   header.inert = menuButton.inert = newState === 'open'; // They are under the cover.
   if (newState === 'open') {
     keepStep();
+    place = scrollY;
     const plate = menu.querySelector('.ask-plate');
     if (!opener) plate.focus({ preventScroll: true });
     return showOne(plate);
   }
-  if (history.state?.menu) {
+  if (isAtStep()) {
     isStepping = true;
     history.back();
-  }
+  } else stay();
   menu.scrollTop = 0;
   const back = opener ?? menuButton;
   opener = null;
   setTimeout(() => back.focus({ preventScroll: true })); // The page can take the focus again after this event.
 });
+// Safari does not go back to a place that was under an open menu.
+addEventListener('load', () => setTimeout(() => {
+  if (!isAtStep()) return;
+  scrollTo({ top: history.state.place, behavior: 'instant' });
+  menu.showPopover();
+}));
 
 /** In a wide window the text of one ask always stands beside the rows. */
 function showOne(plate) {
