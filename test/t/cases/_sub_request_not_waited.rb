@@ -106,7 +106,10 @@ BODIES = {
   # nginx reads no body for the copy of the mirror module, whose handler makes the
   # subrequest
   'copy_leaves' => "mirror /copy_leaves; mirror_request_body off; #{CONTENT[TEXT]}",
-  'copy_waits' => "mirror /copy_waits; mirror_request_body off; #{CONTENT[TEXT]}"
+  'copy_waits' => "mirror /copy_waits; mirror_request_body off; #{CONTENT[TEXT]}",
+  # the rest of the body comes before the subrequest starts, and the copy runs longer
+  # than nginx waits for a body
+  'copy_sleeps' => "mirror /copy_sleeps; mirror_request_body off; lingering_timeout 600ms; #{CONTENT[TEXT]}"
 }.freeze
 TLS_BODIES = %w[slow_service moved_service status to_wait].freeze
 # The upstream of these takes no POST.
@@ -122,7 +125,8 @@ CLIENTS = Hash.new(%w[closed reset stopped late]).merge(
   'to_wait' => %w[closed reset stopped],
   '408_to_wait' => %w[closed reset stopped],
   'upstream' => %w[stopped late],
-  'copy_waits' => %w[later late]
+  'copy_waits' => %w[later late],
+  'copy_sleeps' => %w[late]
 ).freeze
 
 def location(path, directives)
@@ -155,6 +159,8 @@ LOCATIONS = [
   location('copy_leaves', CONTENT["#{LEFT['slower_service']}Nginx.rputs \"copy\""]),
   location('copy_later', CONTENT["Nginx::Async.sleep 30; #{LEFT['slow_service']}Nginx.rputs \"copy\""]),
   location('copy_waits', CONTENT["Nginx::Async::HTTP.sub_request \"/slower\"; #{ENDED}Nginx.rputs \"copy\""]),
+  location('copy_sleeps', CONTENT["Nginx::Async.sleep 100; #{'Nginx::Async::HTTP.sub_request "/slower"; ' * 2}" \
+                                  "#{ENDED}Nginx.rputs \"copy\""]),
   location('slower', "#{SERVICE}/slower_200;"),
   location('copy_wait', CONTENT['Nginx::Async::HTTP.sub_request "/limited"; Nginx.rputs "copy"']),
   location('service', "#{FILTER} #{SERVICE}/200;"),

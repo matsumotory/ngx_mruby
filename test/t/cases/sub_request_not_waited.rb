@@ -60,7 +60,9 @@ bodies = {
   '408_to_wait' => ['', 'a post_action with auth_request, after a handler that ends with the status 408'],
   'upstream' => ['200 text', 'a request whose response comes from an upstream later'],
   'copy_leaves' => ['200 text', 'the copy of the mirror module, with mirror_request_body off'],
-  'copy_waits' => ['200 text', 'the copy of the mirror module, which waits for it, with mirror_request_body off']
+  'copy_waits' => ['200 text', 'the copy of the mirror module, which waits for it, with mirror_request_body off'],
+  'copy_sleeps' => ['200 text', 'the copy of the mirror module, which waits for it after a sleep, ' \
+                                'with mirror_request_body off']
 }
 tls = %w[slow_service moved_service status to_wait]
 clients = Hash.new(%w[closed reset stopped late]).merge(
@@ -69,7 +71,8 @@ clients = Hash.new(%w[closed reset stopped late]).merge(
   'to_wait' => %w[closed reset stopped],
   '408_to_wait' => %w[closed reset stopped],
   'upstream' => %w[stopped late],
-  'copy_waits' => %w[later late]
+  'copy_waits' => %w[later late],
+  'copy_sleeps' => %w[late]
 )
 
 (bodies.keys.map { |name| [name, false] } + tls.map { |name| [name, true] }).each do |name, with_tls|
@@ -79,7 +82,7 @@ clients = Hash.new(%w[closed reset stopped late]).merge(
     'later' => ['gone', 'the client closes the connection later, before the end of the body'],
     'reset' => ['gone', 'the client ends and then resets the connection before the end of the body'],
     'stopped' => ["#{response} closed", 'the rest of the body does not come'],
-    'late' => ["#{response}#{', 200 next' if name == 'copy_waits'} closed",
+    'late' => ["#{response}#{', 200 next' if %w[copy_waits copy_sleeps].include?(name)} closed",
                'the rest of the body comes after the response, with another request']
   }.each do |client, (expected, what)|
     next unless clients[name].include?(client)
