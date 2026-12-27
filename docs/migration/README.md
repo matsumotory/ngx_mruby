@@ -1311,6 +1311,20 @@ not enough, and show the change.
   mruby_set_code $b '"B"';                                                        # v2.8.2: $b is "A"     v3.0.0: "B"
   ```
 
+- [The variable of `mruby_set` keeps its earlier value while the code waits, and is empty when the code returns `nil` with a status](../releases/v3.0.0.md#the-variable-of-mruby_set-keeps-its-earlier-value-while-the-code-waits-and-is-empty-when-the-code-returns-nil-with-a-status):
+  look for an `if` that refuses requests by the variable of an `mruby_set` or
+  `mruby_set_code`. Code that returned `nil` after a status refused the
+  request up to v2.8.3 when a `set` before it had given the variable a value.
+  Return a String, or refuse the request in an access handler. v2.8.4 does
+  the same as v3.0.0:
+
+  ```nginx
+  set $deny 1;
+  mruby_set_code $deny 'Nginx.return 403; nil';   # v2.8.3: $deny is "1"   v3.0.0: empty
+  mruby_set_code $deny '"1"';                     # "1" on both
+  if ($deny) { return 403; }
+  ```
+
 - [A rewrite or server rewrite handler that ends without a result goes on to the next phase handler](../releases/v3.0.0.md#a-rewrite-or-server-rewrite-handler-that-ends-without-a-result-goes-on-to-the-next-phase-handler-720):
   look at the `mruby_rewrite_handler*` and `mruby_server_rewrite_handler*`
   handlers that can end without `Nginx.return` or with

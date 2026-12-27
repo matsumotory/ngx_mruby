@@ -729,6 +729,15 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   mruby_set_code $b '"B"';                                                        # v2.8.2: $b is "A"     v3.0.0: "B"
   ```
 
+- [`mruby_set`の変数が、コードが待つ間は前の値のままで、ステータスのあるときにコードが`nil`を返すと空になる](../../releases/v3.0.0.ja.md#mruby_setの変数がコードが待つ間は前の値のままでステータスのあるときにコードがnilを返すと空になる)：`mruby_set`か`mruby_set_code`の変数でリクエストを断る`if`を探してください。ステータスを設定して`nil`を返すコードは、前の`set`が変数に値を設定していると、v2.8.3まではリクエストを断っていました。文字列を返すか、accessハンドラで断ってください。v2.8.4も、v3.0.0と同じ動きです。
+
+  ```nginx
+  set $deny 1;
+  mruby_set_code $deny 'Nginx.return 403; nil';   # v2.8.3: $deny is "1"   v3.0.0: empty
+  mruby_set_code $deny '"1"';                     # "1" on both
+  if ($deny) { return 403; }
+  ```
+
 - [結果なしで終わるrewriteハンドラとserver rewriteハンドラが、次のフェーズのハンドラへ進む](../../releases/v3.0.0.ja.md#結果なしで終わるrewriteハンドラとserver-rewriteハンドラが次のフェーズのハンドラへ進む720)：`Nginx.return`無しか`Nginx.return Nginx::OK`で終わることのある`mruby_rewrite_handler*`と`mruby_server_rewrite_handler*`のハンドラを見てください。v2系では、nginxはこのリクエストに応答せずに終えていました。v3.0.0では、リクエストはlocationのcontentへ進みます。リクエストを終えるハンドラは、意図するステータスを返してください。
 
   ```ruby
