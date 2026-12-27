@@ -445,6 +445,18 @@ async function checkSteps(page, start, url) {
     await page.goBack();
     await page.waitForURL(start);
   }
+  // The window turns under the open menu, and page.js takes the page to the same part again.
+  const { width, height } = page.viewportSize();
+  await page.goto(url);
+  await goDown(1600);
+  await press();
+  await expect('before the window turns', true);
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(800);
+  const place = await page.evaluate(() => scrollY);
+  assert.ok(Math.abs(place - 1600) > 50, 'the page has another place in a window that has turned');
+  await closeMenu(page, 'the button');
+  await expect('a window that has turned under the menu', false, place);
 }
 
 /** One row is open at a time, and the pressed one stays where it is. In a wide window one is always open, and the plate keeps its size. */

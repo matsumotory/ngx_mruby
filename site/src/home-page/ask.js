@@ -90,6 +90,8 @@ menu.addEventListener('toggle', ({ newState }) => {
   opener = null;
   setTimeout(() => back.focus({ preventScroll: true })); // The page can take the focus again after this event.
 });
+// In a window that changes, page.js takes the page to the same part again.
+addEventListener('resize', () => setTimeout(() => { if (place !== undefined) place = scrollY; }, 500));
 // Safari does not go back to a place that was under an open menu.
 addEventListener('load', () => setTimeout(() => {
   if (!isAtStep()) return;
