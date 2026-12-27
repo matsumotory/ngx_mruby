@@ -1,16 +1,19 @@
 // The rendered pictures of the home pages (src/home-page/stills/).
 //
 // A picture and the drawn engine take each other's place, so both have to
-// come from the same shapes, decals, paints and cameras. `engineNumber` gives
-// one number for all of them. The program that renders the pictures writes it
+// come from the same shapes, decals, paints and cameras. `engineMark` gives a
+// short mark for all of them. The program that renders the pictures writes it
 // to stills/source.json, and check-home.mjs compares it with the engine of
-// today. A change of the code that changes none of them keeps the number.
+// today. A change of the code that changes none of them keeps the mark.
 //
 // `loadPictures` is for the programs that take photographs of a page.
 import { createHash } from 'node:crypto';
 
 const read = (name) => import(new URL(`../../src/home-page/engine/${name}`, import.meta.url));
-const bytes = ({ buffer, byteOffset, byteLength }) => new Uint8Array(buffer, byteOffset, byteLength);
+
+// The greatest difference of two sums of the same engine. The last digits make
+// one of about 0.0001, and a corner that is moved by 0.01 one of more.
+const TOLERANCE = 0.002;
 
 /** A canvas that draws nothing and writes down what is asked of it */
 function paper(log) {
@@ -47,7 +50,13 @@ export async function loadPictures(page) {
   return pictures.count();
 }
 
-export async function engineNumber() {
+/**
+ * The mark of the engine: `kind` is a hash of its words, its triangles and how
+ * many numbers it has, and `sums` are weighted sums of all these numbers.
+ * Processors give another last digit to a sine or a product, so a hash of the
+ * numbers would be another one on each of them.
+ */
+export async function engineMark() {
   const [{ RUBY, buildEngine, partMatrices }, { drawDecals }, { facets }, { SCHEMES }, { compose }] = await Promise.all(
     ['engine.js', 'decals.js', 'ruby.js', 'paint.js', 'camera.js'].map(read),
   );
@@ -58,8 +67,38 @@ export async function engineNumber() {
   } finally {
     globalThis.document = before;
   }
-  const hash = createHash('sha256');
-  for (const part of [body.vertices, body.indices, bank.vertices, bank.indices, partMatrices({})]) hash.update(bytes(part));
-  hash.update(JSON.stringify([RUBY, facets(), decals, SCHEMES, compose(1920, 900), compose(402, 940)]));
-  return hash.digest('hex');
+  const hash = createHash('sha256'), sums = new Array(8).fill(0);
+  let seed = 1, count = 0;
+  const add = (number) => {
+    count++;
+    for (let i = 0; i < sums.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0; // -2^31 to 2^31
+      sums[i] += number * (seed / 2 ** 31);
+    }
+  };
+  // Every number goes into the sums, and the place of it and everything else into the hash.
+  const walk = (value) => {
+    if (typeof value === 'number') {
+      add(value);
+      hash.update('#');
+    } else if (value && typeof value === 'object') {
+      hash.update(`${Array.isArray(value) ? '[' : '{'}${Object.keys(value).length}`);
+      for (const [key, part] of Object.entries(value)) {
+        if (!Array.isArray(value)) hash.update(`${key}:`);
+        walk(part);
+      }
+    } else hash.update(JSON.stringify(value) ?? 'undefined');
+  };
+  for (const { vertices, indices } of [body, bank]) {
+    vertices.forEach(add);
+    hash.update(Uint32Array.from(indices));
+  }
+  partMatrices({}).forEach(add);
+  walk([RUBY, facets(), decals, SCHEMES, compose(1920, 900), compose(402, 940)]);
+  hash.update(String(count));
+  return { kind: hash.digest('hex'), sums: sums.map((sum) => Number(sum.toFixed(4))) };
 }
+
+/** Whether two marks are those of the same engine, on whatever processor each was made */
+export const isSameEngine = (a, b) => a?.kind === b?.kind
+  && a.sums?.length === b.sums?.length && a.sums.every((sum, i) => Math.abs(sum - b.sums[i]) < TOLERANCE);
