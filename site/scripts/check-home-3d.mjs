@@ -735,8 +735,13 @@ const CASES = {
         await summary.click();
         await rests(page);
         assert.ok(Math.abs(await top() - before) <= 1, `the row ${ask} stays where it was pressed`);
+        await button.scrollIntoViewIfNeeded();
+        await rests(page);
+        const at = await page.evaluate(() => scrollY);
         await button.click();
         await page.waitForFunction((element) => element.dataset.state === 'done', await button.elementHandle());
+        await rests(page);
+        assert.equal(await page.evaluate(() => scrollY), at, 'a copy moves nothing');
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(`#ask-${ask}-text`).textContent());
       }
       await quiet(page, 'under the cover');

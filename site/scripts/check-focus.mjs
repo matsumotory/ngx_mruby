@@ -22,6 +22,7 @@ import { patternsFor } from './lib/patterns.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/'];
+const HOME = ['/', '/ja/'];
 const MAX_TABS = 120;
 
 function args() {
@@ -106,7 +107,8 @@ async function main() {
           stops += count;
         };
         await walk(tag);
-        if (await tab.locator('.ask-menu').count()) {
+        if (HOME.includes(page)) {
+          if (!await tab.locator('.ask-menu').count()) throw new Error(`${tag}: a home page without its menu`);
           await tab.reload({ waitUntil: 'load' });
           await tab.locator('.site-menu-button').focus();
           await tab.keyboard.press('Enter');

@@ -8,16 +8,16 @@ const GLINT = 0.01; // the share of the pixels behind a line that does not count
 const luminance = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 
 /**
- * Runs in the page: every line of words in `parts` that is in the window, with
- * its box, its color and how far it is shown. A line that is shown less than
- * `least` comes or goes, and is not read.
+ * Runs in the page: every line of words in `parts`, also outside the window,
+ * with its box, its color and how far it is shown. A line that is shown less
+ * than `least` comes or goes, and is not read.
  */
 export function linesOf({ parts, least = 0.6 }) {
   const found = [], opacity = (e) => (e ? Number(getComputedStyle(e).opacity) * opacity(e.parentElement) : 1);
   const add = (text, element, style, boxes) => {
     const shown = opacity(element);
     if (shown < least) return;
-    for (const { left, top, width, height } of boxes) if (width > 1 && top < innerHeight && top + height > 0) found.push({ text: text.trim(), shown, color: style.color, size: parseFloat(style.fontSize), left, top, width, height });
+    for (const { left, top, width, height } of boxes) if (width > 1) found.push({ text: text.trim(), shown, color: style.color, size: parseFloat(style.fontSize), left, top, width, height });
   };
   const isRead = (element) => element.closest(parts) && !element.closest('.sr-only, [data-paint], noscript') && element.checkVisibility();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -35,7 +35,7 @@ export function linesOf({ parts, least = 0.6 }) {
   return found;
 }
 
-/** The contrast of each line with the brightest or the darkest part behind it, whichever is less. `png` shows the window without the words, `ratio` pixels for one of CSS. */
+/** The contrast of each line in the window with the brightest or the darkest part behind it, whichever is less. `png` shows the window without the words, `ratio` pixels for one of CSS. */
 export async function contrasts(png, lines, ratio = 1) {
   const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return lines.flatMap(({ text, shown, color, size, left, top, width, height }) => {

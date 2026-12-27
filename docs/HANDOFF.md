@@ -129,6 +129,23 @@
   ([run 51825760970](https://github.com/matsumotory/ngx_mruby/actions/runs/51825760970),
   success) deployed `c50f3fd94`, and the home page names v2.8.3 and
   v3.0.0-rc.5 in both languages.
+- The home page. On `next` since
+  [#1085](https://github.com/matsumotory/ngx_mruby/pull/1085) (2026-12-27
+  15:57 JST, `cf5eaee0a`), everything that can be pressed for a task gives a
+  text for an agent (the decision of 2026-12-27 under "Decisions"). The pull
+  request that brings this text changes on top of it:
+  - What scrolls in the menu goes below its upper edge, because on a phone
+    the ruby of the field came next to the button that closes the menu.
+  - With forced colors, the rubies and the lamps of the rows stay. They are
+    background pictures, which the browser took away.
+  - On the moving page, a menu that closes leaves the scroll position as it
+    was, and going back with the keyboard from the cover leads to a scene
+    that is seen, also while the motion is stopped.
+  - The steel frame and the program that rendered it are gone: no plate of
+    the page has it.
+  - The checks read the contrast of the words on the plates from the pixels,
+    because `contrast.py` knows the colors of the tokens only, and look at
+    the open menu with the keyboard, forced colors and screenshots.
 - `mruby-master.yml` starts on "Run workflow" only, on both branches: the
   suite against the `master` of mruby/mruby is run by hand when it is
   needed.

@@ -558,8 +558,11 @@ async function checkShut(page) {
 /** With the colors of the system, the rubies that are pressed and the lamps of the rows stay. */
 async function checkForcedColors(page) {
   await page.emulateMedia({ forcedColors: 'active' });
-  const lost = await page.evaluate(() => [...document.querySelectorAll('.jewel, .lamp')].filter((el) => el.checkVisibility() && getComputedStyle(el).backgroundImage === 'none').length);
-  assert.equal(lost, 0, 'rubies are lost with forced colors');
+  const [jewels, lamps, lost] = await page.evaluate((q) => {
+    const seen = [...document.querySelectorAll(`${q} :is(.jewel, .lamp)`)].filter((el) => el.checkVisibility());
+    return [seen.filter((el) => el.matches('.jewel')).length, seen.filter((el) => el.matches('.lamp')).length, seen.filter((el) => getComputedStyle(el).backgroundImage === 'none').length];
+  }, MENU);
+  assert.deepEqual([jewels, lamps, lost], [1, IDS.length, 0], 'the menu has the ruby of its field and the lamp of each row, and none is lost with forced colors');
   await page.emulateMedia({ forcedColors: 'none' });
 }
 
@@ -573,18 +576,31 @@ async function checkMenuFits(page, what) {
   await closeMenu(page);
 }
 
-/** The words on the plates and in the menu against the pictures behind them. Those of the first two acts are read by check-home-3d.mjs. */
+/**
+ * The words on the plates and in the menu against the pictures behind them.
+ * Every line is read where it is whole in the window, below the upper edge of
+ * the menu. Those of the first two acts are read by check-home-3d.mjs.
+ */
 async function checkContrast(page, parts) {
+  const { height } = page.viewportSize(), edge = 80;
   for (const part of parts) {
-    await page.locator(part).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await rests(page);
-    const lines = await page.evaluate(linesOf, { parts: part });
-    const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important } .icon { visibility: hidden !important }' });
-    const png = await page.screenshot({ scale: 'css' });
-    await hidden.evaluate((element) => element.remove());
-    const measured = await contrasts(png, lines);
-    assert.ok(measured.length >= 3, `${part} has ${measured.length} lines of words`);
-    for (const { text, contrast } of measured) assert.ok(contrast >= 4.5, `${part}: "${text}" has a contrast of ${contrast.toFixed(2)} with what is behind it, under 4.5`);
+    let left = (await page.evaluate(linesOf, { parts: part })).map((_, i) => i);
+    assert.ok(left.length >= 3, `${part} has ${left.length} lines of words`);
+    while (left.length) {
+      const { text, top } = (await page.evaluate(linesOf, { parts: part }))[left[0]];
+      await page.locator(part).evaluate((el, by) => { (el.closest('[popover]') ?? document.documentElement).scrollTop += by; }, Math.floor(top - edge));
+      await rests(page);
+      const lines = await page.evaluate(linesOf, { parts: part });
+      const read = left.filter((i) => lines[i].top >= edge - 1 && lines[i].top + lines[i].height <= height);
+      assert.ok(read.length, `${part}: "${text}" cannot be read whole in the window`);
+      const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important } .icon { visibility: hidden !important }' });
+      const png = await page.screenshot({ scale: 'css' });
+      await hidden.evaluate((element) => element.remove());
+      const measured = await contrasts(png, read.map((i) => lines[i]));
+      assert.equal(measured.length, read.length, `${part}: every line that is read has something behind it`);
+      for (const { text: words, contrast } of measured) assert.ok(contrast >= 4.5, `${part}: "${words}" has a contrast of ${contrast.toFixed(2)} with what is behind it, under 4.5`);
+      left = left.filter((i) => !read.includes(i));
+    }
   }
 }
 
