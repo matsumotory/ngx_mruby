@@ -34,8 +34,12 @@ export function titleLine(line, lang) {
 export const headingLine = (line, after = '') =>
   `<span class="phrase" style="${setIn(line)}">${escape(line)}${after}</span>`;
 
-/** Words that may break at their marks */
-export const phrases = (words) => words.split('|').map(escape).join('<wbr>');
+/** Words that stay on one line while there is room for them (home.css) */
+const together = (words) => `<span class="together">${escape(words.replaceAll('~', ' '))}</span>`;
+
+/** Words that may break at their marks, and with a ~ stay together */
+export const phrases = (words) => words.split('|')
+  .map((part) => part.split(' ').map((word) => (word.includes('~') ? together(word) : escape(word))).join(' ')).join('<wbr>');
 
 /**
  * The prompt. A URL may break after its slashes. In a wide window each
@@ -55,10 +59,8 @@ export function prompt(words) {
  * A line of Ruby. It breaks at its spaces and marks only: a browser would also
  * break it before a bracket.
  */
-export function rubyLine(line) {
-  const part = (text) => `<span class="together">${escape(text.replaceAll('~', ' '))}</span>`;
-  return line.split(' ').map((word) => word.split('|').map(part).join('<wbr>')).join(' ');
-}
+export const rubyLine = (line) =>
+  line.split(' ').map((word) => word.split('|').map(together).join('<wbr>')).join(' ');
 
 /**
  * A line of the command. It breaks after the slashes of a path. An option stays

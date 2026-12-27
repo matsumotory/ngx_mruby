@@ -13,7 +13,7 @@
 //   and after a jump, and two pictures never stay half transparent over each
 //   other.
 // - Nothing is drawn while nothing changes, under the cover, and in a hidden
-//   tab.
+//   tab, and the light of every pixel of the second act is a number.
 // - Where drawing would not help or stops, the page shows its finished
 //   pictures, and the reader stays at the same scene: reduced motion, saved
 //   data, a browser that imitates a graphics processor, a lost canvas, a slow
@@ -135,6 +135,11 @@ async function goTo(page, place, steps = 1) {
     }), from + (to - from) * i / steps);
   }
 }
+/** Lets the files whose address fits come `time` milliseconds later. */
+const comesLate = (page, address, time) => page.route(address, async (route) => {
+  await new Promise((resolve) => setTimeout(resolve, time));
+  await route.continue().catch(() => {}); // The page may be closed by now.
+});
 /** Starts the way down, and waits until everything can be drawn. */
 async function descend(page) {
   await goTo(page, ['in', 0.05]);
@@ -330,6 +335,46 @@ async function checkWords(name, options3d) {
   }
   notes.push(`${name} contrast ${least[0].toFixed(1)}`);
   await context.close();
+}
+
+// ---- The light of every pixel ----
+/**
+ * A formula of a shader that gives no number leaves a black dot, and which
+ * pixels get one depends on the processor. The second act is drawn from its
+ * sources, with a shader that marks them.
+ */
+async function checkNumbers() {
+  const root = path.join(site, 'src/home-page'), sources = await serve(root), page = await browser.newPage();
+  const shaders = fs.readFileSync(path.join(root, 'inside/shaders.js'), 'utf8'), last = '  pixel = vec4(tone(light * uExposure';
+  assert.equal(shaders.split(last).length, 2, 'the last line of the shader of the set');
+  const marked = shaders.replace(last, `  if (any(equal(floatBitsToUint(light) & 0x7f800000u, uvec3(0x7f800000u)))) {\n    pixel = vec4(1.0, 0.0, 1.0, 1.0);\n    return;\n  }\n${last}`);
+  try {
+    await page.route(`${sources.url}/`, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+    await page.route('**/inside/shaders.js', (route) => route.fulfill({ contentType: 'text/javascript', body: marked }));
+    await page.goto(sources.url);
+    const lost = await page.evaluate(async (hold) => {
+      const { loadInside } = await import('/inside/stage.js'), found = [];
+      for (const [layout, width, height] of [['wide', 1920, 1200], ['tall', 804, 1748]]) {
+        const canvas = () => Object.assign(document.createElement('canvas'), { width, height });
+        const drawn = canvas(), stage = await loadInside(drawn), context = canvas().getContext('2d', { willReadFrequently: true });
+        for (const p of [0, 0.1, 0.3, 0.4, 0.5, 0.7, 0.8, 1, ...hold]) {
+          stage.draw({ p, layout });
+          context.drawImage(drawn, 0, 0);
+          const { data } = context.getImageData(0, 0, width, height);
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] < 60 && data[i + 2] > 150) count++;
+          if (count) found.push(`${count} in the ${layout} picture at p ${p.toFixed(2)}`);
+        }
+        stage.dispose();
+      }
+      return found;
+    }, CUES.hold);
+    assert.deepEqual(lost, [], 'pixels of the second act without a number for their light');
+  } finally {
+    await page.close();
+    await sources.close();
+  }
+  notes.push('every pixel of the second act has a number');
 }
 
 // ---- What a reader does, and what can fail ----
@@ -595,10 +640,7 @@ const CASES = {
     await context.close();
     for (const slow of [/\/engine-canvas\./, /\/inside-canvas\./]) {
       const other = await browser.newContext(window(390, 844));
-      const page = await open(other, { prepare: (tab) => tab.route(slow, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        await route.continue();
-      }) });
+      const page = await open(other, { prepare: (tab) => comesLate(tab, slow, 1500) });
       const isAsked = page.waitForRequest(slow);
       await goTo(page, ['p', 0.2], 3);
       await isAsked;
@@ -613,6 +655,55 @@ const CASES = {
       await hasDrawn(page, 'engine');
       await other.close();
     }
+  },
+  async 'a window that is turned before the program of the way down is there'(context) {
+    await context.close();
+    const HIGH = [390, 844], ASIDE = [844, 390];
+    for (const [from, ...turns] of [[HIGH, ASIDE], [HIGH, ASIDE, HIGH], [HIGH, ASIDE, HIGH, ASIDE], [[1440, 900], [1440, 420]], [ASIDE, HIGH], [ASIDE, HIGH, ASIDE]]) {
+      const other = await browser.newContext(window(...from)), way = [from, ...turns].map((size) => size.join('x')).join(', ');
+      const page = await open(other, { prepare: (tab) => comesLate(tab, /\/descent\./, 1500) });
+      if (from === ASIDE) await page.evaluate(() => document.querySelectorAll('.scene')[1].scrollIntoView({ block: 'center' }));
+      else await goTo(page, ['p', 0.6], 3);
+      await page.waitForTimeout(150);
+      for (const [width, height] of turns) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(250);
+      }
+      assert.ok(!page.said.some((line) => line.startsWith('error:')), page.said.join(' / '));
+      await page.waitForTimeout(2000);
+      const isHigh = turns.at(-1)[1] > 560;
+      assert.equal(await page.evaluate(() => 'moving' in document.documentElement.dataset), isHigh, `${way}: the page has the layout of its last window`);
+      if (isHigh) await hasDrawn(page, 'inside');
+      await rests(page);
+      assert.equal(await sceneNow(page), 1, `${way}: the reader stays at the scene`);
+      await other.close();
+    }
+  },
+  async 'the drawn second act comes late'(context) {
+    const page = await open(context, { prepare: (tab) => comesLate(tab, /\/inside-canvas\./, 3000) });
+    const pictures = () => page.evaluate(() => [...document.querySelectorAll('.board.shown')].map(({ dataset }) => dataset.scene).join());
+    await goTo(page, ['p', 0.2], 3);
+    await page.waitForTimeout(150);
+    assert.equal(await pictures(), '', 'the finished picture waits for a moment');
+    await page.waitForFunction(() => document.querySelector('.board.shown[data-scene="0"]'), null, { timeout: 1500 });
+    await goTo(page, ['p', 0.6], 3);
+    await page.waitForFunction(() => document.querySelector('.board.shown[data-scene="1"]'), null, { timeout: 1000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(options.out, 'waiting.png') });
+    await hasDrawn(page, 'inside');
+    const [canvas, board] = await page.evaluate(() => ['canvas', '.board.shown'].map((q) => [...document.querySelector('.inside-layer').children].indexOf(document.querySelector(`.inside-layer > ${q}`))));
+    assert.ok(board >= 0 && board < canvas, 'the act comes over the whole picture');
+    await rests(page);
+    await page.waitForTimeout(800);
+    assert.equal(await pictures(), '', 'the picture goes when the act is there');
+    assert.ok(await page.evaluate(() => window.half) <= HALF);
+    const late = await page.screenshot(), fresh = await open(context);
+    await descend(fresh);
+    await goTo(fresh, ['p', 0.6]);
+    await rests(fresh);
+    const far = await differs(late, await fresh.screenshot());
+    assert.ok(far <= SAME, `the act that comes late is another one (${far.toFixed(2)} of 255, over ${SAME})`);
+    assert.equal(fresh.asked.filter((url) => /decide-/.test(url)).length, 0, 'where the act comes in time, no finished picture is loaded');
   },
   async 'the prompt and the command are copied at the end of the way'(context) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -653,6 +744,7 @@ const CASES = {
 };
 
 try {
+  // Its name stays out of what this check says: the lines are quoted in pull requests.
   const page = await browser.newPage();
   const renderer = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
@@ -660,7 +752,7 @@ try {
   });
   await page.close();
   if (!renderer || /swiftshader|llvmpipe|software/i.test(renderer)) {
-    console.log(`check-home-3d: SKIPPED, nothing was looked at: no graphics processor (${renderer || 'no WebGL 2'})`);
+    console.log(`check-home-3d: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
     const isAsked = (what) => what.includes(options.only);
@@ -668,6 +760,7 @@ try {
     for (const [name, own] of Object.entries({ PC, PHONE })) if (isAsked(`way ${name}`)) await checkWay(name, own);
     // A phone with the bars of its browser is lower, and its words stand higher on the engine.
     for (const [name, own] of Object.entries({ PC, PHONE, 'PHONE 402x664': window(402, 664, 2), LOW, 'TALL TABLET': WINDOWS['TALL TABLET'] })) if (isAsked(`words ${name}`)) await checkWords(name, own);
+    if (isAsked('numbers')) await checkNumbers();
     let cases = 0;
     for (const [name, run] of Object.entries(CASES)) {
       if (!isAsked(name)) continue;
@@ -682,7 +775,7 @@ try {
       await context.close();
       cases++;
     }
-    console.log(`check-home-3d: ok on ${renderer}; ${notes.join(', ')}; ${cases} cases of what a reader does and what can fail end in the right picture, and nothing is drawn at rest${options.only ? ` (only "${options.only}")` : ''}`);
+    console.log(`check-home-3d: ok on a graphics processor; ${notes.join(', ')}; ${cases} cases of what a reader does and what can fail end in the right picture, and nothing is drawn at rest${options.only ? ` (only "${options.only}")` : ''}`);
   }
 } finally {
   await browser.close();

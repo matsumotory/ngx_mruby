@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="ngx_mruby 3.x, in development. Model API routing in nginx. Rules in Ruby. Keys at your proxy." src="site/public/brand/ngx-mruby-share-v3-4.png" width="600">
+  <img alt="ngx_mruby v3, in development. An AI gateway inside nginx, scripted in Ruby. An X-shaped engine, painted all over, with one ruby at its center." src="site/public/brand/ngx-mruby-share-v3-5.png" width="600">
 </p>
 
 <p align="center">

@@ -285,12 +285,8 @@ async function checkCommandByHand(page) {
   execFileSync('sh', ['-n'], { input: text });
 }
 
-/**
- * No word is cut at an edge of the window, or stands outside its act. When
- * only the root has a larger text, the header of the site does not know it:
- * its links go into the menu by the width of the window in em.
- */
-async function checkCuts(page, what, isRootOnly = false) {
+/** No word is cut at an edge of the window, or stands outside its act. */
+async function checkCuts(page, what) {
   const cut = await page.evaluate((acts) => {
     const found = [], { clientWidth } = document.documentElement;
     for (const act of document.querySelectorAll(acts)) {
@@ -308,8 +304,24 @@ async function checkCuts(page, what, isRootOnly = false) {
       }
     }
     return found;
-  }, `.see, .scene, .plates > section, .footer-inner${isRootOnly ? '' : ', header.header'}`);
+  }, '.see, .scene, .plates > section, .footer-inner, header.header');
   assert.deepEqual(cut, [], `a word is cut ${what}`);
+}
+
+/** The logo, the links and the buttons of the header stand beside each other, also when the root has a larger text. */
+async function checkHeader(page, what) {
+  const { width, items } = await page.evaluate(() => ({
+    width: innerWidth,
+    items: [...document.querySelectorAll('.site-header > *, button.site-menu-button')].filter((el) => el.checkVisibility()).map((el) => {
+      const { left, right } = el.getBoundingClientRect();
+      return { name: el.className.split(' ').at(-1), left, right };
+    }),
+  }));
+  assert.ok(items.length >= 3, `${what}: the logo, the search and the menu are in the header`);
+  for (const [i, { name, left, right }] of items.entries()) {
+    assert.ok(left >= 0 && right <= width, `${what}: "${name}" is cut at the edge of the header`);
+    for (const other of items.slice(i + 1)) assert.ok(right <= other.left + 1 || left >= other.right - 1, `${what}: "${name}" lies over "${other.name}" in the header`);
+  }
 }
 
 // The places of everything that a press must not move, in the document
@@ -327,7 +339,7 @@ async function checkCopy(page, engine, isFirstOnly = false) {
   for (const enlarged of isFirstOnly ? [false] : [false, true]) {
     if (enlarged) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${enlarged ? 200 : 100}% text`);
-    await checkCuts(page, `at ${enlarged ? 200 : 100}% text`, enlarged);
+    await checkCuts(page, `at ${enlarged ? 200 : 100}% text`);
     const before = await places(page);
     for (const [i, key] of [[0, 'Enter'], [0, 'Space'], ...(isFirstOnly ? [] : [[1, null], [2, null]])]) {
       const button = buttons.nth(i);
@@ -479,6 +491,27 @@ async function checkNoScript(page) {
   await checkPictures(page);
 }
 
+// Photographs of the first act that do not come. The small blurred one of the
+// HTML stays, or the dark one, and no mark of a broken picture is drawn.
+async function checkMissing(page, missing, url) {
+  await page.route(missing, (route) => route.abort());
+  await page.goto(url);
+  await page.waitForFunction(() => !('moving' in document.documentElement.dataset) || document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  const got = await page.evaluate(() => {
+    const before = getComputedStyle(document.querySelector('.photo'), '::before'), images = [...document.querySelectorAll('.photo img')].filter((image) => image.checkVisibility({ visibilityProperty: true }));
+    return {
+      isBlurredThere: before.display !== 'none' && before.backgroundImage.startsWith('url("data:'),
+      broken: images.filter((image) => image.complete && !image.naturalWidth).length,
+      shown: images.map((image) => /\/(\w+)-/.exec(image.currentSrc)?.[1]).join(),
+      extra: [...document.querySelectorAll('.photo > i, .photo .patch')].filter((element) => element.checkVisibility()).length,
+    };
+  });
+  const isMoving = await page.evaluate(() => 'moving' in document.documentElement.dataset), isAll = missing.test('/dark-');
+  assert.deepEqual(got, { isBlurredThere: true, broken: 0, shown: isMoving && !isAll ? 'dark' : '', extra: 0 }, `without ${missing}`);
+  checkFirst(await measure(page), false);
+}
+
 // The not-found page has no reading column: the development notice takes
 // the content width and shares the edges of the 404 content (DESIGN.md,
 // "Components and interactions").
@@ -567,6 +600,48 @@ try {
             await page.close();
           }
         }
+        // Twice the text in a narrow window, on this page and on one of the documentation
+        if (phone) for (const width of [320, viewport.width]) for (const at of [route, `${route}guides/install/`]) {
+          const page = await browser.newPage({ viewport: { width, height: 874 }, reducedMotion: 'reduce' }), what = `${at} at ${width}px`;
+          try {
+            await page.goto(server.url + at);
+            await page.evaluate(() => document.fonts.ready);
+            await checkHeader(page, what);
+            await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+            await checkHeader(page, `${what} with 200% text`);
+            if (at !== route) continue;
+            await checkCuts(page, `at ${width}px with 200% text`);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} with 200% text scrolls sideways`);
+          } catch (error) {
+            await failed(`${engine.name()} ${what}, the header and the words with 200% text`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        // No line of a button holds one word alone.
+        if (phone && route === '/') {
+          const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+          try {
+            await page.goto(server.url + route);
+            await page.evaluate(() => document.fonts.ready);
+            const lines = await page.evaluate(() => [...document.querySelectorAll('.home button.button > span')].map((label) => {
+              const range = document.createRange(), found = new Map(), walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
+                range.setStart(node, index);
+                range.setEnd(node, index + word.length);
+                const [{ bottom }] = range.getClientRects(), line = Math.round(bottom);
+                found.set(line, [...found.get(line) ?? [], word]);
+              }
+              return [...found.values()].map((words) => words.join(' '));
+            }));
+            assert.equal(lines.length, 2);
+            for (const label of lines) assert.ok(label.every((line) => line.includes(' ')), `a word stands alone on a line of a button: ${label.join(' / ')}`);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} 320px, the lines of the buttons`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
         if (route === routes[0]) {
           const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
           try {
@@ -574,6 +649,17 @@ try {
             await checkPatches(page);
           } catch (error) {
             await failed(`${engine.name()} ${route} ${viewport.width}px, the layers of the lights`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        if (route === routes[0]) for (const missing of [/\/(dark|see|gem\d|beam0)-/, /\/see-/]) for (const reducedMotion of ['reduce', 'no-preference']) {
+          const page = await browser.newPage({ viewport, reducedMotion });
+          try {
+            await pretend(page);
+            await checkMissing(page, missing, server.url + route);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px ${reducedMotion}, photographs that do not come`, page, error);
           } finally {
             await page.close();
           }
@@ -651,4 +737,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, the buttons, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, the buttons, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size, and in the header nothing lies over anything else; without its photographs the first act keeps the small blurred one or the dark one; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);

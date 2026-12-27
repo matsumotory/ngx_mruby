@@ -8,6 +8,9 @@
 //   data-low           a tall window that is not high enough for the tall
 //                      photograph with the title below it
 //   data-lights        the first act: 'off', 'on' while its lights go on, 'done'
+//   data-came          on the frame of the photograph: 'dark' or 'lit', the
+//                      best one that is there. Without it, the small blurred
+//                      picture of the HTML stays (lights.js).
 //   data-scheme        the paint
 //   data-still         the reader has stopped the motion
 //
@@ -62,6 +65,12 @@
   };
   addEventListener('load', giveUp);
   setTimeout(giveUp, 9000);
+
+  // A picture that does not come leaves what is below it, and not the mark of
+  // a broken picture, which WebKit draws in its place.
+  addEventListener('error', ({ target }) => {
+    if (target.matches?.('.home [data-paint] img')) target.hidden = true;
+  }, true);
 
   dataset.homeScript = '';
   const isLow = home.markLow();

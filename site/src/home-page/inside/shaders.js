@@ -237,7 +237,9 @@ void main() {
     // The circles of the lathe spread the light along them, into two bright
     // sectors. They start at the axis of the ruby, on the other gears as well.
     vec2 outwards = normalize(vOwn.xy + 1e-5);
-    float around = atan(outwards.y, outwards.x), sector = pow(0.5 + 0.5 * cos(2.0 * (around - 2.02)), 2.2);
+    float around = atan(outwards.y, outwards.x), sector;
+    // A cosine can come out a little below -1, and a power of what is below 0 is no number.
+    sector = pow(max(0.5 + 0.5 * cos(2.0 * (around - 2.02)), 0.0), 2.2);
     ground *= 0.5 + 1.6 * sector;
     wide *= 0.6 + 1.2 * sector;
   }
