@@ -368,8 +368,9 @@ next run.
   `Nginx::Filter#body` come from `ngx_http_mrb_set_refusal_require`, which
   notes in the record of the handler that the code made such a call
   (`ngx_http_mrb_fiber_mark_set_refusal`). An assignment that
-  `ngx_mrb_var_assign` refuses, and the `SystemExit` of `exit`, are noted as
-  well. When an exception ends the code after that, whichever it is,
+  `ngx_mrb_var_assign` refuses, a host name for `Nginx::Upstream#server=`, a
+  `Content-Length` for `Nginx::Headers_out#[]=` that is not one length, and
+  the `SystemExit` of `exit` when it ends the code are noted as well. When an exception ends the code after that, whichever it is,
   `ngx_mrb_run_request` returns `NGX_ERROR`, for which ngx_devel_kit ends the
   rewrite script with 500; without such a call it gives the variable an empty
   value and returns `NGX_OK`. On v2 the code could refuse a request with

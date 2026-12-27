@@ -9,6 +9,7 @@
 
 #include "ngx_http_mruby_upstream.h"
 
+#include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_core.h"
 
@@ -259,6 +260,7 @@ static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
 {
   ngx_mruby_upstream_context *ctx = ngx_mrb_upstream_get_context(mrb, self);
   ngx_url_t u;
+  ngx_int_t rc;
   mrb_value server;
   ngx_http_request_t *r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Upstream#");
   ngx_http_upstream_main_conf_t *umcf;
@@ -277,7 +279,13 @@ static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
   }
 #endif
 
-  if (ngx_mrb_upstream_parse_server(mrb, r->pool, server, 80, &u) != NGX_OK) {
+  rc = ngx_mrb_upstream_parse_server(mrb, r->pool, server, 80, &u);
+  if (rc == NGX_DECLINED) {
+    // on v2 the setter resolved the name, and the code went on
+    ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_current(mrb));
+    ngx_mrb_upstream_raise_host_name(mrb, server);
+  }
+  if (rc != NGX_OK) {
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: memory allocate failed", MODULE_NAME, __func__,
                   __LINE__);
     return mrb_nil_value();

@@ -140,6 +140,33 @@ when "assign_then_other"
   ensure
     raise "set refusal: in the ensure"
   end
+when "server_name"
+  Nginx::Upstream.new("set_refusal_upstream").server = "localhost:18126"
+  Nginx.redirect "/denied"
+when "server_short_address"
+  Nginx::Upstream.new("set_refusal_upstream").server = "127.1:18126"
+when "server_then_other"
+  begin
+    Nginx::Upstream.new("set_refusal_upstream").server = "localhost:18126"
+  ensure
+    raise "set refusal: in the ensure"
+  end
+when "server_rescued"
+  begin
+    Nginx::Upstream.new("set_refusal_upstream").server = "localhost:18126"
+  rescue ArgumentError
+    "nothing"
+  end
+when "server_not_a_server"
+  # this string raises on v2 too
+  Nginx::Upstream.new("set_refusal_upstream").server = "127.0.0.1:notaport"
+when "content_length"
+  Nginx::Headers_out.new["Content-Length"] = "none"
+  Nginx.redirect "/denied"
+when "content_length_array"
+  Nginx::Headers_out.new["Content-Length"] = ["1", "2"]
+when "content_length_rescued"
+  (Nginx::Headers_out.new["Content-Length"] = "none") rescue "nothing"
 when "assign_rescued"
   (v.set_refusal_no_such = "x") rescue "nothing"
 when "ordinary"

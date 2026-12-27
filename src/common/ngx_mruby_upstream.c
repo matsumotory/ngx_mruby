@@ -49,11 +49,12 @@ ngx_int_t ngx_mrb_upstream_parse_server(mrb_state *mrb, ngx_pool_t *pool, mrb_va
     mrb_raisef(mrb, E_RUNTIME_ERROR, "could not parse upstream server %S", server);
   }
   // With no_resolve, nginx accepts a host name and gives it no address.
-  if (u->naddrs == 0) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "upstream server %S is not an IP address or a unix: path", server);
-  }
+  return u->naddrs == 0 ? NGX_DECLINED : NGX_OK;
+}
 
-  return NGX_OK;
+void ngx_mrb_upstream_raise_host_name(mrb_state *mrb, mrb_value server)
+{
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "upstream server %S is not an IP address or a unix: path", server);
 }
 
 /* The peer of one request, between nginx's upstream and the peer that the
