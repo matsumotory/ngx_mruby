@@ -807,14 +807,14 @@ try {
             await page.close();
           }
         }
-        // The menu and the browser's history, on both pages
-        for (const reducedMotion of ['reduce', 'no-preference']) {
-          const page = await browser.newPage({ viewport, reducedMotion });
+        // The menu and the browser's history, on the page of pictures: without a
+        // graphics processor, the moving page takes seconds for each picture.
+        {
+          const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
           try {
-            await pretend(page);
             await checkSteps(page, `${server.url}${route}docs/`, server.url + route);
           } catch (error) {
-            await failed(`${engine.name()} ${route} ${viewport.width}px ${reducedMotion}, the menu and the history`, page, error);
+            await failed(`${engine.name()} ${route} ${viewport.width}px, the menu and the history`, page, error);
           } finally {
             await page.close();
           }
