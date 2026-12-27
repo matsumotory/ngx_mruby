@@ -411,6 +411,7 @@ Phase:   NGX_HTTP_ACCESS_PHASE
 ```
 
 'mruby_access_handler' and 'mruby_access_handler_code' are basically for authentication and authorization.
+A handler that refuses a request returns a status, for example `Nginx.return Nginx::HTTP_FORBIDDEN`. The last `Nginx.return` counts, so do not write a `Nginx.return Nginx::DECLINED` after it: use `if` and `else`, as in the example of [Nginx.return](../class_and_method/README.md#nginxreturnnginx_status_code).
 
 nginx skips the access phase in a subrequest, which `Nginx::Async::HTTP.sub_request`, an SSI include and `auth_request` create: neither these handlers nor `allow`, `deny` and `auth_basic` run there.
 A location that they protect answers a subrequest without the check, so do not let client input choose the location of a subrequest.

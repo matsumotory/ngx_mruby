@@ -593,7 +593,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
 
   ```ruby
   n = params["n"].to_i
-  Nginx.return Nginx::HTTP_BAD_REQUEST unless (1..4096).include?(n)
+  return [400, {}, []] unless (1..4096).include?(n)     # in the method call of the application
   env["rack.input"].each(n) { |part| digest << part }   # 0: no end up to v2.8.3   v3.0.0: ArgumentError
   ```
 
@@ -735,7 +735,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   Nginx.return Nginx::HTTP_FORBIDDEN if deny # 403 on both
   ```
 
-- [ハンドラが応答なしでリクエストを終えると、nginxは接続を閉じる](../../releases/v3.0.0.ja.md#ハンドラが応答なしでリクエストを終えるとnginxは接続を閉じる)：`mruby_post_read_handler*`、`mruby_server_rewrite_handler*`、`mruby_rewrite_handler*`、`mruby_access_handler*`で、300未満で200、201、204のどれでもないステータスの`Nginx.return`を探してください。何も出力しないこのようなハンドラは、応答なしでリクエストを終え、クライアントの接続は閉じます。リクエストを先へ進めるには`Nginx::DECLINED`を返し、応答するにはテキストを書いてください。v2.8.4も接続を閉じます。
+- [ハンドラが応答なしでリクエストを終えると、nginxは接続を閉じる](../../releases/v3.0.0.ja.md#ハンドラが応答なしでリクエストを終えるとnginxは接続を閉じる)：`mruby_post_read_handler*`、`mruby_server_rewrite_handler*`、`mruby_rewrite_handler*`、`mruby_access_handler*`で、300未満で200、201、204のどれでもないステータスの`Nginx.return`を探してください。何も出力しないこのようなハンドラは、応答なしでリクエストを終え、クライアントの接続は閉じます。リクエストを先へ進めるには`Nginx::DECLINED`を返し、応答するにはテキストを書いてください。最後の`Nginx.return`が使われるので、リクエストを断ることもあるハンドラでは、[Nginx.return](../../class_and_method/README.md#nginxreturnnginx_status_code)の例のように`if`と`else`に分けてください。v2.8.4も接続を閉じます。
 
   ```ruby
   # mruby_access_handler_code
@@ -745,7 +745,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   Nginx.return 202
   ```
 
-- [ハンドラが`Nginx::DONE`で終えるリクエストは、サブリクエストとともに終わる](../../releases/v3.0.0.ja.md#ハンドラがnginxdoneで終えるリクエストはサブリクエストとともに終わる)：ハンドラで、`Nginx::DONE`と、自分で呼ぶ`Fiber.yield`を探してください。どちらも応答を返しません。リクエストを先へ進めるには`Nginx::DECLINED`を、ボディの無い応答には`Nginx::HTTP_NO_CONTENT`を返してください。v2系では、v2.8.4から、contentハンドラがこのように終わるサブリクエストが終わります。
+- [ハンドラが`Nginx::DONE`で終えるリクエストは、サブリクエストとともに終わる](../../releases/v3.0.0.ja.md#ハンドラがnginxdoneで終えるリクエストはサブリクエストとともに終わる)：ハンドラで、`Nginx::DONE`と、自分で呼ぶ`Fiber.yield`を探してください。どちらも応答を返しません。リクエストを先へ進めるには`Nginx::DECLINED`を、ボディの無い応答には`Nginx::HTTP_NO_CONTENT`を返してください。リクエストを断ることもあるハンドラでは、上の項目と同じように`if`と`else`に分けます。v2系では、v2.8.4から、contentハンドラがこのように終わるサブリクエストが終わります。
 
 - [`Nginx::Async::HTTP.sub_request`がcontentハンドラで、`Nginx::Async.sleep`の後でも動く](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがcontentハンドラでnginxasyncsleepの後でも動く722)：`mruby_content_handler*`のコードで、`sub_request`の周りの`RuntimeError`の`rescue`を探して削除してください。呼び出しはレスポンスを返します。
 

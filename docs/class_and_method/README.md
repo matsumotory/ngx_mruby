@@ -481,6 +481,26 @@ control nginx request processing flow. The status code consists of nginx interna
 Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE  # returns HTTP status 503
 ```
 
+The code goes on after the call. When a handler calls `Nginx.return` again, the
+last value counts, so a `Nginx.return Nginx::DECLINED` at its end, which lets
+the request go on, takes back a 403 from before it. In a handler that refuses
+some requests, write both cases with `if` and `else`:
+
+```nginx
+location /internal/ {
+    mruby_access_handler_code '
+         if Nginx::Connection.new.remote_ip.start_with?("192.0.2.")
+           Nginx.return Nginx::DECLINED        # the request goes on
+         else
+           Nginx.return Nginx::HTTP_FORBIDDEN  # 403
+         end
+    ';
+}
+```
+
+In an output filter, a return code below 0 leaves the status that the filter has
+set.
+
 The value is the result of the handler that calls it, not of the later handlers of the request (since v3.0.0).
 A handler that calls none of `Nginx.return`, `Nginx.send_header` and `Nginx.status_code=` has no result, whatever an earlier handler of the request returned: a content handler of the main request without output answers 200 with an empty body (below), and a post_read or access handler goes on as with `Nginx::OK`.
 On v2, a handler without a result returned the value that an earlier handler of the request had set, for example the `Nginx::DECLINED` of a server rewrite handler that runs for every request, so that a content handler without output went on to the next content handler (see [the release notes of v3.0.0](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715)).
@@ -541,8 +561,9 @@ not handle a request that the client has already sent after this one on the same
 connection. With HTTP/2 and HTTP/3, only the stream of the request ends. Since
 v3.0.0-rc.6; up to v3.0.0-rc.5 a kept-alive connection stayed open, after the
 last three values only in a location with a `post_action`. To let the request go
-on, end the handler with `Nginx.return Nginx::DECLINED`; to answer it, write the
-response with `Nginx.rputs`, or return a status that nginx answers, such as
+on, end the handler with `Nginx.return Nginx::DECLINED` (with `if` and `else`,
+as above, when it also refuses requests); to answer it, write the response with
+`Nginx.rputs`, or return a status that nginx answers, such as
 `Nginx::HTTP_NO_CONTENT`.
 
 Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on

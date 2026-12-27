@@ -1102,7 +1102,7 @@ not enough, and show the change.
 
   ```ruby
   n = params["n"].to_i
-  Nginx.return Nginx::HTTP_BAD_REQUEST unless (1..4096).include?(n)
+  return [400, {}, []] unless (1..4096).include?(n)     # in the method call of the application
   env["rack.input"].each(n) { |part| digest << part }   # 0: no end up to v2.8.3   v3.0.0: ArgumentError
   ```
 
@@ -1325,7 +1325,10 @@ not enough, and show the change.
   `mruby_rewrite_handler*` and `mruby_access_handler*`. Such a handler without
   output ends the request without a response, and the connection of the client
   closes. Return `Nginx::DECLINED` to let the request go on, or write a text
-  to answer it. v2.8.4 closes the connection as well:
+  to answer it. The last `Nginx.return` counts: a handler that also refuses
+  requests needs `if` and `else`, as in the example of
+  [Nginx.return](../class_and_method/README.md#nginxreturnnginx_status_code).
+  v2.8.4 closes the connection as well:
 
   ```ruby
   # mruby_access_handler_code
@@ -1338,8 +1341,9 @@ not enough, and show the change.
 - [A request that a handler ends with `Nginx::DONE` ends with its subrequests](../releases/v3.0.0.md#a-request-that-a-handler-ends-with-nginxdone-ends-with-its-subrequests):
   look for `Nginx::DONE`, and for `Fiber.yield` in code of your own, in the
   handlers. Neither gives a response. Return `Nginx::DECLINED` to let the
-  request go on, or `Nginx::HTTP_NO_CONTENT` to answer without a body. On the v2
-  line, v2.8.4 ends a subrequest whose content handler ends so.
+  request go on (with `if` and `else`, as in the item above, when the handler
+  also refuses requests), or `Nginx::HTTP_NO_CONTENT` to answer without a body.
+  On the v2 line, v2.8.4 ends a subrequest whose content handler ends so.
 
 - [`Nginx::Async::HTTP.sub_request` works in a content handler, also after `Nginx::Async.sleep`](../releases/v3.0.0.md#nginxasynchttpsub_request-works-in-a-content-handler-also-after-nginxasyncsleep-722):
   look for a `rescue` of `RuntimeError` around `sub_request` in
