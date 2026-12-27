@@ -3,6 +3,7 @@
 // They come from the sheet (sheet.js) as quads (lights.js).
 import { clamp, mix } from '../engine/mesh.js';
 import { INSIDE_WORDS as COLOR } from '../engine/paint.js';
+import { phoneness } from './camera.js';
 import { LIST_ROWS, PLACES, TUBE, inTube, signOf } from './places.js';
 import { QUAD } from './shaders.js';
 import { CELLS, EM, NAMES, SHEET } from './sheet.js';
@@ -46,7 +47,7 @@ export function wordsAt(moment, unit, aspect) {
   }
 
   // The names of the requests are always as large on the screen, and on a narrow phone a little larger.
-  const size = isWide ? 21.6 : 15.8 * (aspect < 0.66 ? clamp(2.2 * aspect, 1, 1.36) : 1);
+  const size = isWide ? 21.6 : 15.8 * mix(1, clamp(2.2 * aspect, 1, 1.36), phoneness(aspect));
   const em = size / unit, height = em * 1.62;
   for (const { tube, at, name, isLit, opacity, below = 0 } of moment.names) {
     if (opacity < 0.02) continue;

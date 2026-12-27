@@ -57,6 +57,12 @@ export function viewAt({ p = 0, layout = 'wide', ax, ay }) {
 }
 
 /**
+ * 1 in the tall window of a phone, 0 in that of a tablet, and between the two
+ * in between, so that no picture jumps while a window gets wider
+ */
+export const phoneness = (aspect) => clamp((0.74 - aspect) / 0.08);
+
+/**
  * The camera itself, for a picture whose width is `aspect` times its height:
  * its place `eye`, the point `at` that it looks at, the height of the picture
  * `fov` in radians, `shift`, the place of that point in the picture (-1 to 1,
@@ -66,10 +72,10 @@ export function viewAt({ p = 0, layout = 'wide', ax, ay }) {
 export function insideCamera(state) {
   const { p = 0, layout = 'wide', aspect = ASPECT[layout] } = state, view = viewAt(state), time = clamp(p) * LENGTH;
   const unit = view.unit * Math.min(1, aspect / ASPECT[layout]);
-  // On a low phone the title would cover the lower destination of the first scene, so the picture is a little higher.
-  const isLow = layout === 'tall' && aspect < 0.66;
-  const up = isLow
-    ? 0.045 * clamp((aspect - 0.50) / 0.08) * (1 - smooth(...PANS[0], time)) * smooth(...TILT, time) : 0;
+  // On a low phone the title would cover the lower destination of the first
+  // scene, so the picture is a little higher. A tablet has room below it.
+  const low = layout === 'tall' ? clamp((aspect - 0.50) / 0.08) * phoneness(aspect) : 0;
+  const up = 0.045 * low * (1 - smooth(...PANS[0], time)) * smooth(...TILT, time);
   const fov = FOV * DEGREES, distance = HEIGHT[layout] / 2 / Math.tan(fov / 2) / unit;
   const yaw = view.yaw * DEGREES, pitch = view.pitch * DEGREES, at = [0, 0, RUBY.z];
   const back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];

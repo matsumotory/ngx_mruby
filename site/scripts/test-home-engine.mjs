@@ -323,8 +323,18 @@ director.dispose();
 // The last digit of a number depends on the processor. ----
 const mark = await engineMark(), movedBy = (way) => ({ ...mark, sums: mark.sums.map((sum) => sum + way) });
 assert.ok(isSameEngine(await engineMark(), mark), 'one engine has two marks');
-assert.ok(isSameEngine(movedBy(0.0002), mark), 'the last digits make another engine');
-assert.ok(!isSameEngine(movedBy(0.01), mark), 'a corner that is moved leaves the same engine');
+assert.ok(isSameEngine(movedBy(0.000001), mark), 'the last digits make another engine');
+// The smallest numbers of the paints, which move the sums least, one at a time, by a hundredth of themselves
+const numbersOf = (paint) => Object.entries(paint).flatMap(([key, value]) => (typeof value === 'number' ? [[paint, key]] : value && typeof value === 'object' ? numbersOf(value) : []));
+const size = ([paint, key]) => Math.abs(paint[key]);
+for (const [paint, key] of numbersOf(SCHEMES).filter(size).sort((a, b) => size(a) - size(b)).slice(0, 12)) {
+  const value = paint[key];
+  paint[key] = value * 1.01;
+  const isSame = isSameEngine(await engineMark(), mark);
+  paint[key] = value;
+  assert.ok(!isSame, `another ${key} (${value}) leaves the same engine`);
+}
+assert.ok(isSameEngine(await engineMark(), mark), 'a paint has not come back');
 assert.ok(!isSameEngine({ ...mark, kind: mark.kind.replace(/^./, 'x') }, mark), 'another word leaves the same engine');
 assert.ok(!isSameEngine(undefined, mark), 'pictures without a mark show the engine');
 

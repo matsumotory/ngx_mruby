@@ -46,17 +46,17 @@ function stayWithPictures(reason) {
 
 // ---- The way down ----
 
-let descent; // a promise of the program
+let descent, program; // a promise of the program, and the program when it is there
 /** Loads what moves with the scroll position. */
 function goDown() {
   descent ??= import('./descent/index.js')
-    .then(({ createDescent }) => createDescent({ showPictures, stayWithPictures }))
+    .then(({ createDescent }) => (program = createDescent({ showPictures, stayWithPictures })))
     .catch((error) => stayWithPictures(`the moving part does not work here (${error.message})`));
   return descent;
 }
 const onScroll = () => {
-  if (!isMoving()) seen = look();
-  else if (scrollY > 8) goDown();
+  if (isMoving() && scrollY > 8) goDown();
+  if (!isMoving() || !program) seen = look();
 };
 addEventListener('scroll', onScroll, { passive: true });
 // The first sign of the reader comes before the page scrolls.
@@ -74,16 +74,32 @@ for (const scene of document.querySelectorAll('.scene')) {
 
 // ---- The layout ----
 
-// On a page of pictures: which part is in the middle of the window, and how
-// far the middle is in it. When the window changes, the reader stays there.
+// When the window changes, the reader stays at the same place. On a page of
+// pictures it is the part in the middle of the window, and how far the middle
+// is in it. On the moving page it is a share of the way to the second act, of
+// that act, or of what follows, until descent/ is there and finds it itself.
 const parts = [document.querySelector('.see'), ...document.querySelectorAll('.scene'), document.querySelector('.hand')];
+const topOf = (element) => element.getBoundingClientRect().top + scrollY;
+/** Where the parts of the moving page start and end, as scroll positions */
+const corners = () => [0, topOf(document.querySelector('.decide')), topOf(parts.at(-1)) - innerHeight, root.scrollHeight - innerHeight];
 function look() {
+  if (isMoving()) {
+    const at = corners(), i = scrollY < at[1] ? 0 : scrollY < at[2] ? 1 : 2;
+    return [i, (scrollY - at[i]) / Math.max(1, at[i + 1] - at[i])];
+  }
   const middle = innerHeight / 2, boxes = parts.map((part) => part.getBoundingClientRect());
   let i = boxes.findIndex(({ bottom }) => bottom > middle);
   if (i < 0) i = parts.length - 1;
   return [i, (middle - boxes[i].top) / boxes[i].height];
 }
+function goBack([i, share]) {
+  const at = isMoving() ? corners() : null, { height } = parts[at ? 0 : i].getBoundingClientRect();
+  const top = at ? at[i] + share * (at[i + 1] - at[i]) : topOf(parts[i]) + share * height - innerHeight / 2;
+  scrollTo({ top: Math.round(top), behavior: 'instant' });
+}
 let seen = [0, 0], width = innerWidth;
+/** The page has the wrong layout for this window. */
+const isWrong = () => isMoving() !== (!hasPicturesOnly && home.isHigh());
 addEventListener('resize', async () => {
   const wasLow = 'low' in dataset, isTurned = innerWidth !== width;
   width = innerWidth;
@@ -91,12 +107,12 @@ addEventListener('resize', async () => {
     photo.finish();
     photo.change(dataset.scheme, { isAgain: true });
   }
-  const moves = !hasPicturesOnly && home.isHigh();
-  if (moves !== isMoving()) (await goDown())?.arrange(moves, seen);
-  else if (!moves && isTurned && scrollY > 0) {
-    const [i, share] = seen, { top, height } = parts[i].getBoundingClientRect();
-    scrollTo({ top: Math.round(scrollY + top + share * height - innerHeight / 2), behavior: 'instant' });
-  }
+  const wasWrong = isWrong();
+  if ((isTurned || wasWrong) && scrollY > 0 && !(isMoving() && program)) goBack(seen);
+  if (!wasWrong) return;
+  await goDown();
+  // The window may have changed again while the program was loaded.
+  if (isWrong()) program?.arrange(!isMoving(), seen);
 });
 
 // ---- What can be pressed ----

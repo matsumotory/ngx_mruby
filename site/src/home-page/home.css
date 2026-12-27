@@ -359,14 +359,14 @@
   width: 100%;
   height: 100%;
 }
-/* Until the photograph comes, a small blurred one from the HTML */
+/* Until the photograph comes, and when none comes, a small blurred one from the HTML */
 [data-paint] .photo::before {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--seed) 0 0 / 100% 100%;
 }
-[data-moving][data-lights] [data-paint] .photo::before {
+[data-moving][data-lights="done"] [data-paint] .photo[data-came="lit"]::before {
   display: none;
 }
 /* The way back to the photograph is slower than the way from it. */
@@ -552,7 +552,9 @@
 [data-low] .photo { --fall: 1.24; }
 [data-low] [data-paint] .photo .spark { top: 65.9%; left: 62.033%; }
 [data-low] [data-paint] .photo .spot { top: 88.8%; left: 62.033%; }
-[data-lights="done"] .photo :is(.dark, .patch, .request, .mouth, .drawn-in, .spark, .spot, .band:not(.passes)) {
+/* When the lit photograph does not come, the dark one stays. */
+[data-lights="done"] .photo[data-came="lit"] .dark,
+[data-lights="done"] .photo :is(.patch, .request, .mouth, .drawn-in, .spark, .spot, .band:not(.passes)) {
   display: none;
 }
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -668,7 +670,9 @@
 [data-paint].inside-layer.dissolves {
   transition: opacity 200ms linear;
 }
-/* Until the act can be drawn, its scene as a small blurred picture from the HTML */
+/* Until the act can be drawn, its scene as a small blurred picture from the
+   HTML, and after 0.4 seconds as the finished one, over which the canvas
+   fades in */
 [data-paint] .waiting {
   position: absolute;
   inset: 0;
@@ -686,6 +690,9 @@
 }
 [data-paint] .board.shown {
   opacity: 1;
+}
+[data-paint].inside-layer .board.shown ~ canvas {
+  transition-duration: 260ms;
 }
 [data-paint] .board img {
   object-fit: cover;

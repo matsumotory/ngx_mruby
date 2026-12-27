@@ -59,7 +59,7 @@ OpenResty, and no place for an introduction video until one exists
 
 | Path | One line | Built from |
 |---|---|---|
-| `/` | what it is, who it is for, the ways in | `src/home-page/`, with the title and the description of `src/content/docs/index.mdx` and `ja/index.mdx` |
+| `/` | what it is, who it is for, the ways in | `src/home-page/`, with every word, the title and the description in `text.mjs` |
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | `examples/start/README.md` |
 | `/guides/install/` | images and packages, dynamic module, build from source | [docs/install](../docs/install/README.md) |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP; a sample per page and per use case ([Samples](#samples)) | [docs/use_case](../docs/use_case/README.md), `docs/guides/`, `test/conf/` |
@@ -334,7 +334,7 @@ to those files. Performance appears only as measurements of the perf lane
 with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
 no sample. It shows in pictures what `examples/agent-proxy` and
-`test/t/cases/mcp_tool_authorization.rb` do, and links to the guides ([The
+`test/t/cases/mcp_tool_profiles.rb` do, and links to the guides ([The
 home page](DESIGN.md#the-home-page), since 2026-12-24); the
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
@@ -378,12 +378,15 @@ push to `next`.
 ## Repository layout and the generator
 
 - `site/` on `next`: `package.json`, `package-lock.json`,
-  `astro.config.mjs`, the home pages in `src/home-page/` (their titles and
-  descriptions are in `src/content/docs/index.mdx` and `ja/index.mdx`),
+  `astro.config.mjs`, the home pages in `src/home-page/` (their words, titles
+  and descriptions are in `text.mjs` there; `src/content/docs/index.mdx` and
+  `ja/index.mdx` only enter them among the pages),
   site-owned layouts and components, `src/styles/tokens.css`, `public/`
   (logo, favicon, the verification file that
-  [Deployment and previews](#deployment-and-previews) keeps) and `scripts/`
-  (generator and checks).
+  [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
+  (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
+  render the photographs of the home pages; the build does not run them,
+  because the pictures are committed.
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`

@@ -11,10 +11,10 @@ export const SHARE_IMAGE = {
 };
 
 export const V3_SHARE_IMAGE = {
-  file: 'brand/ngx-mruby-share-v3-4.png',
+  file: 'brand/ngx-mruby-share-v3-5.png',
   width: 1200,
   height: 630,
   type: 'image/png',
-  alt: 'ngx_mruby 3.x, in development. Model API routing in nginx. Rules in Ruby. Keys at your proxy.',
+  alt: 'ngx_mruby v3, in development. An AI gateway inside nginx, scripted in Ruby. An X-shaped engine, painted all over, with one ruby at its center.',
 };
 export const shareImageForVersion = version => version === 2 ? SHARE_IMAGE : V3_SHARE_IMAGE;

@@ -1264,9 +1264,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
   `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`, and
   `src/pages/[...slug].astro` renders them; the home pages `/` and `/ja/`
-  have routes of their own (below), and the committed
-  `src/content/docs/index.mdx` and `ja/index.mdx` hold their titles and
-  descriptions. A page takes the route of its path under `docs/`, except
+  have routes of their own (below) and their titles and descriptions in
+  `src/home-page/text.mjs`; the committed `src/content/docs/index.mdx` and
+  `ja/index.mdx` only enter them among the pages. A page takes the route of its path under `docs/`, except
   the pages of `SOURCE_ROUTES` in `scripts/lib/site.mjs`, which sort the
   existing files into the four kinds of page of "Kinds of page and routes" in `site/README.md`
   (`docs/install/README.md` is `/guides/install/`,
@@ -1332,6 +1332,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   footer of every page around `Home.astro`, which is built from the words
   (`text.mjs`, set into lines by `typeset.mjs`), the versions of the git tags
   (`Versions.astro`) and the rendered photographs (`stills/`, `stills.mjs`).
+  The programs that make the photographs are in `site/art/`, whose
+  `README.md` says when and how to run them; the build and the checks use
+  the committed pictures only.
   The rules are in [The home page](site/DESIGN.md#the-home-page).
   `head.js`, which stands inline in the head, decides before the first paint
   whether the page moves or shows its pictures below each other; `lights.js`
@@ -1586,7 +1589,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home-interaction.mjs`: the home page in both
     engines, in the two patterns and seven more windows: the title, the
     buttons, the versions and the ruby in the first screen, none over
-    another, also at 200% text; the height of the page; the lights after the
+    another, also at 200% text; the header at 320 and 402 px with 200% text,
+    here and on a page of the documentation; the first act without its
+    photographs; the height of the page; the lights after the
     load, which run once, end within five seconds in the finished photograph
     and move nothing but painted layers; the page of pictures, under reduced
     motion, in print, without JavaScript and without a graphics processor,
@@ -1599,9 +1604,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home-3d.mjs`: the way down through the home page in
     Chromium with a graphics processor: the drawn engine takes the place of
     its photograph without a jump, a scroll position gives the same picture
-    on the way down and up, nothing is drawn while nothing changes, the page
-    shows its pictures where drawing does not help or stops, and the words
-    keep their contrast. Without a graphics processor it says so and exits
+    on the way down and up, nothing is drawn while nothing changes, no pixel
+    is without a number for its light, the page shows its pictures where
+    drawing does not help, stops or comes late, the reader stays at the same
+    scene when the window turns, and the words keep their contrast. Without a graphics processor it says so and exits
     with 77, and `check-ci.sh` lists it as skipped;
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring

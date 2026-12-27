@@ -32,6 +32,9 @@ export const SURFACE = {
   title: 7,     // the panel behind the title, which stays in the shade
 };
 
+/** The teeth of the gear around the ruby and of the one around the gauge, which mesh */
+export const TEETH = { ruby: 48, gauge: 42 };
+
 /** The glass tubes: the height of their axis, and their radius */
 export const TUBE = { z: 0.104, radius: 0.062 };
 /** From the end of a tube to the middle of its sign */

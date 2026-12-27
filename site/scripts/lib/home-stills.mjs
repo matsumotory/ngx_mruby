@@ -11,9 +11,10 @@ import { createHash } from 'node:crypto';
 
 const read = (name) => import(new URL(`../../src/home-page/engine/${name}`, import.meta.url));
 
-// The greatest difference of two sums of the same engine. The last digits make
-// one of about 0.0001, and a corner that is moved by 0.01 one of more.
-const TOLERANCE = 0.002;
+// The greatest difference of two sums of the same engine. arm64 and x86-64 give
+// sums that are 0.00000000002 apart, and the last digit of a paint moves one of
+// them by more than this.
+const TOLERANCE = 0.00001;
 
 /** A canvas that draws nothing and writes down what is asked of it */
 function paper(log) {
@@ -53,7 +54,7 @@ export async function loadPictures(page) {
 /**
  * The mark of the engine: `kind` is a hash of its words, its triangles and how
  * many numbers it has, and `sums` are weighted sums of all these numbers.
- * Processors give another last digit to a sine or a product, so a hash of the
+ * Processors give another last digit to a sine or a power, so a hash of the
  * numbers would be another one on each of them.
  */
 export async function engineMark() {
@@ -96,7 +97,7 @@ export async function engineMark() {
   partMatrices({}).forEach(add);
   walk([RUBY, facets(), decals, SCHEMES, compose(1920, 900), compose(402, 940)]);
   hash.update(String(count));
-  return { kind: hash.digest('hex'), sums: sums.map((sum) => Number(sum.toFixed(4))) };
+  return { kind: hash.digest('hex'), sums: sums.map((sum) => Number(sum.toFixed(7))) };
 }
 
 /** Whether two marks are those of the same engine, on whatever processor each was made */

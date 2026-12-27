@@ -28,6 +28,7 @@ const CLOSER = [0.10, 0.64], APART = [0.08, 0.40], OPENS = [0.50, 0.84], THROUGH
 const SWAP = 200;         // milliseconds in which the photograph and the engine change places (home.css)
 const TAKES_OVER = 520;   // milliseconds in which the engine then comes to where the reader is
 const DISSOLVES = 260;    // milliseconds in which one whole picture takes the place of another one
+const PATIENCE = 400;     // milliseconds for which the second act may be a small blurred picture
 const PRESS = 4000;       // milliseconds for which a press waits for the engine
 const STILL_LENGTH = 1.2; // windows for the second act when the motion is stopped
 const GROWS = 0.86;       // the size of the second act when it is first seen through the hole, in a wide window
@@ -53,7 +54,7 @@ export function createDescent({ showPictures, stayWithPictures }) {
   let isDrawn = false, swap = null;
   let pressedAt = -Infinity, resting = 0, request = 0, isLoading = false;
   let pointer = [0, 0], light = [0, 0]; // -1 to 1 from the middle; the lamps of the second act follow with some weight
-  let alone = null, changedAt = -Infinity, board = '';
+  let alone = null, changedAt = -Infinity, board = '', missingSince = null;
   let state = { into: 0, p: 0, scene: 0, cover: 0, isStill };
   let here = [0, 0, isStill];           // the part of the page, the share of it, and whether the motion was stopped
 
@@ -217,10 +218,16 @@ export function createDescent({ showPictures, stayWithPictures }) {
       if (isInsideSeen && inside.draw(p, engine?.director.name ?? dataset.scheme, light)) {
         parts.inside.classList.add('drawn');
         hasDrawn = true;
+        if (board !== '') {
+          board = '';
+          leaveOnly();
+        }
       }
     } else {
       parts.waiting.dataset.scene = scene;
-      if (isInsideLost && into > 0.5 && cover < 1) showBoard(scene);
+      missingSince = isInsideSeen ? missingSince ?? now : null;
+      if (isInsideLost ? into > 0.5 && cover < 1 : isInsideSeen && now - missingSince >= PATIENCE) showBoard(scene);
+      else if (isInsideSeen && !isInsideLost) isUnfinished = true;
     }
 
     if (cover > 0) lightCover(cover, isStill, inside?.rubyAt(1) ?? { y: height * y, radius: height * 0.1 });
@@ -291,13 +298,13 @@ export function createDescent({ showPictures, stayWithPictures }) {
       return;
     }
     await photo.change(director.name);
-    // Without the photograph of a new paint, the engine stays.
-    if (!isDrawn || photo.scheme !== director.name) return;
+    // Without the photograph, or the one of a new paint, the engine stays.
+    if (!isDrawn || !photo.isThere || photo.scheme !== director.name) return;
     if (state.into <= 0.001 && director.idle) giveBack();
     else resting = setTimeout(goToRest, 300);
   }
 
-  /** When the second act cannot be drawn: the finished picture of the scene */
+  /** When the second act cannot be drawn, or not yet: the finished picture of the scene */
   function showBoard(scene) {
     if (board === scene) return;
     board = scene;
@@ -306,14 +313,25 @@ export function createDescent({ showPictures, stayWithPictures }) {
       picture = parts.scenes[scene].querySelector('.scene-still template').content.firstElementChild.cloneNode(true);
       picture.classList.add('board');
       picture.dataset.scene = scene;
-      parts.inside.append(picture);
     }
+    // Over the picture of another scene, and below the canvas, which fades in over it
+    parts.inside.querySelector('canvas').before(picture);
     const image = picture.querySelector('img');
     image.loading = 'eager';
-    image.decode().catch(() => {}).then(() => {
+    image.decode().then(() => {
       if (board !== scene) return;
-      for (const other of parts.inside.querySelectorAll('.board')) other.classList.toggle('shown', other === picture);
-    });
+      picture.getBoundingClientRect(); // It fades in from here.
+      picture.classList.add('shown');
+      leaveOnly(picture);
+    }, () => leaveOnly());
+  }
+  /** Hides the other finished pictures when this one has covered them, or all when the act is drawn over them. */
+  function leaveOnly(picture) {
+    const now = board;
+    setTimeout(() => {
+      if (board !== now) return;
+      for (const other of parts.inside.querySelectorAll('.board')) if (other !== picture) other.classList.remove('shown');
+    }, 2 * DISSOLVES);
   }
 
   // ---- What is loaded, in the order in which the reader needs it ----
@@ -464,6 +482,7 @@ export function createDescent({ showPictures, stayWithPictures }) {
 
   if (isMoving()) {
     fit();
+    read(); // A window that is too low already asks at once for the place of the reader.
     ask();
     load();
     const focused = parts.scenes.findIndex((element) => element.contains(document.activeElement));
