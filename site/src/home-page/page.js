@@ -3,7 +3,7 @@
 // laid out. What moves with the scroll position (descent/) and what is drawn
 // (engine/, inside/) is loaded when the reader starts to go down or presses
 // the engine, and a page of pictures never loads it.
-import './copy.js';
+import './ask.js';
 import { photo } from './photo.js';
 
 const root = document.documentElement, { dataset } = root, home = window.ngxHome;

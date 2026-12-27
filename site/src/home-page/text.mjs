@@ -6,8 +6,6 @@
 // a title or a heading, each item of the list is a line of its own.
 // typeset.mjs makes the HTML of them, and check-home.mjs holds the number of
 // characters.
-import { SITE_URL } from '../../scripts/lib/site.mjs';
-
 export const HOME = {
   ja: {
     title: ['nginxで動く', 'Rubyで書く', 'AIゲート|ウェイ'],
@@ -15,13 +13,14 @@ export const HOME = {
     description: 'nginxで動くAIゲートウェイ。モデルでの振り分け、トークンの予算、MCPのツールの選択を、nginxの中のRubyで決める。',
     // The versions, from the git tags: before v3.0.0 the newest pre-release
     // and the stable release, afterwards the stable release only
-    gatewayFrom: 'AIゲートウェイはv3から:', inDevelopment: '(開発中)', stable: '安定版:',
-    // The prompt for an agent, its button, and the heading of its plate
-    prompt: `${SITE_URL}/ja/llms.txt を読んで、|ngx_mrubyを|使うのを|手伝って。|何を|したいかを|先に|聞いて。|実行や|変更の|前に、|内容を見せて。`,
-    copy: 'エージェントに|導入を|頼む文をコピー', copied: 'コピーしました', failed: 'コピー失敗',
-    select: 'コピーできません。選んだ文を写してください', promptTitle: 'エージェントに渡す文',
-    docker: 'Dockerで試す', dockerTitle: 'Dockerで試す(v3の開発版)', copyCommand: 'コマンドをコピー',
-    next: '次はリクエストを送る', nextAnchor: 'リクエストを送る',
+    inDevelopment: '(開発中)', stable: '(安定版)',
+    // Everything a reader does here is to ask an agent. The texts are in asks.mjs.
+    ask: 'エージェントに頼む', first: { docker: 'Dockerで試す', install: 'nginxに入れる' }, more: 'ほか', askThis: 'これを頼む',
+    goal: 'したいことを書く', goalName: 'したいこと', own: '自分の言葉で頼む', send: '頼む文をコピー',
+    copy: '頼む文をコピー', copied: 'コピーしました', failed: 'コピー失敗',
+    select: 'コピーできません。選んだ文を写してください', close: '閉じる',
+    // The plate at the foot of the engine
+    plate: { docs: '文書', project: '開発', author: '作者', license: '許諾' },
     stop: '動きを止める', start: '動かす',
     scheme: '塗装', schemes: { midnight: 'ミッドナイト', gunmetal: 'ガンメタル', candy: 'キャンディ' },
     scenes: { route: ['モデル名で', '振り分ける'], budget: ['トークンの', '予算で止める'], tools: ['MCPのツールを', '選んで通す'] },
@@ -36,12 +35,12 @@ export const HOME = {
   en: {
     title: ['An AI gateway', 'inside nginx,', 'scripted in Ruby'],
     description: 'An AI gateway built on nginx. Ruby inside nginx routes by model, stops at the token budget and chooses which MCP tools pass.',
-    gatewayFrom: 'AI gateway, from v3:', inDevelopment: ' (pre-release)', stable: 'Stable:',
-    prompt: `Read ${SITE_URL}/llms.txt and help me use ngx_mruby. First ask me what I want to do. Show me what you will do before you run or change anything.`,
-    copy: 'Copy the setup prompt for~your~agent', copied: 'Copied', failed: 'Failed',
-    select: 'Could not copy. Copy the selected text.', promptTitle: 'The prompt for your agent',
-    docker: 'Try with Docker', dockerTitle: 'Try with Docker (v3, in development)', copyCommand: 'Copy command',
-    next: 'Next: send a request', nextAnchor: 'send-a-request',
+    inDevelopment: ' (pre-release)', stable: ' (stable)',
+    ask: 'Ask your agent', first: { docker: 'Try with Docker', install: 'Install it' }, more: 'More', askThis: 'Ask for this',
+    goal: 'What do you want to do?', goalName: 'What you want', own: 'Ask in your own words', send: 'Copy the prompt',
+    copy: 'Copy the prompt', copied: 'Copied', failed: 'Failed',
+    select: 'Could not copy. Copy the selected text.', close: 'Close',
+    plate: { docs: 'Read', project: 'Project', author: 'Author', license: 'License' },
     stop: 'Stop motion', start: 'Start motion',
     scheme: 'Paint', schemes: { midnight: 'Midnight', gunmetal: 'Gunmetal', candy: 'Candy' },
     scenes: { route: ['Route by', 'model name'], budget: ['Stop at the', 'token budget'], tools: ['Choose which', 'MCP tools pass'] },
@@ -52,12 +51,6 @@ export const HOME = {
       tools: 'search_documents passes the ruby and reaches the MCP server. write_note returns with 403.',
     },
   },
-};
-
-// The section of a guide that the heading of each scene opens
-export const GUIDES = {
-  ja: { route: '/guides/proxy-examples/#1-モデル名で転送先を選ぶ', budget: '/guides/proxy-examples/#3-使用量をキーに加算する', tools: '/guides/mcp-tool-profiles/' },
-  en: { route: '/guides/proxy-examples/#1-route-by-model-name', budget: '/guides/proxy-examples/#3-charge-usage-to-the-key', tools: '/guides/mcp-tool-profiles/' },
 };
 
 // The Ruby that decides in each scene, as it stands in the file that is
@@ -83,12 +76,3 @@ export const RUBY = {
 };
 /** Words without the marks for their lines */
 export const plain = (words) => words.replaceAll('|', '').replaceAll('~', ' ');
-
-// One command, on three lines. The && ends a line, because a reader who
-// copies the text by hand gets the line breaks, and a shell reads on after
-// a line that ends with && but not before one that starts with it.
-export const COMMAND = [
-  'git clone --branch next https://github.com/matsumotory/ngx_mruby.git &&',
-  'cd ngx_mruby/examples/agent-proxy &&',
-  'docker compose up --build --wait',
-];

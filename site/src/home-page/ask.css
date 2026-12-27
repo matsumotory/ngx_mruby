@@ -1,0 +1,469 @@
+/*
+ * What a reader asks an agent for (AskPlate.astro, AskTube.astro), the menu
+ * with the cover of the engine (HomeMenu.astro), and the metal plate at the
+ * foot of the page (HomeFooter.astro). Their pictures are rendered
+ * (site/art/controls/, site/art/cover/).
+ */
+
+/* ---- A glass tube with a ruby at its end ----
+   In its picture the tube is 56 high, with 4 around it, and its ends are 40
+   wide. --px is one of these. */
+
+.tube {
+  --high: 60px;
+  --px: calc(var(--high) / 56);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--high);
+  padding-inline: calc(26 * var(--px)) calc(70 * var(--px));
+  border-radius: var(--radius-pill);
+  font-family: var(--font-home);
+  font-size: var(--button);
+  font-weight: var(--weight-home);
+  letter-spacing: 0.02em;
+}
+.tube .glass {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-4 * var(--px));
+  border: solid transparent;
+  border-width: 0 calc(40 * var(--px));
+  border-image: image-set(url("./stills/tube.avif?no-inline") type("image/avif"), url("./stills/tube.webp") type("image/webp")) 0 120 fill / 0 calc(40 * var(--px));
+}
+.jewel,
+.lamp {
+  background: image-set(url("./stills/jewel-on.avif") type("image/avif"), url("./stills/jewel-on.webp") type("image/webp")) center / 100% 100% no-repeat;
+}
+.tube .jewel {
+  position: absolute;
+  inset: 50% calc(-4 * var(--px)) auto auto;
+  width: calc(64 * var(--px));
+  height: calc(64 * var(--px));
+  margin-top: calc(-32 * var(--px));
+}
+/* The light of the ruby, which grows under a pointer */
+[data-paint].jewel::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--light-red-hot) 46%, transparent), color-mix(in srgb, var(--light-red) 20%, transparent) 44%, transparent);
+  mix-blend-mode: plus-lighter;
+  opacity: 0.4;
+  transition: opacity 200ms;
+}
+.tube:is(:hover, :focus-within, :focus-visible) [data-paint].jewel::after {
+  opacity: 1;
+}
+
+/* ---- The plate ---- */
+
+.ask-plate {
+  position: relative;
+  z-index: 0;
+  padding: var(--space-5) var(--plate-edge);
+  border-radius: var(--radius-frame);
+  background-color: var(--color-bg-plate);
+  color: var(--color-text-primary);
+  font-family: var(--font-home);
+  font-weight: var(--weight-home);
+  text-autospace: no-autospace;
+}
+.ask-plate h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: var(--weight-home);
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+}
+.ask-plate .icon,
+.ask-menu .shut .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.intake {
+  display: flex;
+  margin: var(--space-3) 0 var(--space-3);
+  padding-inline: 0;
+}
+.intake input {
+  flex: 1;
+  min-width: 0;
+  height: var(--high);
+  padding: 0 calc(70 * var(--px)) 0 calc(26 * var(--px));
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.intake input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+.intake button {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  width: var(--high);
+  height: var(--high);
+  margin-top: calc(var(--high) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.asks {
+  position: relative;
+}
+.ask summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  list-style: none;
+  cursor: pointer;
+}
+.ask summary::-webkit-details-marker {
+  display: none;
+}
+.ask:not(.own) summary::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background-color: var(--color-border);
+}
+/* The field above has taken its place. */
+.own summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* A ruby in front of each ask: the one that is open is lit. */
+.lamp {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-inline-start: -3px;
+  background-image: image-set(url("./stills/jewel-off.avif") type("image/avif"), url("./stills/jewel-off.webp") type("image/webp"));
+}
+.ask[open] .lamp {
+  background-image: image-set(url("./stills/jewel-on.avif") type("image/avif"), url("./stills/jewel-on.webp") type("image/webp"));
+}
+.ask .icon-more {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+}
+.ask[open] .icon-more .upright {
+  display: none;
+}
+.ask-body {
+  padding-bottom: var(--space-5);
+}
+/* The text for the agent, in the face of the documentation: the page's own has the characters of its words only. */
+.ask-text {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.ask-text:focus {
+  outline: 0;
+}
+.ask-text::selection,
+.ask-text *::selection {
+  background-color: var(--color-code-mark);
+  color: var(--color-text-primary);
+}
+.ask-text .line {
+  display: block;
+}
+.ask-text .item {
+  padding-inline-start: 0.9em;
+  text-indent: -0.9em;
+}
+.ask-text:lang(ja) {
+  word-break: keep-all;
+}
+.ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 20px;
+  margin-top: var(--space-4);
+}
+.ask-plate .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-1) var(--space-5);
+  border: 1px solid var(--color-button-bg);
+  border-radius: var(--radius-frame);
+  background-color: var(--color-button-bg);
+  color: var(--color-button-text);
+  font: inherit;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: opacity var(--duration-short);
+}
+.ask-plate .button:hover {
+  opacity: 0.9;
+}
+.ask-plate [data-copy] .icon-done,
+.ask-plate [data-copy][data-state="done"] .icon-copy {
+  display: none;
+}
+.ask-plate [data-copy][data-state="done"] .icon-done {
+  display: block;
+}
+.ask-actions a {
+  display: none;
+}
+:root:not([data-home-script]) :is(.intake, .ask-plate .button, .own) {
+  display: none;
+}
+@media (max-width: 37.4375em) {
+  .ask-plate .button {
+    width: 100%;
+  }
+}
+/* The links open an app of a computer. */
+@media (min-width: 641px) and (hover: hover) {
+  .ask-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-text-muted);
+    font-size: var(--text-nav);
+    text-decoration: underline 1px var(--color-link-underline);
+    text-underline-offset: 0.36em;
+  }
+  .ask-actions a:hover {
+    color: var(--color-text-primary);
+  }
+}
+/* The rows on the left, and the text of the open one beside them */
+@media (min-width: 80em) {
+  .ask-plate {
+    padding-block: var(--space-6);
+  }
+  .asks {
+    min-height: 29rem;
+    margin-top: var(--space-4);
+  }
+  .ask summary {
+    width: 16rem;
+  }
+  .ask summary {
+    min-height: 48px;
+  }
+  .ask .icon-more {
+    display: none;
+  }
+  .ask:not([open]) summary {
+    color: var(--color-text-muted);
+  }
+  .ask:not([open]) summary:hover {
+    color: var(--color-text-primary);
+  }
+  .ask-body {
+    position: absolute;
+    top: 0;
+    inset-inline: 18.5rem 0;
+    padding: var(--space-3) 0 0;
+  }
+}
+@media (min-width: 93.75em) {
+  .ask-text {
+    font-size: 1.0625rem;
+  }
+}
+
+/* ---- The menu: the cover of the engine closes over the page ---- */
+
+:root[data-home] .sidebar-pane {
+  inset: 0;
+  height: 100%;
+  background-color: var(--cover);
+  scrollbar-gutter: auto;
+  transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@starting-style {
+  :root[data-home] .sidebar-pane:popover-open {
+    transform: translateY(100%);
+  }
+}
+:root[data-home] .sidebar-content {
+  height: auto;
+  min-height: 100%;
+  padding: 0;
+  gap: 0;
+}
+:root[data-home] button.site-menu-button {
+  display: inline-flex;
+}
+/* The menu of the documentation sets its rows with room around them. */
+:root[data-home] .ask-menu :is(a, summary) {
+  margin: 0;
+  padding-inline: 0;
+}
+.ask-menu {
+  position: relative;
+  flex: 1;
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-home] .sidebar-pane {
+    transition: none;
+  }
+}
+.lid {
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 100lvh;
+  margin-bottom: -100lvh;
+}
+.lid img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--line) 0;
+}
+.ask-menu .shut {
+  position: sticky;
+  z-index: 2;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 10px calc(var(--edge-end) - 12px) 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.ask-menu .ask-plate {
+  margin: 48px calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px));
+}
+.exits {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  width: fit-content;
+  margin: 28px auto 0;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-plate);
+  font-family: var(--font-home);
+  font-size: var(--text-nav);
+}
+.exits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.exits a:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.3em;
+}
+@media (min-width: 53.75em) {
+  .ask-menu :is(.ask-plate, .exits) {
+    margin-inline: auto calc(var(--edge-end) + 8px);
+  }
+  .ask-menu .ask-plate {
+    width: var(--plate-wide);
+  }
+}
+
+/* ---- The metal plate at the foot of the page ---- */
+
+.data-plate {
+  position: relative;
+  z-index: 0;
+  padding: 26px 30px;
+  color: var(--color-button-text);
+  font-family: var(--font-home);
+  font-weight: var(--weight-home);
+}
+.metal {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image: image-set(url("./stills/plate-data.avif") type("image/avif"), url("./stills/plate-data.webp") type("image/webp")) 216 fill / 72px / 32px stretch round;
+}
+.data-plate dl {
+  display: grid;
+  gap: 0 var(--space-6);
+  margin: 0;
+}
+.data-plate dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-4);
+  padding-inline-start: 4.5em;
+}
+.data-plate :is(dt, dd) {
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.6;
+}
+.data-plate dt {
+  width: 4.5em;
+  margin-inline: -4.5em calc(-1 * var(--space-4));
+}
+.data-plate a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: inherit;
+}
+@media (min-width: 53.75em) {
+  .data-plate {
+    padding: 22px 48px;
+  }
+  .data-plate dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .data-plate dl > div {
+    padding-inline-start: 0;
+  }
+  .data-plate dt {
+    width: auto;
+    margin-inline: 0;
+  }
+}

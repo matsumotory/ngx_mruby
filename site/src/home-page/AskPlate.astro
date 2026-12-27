@@ -1,0 +1,58 @@
+---
+// The plate with everything that a reader can ask an agent for (asks.mjs): a
+// field for the reader's own words, and one row for each ask, which opens to
+// the whole text and its button. It stands on the cover at the end of the
+// page, and in the menu, where `prefix` keeps the ids apart. Without scripts
+// the rows open, and the text is there to be selected.
+import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
+import { ASKS, OWN } from './asks.mjs';
+import { ICONS } from './icons.mjs';
+import { HOME } from './text.mjs';
+import { askLines } from './typeset.mjs';
+
+interface Props {
+	lang: 'en' | 'ja';
+	prefix: string;
+	id: string;
+	/** The first ask is open. */
+	isOpen?: boolean;
+}
+const { lang, prefix, id, isOpen = false } = Astro.props;
+const t = HOME[lang], open = PAGE_ACTION_LABELS[lang];
+---
+
+<section class="ask-plate" id={id} aria-labelledby={`${prefix}-title`}>
+  <i class="rim" data-paint aria-hidden="true"></i>
+  <h2 id={`${prefix}-title`}>{t.ask}</h2>
+  <form class="tube intake" data-own={JSON.stringify(OWN[lang])}>
+    <i class="glass" data-paint aria-hidden="true"></i>
+    <input type="text" name="goal" aria-label={t.goalName} placeholder={t.goal} maxlength="300" autocomplete="off" enterkeyhint="go" />
+    <button type="submit" aria-label={t.send}><i class="jewel" data-paint aria-hidden="true"></i></button>
+  </form>
+  <div class="asks">
+    <details class="ask own" name={prefix} hidden>
+      <summary><span class="sr-only">{t.own}</span></summary>
+      <div class="ask-body">
+        <p class="ask-text" id={`${prefix}-words`} tabindex="-1"></p>
+        <div class="ask-actions">
+          <button type="button" class="button" data-copy={`${prefix}-words`}><span>{t.copy}</span><Fragment set:html={ICONS.copy} /></button>
+        </div>
+      </div>
+    </details>
+    {Object.entries(ASKS[lang]).map(([name, [title, lines]], i) => (
+      <details class="ask" name={prefix} open={isOpen && i === 0}>
+        <summary><i class="lamp" data-paint aria-hidden="true"></i><span>{title}</span><Fragment set:html={ICONS.more} /></summary>
+        <div class="ask-body" id={`${prefix}-${name}`}>
+          <p class="ask-text" id={`${prefix}-${name}-text`} tabindex="-1" set:html={askLines(lines)} />
+          <div class="ask-actions">
+            <button type="button" class="button" data-copy={`${prefix}-${name}-text`}><span>{t.copy}</span><Fragment set:html={ICONS.copy} /></button>
+            {/* ask.js writes the text into the links. */}
+            <a data-app="claude://code/new?q=">{open.claude}</a>
+            <a data-app="codex://new?prompt=">{open.codex}</a>
+          </div>
+        </div>
+      </details>
+    ))}
+  </div>
+  <span class="sr-only" role="status" data-copied={t.copied} data-failed={t.failed} data-select={t.select}></span>
+</section>
