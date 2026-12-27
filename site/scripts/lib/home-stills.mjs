@@ -36,7 +36,8 @@ function paper(log) {
  * Loads every picture of a home page that is open in a browser, also those
  * that load when a reader comes near them, and waits for the end of the
  * lights of the first act. A picture that is not decoded "sync" may be
- * missing in the next photograph of WebKit. Gives the number of pictures.
+ * missing in the next photograph of WebKit. Gives the number of acts and scenes
+ * with a picture: in a tall window, the cover has a second one for its lower end.
  */
 export async function loadPictures(page) {
   await page.waitForFunction(() => {
@@ -48,7 +49,7 @@ export async function loadPictures(page) {
     Object.assign(image, { loading: 'eager', decoding: 'sync' });
     return image.decode();
   })));
-  return pictures.count();
+  return page.locator('.home :is(.photo .lit, .scene-still, .cover picture:not(.foot)) img:visible').count();
 }
 
 /**

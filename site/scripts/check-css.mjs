@@ -11,9 +11,9 @@
 //   (site/DESIGN.md, "Color and typography");
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
-//   the labels of diagrams, the prompts that a page hands to an agent, the
-//   button that copies one, and the title and the versions of the home page
-//   (site/DESIGN.md, "Color and typography");
+//   the labels of diagrams, the texts that a page hands to an agent, and the
+//   title and the versions of the home page (site/DESIGN.md, "Color and
+//   typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
 //   (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone");
@@ -29,6 +29,9 @@
 //   animation follows the scroll position. check-home.mjs checks that such a
 //   layer holds no word and no control, and check-home-interaction.mjs the
 //   lights in the browsers;
+// - and the cover that closes over the home pages as their menu (site/DESIGN.md,
+//   "The asks of the home page"): its pane moves by transform alone, for
+//   360 ms at most, and not at all under reduced motion;
 // - the order of the cascade in every page: the order of the layers stands
 //   before the first stylesheet and names every layer (src/own/Head.astro),
 //   and all pages of a version start with the same stylesheet, that of
@@ -82,6 +85,8 @@ const selectorsOf = (d) => (d.parent.type === 'rule' ? d.parent.selector : '').s
 const isPainted = (d) => selectorsOf(d).every((selector) => /\[data-paint\]/.test(selector));
 const LIGHTS = /^light-/, LIGHTS_END = 5000, DISSOLVE = 750;
 const LIGHTS_MOVE = new Set(['transform', 'opacity', 'clip-path', 'mask-position', '-webkit-mask-position']);
+// The menu of the home pages (src/home-page/ask.css)
+const COVER = ':root[data-home] .sidebar-pane', COVER_CLOSES = 360;
 // The @media conditions around a node, joined
 function mediaOf(node) {
   const found = [];
@@ -157,7 +162,7 @@ function main() {
   for (const [version, first] of firstSheets) if (first.size > 1) problems.push(`the ${version} pages start with different stylesheets, so their rules have different places: ${[...first].map(([href, file]) => `${href} (${file})`).join(', ')}; import src/own/styles.mjs first in the document of each kind of page`);
   const layers = new Set([...layerOrders.keys()].flatMap((order) => order.split(',').map((name) => name.trim())));
 
-  let lights = 0;
+  let lights = 0, covers = 0, stillCovers = 0;
   for (const { name, css } of sheets) {
     const ec = /^_astro\/ec\.[^/]+\.css$/.test(name);
     const root = postcss.parse(css);
@@ -194,12 +199,12 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.home \.button|\.home h1 \.phrase|\.home-versions span|\.action-text|\.home-prompt)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels, the shown prompts, their button, and the title and the versions of the home page (site/DESIGN.md, "Color and typography")`);
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.home h1 \.phrase|\.home-versions span|\.action-text|\.ask-text)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels, the texts for an agent, and the title and the versions of the home page (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
-        for (const item of d.value.split(',')) {
+        for (const item of d.value.split(/,(?![^(]*\))/)) {
           const words = item.trim().split(/\s+/);
           const prop = d.prop === 'transition-property' ? words[0] : words.find((w) => !/^(-?[0-9.]+m?s|ease.*|linear|step.*|cubic-bezier\(.*|allow-discrete|normal)$/.test(w));
           if (!prop || /^(none|inherit|initial|unset|var\()/.test(prop)) continue;
@@ -218,7 +223,10 @@ function main() {
       } else if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
         // A painted layer may dissolve: its duration and its delay count together.
         const isDissolving = isPainted(d) && /^transition(-duration)?$/.test(d.prop), all = times(d.value);
-        const longest = isDissolving ? all.reduce((sum, t) => sum + t, 0) : Math.max(0, ...all), most = isDissolving ? DISSOLVE : 200;
+        const isCover = sel === COVER && d.prop === 'transition' && /^transform\s/.test(d.value) && !/,(?![^(]*\))/.test(d.value);
+        if (isCover) covers++;
+        if (sel === COVER && d.value === 'none' && /prefers-reduced-motion: ?reduce/.test(mediaOf(d.parent))) stillCovers++;
+        const longest = isDissolving ? all.reduce((sum, t) => sum + t, 0) : Math.max(0, ...all), most = isDissolving ? DISSOLVE : isCover ? COVER_CLOSES : 200;
         if (longest > most) report(`${longest} ms, over ${most} ms (site/DESIGN.md, "Components and interactions")`);
       }
       if (/^(animation|scroll|view)-timeline/.test(d.prop) || (/^animation-(duration|delay|iteration-count)$/.test(d.prop) && isPainted(d))) report('an animation that follows the scroll position, or a light whose times are not in one `animation` (site/DESIGN.md, "The pictures of the home page")');
@@ -228,6 +236,7 @@ function main() {
 
   // A minifier once dropped declarations of a motion that it did not know.
   if (lights < 10) problems.push(`the built CSS has ${lights} lights of the first act of the home pages, not the 10 of src/home-page/home.css`);
+  if (covers !== 1 || stillCovers !== 1) problems.push(`${COVER} needs one transition of transform, and none under prefers-reduced-motion: reduce (site/DESIGN.md, "The asks of the home page"); the built CSS has ${covers} and ${stillCovers}`);
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
   // The machine on the home pages has its colors in one file.

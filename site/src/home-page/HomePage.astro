@@ -8,10 +8,11 @@
 import '../own/styles.mjs';
 import '../styles/tokens.css?home';
 import { getCollection } from 'astro:content';
-import Footer from '../components/Footer.astro';
 import Head from '../own/Head.astro';
-import Header from '../components/Header.astro';
 import Home from './Home.astro';
+import HomeFooter from './HomeFooter.astro';
+import HomeHeader from './HomeHeader.astro';
+import HomeMenu from './HomeMenu.astro';
 import { SAMPLES } from './engine/paint.js';
 import { inline } from './inline.mjs';
 import { TALL, pictureOf, seeds } from './stills.mjs';
@@ -76,12 +77,13 @@ const seed = (name) => `--seed: url(${seeds[`./stills/seed-dark-${name}.webp`]})
 	</head>
 	<body>
 		<SkipLink />
-		<PageFrame hasOneTheme>
-			<Header slot="header" hasOneTheme />
+		<PageFrame>
+			<HomeHeader slot="header" lang={lang} />
+			<HomeMenu slot="menu" lang={lang} />
 			<main data-pagefind-body lang={lang} dir="ltr">
 				<Home lang={lang} />
 			</main>
-			<Footer slot="footer" />
+			<HomeFooter slot="footer" lang={lang} />
 		</PageFrame>
 	</body>
 </html>

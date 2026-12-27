@@ -3,7 +3,7 @@
 // laid out. What moves with the scroll position (descent/) and what is drawn
 // (engine/, inside/) is loaded when the reader starts to go down or presses
 // the engine, and a page of pictures never loads it.
-import './copy.js';
+import './ask.js';
 import { photo } from './photo.js';
 
 const root = document.documentElement, { dataset } = root, home = window.ngxHome;
@@ -64,7 +64,7 @@ for (const sign of ['wheel', 'touchmove']) {
   addEventListener(sign, () => { if (isMoving()) goDown(); }, { passive: true, once: true });
 }
 addEventListener('keydown', ({ key, target }) => {
-  if (isMoving() && ['ArrowDown', 'PageDown', 'End', ' '].includes(key) && !target.closest?.('button, input')) goDown();
+  if (isMoving() && ['ArrowDown', 'PageDown', 'End', ' '].includes(key) && !target.closest?.('button, input, summary, a[data-ask]')) goDown();
 });
 
 // The keyboard can reach a scene before the page has scrolled. The program goes there when it is loaded.

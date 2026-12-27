@@ -62,7 +62,8 @@ try {
           const page = await context.newPage();
           await page.goto(server.url + (lang === 'ja' ? '/ja/' : '/'));
           await page.evaluate(() => document.fonts.ready);
-          const liveCount = await page.locator('.home .button:not(.quiet, .copy-link)').count();
+          // The button of the ask that is open. Those of the other rows are the same one.
+          const liveCount = await page.locator('.home .button:visible').count();
           assert.ok(liveCount > 0, 'the real shared CTA uses must be present');
           // The shared selector also accepts native controls. Keep these local
           // test-only fixtures in the same cascade; they never submit a request.
@@ -75,11 +76,10 @@ try {
               if (tag === 'input') control.value = 'Continue'; else control.textContent = 'Continue';
               const row = document.createElement('p'); row.append(control); form.append(row);
             }
-            // Between the shadow of the last plate and the footer, neither of which covers them
-            form.style.marginTop = '64px';
-            home.querySelector('.plates').append(form);
+            // On the plate, below its rows
+            home.querySelector('.ask-plate').append(form);
           });
-          const controls = page.locator('.home .button:not(.quiet, .copy-link)');
+          const controls = page.locator('.home .button:visible');
           for (let index = 0; index < await controls.count(); index++) {
             const control = controls.nth(index);
             for (const state of ['rest', 'hover', 'focus', 'active']) {

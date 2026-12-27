@@ -173,7 +173,7 @@ for (const [key, decls] of tokenBlocks(path.join(SITE, 'src/home-page/home.css')
   const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)$/.exec(media);
   if (selector === ':root[data-home]' && (!media || (from && Number(from[1]) <= PC_EM))) Object.assign(sizes, decls);
 }
-const HOME_ROLES = ['title', 'heading', 'ruby', 'prompt', 'button', 'command', 'small'];
+const HOME_ROLES = ['title', 'heading', 'ruby', 'button', 'small'];
 for (const role of HOME_ROLES) {
   const t = design.typography?.home?.[role] ?? {};
   compared += 2;

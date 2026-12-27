@@ -11,8 +11,9 @@ import { STONE, aim, compose, engineAt, viewMatrix } from '../src/home-page/engi
 import { FLOOR, OUTLET, RUBY as GEM, intakePoint } from '../src/home-page/engine/engine.js';
 import { M4 } from '../src/home-page/engine/mesh.js';
 import { CUES } from '../src/home-page/inside/cues.js';
-import { COMMAND, HOME, RUBY, plain } from '../src/home-page/text.mjs';
-import { commandLine, headingLine, phrases, prompt, rubyLine, titleLine } from '../src/home-page/typeset.mjs';
+import { ASKS, askText } from '../src/home-page/asks.mjs';
+import { HOME, RUBY, plain } from '../src/home-page/text.mjs';
+import { askLines, headingLine, rubyLine, titleLine } from '../src/home-page/typeset.mjs';
 
 const near = (got, want, most, what) => assert.ok(Math.abs(got - want) <= most, `${what}: ${got}, not ${want}`);
 const styles = postcss.parse(fs.readFileSync(new URL('../src/home-page/home.css', import.meta.url), 'utf8'));
@@ -91,17 +92,15 @@ for (const [name, media, before] of [['wide', '', ''], ['tall', TALL, ''], ['low
 // Typesetting adds elements for the lines, and changes no word.
 const text = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 for (const lang of ['en', 'ja']) {
-  const { title, scenes, copy, prompt: words } = HOME[lang];
+  const { title, scenes } = HOME[lang];
   for (const line of title) {
     const html = titleLine(line, lang);
     assert.equal(text(html), plain(line));
     assert.equal(html.match(/class="phrase/g).length, 1, 'one line of the title is one phrase');
   }
   for (const line of Object.values(scenes).flat()) assert.equal(text(headingLine(line)), plain(line));
-  assert.equal(text(phrases(copy)), plain(copy));
-  assert.equal(text(prompt(words)), plain(words));
+  for (const [id, [, lines]] of Object.entries(ASKS[lang])) assert.equal(text(askLines(lines)), askText(lang, id));
 }
 for (const line of Object.values(RUBY).flatMap(({ lines }) => lines)) assert.equal(text(rubyLine(line)), plain(line));
-for (const line of COMMAND) assert.equal(text(commandLine(line)), line);
 
 console.log('test-home-page: ok; the plan in two layouts, the places on three photographs, and the words of both languages');
