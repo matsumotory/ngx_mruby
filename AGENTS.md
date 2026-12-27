@@ -931,7 +931,8 @@ headers, and `test.sh` uses `wget` and the `openssl` command. Its HTTP/2 and
 HTTP/3 clients need `curl` with HTTP/2 and `python3` (3.10 or later) with
 pip, which installs aioquic into the build directory on the first run
 ("HTTP/2 and HTTP/3" in `docs/test/README.md`). `test.sh` runs
-the tests with that Ruby, with `json` and `socket` of its standard library.
+the tests with that Ruby, with `json`, `socket`, `openssl` and `fiddle` of
+its standard library.
 mruby is built with
 `rake`: if it is not on `PATH` because Ruby is managed by a version manager
 (rbenv, asdf, ...), put that Ruby's `bin` directory on `PATH` first.
