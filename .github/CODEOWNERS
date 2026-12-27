@@ -1,0 +1,4 @@
+# The owner of all code. The ruleset "owner-approves" asks for the owner's
+# approval, but not when the owner's account merges ("Review and merge" in
+# AGENTS.md).
+* @matsumotory
