@@ -1,7 +1,8 @@
 #!/bin/sh
 #
 # Cases for test/t/cases/_part.rb, which splits the case files for TEST_SH_PART
-# of test.sh. Exits 1 when one of them is wrong.
+# of test.sh, and for the parts that .github/workflows/test.yml runs. Exits 1
+# when one of them is wrong.
 #
 #   sh test/ci/part_test.sh
 
@@ -56,6 +57,35 @@ if [ -z "$missing" ]; then
     ok "every name of the table is a case file"
 else
     fail "no case file for: $missing"
+fi
+
+# test.yml writes the parts of the cells under valgrind one by one: each list
+# has every part of the suite, or some cases would run in no job. And these
+# parts take about the same time by the weights: the longest one takes at most
+# 1.3 times the average.
+if parts=$(ruby -e '
+  lines = File.readlines(ARGV[0]).reject { |line| line.lstrip.start_with?("#") }
+  listed = lines.join.scan(/"(\d+)\/(\d+)"/).map { |k, n| [n.to_i, k.to_i] }.tally
+  n = listed.keys.map(&:first).max.to_i
+  puts n
+  exit n > 0 && listed.keys.sort == (1..n).map { |k| [n, k] } && listed.values.uniq.size == 1
+' .github/workflows/test.yml); then
+    ok "test.yml runs each of the $parts parts of a cell under valgrind"
+    if seconds=$(ruby -e '
+      require File.expand_path(ARGV[0])
+      loads = SuitePart.split(SuitePart.cases("test/t/cases"), ARGV[1].to_i).map do |names|
+        names.sum { |name| SuitePart::WEIGHTS.fetch(name, SuitePart::DEFAULT_WEIGHT) }
+      end
+      loads[0] += SuitePart::MAIN_WEIGHT
+      puts loads.join(", ")
+      exit loads.max * loads.size <= loads.sum * 1.3
+    ' "$part" "$parts"); then
+        ok "the $parts parts take about the same time by the weights: $seconds seconds"
+    else
+        fail "the $parts parts differ too much by the weights: $seconds seconds"
+    fi
+else
+    fail "test.yml does not list each part of the suite as often as the others"
 fi
 
 # A value that is not K/N with 1 <= K <= N stops.
