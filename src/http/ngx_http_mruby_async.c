@@ -314,7 +314,8 @@ static void ngx_http_mrb_restore_timer(ngx_event_t *ev, ngx_flag_t set, ngx_msec
  * - An upstream deletes the timer of the read event when it starts, which can be that
  *   of the request body, which the active request reads (client_body_timeout). The timer
  *   of a body that nginx discards stays deleted: a subrequest that runs on after the
- *   response does not end with it.
+ *   response does not end with it. So it does when nginx has come to the end of that
+ *   body (ngx_http_block_reading): the connection takes its next request.
  */
 static void ngx_http_mrb_run_in_background(ngx_http_request_t *sr, ngx_http_event_handler_pt handler)
 {
@@ -356,7 +357,8 @@ static void ngx_http_mrb_run_in_background(ngx_http_request_t *sr, ngx_http_even
 
   wev->delayed = delayed;
   ngx_http_mrb_restore_timer(wev, write_timer, write_key);
-  if (sr->main->read_event_handler != ngx_http_discarded_request_body_handler) {
+  if (sr->main->read_event_handler != ngx_http_discarded_request_body_handler &&
+      sr->main->read_event_handler != ngx_http_block_reading) {
     ngx_http_mrb_restore_timer(rev, read_timer, read_key);
   }
 
