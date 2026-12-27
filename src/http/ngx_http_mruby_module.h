@@ -33,6 +33,9 @@ typedef struct {
   ngx_mrb_state_t *state;
   ngx_mrb_code_t *code;
   ngx_str_t target;
+  // of the variable in r->variables, or NGX_CONF_UNSET for one whose value is
+  // elsewhere, such as $args
+  ngx_int_t index;
 } ngx_http_mruby_set_var_data_t;
 #include <ndk.h>
 #endif
