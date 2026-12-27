@@ -399,6 +399,16 @@ begin
     t.assert_equal [429, 200], HomeGateway.with_limits('reader: error', 0, 1)
   end
 
+  t.assert('home gateway: budget', 'with a period that is no number of seconds, a request gets 500 and reaches no API') do
+    before = reached.call
+    ['0', '-1', '"86400"', 'nil'].each do |period|
+      HomeGateway.install(HomeGateway.script('"period" => 86400' => "\"period\" => #{period}")) do
+        t.assert_equal [500, nil, nil], HomeGateway.ask('writer', 'model-a', 25, 1)
+      end
+    end
+    t.assert_equal before, reached.call
+  end
+
   t.assert('home gateway: tools', 'the calls of search and fetch by the reader reach the server, and that of write does not') do
     %w[search fetch].each { |tool| t.assert_equal HomeGateway.done(tool), HomeGateway.call('reader', tool) }
     t.assert_equal not_allowed, HomeGateway.call('reader', 'write')

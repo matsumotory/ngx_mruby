@@ -56,6 +56,8 @@ if r.uri != "/mcp"
   model = r.body_json("model", reject_case_variants: true) rescue nil
   return Nginx.return(Nginx::HTTP_FORBIDDEN) if models[model].nil?
 
+  raise ArgumentError, "the period is a number of seconds" unless limits["period"] > 0
+
   r.store[:count] = [count, limits["period"]]
   Nginx::Var.new.upstream = models[model]
   return
