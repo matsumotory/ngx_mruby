@@ -230,7 +230,11 @@ end
   'answered_error_page' => ['with a file, in a location with an error_page', 'page', nil, ''],
   'answered_cached' => ['from a cache', '-', '; charset=utf-8', ''],
   'answered_gzip' => ['with a file that nginx compresses', 'page', nil, ''],
-  'answered_body_filter' => ['with a file that a body filter has changed', '-!', '', 'X-Filtered: 1'] }
+  'answered_body_filter' => ['with a file that a body filter has changed', '-!', '', 'X-Filtered: 1'],
+  'answered_auth_request' => ['with a file, after auth_request', '-', '; charset=utf-8', ''],
+  'answered_auth_request_upstream' => ['from an upstream, after auth_request', '-', '', ''],
+  'answered_auth_request_satisfy' => ['with a file, after auth_request and with satisfy any', '-', '', ''],
+  'answered_auth_request_body_filter' => ['with a file that a body filter has changed, after auth_request', '-!', '', ''] }
   .each do |place, (where, page, charset, field)|
   { 'status' => ['a status', '403'], 'raise' => ['an exception', '500'], 'output' => ['text', '200'],
     'redirect' => ['Nginx.redirect', '302'], 'status_and_fields' => ['a status and fields of the code', '403'],
@@ -245,7 +249,7 @@ end
           t.assert_equal nexts.call(connection), r[key_of].to_s.split(', ').last, key_of
           next
         end
-        text = key == 'output' ? "refused#{'!' if place == 'answered_body_filter'}" : page
+        text = key == 'output' ? "refused#{'!' if place.end_with?('body_filter')}" : page
         t.assert_equal "#{status} #{text}, #{nexts.call(connection, status == '500')}", r[key_of], key_of
 
         # nginx adds no charset to a redirect

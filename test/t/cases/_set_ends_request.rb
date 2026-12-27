@@ -421,6 +421,11 @@ PLACES = {
   'answered_gzip' => 'gzip on; gzip_min_length 1; gzip_types *; error_page 403 500 /page; alias static/file;',
   'answered_body_filter' => "#{BODY_FILTER} mruby_output_header_filter_code " \
                             "'Nginx::Headers_out.new[\"X-Filtered\"] = \"1\"'; alias static/file;",
+  # so it has, after a subrequest of auth_request that ends before that of the handler
+  'answered_auth_request' => "auth_request /fast_auth; #{ANSWERED_FIELDS} alias static/file;",
+  'answered_auth_request_upstream' => "auth_request /fast_auth; #{PROXY}/fast;",
+  'answered_auth_request_satisfy' => 'satisfy any; deny all; auth_request /fast_auth; alias static/file;',
+  'answered_auth_request_body_filter' => "auth_request /fast_auth; #{BODY_FILTER} alias static/file;",
   # so it has, and nginx makes another subrequest for what follows
   'answered_addition' => 'add_after_body /slow_check; addition_types *; ' \
                          'mruby_content_handler_code \'Nginx.rputs "part" * 1_000\';'
@@ -493,7 +498,8 @@ FILES_HELD = %w[file_held file_held_large file_held_error_page fields_held_cache
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 ANSWERED_BY = %w[answered_send_timeout answered_redirect answered_file answered_file_large answered_error_page
-                 answered_cached answered_gzip answered_body_filter].freeze
+                 answered_cached answered_gzip answered_body_filter answered_auth_request answered_auth_request_upstream
+                 answered_auth_request_satisfy answered_auth_request_body_filter].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
@@ -672,6 +678,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           location = /fast_check { return 200 "ok"; }
           location = /slow_check { mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.rputs "ok"'; }
           location = /auth { internal; mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.return 204'; }
+          location = /fast_auth { internal; return 204; }
           location = /page {
               mruby_rewrite_handler_code '#{SUB_REQUEST}; Nginx.return Nginx::DECLINED';
               mruby_access_handler_code 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED';
