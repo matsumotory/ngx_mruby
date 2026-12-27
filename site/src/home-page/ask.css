@@ -382,16 +382,19 @@
   position: sticky;
   z-index: 2;
   top: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
   height: 44px;
-  margin: 10px calc(var(--edge-end) - 12px) 0 auto;
-  padding: 0;
+  margin: 10px calc(var(--edge-end) - 4px) 0 auto;
+  padding: 0 var(--space-3) 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
+  background-color: var(--color-button-bg);
+  color: var(--color-button-text);
+  font-family: var(--font-home);
+  font-size: var(--text-nav);
   cursor: pointer;
 }
 .ask-menu .ask-plate {

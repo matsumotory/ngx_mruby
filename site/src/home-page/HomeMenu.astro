@@ -17,7 +17,7 @@ const other = otherLanguage(lang, Astro.url.pathname);
   <div class="lid" data-paint aria-hidden="true"><Still name="hand-*-full" /></div>
   {/* The upper edge of the cover again, below which everything else goes when the reader scrolls */}
   <div class="lid edge" data-paint aria-hidden="true"><Still name="hand-*-full" /></div>
-  <button type="button" class="shut" popovertarget="site__sidebar" popovertargetaction="hide" aria-label={HOME[lang].close}><Fragment set:html={ICONS.close} /></button>
+  <button type="button" class="shut" popovertarget="site__sidebar" popovertargetaction="hide">{HOME[lang].close}<Fragment set:html={ICONS.close} /></button>
   <AskPlate lang={lang} prefix="menu" id="menu" />
   <p class="exits">
     <a href={docs.href}>{docs.label}</a>

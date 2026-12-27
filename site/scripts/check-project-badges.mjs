@@ -1,9 +1,9 @@
 // Project information on the built site (site/DESIGN.md, "Components and interactions").
 // The two v2 entry pages have the strip of development-practice badges, and
 // no other page shows a badge. Every page has the shared header, menu and
-// footer, and the home pages have their own: the logo alone, the menu with the
-// asks (site/DESIGN.md, "The asks of the home page"), and a plate with every
-// link of the footer.
+// footer, and the home pages have their own: the logo and the other language,
+// the menu with the asks (site/DESIGN.md, "The asks of the home page"), and a
+// plate with every link of the footer.
 //
 //   node scripts/check-project-badges.mjs [--dist DIR] [--out DIR] [--browser]
 //
@@ -75,15 +75,15 @@ for (const file of pages) {
   assert.ok(!/©|developers/.test(textContent(footer)), `${file}: a copyright beside the link to the license`);
   // The header holds five things, and the menu the section links with what a
   // phone's header leaves out. The version link stands in the footer only
-  // (check-v2.mjs checks its target). The header of a home page holds the logo
-  // alone, and the ways out of its menu stand below the asks, whose links to an
+  // (check-v2.mjs checks its target). The header of a home page holds the logo and
+  // the other language, and the ways out of its menu stand below the asks, whose links to an
   // app have no address yet (check-home.mjs).
   const header = all.find(el => hasClass(el, 'site-header'));
   const menu = all.find(el => hasClass(el, isHome ? 'ask-menu' : 'site-menu'));
   assert.ok(header && menu, `${file}: header and menu`);
   const linksOf = part => elements(part).filter(el => el.tagName === 'a' && el.properties.href).map(el => hasClass(el, 'language-link') ? 'language' : el.properties.href);
   const root = lang === 'ja' ? '/ja/' : '/';
-  assert.deepEqual(linksOf(header), isHome ? [root] : [root, docs, 'language', github], `${file}: the links of the header`);
+  assert.deepEqual(linksOf(header), isHome ? [root, 'language'] : [root, docs, 'language', github], `${file}: the links of the header`);
   assert.deepEqual(linksOf(menu).filter(Boolean), isHome ? [docs, github, 'language'] : ['language', docs, releases, security, contributing, github], `${file}: the links of the menu`);
   assert.equal(elements(header).filter(el => el.properties.dataOpenModal !== undefined).length, isHome ? 0 : 1, `${file}: search in the header`);
   // The home pages have one palette, so there is no theme to choose.

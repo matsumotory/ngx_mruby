@@ -315,7 +315,8 @@ Docker, installing it, the three uses that the scenes show, a rule of one's
 own, an upgrade and the search for a fault are all asked in the same way.
 The links to documents left the header, the scenes and the cover. A person
 who wants to read finds them at the foot of the page and below the plate in
-the menu. The menu and the foot are parts of the machine like the rest: its
+the menu. The link to the other language stays in the header at every width: a
+reader looks for it before anything else can be read. The menu and the foot are parts of the machine like the rest: its
 cover, and the metal plate that an engine has.
 
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
@@ -431,6 +432,10 @@ opened, the whole text with its button. So nobody copies a text unseen.
   beside the button that closes it. Below the plate in the menu stand the
   ways out for a person who reads: the documentation, GitHub and the other
   language.
+- **The way back.** Whoever has pressed an ask does not know that a menu has
+  opened. So the button that closes it says 閉じる in words, light on the
+  dark cover, and the browser's step back closes the menu and does not leave
+  the page.
 - **Rows.** One row is open at a time. When one opens, the row that was
   pressed stays where it is. From 80em the text stands beside the rows,
   one is always open, and the plate keeps its size. The ruby in front of the
@@ -678,8 +683,8 @@ that unit plus 1em, since a name does not break inside
 
 The header is the same on every page of the documentation and holds six
 items: the logo and wordmark, Docs, search, the theme button, the language
-link and GitHub. The home page has the logo and the button of its menu at
-every width ([The home page](#the-home-page)). They are
+link and GitHub. The home page has the logo, the language link and the button
+of its menu at every width ([The home page](#the-home-page)). They are
 plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
 hover. At 640px and below the header holds the logo, Docs and search beside

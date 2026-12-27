@@ -4580,8 +4580,11 @@ checking whether a decision fits the evidence and requirements.
   questions. Each text is seen in full before it is copied, and a field takes
   the reader's own words. The link to Docs left the header, the scenes no
   longer lead to guides, and the command left the cover. The header has the
-  logo and the menu, the menu is the cover of the engine, which closes over
-  the page, and the footer is the metal plate of the engine. Rationale: text
+  logo, the link to the other language and the menu. The menu is the cover of
+  the engine, which closes over the page; its button says that it closes, and
+  the browser's step back closes it as well, because a reader who pressed an
+  ask does not know that a menu has opened. The footer is the metal plate of
+  the engine. Rationale: text
   is read by agents, so a link to a document in the middle of the page gave
   a person something to read. The documents stay reachable from the menu and
   the plate at the foot. It replaces the setup prompt, the command and the

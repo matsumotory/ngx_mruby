@@ -48,12 +48,27 @@ for (const link of document.querySelectorAll('a[data-ask]')) {
     link.click();
   });
 }
+// The menu covers the whole page. So the browser's step back closes it, and
+// does not leave the page.
+let isStepping; // back, after the menu has closed in another way
+const keepStep = () => { if (!history.state?.menu) history.pushState({ menu: true }, ''); };
+addEventListener('popstate', () => {
+  const isOpen = menu.matches(':popover-open');
+  if (isOpen && isStepping) keepStep();
+  else if (isOpen) menu.hidePopover();
+  isStepping = false;
+});
 menu.addEventListener('toggle', ({ newState }) => {
   header.inert = menuButton.inert = newState === 'open'; // They are under the cover.
   if (newState === 'open') {
+    keepStep();
     const plate = menu.querySelector('.ask-plate');
     if (!opener) plate.focus({ preventScroll: true });
     return showOne(plate);
+  }
+  if (history.state?.menu) {
+    isStepping = true;
+    history.back();
   }
   menu.scrollTop = 0;
   const back = opener ?? menuButton;
