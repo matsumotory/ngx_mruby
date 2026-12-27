@@ -496,7 +496,8 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
 - `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、18288、18289、18302、18369、12379、12393
 - UDPのセッションのヘルパーの`_udp_wait_session.rb`が、エコーのupstreamを含めて使う、12393から12396。このヘルパーは、ワーカーのケースが始まる前に終わります
-- `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
+- `test/t/cases/_agent_proxy_client.rb`、`test/t/cases/_agent_reference.rb`、`test/t/cases/home_gateway.rb`が動かすLLMのモックのupstreamが使う、12372と12373
+- `test/t/cases/home_gateway.rb`が動かすMCPサーバーのモックが使う18248
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
 - `test/t/cases/_event_change_client.rb`が動かすSSEのupstreamが使う18296
 - `test/t/cases/_body_reader_client.rb`が動かすupstreamが使う18232
@@ -904,10 +905,11 @@ $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -q
 
 ## LLMのモックをテストで使う
 
-`test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の3つの場所で、エージェントプロキシのupstreamの代わりを務めます。
+`test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の場所で、エージェントプロキシのupstreamの代わりを務めます。
 
 - メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`、`json_read_*`、`peer_hook_*`、`first_byte_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
 - ケースの`test/t/cases/agent_proxy.rb`：そのヘルパーの`test/t/cases/_agent_proxy_client.rb`は、リクエストを送る間、モックを自分のプロセスの中で12372と12373で動かします。ケースは、現在のビルドで動くエージェントプロキシのレシピを、`test/conf/conf.d/60-agent-proxy.conf`のサーバで確かめます。このサーバのポートは18132です。レシピは5つあります。1つ目はserver rewriteハンドラで、既知でないクライアントのキーを401で拒否し、serverのレベルの`error_page`がJSONのボディを付けます。そのリクエストはupstreamに届きません。2つ目はaccessハンドラで、JSONのボディの`model`で2つのupstreamブロックの1つを選び、クライアントの認証情報を差し替えます。3つ目は、クライアントのキーごとの`limit_conn`です。拒否は、`limit_conn_status 460`と`error_page`を通して、`retry-after`の付いたJSONの429になります。クライアントがストリームを閉じた後は、スロットがまた空きます。4つ目は、upstreamの529を変えずにクライアントへ渡すことです。5つ目は、`$upstream_status`を読むlogハンドラです。同じレシピは、`location = /v1/responses`でも、Responses APIのリクエストで動きます。そこでは、プロキシ自身が返す401と429のボディはResponses APIのエラーの形式を使い、upstreamのエラーは503と429です。ケースは、50個のデルタのストリームが1バイトも違わずに届くことも確かめます。確かめるストリームは、Messages APIのストリーム1つと、ストリームを終えるイベントの種類ごとのResponses APIのストリーム1つずつです。
+- ケースの`test/t/cases/home_gateway.rb`：このケースは、`test/conf/conf.d/165-home-gateway.conf`のゲートウェイの後ろの2つのモデルAPIとして、モックを自分のプロセスの中で12372と12373に1つずつ動かします。このゲートウェイのポートは18247です。
 
 ```console
 $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10

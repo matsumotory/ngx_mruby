@@ -1263,8 +1263,9 @@ nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 18185, 18288, 18289, 18302, 18369, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
-mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
-`test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
+mock LLM upstream of `test/t/cases/_agent_proxy_client.rb`, of
+`test/t/cases/_agent_reference.rb` and of `test/t/cases/home_gateway.rb` (12372 and 12373), the MCP server of
+`test/t/cases/home_gateway.rb` (18248), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
 (18213), that of `test/t/cases/_event_change_client.rb` (18296), the raw
 upstream of `test/t/cases/_body_reader_client.rb` (18232),
 the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
@@ -2450,7 +2451,7 @@ cache.
 answers `POST /v1/messages` the way the Anthropic Messages API does and
 `POST /v1/responses` the way the OpenAI Responses API does. It stands for
 the upstream of an agent proxy (nginx with ngx_mruby in front of an LLM
-API) in three places:
+API) in these places:
 
 - the soak test (`agent_*` scenarios) and the performance comparison
   (`proxy_*`, `responses_stream_plain_*`, `auth`, `route_json_*`,
@@ -2475,7 +2476,10 @@ API) in three places:
   the proxy's own 401 and 429 bodies use the error format of the Responses
   API and the upstream errors are a 503 and a 429. The case also checks
   that a stream of 50 deltas arrives byte for byte: one Messages stream,
-  and one Responses stream for each terminal event.
+  and one Responses stream for each terminal event;
+- the case `test/t/cases/home_gateway.rb`, which runs one on 12372 and one on
+  12373 in its own process, as the two model APIs behind the gateway of
+  `test/conf/conf.d/165-home-gateway.conf` (port 18247).
 
 ```console
 $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
