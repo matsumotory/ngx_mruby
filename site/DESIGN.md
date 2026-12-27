@@ -75,14 +75,8 @@ typography:
     ruby:
       fontSize: 0.9375rem
       fontWeight: 500
-    prompt:
-      fontSize: 1.375rem
-      fontWeight: 500
     button:
       fontSize: 1.0625rem
-      fontWeight: 500
-    command:
-      fontSize: 0.9375rem
       fontWeight: 500
     small:
       fontSize: 0.875rem
@@ -285,9 +279,9 @@ the adopted v3 direction with the priorities of past deployments.
 The home page shows what ngx_mruby does, and the documentation is read by
 agents. A person looks at the pictures and sees that requests of AI
 applications and agents pass a decision in Ruby inside nginx, on their way
-to model APIs and MCP servers. What they do next is to hand the
-documentation to their agent, or to run one command. Explanations, limits
-and procedures stay in the documentation, which an agent reads in full.
+to model APIs and MCP servers. What they do next is to ask their agent.
+Explanations, limits and procedures stay in the documentation, which the
+agent reads in full.
 
 Words are the last means of the home page. When a picture is not
 understood, the picture is redrawn; a sentence, a second explanation or a
@@ -312,6 +306,18 @@ page of another gateway. What stays from that direction: words are the last
 means, a picture that is not understood is made again instead of explained,
 and the page lists no documents.
 
+### Everything is asked of an agent, adopted on 2026-12-27
+
+Text is read by agents, so the home page gives a person nothing to read and
+no document to open. Its one verb is to ask: whatever can be pressed for
+what a person wants to do gives a text to hand to an agent. Trying it with
+Docker, installing it, the three uses that the scenes show, a rule of one's
+own, an upgrade and the search for a fault are all asked in the same way.
+The links to documents left the header, the scenes and the cover. A person
+who wants to read finds them at the foot of the page and below the plate in
+the menu. The menu and the foot are parts of the machine like the rest: its
+cover, and the metal plate that an engine has.
+
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
 The direction of the project does not change: the home page leads with the
@@ -319,8 +325,7 @@ The direction of the project does not change: the home page leads with the
 gateway for AI applications that combine models, agents and MCP
 components, with Ruby as the policy mechanism and nginx as the transport.
 The site stays the site of a middleware OSS: the name says what the
-software is, one command runs it, and nothing on the page is a
-demonstration to operate. The paint that a reader can choose and the press
+software is, and nothing on the page is a demonstration to operate. The paint that a reader can choose and the press
 that runs the engine change the picture only, and nobody needs them to
 understand it.
 
@@ -330,24 +335,24 @@ understand it.
 
 One machine in three acts, from the top, and nothing else:
 
-1. The header of every page, without the theme button.
+1. The logo and the button of the menu.
 2. The engine. Over its photograph stand the title, which says what the
-   software is, the button that copies the setup prompt for an agent
-   (エージェントに導入を頼む文をコピー), a link to the command below
-   (Dockerで試す, Try with Docker), the newest pre-release and the newest
-   stable release from the git tags, and three paints to choose from. Until
-   v3.0.0, the stable number leads to the v2 documentation.
+   software is, a glass tube with a ruby at its end (エージェントに頼む, Ask
+   your agent), two asks that a first reader often has and a third button
+   for the others, the newest pre-release and the newest stable release from
+   the git tags, and three paints to choose from. Until v3.0.0, the stable
+   number leads to the v2 documentation.
 3. The inside of the engine, in three scenes: the model decides the
    destination, the budget of tokens stops the next request, the allowed
-   tools pass. Each has a heading, which is its link to the guide, and under
-   it the line of Ruby that decides at that moment.
-4. The cover of the engine, which rises over the second act. The prompt
-   stands on a plate with a golden rim, with the button of the first screen
-   again, and the command on a plate with a steel rim, with the link to the
-   next step, sending a request.
-5. The footer of every page.
+   tools pass. Each has a heading, under it the line of Ruby that decides at
+   that moment, and a tube that hands over the ask for it (これを頼む, Ask
+   for this).
+4. The cover of the engine, which rises over the second act, with a plate
+   with a golden rim on it: [the asks](#the-asks-of-the-home-page).
+5. The metal plate of the engine, with the links to its documents and its
+   project, its author and its license.
 
-The title, the button, the link to the command and the engine stand in the
+The title, the tube, the two asks and the engine stand in the
 first screen, on a computer and on a phone. The links to documents, releases
 and the state of CI are on the [documentation index](../docs/README.md) and
 in `llms.txt`, not here: a pull request that adds a guide links it there
@@ -366,25 +371,21 @@ which come from the git tags, and without the Ruby:
 
 | | Japanese | English |
 |---|---|---|
-| First screen, computer / phone | 110 / 100 | 150 / 140 |
-| Page, computer / phone | 460 / 450 | 625 / 615 |
+| First screen, computer / phone | 100 / 95 | 130 / 125 |
+| Page, computer / phone | 335 / 310 | 550 / 515 |
 | Title / heading of a scene | 24 / 18 | 40 / 32 |
 | Ruby of the three scenes | 250 | 250 |
-| Sentences besides the prompt | 0 | 0 |
+| Sentences besides the asks | 0 | 0 |
+| Title / text of an ask | 14 / 300 | 28 / 620 |
 | Links, header and footer included | 20 | 20 |
 
-`check-home.mjs` fails above a limit. A change that needs more room takes
-other words away; it does not raise a limit. The limits were set anew with the
-machine. On a computer, the page got shorter, from 505 to 460 characters in
-Japanese and from 650 to 625 in English. The first screen may hold 5
-characters more in Japanese and 20 more in English than with the line
-drawings, because its title now says where the gateway runs and in which
-language it is written, and its button says for whom the prompt is. The
-rules behind the numbers:
+The page has the rows of the asks and the text of the one that is open, whose
+characters count as an ask and not here. `check-home.mjs` fails above a
+limit. A change that needs more room takes other words away; it does not
+raise a limit. The rules behind the numbers:
 
-- One thing is said once. A heading has no text under it but its Ruby, and no
-  two links of the content lead to the same place. Only the button of the
-  prompt stands twice, at the start and at the end.
+- One thing is said once. A heading has no text under it but its Ruby and the
+  tube with its ask.
 - The Ruby is the decision itself, not an example of it: each line stands in
   the file that `RUBY` in `text.mjs` names, word for word, but for the marks
   of a line break, and the line that refuses takes the place of the line that
@@ -394,9 +395,7 @@ rules behind the numbers:
 - What is shown is true of the newest pre-release. A planned use, or a
   capability that is only on `next`, is not drawn.
 - What a reader copies is on the page in full, so that nobody copies text
-  unseen, and it works when it is selected and copied by hand: a line of
-  the command ends with `&&`, because a shell stops at a line that starts
-  with it.
+  unseen, and it can be selected and copied by hand.
 - The description of each act for screen readers, and the description for
   search, say the same as the picture, and do not count.
 
@@ -405,6 +404,44 @@ Latin and Japanese letters, because they were placed with the pictures. The
 faces of the page hold only the characters that it writes
 (`src/home-page/fonts/chars.txt`); a new character needs the faces to be cut
 again with `subset.sh` there.
+
+### The asks of the home page
+
+`site/src/home-page/asks.mjs` holds the asks, the texts that a reader hands to
+an agent. The plate (`AskPlate.astro`) shows one row for each: its title, and
+opened, the whole text with its button. So nobody copies a text unseen.
+
+- **Which asks.** How it works, a trial with Docker, the installation, each of
+  the three scenes, a rule of one's own, an upgrade, and the search for a
+  fault. A scene without its ask, or a new capability on the page without
+  one, is not finished.
+- **What an ask says.** The first line names the page of the documentation
+  that the agent reads and what it is asked to do. Three to five more lines
+  ask it to look at what is there first, to leave the decisions to the
+  reader, to show what it will do and wait for a yes, and to check the
+  result. Everything in it is true of the documentation that it names.
+- **The reader's own words.** The field on the plate makes them the goal of
+  such a text. Without words, the text asks the agent to ask first. Nothing
+  is sent from the page.
+- **One plate, two places.** It stands on the cover at the end of the page,
+  and in the menu. The menu is that cover: it closes over the page from below
+  in 360 ms, and opens again to where the reader was. Whatever is pressed in
+  the first two acts closes the cover, with its ask open. Below the plate in
+  the menu stand the ways out for a person who reads: the documentation,
+  GitHub and the other language.
+- **Rows.** One row is open at a time. When one opens, the row that was
+  pressed stays where it is. From 80em the text stands beside the rows,
+  one is always open, and the plate keeps its size. The ruby in front of the
+  open row is lit.
+- **After the press.** The button says what happened (コピーしました, コピー失敗),
+  and a refused clipboard leaves the text selected. On a computer, two links
+  put the text into the input box of an app, as in the row of
+  [Handing a page to an agent](#handing-a-page-to-an-agent).
+- **Without scripts** the tubes are links to their rows on the cover, the rows
+  open, and the text can be selected. The field and the buttons are gone.
+
+The texts are set in the face of the documentation, because the faces of the
+page hold the characters of its own words only.
 
 ### The pictures of the home page
 
@@ -421,7 +458,8 @@ What a part of the machine means is the same in every act:
 
 Red belongs to the ruby. A request is white before and after it, a refused
 one goes out and turns gray, and one red line leads from the ruby down to the
-prompt.
+plate with the asks. A tube with a ruby at its end is what a reader presses
+to ask.
 
 Each scene shows what an example or a test does:
 
@@ -636,9 +674,10 @@ that unit plus 1em, since a name does not break inside
 
 ## Components and interactions
 
-The header is the same on every page and holds six items: the logo and
-wordmark, Docs, search, the theme button, the language link and GitHub.
-The home page has no theme button, because it has one palette. They are
+The header is the same on every page of the documentation and holds six
+items: the logo and wordmark, Docs, search, the theme button, the language
+link and GitHub. The home page has the logo and the button of its menu at
+every width ([The home page](#the-home-page)). They are
 plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
 hover. At 640px and below the header holds the logo, Docs and search beside
@@ -654,7 +693,8 @@ the shortcut works. The language link leads
 to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`).
 
-The footer is the same on every page, one or two lines without headings:
+The footer is the same on every page of the documentation, one or two lines
+without headings:
 Releases, the documentation of the other version, Security, Contributing and
 `llms.txt`, then who leads the project, the copyright and the license. A
 page made from a Markdown source adds the link to it and its date. The
@@ -721,7 +761,8 @@ JavaScript; navigation is not counted as a demo control.
 Only state changes transition, for 150ms. No entrance, scroll or routing
 animation, but for the motion of
 [the pictures of the home page](#the-pictures-of-the-home-page). A transition moves only color, background color, border color,
-opacity or transform, and none takes more than 200ms (`check-css.mjs`,
+opacity or transform, and none takes more than 200ms, but for the cover that
+closes over the home page as its menu (`check-css.mjs`,
 `check-styles.mjs`). Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
 ordinary code and page content do not require horizontal scrolling. Search
@@ -791,18 +832,8 @@ maker documents, and only when that documentation says that the link fills
 the input box, not that it sends the text; the comment in
 `page-actions.mjs` names the pages read.
 
-**On the home page** the prompt is the main thing to take away. It names the
-`llms.txt` of the language, asks which of the three tasks at the top of that
-file the reader wants (try it, write a configuration, move from v2), and asks
-the agent to show what it will do before it runs or changes anything. Two
-buttons with the same label copy the same text: the first one shows it over the page, the second one stands on the plate that holds the text. A
-third button copies the command.
-They say what happened as the row does (コピーしました, コピー失敗), and a refused
-clipboard leaves the text selected where it stands. Without JavaScript a
-link to the plate takes the place of the first button, and the other two are
-gone. The home page says エージェント (agent) and names no product, because the
-prompt works in any of them. `check-home.mjs` checks the text and its URL,
-and `check-home-interaction.mjs` the buttons.
+**The home page** has asks of its own, one for each thing that a reader may
+want to do ([The asks of the home page](#the-asks-of-the-home-page)).
 
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text

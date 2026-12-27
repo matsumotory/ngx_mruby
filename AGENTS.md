@@ -41,15 +41,16 @@ and the existing order of work, with stability before new capabilities.
 The bilingual home page shows that direction as one machine: an engine with
 a ruby at its center, in which requests of AI applications and agents pass a
 decision in Ruby on their way to model APIs and MCP servers. It holds the
-title, the pictures with the line of Ruby that decides, the versions, a
-prompt that hands the documentation to the reader's agent, and one command.
-It explains nothing in sentences and lists no documents: capabilities,
+title, the pictures with the line of Ruby that decides, the versions, and the
+asks: texts that a reader hands to an agent, one for each thing to do.
+It explains nothing in sentences and leads to no document: capabilities,
 builds, configuration examples, limits and the planned uses are in the
 documentation, whose entry is the documentation index (`docs/README.md` and
 `docs/ja/README.md`, `/docs/` and `/ja/docs/` on the site), and which agents
 read through `llms.txt`.
 [The home page](site/DESIGN.md#the-home-page) has its rules: the number of
-words, what each part of the machine means, the motion and the weight.
+words, the asks, what each part of the machine means, the motion and the
+weight.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
@@ -1328,9 +1329,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
 - The home pages. `/` and `/ja/` of 3.x have routes of their own
   (`src/pages/index.astro`, `src/pages/ja/index.astro`), and everything
   that only they use is in `src/home-page/`; `build-v2.mjs` leaves both
-  out. `HomePage.astro` puts the header, the menu, the search and the
-  footer of every page around `Home.astro`, which is built from the words
-  (`text.mjs`, set into lines by `typeset.mjs`), the versions of the git tags
+  out. `HomePage.astro` puts a header, a menu and a footer of their own
+  (`HomeHeader.astro`, `HomeMenu.astro`, `HomeFooter.astro`) around
+  `Home.astro`, which is built from the words
+  (`text.mjs`, set into lines by `typeset.mjs`), the asks for an agent
+  (`asks.mjs`, shown by `AskPlate.astro`, with `ask.js` and `ask.css`), the
+  versions of the git tags
   (`Versions.astro`) and the rendered photographs (`stills/`, `stills.mjs`).
   The programs that make the photographs are in `site/art/`, whose
   `README.md` says when and how to run them; the build and the checks use
@@ -1467,9 +1471,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     terminal frames and external fonts.
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence
-    besides the prompt, at most 20 links, the versions of the git tags, the
-    prompt and its URL, the command (that of the model API proxy guide), the
-    Ruby of the scenes, which stands word for word in its source, the
+    besides the asks, at most 20 links, the versions of the git tags, the
+    asks (the same ones in both languages and on both plates, their size and
+    their URLs, one for each scene), the Ruby of the scenes, which stands word for word in its source, the
     photographs of each act in the forms for every window with one
     description each, the weight of the page and of each photograph, and the
     engine that the photographs show. It rejects performance figures and SVG
@@ -1595,10 +1599,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
     load, which run once, end within five seconds in the finished photograph
     and move nothing but painted layers; the page of pictures, under reduced
     motion, in print, without JavaScript and without a graphics processor,
-    which loads nothing of the moving part; the three copy buttons with the
-    mouse and the keyboard, at 100% and 200% text and with a refused
-    clipboard, which move nothing; the command as a reader selects it, with
-    its line breaks, which a shell must read; and every link of the page. It
+    which loads nothing of the moving part; every ask, from what is pressed
+    to the text on the clipboard, with the mouse and the keyboard, at 100%
+    and 200% text, in the reader's own words, with a refused clipboard and
+    without JavaScript; the menu, which gives the focus back; and every link
+    of the page. It
     then checks the six snippets of the configuration examples guide, with
     the real clipboard in Chromium;
   - `node scripts/check-home-3d.mjs`: the way down through the home page in
@@ -1649,8 +1654,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains the acts of the home page as pictures, the prompt with
-  the command, the footer and the request phases diagram. `index.md` lists the captures.
+  `review/` contains the acts of the home page as pictures, the plate with
+  the asks, the footer and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests
   it, and keep generated images out of source history (`site/DESIGN.md`,
