@@ -469,9 +469,9 @@ requires them to be decided before step 1.
   that `master` stays the released 3.x line that users of the default branch
   build, as it is the released 2.x line today. The other choice is to retire
   `next` and develop 3.1 on `master`.
-- **How long the last release candidate stays out before v3.0.0.**
-  Recommendation: at least two weeks without a new report that blocks the
-  release.
+- **How long the last release candidate stays out before v3.0.0.** No date
+  and no period is set. When v3.0.0 is released is decided at that time, from
+  the state of the last release candidate and the reports against it.
 - **How a fix that both lines need travels after the promotion.**
   Recommendation: fix `master` first and backport the fix to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.
