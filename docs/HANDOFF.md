@@ -4547,14 +4547,30 @@ checking whether a decision fits the evidence and requirements.
   owner of the code (`.github/CODEOWNERS`) when another person opened it. The
   ruleset `owner-approves` asks for it and exempts the administrator, and
   `protected-lines` keeps `ci-ok`, the pull request, and the refusal of a
-  force push and a deletion. A session merges without `--admin`. Rationale: nearly all pull requests come from the owner's
-  account, so the approval of a second person never came, and every merge
-  passed over all rules, `ci-ok` included. A single account of someone else
-  still cannot change a line alone. It replaces the approval of the decision
+  force push and a deletion. A session merges without `--admin`. Rationale:
+  nearly all pull requests come from the owner's account, so the approval of
+  a second person never came, and every merge passed over all rules, `ci-ok`
+  included. A single account of someone else still cannot change a line
+  alone. It replaces the approval of the decision
   of 2026-12-23 below and the merge with the exception of administrators.
   Written in "Review and merge" of `AGENTS.md` and in "Promoting v3 to
   master" of `docs/DEVELOPMENT.md`; #1086 writes it on `master`, whose
   pull requests read `CODEOWNERS` from there.
+- **2026-12-27, everything on the home page is asked of an agent.**
+  Adopted: what can be pressed for something that a person wants to do gives
+  a text for an agent: a trial with Docker, the installation, the three uses
+  of the scenes, a rule of one's own, an upgrade, the search for a fault, and
+  questions. Each text is seen in full before it is copied, and a field takes
+  the reader's own words. The link to Docs left the header, the scenes no
+  longer lead to guides, and the command left the cover. The header has the
+  logo and the menu, the menu is the cover of the engine, which closes over
+  the page, and the footer is the metal plate of the engine. Rationale: text
+  is read by agents, so a link to a document in the middle of the page gave
+  a person something to read. The documents stay reachable from the menu and
+  the plate at the foot. It replaces the setup prompt, the command and the
+  header and the footer of every page in the decisions of 2026-12-26 and
+  2026-12-24 below. Written in "The asks of the home page" of
+  `site/DESIGN.md`.
 - **2026-12-26, the home page shows one machine.** Adopted: an engine,
   painted all over, with a ruby at its center, takes the place of the line
   drawings of 2026-12-24. The page has three acts: the engine with the

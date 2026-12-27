@@ -5,12 +5,15 @@
 //
 // - The words (site/DESIGN.md, "The words of the home page"): the number of
 //   characters of the first screen and of the page, no sentence besides the
-//   prompt, and at most 20 links. The version numbers come from the git tags
+//   asks, and at most 20 links. The version numbers come from the git tags
 //   and are not counted, so that a release cannot fail this check. The Ruby
 //   of the scenes is counted on its own and stands in the repository word for
 //   word. All of the words are in the faces of the page.
-// - The prompt, the same in both places, and the command, the one of the
-//   guide, whose commands the examples workflow runs.
+// - The asks (site/DESIGN.md, "The asks of the home page"): the same ones in
+//   both languages, on the cover and in the menu, short enough to be read
+//   before they are copied, and every page that they name is in the build.
+//   What can be pressed leads to an ask, and a button copies the one of its
+//   own row.
 // - The pictures: one of each act in the forms for every window, where the
 //   scripts of the page look for them and for a page without scripts, one
 //   description each for screen readers, and the engine that they were
@@ -24,9 +27,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { COMMAND, GUIDES, HOME, RUBY, plain } from '../src/home-page/text.mjs';
+import { ASKS, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
+import { HOME, RUBY, plain } from '../src/home-page/text.mjs';
 import { engineMark, isSameEngine } from './lib/home-stills.mjs';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
+import { claudeLink, codexLink } from './lib/page-actions.mjs';
 import { GITHUB_URL, HOME_PAGES, SITE_URL } from './lib/site.mjs';
 import { latestPrereleaseTag, latestReleaseTag } from './lib/release-state.mjs';
 import { repoTags } from './lib/release-notes.mjs';
@@ -47,14 +52,17 @@ function args() {
 
 // The budget of site/DESIGN.md, "The words of the home page": characters
 // without spaces and without version numbers, on a computer and on a phone.
-// first: the header, the title, the buttons, the versions and the word for
-// the paints. ruby: the lines of the three scenes, which the numbers of the
-// page leave out. A change that needs more removes other words; it does not
-// raise these numbers.
+// first: the header, the title, what can be pressed, the versions and the word
+// for the paints. page: that, the headings of the scenes, the plate with the
+// titles of its asks, and the footer. The Ruby of the scenes and the text of
+// the ask that is open have limits of their own. A change that needs more
+// removes other words; it does not raise these numbers.
 const BUDGET = {
-  ja: { pc: { first: 110, page: 460 }, phone: { first: 100, page: 450 }, ruby: 250 },
-  en: { pc: { first: 150, page: 625 }, phone: { first: 140, page: 615 }, ruby: 250 },
+  ja: { pc: { first: 100, page: 335 }, phone: { first: 95, page: 310 }, ruby: 250 },
+  en: { pc: { first: 130, page: 550 }, phone: { first: 125, page: 515 }, ruby: 250 },
 };
+// The title and the text of an ask, as it is copied, with its spaces
+const MAX_ASK = { ja: { title: 14, text: 300 }, en: { title: 28, text: 620 } };
 const MAX_LINKS = 20;
 const MAX_HEADING = { ja: { h1: 24, h2: 18 }, en: { h1: 40, h2: 32 } };
 // The budget of site/DESIGN.md, "The weight of the home page", in bytes as
@@ -88,38 +96,105 @@ function codeBlockTexts(tree) {
 }
 
 const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.properties?.href);
-const byClass = (tree, name) => elements(tree).find((e) => hasClass(e, name));
+const allOf = (tree, name) => elements(tree).filter((e) => hasClass(e, name));
+const byClass = (tree, name) => allOf(tree, name)[0];
 const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
 
-// What a reader of a phone does not see, by the rules of site.css: the links
-// that its header moves into the menu. In neither layout: the menu, the
-// search dialog, and the link that takes the place of the first button
-// without JavaScript.
+// What a reader of a phone does not see, by the rules of home.css and ask.css:
+// the word before the paints, and the links that open an app of a computer.
 const UNSEEN = {
   pc: () => false,
-  phone: (e) => hasClass(e, 'header-link') && !hasClass(e, 'docs-link'),
+  phone: (e) => e.properties?.id === 'schemes-name' || e.properties?.dataApp !== undefined,
 };
-const never = (e) => ['script', 'style', 'template', 'dialog', 'defs'].includes(e.tagName)
+const never = (e) => ['script', 'style', 'template', 'defs'].includes(e.tagName)
   || (e.properties?.hidden !== undefined && e.properties.hidden !== false)
-  || ['sr-only', 'site-menu', 'site-skip-link', 'copy-link'].some((name) => hasClass(e, name));
-// The nodes that a reader sees, in document order.
+  || ['sr-only', 'site-skip-link'].some((name) => hasClass(e, name));
+// The nodes that a reader sees, in document order. Of a row that is closed, that is its title.
 function seen(node, unseen) {
   if (node.type === 'element' && (never(node) || unseen(node))) return [];
-  return [node, ...(node.children ?? []).flatMap((child) => seen(child, unseen))];
+  const isClosed = node.tagName === 'details' && !node.properties.open;
+  const children = (node.children ?? []).filter((child) => !isClosed || child.tagName === 'summary');
+  return [node, ...children.flatMap((child) => seen(child, unseen))];
 }
 // Characters without spaces and without the version numbers of the tags.
 const size = (text) => [...text.replace(/v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?/g, '').replace(/\s/g, '')].length;
-const words = (nodes) => nodes.filter((n) => n.type === 'text').map((n) => n.value).join(' ');
+const words = (nodes) => nodes.map((n) => (n.type === 'text' ? n.value : n.properties?.placeholder)).filter(Boolean).join(' ');
 const inside = (tree, test) => new Set(elements(tree).filter(test).flatMap((e) => [e, ...elements(e)]));
+
+/** The texts of the asks, before they are on a page */
+function checkAsks(dist, repo, problem) {
+  const lines = (lang) => Object.entries(ASKS[lang]).map(([id, [, text]]) => `${id} ${text.length}`);
+  if (lines('ja').join() !== lines('en').join()) problem(`the two languages have other asks, or an ask with another number of lines: ${lines('ja').join(', ')}, and ${lines('en').join(', ')}`);
+  if (OWN.ja.rest.length !== OWN.en.rest.length) problem('the text around the own words of a reader has another number of lines in the other language');
+  for (const id of SCENE_ASKS) if (!ASKS.en[id]) problem(`there is no ask ${id} for its scene`);
+  for (const lang of ['en', 'ja']) {
+    const texts = Object.entries(ASKS[lang]).map(([id, [title]]) => [id, title, askText(lang, id)]);
+    for (const [id, title, text] of texts) {
+      for (const [part, got] of Object.entries({ title, text })) {
+        const most = MAX_ASK[lang][part], length = [...got].length;
+        if (length > most) problem(`the ${part} of the ask ${id} (${lang}) has ${length} characters, over ${most}`);
+      }
+      for (const [version] of text.matchAll(/\bv\d+\.\d+\.\d+(-[a-z]+\.\d+)?/g)) if (!repoTags(repo).includes(version)) problem(`the ask ${id} (${lang}) names ${version}, which is not released`);
+    }
+    // A URL ends at a space or at the end of its line, so what follows it would be a part of it here.
+    const { first, goal, open, rest } = OWN[lang];
+    for (const [id, , text] of [...texts, ['of the reader', '', [first, goal, open, ...rest].join('\n')]]) {
+      const urls = text.match(/https?:\/\/\S+/g) ?? [];
+      if (!urls.length) problem(`the ask ${id} (${lang}) names no page for the agent to read`);
+      for (const url of urls) {
+        const file = url.startsWith(`${SITE_URL}/`) && path.join(dist, decodeURI(url.slice(SITE_URL.length)));
+        if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) problem(`the ask ${id} (${lang}) names ${url}, which is not a file of the build with a space after it`);
+        else if (url.includes('/ja/') !== (lang === 'ja')) problem(`the ask ${id} (${lang}) names ${url}, a page in the other language`);
+      }
+    }
+  }
+}
+
+/** A plate with the asks: the one on the cover, or the one in the menu */
+function checkPlate(home, id, lang, problem) {
+  const plate = byId(home, id);
+  if (!plate) {
+    problem(`the plate #${id} is missing`);
+    return;
+  }
+  const say = (message) => problem(`#${id}: ${message}`), t = HOME[lang];
+  const [own, ...rows] = elements(plate).filter((e) => e.tagName === 'details');
+  if (!own || !hasClass(own, 'own') || own.properties.hidden === undefined) say('the row for the own words of the reader comes first and is hidden until there are some');
+  const names = new Set([own, ...rows].map((row) => String(row?.properties.name)));
+  if (names.size !== 1) say(`its rows have the names ${[...names].join(', ')}: with one name, one row closes the other`);
+  const opened = rows.filter((row) => row.properties.open).length, isFirstOpen = !!rows[0]?.properties.open;
+  if (id === 'agent' ? opened !== 1 || !isFirstOpen : opened) say(id === 'agent' ? 'its first row alone is open' : 'its rows are closed until the menu opens');
+  const asks = Object.entries(ASKS[lang]);
+  if (rows.length !== asks.length) say(`it has ${rows.length} rows for ${asks.length} asks`);
+  for (const [i, row] of rows.entries()) {
+    const [ask, [title]] = asks[i] ?? ['', ['']], summary = elements(row).find((e) => e.tagName === 'summary');
+    if (!ask) continue;
+    if (!summary || textContent(summary).trim() !== title) say(`the row ${i + 1} is "${summary ? textContent(summary).trim() : ''}", not "${title}"`);
+    const text = byClass(row, 'ask-text');
+    if (!text || textContent(text) !== askText(lang, ask)) say(`the row "${title}" does not show the text of asks.mjs`);
+    // ask.js writes the text into these links (check-home-interaction.mjs).
+    const apps = elements(row).filter((e) => e.tagName === 'a').map((a) => a.properties.dataApp);
+    if (apps.join(' ') !== [claudeLink(''), codexLink('')].join(' ')) say(`the links of "${title}" open ${apps.join(' ')}, not the two apps of page-actions.mjs`);
+  }
+  for (const row of [own, ...rows].filter(Boolean)) {
+    const buttons = elements(row).filter((e) => e.tagName === 'button'), text = byClass(row, 'ask-text');
+    if (buttons.length !== 1 || !text?.properties.id || buttons[0].properties.dataCopy !== text.properties.id) say(`the button of a row copies ${buttons.map((e) => e.properties.dataCopy).join(', ')}, not the text of its own row, ${text?.properties.id}`);
+    else if (textContent(buttons[0]).trim() !== t.copy) say(`a button says "${textContent(buttons[0]).trim()}", not "${t.copy}"`);
+  }
+  const form = byClass(plate, 'intake'), field = form && elements(form).find((e) => e.tagName === 'input'), send = form && elements(form).find((e) => e.tagName === 'button');
+  if (!field || field.properties.placeholder !== t.goal || !field.properties.ariaLabel || send?.properties.type !== 'submit' || !send.properties.ariaLabel) say('it needs the field for the own words of the reader and the button that takes them, both with names');
+  if (form?.properties.dataOwn !== JSON.stringify(OWN[lang])) say('the text around the own words of the reader is not the one of asks.mjs');
+}
 
 function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, problem) {
   const home = byClass(tree, 'home');
   const main = elements(tree).find((e) => e.tagName === 'main');
   const header = byClass(tree, 'site-header');
   const footer = byClass(tree, 'site-footer');
+  const menu = byClass(tree, 'ask-menu');
   const versions = home && elements(home).find((e) => e.properties?.dataBanner === 'versions');
-  if (!home || !main || !header || !footer || !versions) {
-    problem('the header, the home content, its versions or the footer is missing');
+  if (!home || !main || !header || !footer || !menu || !versions) {
+    problem('the header, the menu, the home content, its versions or the footer is missing');
     return null;
   }
   // What is in a template is not on the page until a reader asks for it.
@@ -130,7 +205,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
 
   // The parts in their order, each named by a heading of its own
   const scenes = Object.keys(t.scenes);
-  const parts = ['_top', ...scenes.map((name) => `scene-${name}`), 'agent-title', 'docker-title'];
+  const parts = ['_top', ...scenes.map((name) => `scene-${name}`), 'ask-title'];
   const sections = nodes.filter((e) => e.tagName === 'section');
   const order = sections.map((e) => String(e.properties.ariaLabelledBy));
   if (order.join() !== parts.join()) problem(`the sections are ${order.join(', ')}, expected ${parts.join(', ')}`);
@@ -140,12 +215,12 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
     if (heading?.tagName !== tag) problem(`#${order[i]} must name its section as its heading`);
     else if (!hasClass(heading, 'sr-only') && size(textContent(heading)) > most) problem(`the heading "${textContent(heading)}" has more than ${most} characters`);
   }
-  if (!sections[0] || !elements(sections[0]).includes(versions)) problem('the versions must stand in the first act, with the title and the buttons');
+  if (!sections[0] || !elements(sections[0]).includes(versions)) problem('the versions must stand in the first act, with the title and what can be pressed');
 
   // The words
   const counts = {};
-  const ruby = inside(home, (e) => hasClass(e, 'ruby'));
-  const isWord = (e) => !ruby.has(e);
+  const counted = inside(home, (e) => hasClass(e, 'ruby') || hasClass(e, 'ask-text')); // on their own
+  const isWord = (e) => !counted.has(e);
   const count = (trees, layout) => trees.filter(Boolean).flatMap((e) => seen(e, (node) => UNSEEN[layout](node) || !isWord(node)));
   for (const layout of ['pc', 'phone']) {
     const limit = BUDGET[lang][layout];
@@ -156,16 +231,15 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
     if (got.page > limit.page) problem(`the page has ${got.page} characters (${layout}), over ${limit.page} (site/DESIGN.md, "The words of the home page")`);
     if (got.links > MAX_LINKS) problem(`the page has ${got.links} links (${layout}), over ${MAX_LINKS} (site/DESIGN.md, "The words of the home page")`);
   }
-  // Besides the prompt no sentence, list or image: a painted layer holds the
+  // Besides the asks no sentence, list or image: a painted layer holds the
   // pictures, and a description of each act is for screen readers only.
   const painted = inside(home, (e) => e.properties?.dataPaint !== undefined);
-  const shown = byId(home, 'home-shown-prompt');
-  const prompt = byId(home, 'home-prompt');
+  const rows = inside(home, (e) => hasClass(e, 'ask'));
   const descriptions = nodes.filter((e) => e.tagName === 'p' && hasClass(e, 'sr-only'));
-  const allowed = (e) => e === shown || e === prompt || descriptions.includes(e) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
+  const allowed = (e) => (rows.has(e) && ['ask', 'ask-text'].some((name) => hasClass(e, name))) || descriptions.includes(e) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
   const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && !allowed(e));
-  if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image besides the prompt (site/DESIGN.md, "The words of the home page")`);
-  for (const e of nodes.filter((node) => node.properties?.dataPaint !== undefined)) {
+  if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image besides the asks (site/DESIGN.md, "The words of the home page")`);
+  for (const e of [...nodes, ...elements(menu), ...elements(footer)].filter((node) => node.properties?.dataPaint !== undefined)) {
     if (String(e.properties.ariaHidden) !== 'true') problem(`a painted layer (${e.properties.className}) is not hidden from screen readers`);
     if (textContent(e).trim() || elements(e).some((node) => ['a', 'button', 'input'].includes(node.tagName))) problem(`a painted layer (${e.properties.className}) holds a word or a control`);
   }
@@ -181,40 +255,35 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const rubySize = size(Object.values(RUBY).flatMap(({ lines }) => lines.map(plain)).join(''));
   if (rubySize > BUDGET[lang].ruby) problem(`the Ruby of the scenes has ${rubySize} characters, over ${BUDGET[lang].ruby}`);
 
-  // The faces of the page hold its words, those of the pressed buttons
-  // included. A character outside them would come from another face.
+  // The faces of the page hold its words, those of a pressed button included.
+  // A character outside them would come from another face. The text of an ask
+  // is in the face of the documentation.
   const chars = new Set(fs.readFileSync(path.join(SITE, 'src/home-page/fonts/chars.txt'), 'utf8'));
-  const missing = new Set([...words(seen(home, () => false)), ...t.copied, ...t.failed].filter((c) => c.trim() && !chars.has(c)));
+  const inFace = [home, menu, footer].flatMap((part) => seen(part, (e) => hasClass(e, 'ask-text')));
+  const missing = new Set([...words(inFace), ...t.copy, ...t.copied, ...t.failed].filter((c) => c.trim() && !chars.has(c)));
   if (missing.size) problem(`src/home-page/fonts/chars.txt lacks ${[...missing].join(' ')}: add them and run subset.sh there`);
 
-  // The prompt
-  const text = prompt ? textContent(prompt) : '';
-  if (!text || !shown || textContent(shown) !== text) problem('the prompt over the page and the prompt on its plate must be the same text');
-  const index = `${SITE_URL}${prefix}/llms.txt`;
-  const urls = text.match(/https:\/\/\S+/g) ?? [];
-  if (urls.join() !== index) problem(`the prompt must name ${index}, followed by a space, and no other URL; it names ${urls.join(' ') || 'none'}`);
-  if (!fs.existsSync(path.join(dist, prefix, 'llms.txt'))) problem(`the prompt names ${index}, which the build does not have`);
-  const buttons = nodes.filter((e) => e.tagName === 'button' && e.properties.dataCopy);
-  const targets = buttons.map((e) => String(e.properties.dataCopy));
-  if (targets.join() !== 'home-prompt,home-prompt,home-command') problem(`the copy buttons copy ${targets.join(', ')}, expected the prompt twice and the command`);
-  const others = nodes.filter((e) => e.tagName === 'button' && !e.properties.dataCopy && !hasClass(e, 'halt'));
-  if (others.length) problem('a button that neither copies nor stops the motion');
-  const labels = buttons.slice(0, 2).map((e) => textContent(e).trim());
-  if (!labels[0] || labels[0] !== labels[1]) problem(`the two buttons of the prompt say "${labels.join('" and "')}", not the same`);
-  // Without JavaScript nothing can copy: the link leads to the plate and has its name.
-  const fallback = byClass(home, 'copy-link');
-  const plate = byId(home, 'agent-title');
-  if (fallback?.properties.href !== '#agent' || !plate || textContent(fallback).trim() !== textContent(plate).trim()) problem('a link to #agent with the name of the plate must take the place of the first button without JavaScript');
-
-  // The command, in the words of the guide
-  const command = byId(home, 'home-command');
-  if (!command || textContent(command) !== COMMAND.join(' ')) problem(`the command is "${command ? textContent(command) : ''}", not "${COMMAND.join(' ')}"`);
-  const guide = fs.readFileSync(path.join(repo, lang === 'ja' ? 'docs/ja/guides/agent-proxy.md' : 'docs/guides/agent-proxy.md'), 'utf8');
-  if (!guide.includes(COMMAND.map((line) => line.replace(/ &&$/, '')).join('\n'))) problem('the command differs from the commands of the model API proxy guide');
+  // The asks, on the cover and in the menu, and what leads to them
+  checkPlate(home, 'agent', lang, problem);
+  checkPlate(menu, 'menu', lang, problem);
+  const ids = elements(tree).map((e) => e.properties?.id).filter(Boolean), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+  if (twice.length) problem(`two elements have the id ${twice.join(', ')}`);
+  const others = nodes.filter((e) => e.tagName === 'button' && !e.properties.dataCopy && e.properties.type !== 'submit' && !hasClass(e, 'halt'));
+  if (others.length) problem('a button that neither copies an ask nor stops the motion');
+  const presses = nodes.filter((e) => e.properties?.dataAsk !== undefined);
+  for (const e of presses) {
+    const ask = String(e.properties.dataAsk), href = ask ? `#ask-${ask}` : '#agent', label = textContent(e).trim();
+    if (e.tagName !== 'a' || e.properties.href !== href || !byId(byId(home, 'agent') ?? {}, `ask-${ask || 'title'}`)) problem(`"${label}" must lead to ${href} on the plate also without scripts, not to ${e.properties.href}`);
+  }
+  const pressesIn = (part) => presses.filter((e) => elements(part ?? {}).includes(e)).map((e) => e.properties.dataAsk);
+  for (const name of scenes) {
+    const own = pressesIn(byClass(home, `scene-${name}`));
+    if (own.join() !== name || !SCENE_ASKS.includes(name)) problem(`the scene ${name} leads to the asks ${own.join(', ')}, not to its own`);
+  }
 
   // The links. check-built-links.mjs checks that they lead somewhere.
   const inVersions = new Set(linksIn(versions));
-  const want = ['#agent', '#docker', ...scenes.map((name) => prefix + GUIDES[lang][name]), `${prefix}/guides/agent-proxy/#${t.nextAnchor}`];
+  const want = ['#agent', ...Object.keys(t.first).map((name) => `#ask-${name}`), '#agent', ...scenes.map((name) => `#ask-${name}`)];
   const hrefs = linksIn(home).filter((a) => !inVersions.has(a)).map((a) => String(a.properties.href));
   if (hrefs.join(' ') !== want.join(' ')) problem(`the links are ${hrefs.join(' ')}, expected ${want.join(' ')}`);
   const named = linksIn(versions).map((a) => `${textContent(a)} ${a.properties.href}`);
@@ -229,7 +298,8 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
 
   // The pictures: for each act and scene one with a tall and a wide form,
   // whose files have the same name but for the form. head.js takes the ones
-  // whose template ends with -low for a low window: they have one form.
+  // whose template ends with -low for a low window: they have one form. The
+  // cover has its picture twice: in a tall window the second one is its lower end.
   const pictureOf = (picture, isLow) => {
     const names = new Set(), forms = new Set(), sources = elements(picture).filter((e) => e.properties?.srcSet || e.properties?.src);
     for (const item of sources.flatMap((e) => String(e.properties.srcSet ?? e.properties.src).split(','))) {
@@ -251,8 +321,9 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const [firstScheme, ...schemes] = Object.keys(t.schemes), still = scenes.map((_, i) => `decide ${i + 1}`);
   const templates = elements(home).filter((e) => e.tagName === 'template');
   expect('the page without scripts', nodes.filter((e) => e.tagName === 'picture').map((e) => pictureOf(e)), [`see ${firstScheme}`, ...still, 'hand full']);
-  expect('the page of pictures', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), [...still, 'hand full']);
-  expect('the cover', templates.filter((e) => e.properties.dataLayers !== undefined).flatMap((e) => picturesIn(e)), ['base', 'face', 'strip', 'beam'].map((layer) => `hand ${layer}`));
+  expect('the menu', picturesIn(menu), ['hand full']);
+  expect('the page of pictures', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), [...still, 'hand full', 'hand full']);
+  expect('the cover', templates.filter((e) => e.properties.dataLayers !== undefined).flatMap((e) => picturesIn(e)), ['base', 'face', 'strip', 'beam', 'full'].map((layer) => `hand ${layer}`));
   const waiting = new Map(templates.filter((e) => e.properties.dataPicture).map((e) => [String(e.properties.dataPicture), e]));
   for (const [name, want] of [
     ['dark', ['dark']], ['lights', [`see ${firstScheme}`, 'gem0', 'beam0', 'gem1']],
@@ -273,7 +344,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   // SMIL would run outside the rules of motion, and an image would load.
   for (const e of nodes.filter((node) => node.tagName === 'svg').flatMap((svg) => elements(svg))) if (/^(animate|animatemotion|animatetransform|set|image|foreignobject|filter)$/i.test(e.tagName)) problem(`a drawing holds <${e.tagName}> (site/DESIGN.md, "The pictures of the home page")`);
 
-  const said = words(seen(home, () => false));
+  const said = [words(seen(home, () => false)), ...Object.keys(ASKS[lang]).map((id) => askText(lang, id))].join(' ');
   const figure = PERFORMANCE.exec(said);
   if (figure) problem(`a performance figure: "${said.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/DESIGN.md, "The words of the home page")`);
   return counts;
@@ -348,6 +419,7 @@ async function main() {
     .filter((page) => page.lang === 'en' && /^(guides|reference|concepts)\//.test(page.route)).map((page) => `/${page.route}/`);
   const counts = [], weights = [];
   let indexOutline;
+  checkAsks(opt.dist, opt.repo, (message) => problems.push(`src/home-page/asks.mjs: ${message} (site/DESIGN.md, "The asks of the home page")`));
   for (const [i] of HOME_PAGES.entries()) {
     const lang = i === 0 ? 'en' : 'ja';
     const route = lang === 'en' ? '' : 'ja';
@@ -419,7 +491,7 @@ async function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; kB of ${weights.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
+  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; ${Object.keys(ASKS.en).length} asks in both languages, the same on the cover and in the menu; kB of ${weights.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
 await main();

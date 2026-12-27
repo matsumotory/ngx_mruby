@@ -58,7 +58,7 @@
      give the engine its size. On a phone the title ends 10px before the red
      light; 11vw holds when only the text is enlarged. */
   --title: min(11vw, clamp(1.625rem, 9.7vw - 0.3rem, 2rem));
-  --below-title: 11.25rem;
+  --below-title: 13.75rem;
   /* The heading of a scene and its Ruby: size, and lines times line height */
   --heading: min(1.75rem, 10vw);
   --heading-lines: 2.64;
@@ -68,10 +68,8 @@
   /* How high the words of the scenes end above the lower edge. In a tall
      window that is above the button that stops the motion, and above the cover
      when it starts to rise. */
-  --seat: max(var(--floor) + 3rem, 31 * var(--unit) + 1rem);
-  --prompt: 1.0625rem;
+  --seat: max(var(--floor), 31 * var(--unit) - 0.5rem);
   --button: 1.0625rem;
-  --command: 0.875rem;
   --small: 0.875rem;
   /* The third act: how many pixels one pixel of its picture is, how far it
      covers the act before, where the plates start, and their inner edge */
@@ -94,9 +92,8 @@
 }
 @media (max-width: 22.4375em) {
   :root[data-home] {
-    --below-title: 12.75rem;  /* The versions take three lines. */
+    --below-title: 14.5rem;
     --ruby-lines: 4.8;
-    --prompt: 0.9375rem;
   }
 }
 @media (max-width: 24.3125em) {
@@ -110,7 +107,7 @@
     --edge-end: calc(32px + env(safe-area-inset-right, 0px));
     --floor: calc(40px + env(safe-area-inset-bottom, 0px));
     --title: 2.75rem;
-    --below-title: 7.25rem;
+    --below-title: 12rem;
     --plate-edge: var(--space-6);
   }
 }
@@ -121,15 +118,15 @@
     --edge: calc(48px + env(safe-area-inset-left, 0px));
     --edge-end: calc(48px + env(safe-area-inset-right, 0px));
     --floor: 12svh;
-    --below-title: 10.5rem;
+    --below-title: 12.5rem;
     --heading: 1.75rem;  /* clear of the ring around the ruby */
     --heading-lines: 1.4;
     --ruby: 0.9375rem;
     --ruby-lines: 3.2;
-    --seat: var(--floor);
-    --prompt: 1.375rem;
-    --command: 0.9375rem;
+    --seat: calc(var(--floor) - 3.5rem);
     --plate-edge: var(--space-7);
+    /* The large name on the cover stays free. */
+    --plate-wide: min(62vw, 72rem);
   }
 }
 @media (min-width: 68.75em) {
@@ -160,9 +157,7 @@
     --title: max(3.75rem, 4.167 * var(--grow));
     --heading: max(2.5rem, 2.8 * var(--grow));
     --ruby: max(0.9375rem, 1.08 * var(--grow));
-    --prompt: max(1.375rem, 1.53 * var(--grow));
     --button: max(1.0625rem, 0.5rem + 0.62 * var(--grow));
-    --command: max(0.9375rem, 1.04 * var(--grow));
     --small: max(0.875rem, 0.4rem + 0.53 * var(--grow));
     --plate-edge: max(48px, 3.2 * var(--grow));
   }
@@ -751,7 +746,7 @@
   inset: auto var(--edge-end) var(--floor) var(--edge);
   isolation: isolate;
 }
-.see-words :is(h1, a, button, .schemes, .home-shown) {
+.see-words :is(h1, a, button, .schemes) {
   pointer-events: auto;
 }
 .see-words.gone,
@@ -818,60 +813,32 @@
   display: grid;
   margin-top: var(--space-5);
 }
-.home .button {
+/* What needs scripts */
+:root:not([data-home-script]) .home :is(.halt, .schemes) {
+  display: none;
+}
+.home-actions .tube {
+  width: 100%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.chips a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  min-height: 56px;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-5);
-  border: 1px solid var(--color-button-bg);
-  border-radius: var(--radius-frame);
-  background-color: var(--color-button-bg);
-  color: var(--color-button-text);
-  font: inherit;
-  font-size: var(--button);
-  line-height: var(--leading-nav);
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-primary);
+  font-size: 0.9375rem;
   letter-spacing: 0.01em;
-  text-align: center;
-  cursor: pointer;
-  transition: opacity var(--duration-short);
 }
-.home .button:lang(ja) {
-  word-break: keep-all;
-}
-.home .button .icon {
-  margin-inline-end: -4px;
-}
-.home .button:hover {
-  opacity: 0.9;
-}
-.home .quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: 48px;
-  font-size: var(--button);
-  letter-spacing: 0.02em;
-  text-decoration: underline 1px var(--color-link-underline);
-  text-underline-offset: 0.4em;
-}
-.home :is(.quiet, .home-next):hover {
-  text-decoration-color: currentColor;
-}
-.home [data-copy] .icon-done,
-.home [data-copy][data-state='done'] .icon-copy {
-  display: none;
-}
-.home [data-copy][data-state='done'] .icon-done {
-  display: block;
-}
-/* The buttons need scripts. Without them the first one is a link to the
-   prompt below, before the first paint. */
-:root:not([data-home-script]) .home :is(button, .schemes),
-:root[data-home-script] .home .copy-link {
-  display: none;
+.chips a:hover {
+  border-color: var(--color-text-primary);
 }
 .home-state {
   display: flex;
@@ -990,47 +957,6 @@
   display: none;
 }
 
-/* The prompt that was copied, over the picture above the title. copy.js keeps
-   it between the header and the lower edge of the window (--room). */
-.home .home-shown {
-  position: absolute;
-  z-index: 4;
-  inset: auto 4px calc(100% + 24px);
-  display: flex;
-  flex-direction: column;
-  max-height: var(--room, none);
-  padding: 20px var(--plate-edge) 28px;
-  border-radius: var(--radius-frame);
-  background-color: var(--color-bg-plate);
-}
-.home .home-shown[hidden] {
-  display: none;
-}
-.home .home-shown p {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.home-prompt {
-  position: relative;
-  font-size: var(--prompt);
-  line-height: 1.72;
-  letter-spacing: 0.01em;
-  overflow-wrap: anywhere;
-}
-.home-prompt:lang(ja) {
-  word-break: keep-all;
-}
-.home-prompt:focus,
-.home-command code:focus {
-  outline: 0;
-}
-.home :is(.home-prompt, .home-command code)::selection,
-.home :is(.home-prompt, .home-command code) *::selection {
-  background-color: var(--color-code-mark);
-  color: var(--color-text-primary);
-}
-
 /* ---- The words of the second act ---- */
 
 .decide {
@@ -1101,19 +1027,10 @@
   display: block;
   max-width: none;
 }
-.home .scene a {
-  display: inline-block;
-}
-.home .icon-go {
-  width: 0.82em;
-  height: 0.82em;
-  margin-inline-start: 0.32em;
-  vertical-align: -0.06em;
-  stroke-width: 1.8;
-  transition: transform 200ms;
-}
-.home :is(.scene a, .home-next):hover .icon-go {
-  transform: translateX(0.16em);
+.scene .tube {
+  --high: 48px;
+  align-self: flex-start;
+  margin-top: var(--space-4);
 }
 /* The Ruby that decides: the line for a request that passes, and the one that
    refuses. In the moving page the second takes the place of the first one when
@@ -1206,9 +1123,27 @@
   inset: calc(46 * var(--unit)) 0 0;
   background-color: var(--cover);
 }
-.cover img {
+[data-paint].cover img {
   object-fit: cover;
   object-position: var(--line) 0;
+}
+.cover .foot {
+  display: none;
+}
+/* A tall picture keeps its size however many rows of the plate are open: its
+   lower part with the name stands at the end of the cover, and the plate is
+   over the place where the two parts meet. */
+@media (max-aspect-ratio: 4/5) {
+  [data-paint].cover img {
+    height: min(100%, 946 * var(--unit));
+  }
+  .cover .foot {
+    display: block;
+  }
+  [data-paint].cover .foot img {
+    inset: auto 0 0;
+    mask: linear-gradient(transparent 66%, currentColor 76%);
+  }
 }
 [data-moving] .cover .complete,
 :root:not([data-moving]) .cover .layer {
@@ -1268,20 +1203,6 @@
   display: block;
   height: 108px;
 }
-.home-box,
-.home-docker {
-  position: relative;
-  z-index: 0;
-  border-radius: var(--radius-frame);
-  background-color: var(--color-bg-plate);
-}
-.home-box {
-  padding: var(--space-5) var(--plate-edge);
-}
-.home-box .button {
-  width: 100%;
-  margin-top: var(--space-5);
-}
 /* A rendered frame around a plate: its corners, and how far it stands out
    with its shadow */
 .rim {
@@ -1293,138 +1214,38 @@
   border: 1px solid transparent;
   border-image: image-set(url("./stills/plate-gold.avif") type("image/avif"), url("./stills/plate-gold.webp") type("image/webp")) 216 fill / var(--rim) / var(--rim-out);
 }
-.rim.steel {
-  inset: 0;
-  border-image-source: image-set(url("./stills/plate-steel.avif") type("image/avif"), url("./stills/plate-steel.webp") type("image/webp"));
-}
 /* The first screen does not wait for them. */
 [data-moving]:not([data-lights="done"]) .plates .rim {
   border-image-source: none;
 }
-.home-docker {
-  margin: var(--space-5) calc(-1 * var(--space-2)) 0;
-  padding: var(--space-4) calc(var(--plate-edge) + 8px) 6px;
-}
-.home .home-docker h2 {
-  margin-bottom: var(--space-2);
-  padding-inline-end: 28px;
-  font-size: var(--button);
-  font-weight: var(--weight-home);
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-}
-.home-command code {
-  display: block;
-  font-family: var(--font-home-mono);
-  font-size: var(--command);
-  line-height: 1.75;
-  letter-spacing: -0.02em;
-  /* The strict rules for Japanese text make WebKit break the URL after https://. */
-  line-break: auto;
-  overflow-wrap: anywhere;
-}
-/* The indent does not grow with the text, or the longest part would leave
-   its plate on a phone at 200%. */
-.home-command .command-line {
-  display: block;
-  padding-inline-start: var(--space-4);
-  text-indent: calc(-1 * var(--space-4));
-}
-.home .command-end {
-  display: inline-block;
-  max-width: 100%;
-  text-indent: 0;
-}
-.home .unbroken {
-  white-space: nowrap;
-}
-.home-command button {
-  position: absolute;
-  top: 6px;
-  right: calc(var(--plate-edge) - 4px);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.home-command button:hover {
-  background-color: var(--color-decision);
-}
-.home .home-next {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: var(--space-1);
-  font-size: var(--text-nav);
-  text-decoration: underline 1px var(--color-link-underline);
-  text-underline-offset: 0.36em;
-}
 #agent {
   scroll-margin-top: var(--plate-top);
 }
-#docker {
-  scroll-margin-top: 42svh;
-}
-/* For the reader who came with the second button */
-#docker:target {
-  outline: 2px solid var(--light-gold);
-  outline-offset: 3px;
-}
 
 /* ---- Phones ----
-   The versions follow the button, and the last row holds the second way, the
-   paints and the button that stops the motion. */
+   The last row holds the versions, the paints and the button that stops the
+   motion. */
 
 @media (max-width: 37.4375em) {
-  .see-words {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .home-actions,
   .home-state {
-    display: contents;
-  }
-  .home h1#_top,
-  .home-actions .button,
-  .home-versions {
-    flex: 0 0 100%;
-  }
-  .home-actions .button {
-    order: 1;
-    margin-top: var(--space-5);
-    padding-inline: var(--space-2);
-  }
-  [data-low] .home-actions .button {
+    row-gap: 0;
     margin-top: 20px;
   }
   .home-versions {
-    order: 2;
-    gap: 0 var(--space-2);
-    padding-top: var(--space-2);
+    display: grid;
+    gap: 0;
+    line-height: 1.75;
     letter-spacing: -0.01em;
   }
   .home-versions a::after {
-    inset-block: -10px;
+    inset-block: -3px;
   }
-  .home .quiet {
-    order: 3;
+  #schemes-name {
+    display: none;
   }
   .schemes {
-    order: 4;
-    height: 48px;
+    height: 44px;
     margin-inline-end: var(--space-6);
-  }
-  .home-box .button {
-    padding-inline: var(--space-2);
-    font-size: var(--text-nav);
   }
 }
 @media (max-width: 37.4375em) and (max-aspect-ratio: 4/5) {
@@ -1434,30 +1255,31 @@
   }
 }
 @media (max-width: 24.3125em) {
-  .home .button {
-    gap: var(--space-2);
-  }
   .schemes label {
     width: 40px;
   }
 }
 @media (max-width: 22.4375em) {
-  .home .button {
-    letter-spacing: 0;
-  }
-  .home-actions .button {
-    min-height: 48px;
-    margin-top: var(--space-4);
-  }
-  #schemes-name {
-    display: none;
-  }
-  .schemes {
-    margin-inline-end: 28px;
-  }
   .home-versions,
   .home-versions a {
     letter-spacing: -0.03em;
+  }
+  .home-state {
+    column-gap: var(--space-2);
+  }
+  .schemes {
+    margin-inline-end: var(--space-6);
+  }
+  .schemes label {
+    width: 32px;
+  }
+  .chips {
+    gap: var(--space-1);
+  }
+  .chips a {
+    padding-inline: var(--space-2);
+    font-size: 0.875rem;
+    letter-spacing: 0;
   }
 }
 
@@ -1465,10 +1287,7 @@
 
 @media (min-width: 37.5em) {
   .home-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: var(--space-6);
+    max-width: 25rem;
   }
   .home-state {
     margin-top: var(--space-3);
@@ -1479,27 +1298,11 @@
   .plates {
     padding-inline: calc(var(--edge) + 8px) calc(var(--edge-end) + 8px);
   }
-  .home-box {
-    padding-block: var(--space-6);
-  }
-  .home-box .button {
-    width: auto;
-  }
 }
 @media (min-width: 53.75em) {
   /* One column at the left, clear of the engine */
-  .home-actions {
-    display: grid;
-    justify-items: start;
-  }
-  .home .quiet {
-    margin-top: var(--space-2);
-  }
   .home-state {
     margin-top: var(--space-2);
-  }
-  .home .button {
-    padding-inline: var(--space-6);
   }
   [data-paint].behind {
     inset: -80px auto calc(var(--floor) * -1 - 2px) calc(var(--edge) * -1);
@@ -1548,8 +1351,7 @@
     letter-spacing: -0.02em;
   }
   .plates {
-    width: fit-content;
-    max-width: 74%;
+    width: calc(var(--plate-wide) + var(--edge-end) + 8px);
     margin-inline-start: auto;
     padding: calc(var(--plate-top) + 8px) calc(var(--edge-end) + 8px) 0 0;
   }
@@ -1557,36 +1359,9 @@
   .plates::after {
     height: 116px;
   }
-  .home-box {
-    padding-block: var(--space-7);
-  }
   .rim {
     --rim: 72px;
     --rim-out: 32px;
-  }
-  .home-box .home-prompt {
-    line-height: 1.8;
-    letter-spacing: 0.015em;
-  }
-  .home-box .button {
-    margin-top: var(--space-6);
-  }
-  .home-docker {
-    margin-top: var(--space-6);
-    padding-block: 20px 10px;
-  }
-  .home-command button {
-    top: 10px;
-  }
-  #docker {
-    scroll-margin-top: 59svh;
-  }
-  .home .home-shown {
-    --prompt: 1.0625rem;
-    inset-inline: 8px auto;
-    bottom: calc(100% + 40px);
-    width: 28rem;
-    padding: 28px;
   }
   /* On the lower edge of the cover. Below that, the name on it would be cut. */
   :root[data-home] .site-footer {
@@ -1615,30 +1390,10 @@
   .home h1#_top:lang(en) {
     line-height: 1.28;
   }
-  .home-box .sentence {
-    display: block;
-  }
-  .plates {
-    max-width: none;
-  }
 }
 @media (min-width: 93.75em) {
-  .home .button {
-    min-height: max(56px, 3.3em);
-    padding-inline: max(32px, 1.9em);
-  }
   .home .ruby {
     max-width: max(24.2rem, 26.9 * var(--grow));
-  }
-  .home-box {
-    padding-block: var(--plate-edge);
-  }
-  .home .home-next {
-    font-size: max(0.9375rem, 0.4rem + 0.6 * var(--grow));
-  }
-  .home .home-shown {
-    --prompt: var(--button);
-    width: calc(26 * var(--button));
   }
 }
 
@@ -1663,9 +1418,6 @@
   :root:not([data-moving]) [data-paint].shade-title {
     background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 94%, transparent), color-mix(in srgb, var(--color-bg-primary) 30%, transparent) 40px, color-mix(in srgb, var(--color-bg-primary) 84%, transparent) 24%, color-mix(in srgb, var(--color-bg-primary) 94%, transparent) 60%, var(--color-bg-primary) 84%);
   }
-  :root:not([data-moving]) #docker {
-    scroll-margin-top: 80px;
-  }
 }
 @media (max-height: 34.9375em) and (max-width: 29.9375em) {
   :root[data-home]:not([data-moving]) {
@@ -1685,6 +1437,23 @@
   :root[data-home]:not([data-moving]):lang(en) {
     --title: min(2rem, 4.6vw);
   }
+  /* The asks beside the tube */
+  :root:not([data-moving]) .home-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    max-width: none;
+    margin-top: var(--space-4);
+  }
+  :root:not([data-moving]) .home-actions .tube {
+    --high: 52px;
+    flex: 0 1 19rem;
+    width: auto;
+  }
+  :root:not([data-moving]) .chips {
+    flex: none;
+    margin-top: 0;
+  }
   :root:not([data-moving]) .home h1 .phrase {
     display: inline-block;
     white-space: nowrap;
@@ -1700,12 +1469,6 @@
   :root[data-home]:not([data-moving]) {
     --floor: calc(24px + env(safe-area-inset-bottom, 0px));
   }
-  :root:not([data-moving]) .home .home-shown {
-    --prompt: 0.9375rem;
-    inset: auto 8px calc(100% + 12px);
-    width: auto;
-    padding: 20px 36px;
-  }
   :root:not([data-moving]) [data-paint].shade-title {
     background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 94%, transparent), color-mix(in srgb, var(--color-bg-primary) 30%, transparent) 64px, transparent 22%, color-mix(in srgb, var(--color-bg-primary) 76%, transparent) 52%, color-mix(in srgb, var(--color-bg-primary) 94%, transparent) 74%);
   }
@@ -1713,8 +1476,6 @@
 
 /* With forced colors, the controls keep their marks. */
 @media (forced-colors: active) {
-  .home .button,
-  .home-command button,
   .halt,
   .home .scene a {
     background-color: Canvas;
@@ -1740,12 +1501,12 @@
     color-scheme: light;
   }
   .frame,
-  .home [data-paint],
-  .home :is(button, .schemes, .quiet, .icon) {
+  :root[data-home] :is([data-paint], [data-app]),
+  .home :is(button, .schemes, .tube, .chips, .icon) {
     display: none !important;
   }
   :root[data-home] :is(header.header, .site-footer),
-  .home :is(.see, .see-words, .decide, .scene-window, .scene, .hand, .plates, .home-box, .home-docker) {
+  .home :is(.see, .see-words, .decide, .scene-window, .scene, .hand, .plates, .ask-plate) {
     position: static !important;
     max-width: none !important;
     height: auto !important;

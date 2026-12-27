@@ -7,6 +7,8 @@
 {
   const home = window.ngxHome, { dataset } = document.documentElement;
   const photo = document.querySelector('.photo'), scheme = dataset.scheme;
+  // In the head, Safari can still give the height of the window without its bars.
+  home.markLow();
   photo.addEventListener('load', ({ target }) => {
     if (target.closest('.dark')) photo.dataset.came ??= 'dark';
     else if (target.closest('.lit:not(.next) > picture:not(.patch)')) photo.dataset.came = 'lit';

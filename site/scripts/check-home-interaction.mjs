@@ -1,9 +1,17 @@
 // The home pages in the browsers (site/DESIGN.md, "The home page"): the
 // place of the words and of the pictures, the lights after the load, the page
-// of pictures, and the copy buttons. Then the way into the guides, and the
+// of pictures, and the asks. Then the guide with the examples, and the
 // not-found page. The way down through the moving page needs a graphics
 // processor: check-home-3d.mjs. Its first screen is checked here, with a
 // browser that says that it has one.
+//
+// The asks ("The asks of the home page"): whatever is pressed for one opens
+// the menu at it, and closing the menu brings the reader back to the same
+// place and the focus to what was pressed. One row is open at a time, and the
+// pressed row stays where it is. Every button copies exactly the text of its
+// row, and so do the links to an app. The field makes a text of the reader's
+// own words. All of it works with the keyboard alone, and without scripts the
+// rows and their texts are there.
 //
 // The motion is checked against "The pictures of the home page": what a
 // clock moves is in a painted layer of the first act, runs once and ends
@@ -13,7 +21,6 @@
 //
 //   node scripts/check-home-interaction.mjs [--engine chromium|webkit]
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
@@ -21,8 +28,10 @@ import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
 import { themeColors } from './lib/tokens.mjs';
+import { claudeLink, codexLink } from './lib/page-actions.mjs';
 import { examples } from './lib/proxy-examples.mjs';
-import { COMMAND as LINES, GUIDES, HOME } from '../src/home-page/text.mjs';
+import { ASKS, OWN, askText } from '../src/home-page/asks.mjs';
+import { HOME } from '../src/home-page/text.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const [option, only] = process.argv.slice(2);
@@ -30,11 +39,8 @@ assert.ok(!option || (option === '--engine' && ['chromium', 'webkit'].includes(o
 const engines = [chromium, webkit].filter((engine) => !only || engine.name() === only);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
-const COMMAND = LINES.join(' ');
-// The command as a reader who copies it by hand gets it, with its line breaks
-const COMMAND_BY_HAND = COMMAND.replaceAll('&& ', '&&\n');
 // site/DESIGN.md, "The home page": the longest page, the moving one and the one of pictures
-const HEIGHT = { moving: { pc: 5200, phone: 3950 }, pictures: { pc: 4200, phone: 3850 } };
+const HEIGHT = { moving: { pc: 5350, phone: 4600 }, pictures: { pc: 4350, phone: 4500 } };
 // What is loaded when the reader goes down
 const MOVING = /\/_astro\/(descent|engine-canvas|inside-canvas|studio)\./;
 /** The browser says that it has a graphics processor. Nothing is drawn before the page scrolls. */
@@ -60,7 +66,8 @@ const WINDOWS = [[320, 640], [390, 664], [402, 664], [844, 390], [768, 1024], [1
 const LARGE_TEXT = [[1440, 900], [402, 874], [390, 664], [1024, 1366]];
 
 const SCENES = Object.keys(HOME.en.scenes);
-const guidesOf = (route) => GUIDES[route === '/ja/' ? 'ja' : 'en'];
+const langOf = (route) => (route === '/ja/' ? 'ja' : 'en');
+const COVER_CLOSES = 360; // the menu, in milliseconds
 
 const codeText = (pre) => pre.locator('.ec-line').allTextContents().then((lines) => lines.map((line) => line.replace(/\n$/, '')).join('\n'));
 
@@ -87,6 +94,13 @@ async function measure(page) {
     const box = (el) => { const { left, right, top, bottom, width, height } = el.getBoundingClientRect(); return { left, right, top: top + scrollY, bottom: bottom + scrollY, width, height }; };
     const shown = (q) => [...document.querySelectorAll(q)].filter((el) => el.checkVisibility() && el.getClientRects().length);
     const one = (q) => box(shown(q)[0]);
+    // A line of the title is as wide as its letters, and its box as the longest line.
+    const line = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const { left, right, width } = box(range);
+      return { ...box(el), left, right, width };
+    };
     // What can be pressed may be higher than the word (::after).
     const target = (el) => {
       const after = getComputedStyle(el, '::after');
@@ -103,14 +117,14 @@ async function measure(page) {
       isMoving: 'moving' in document.documentElement.dataset,
       scroll: document.documentElement.scrollWidth,
       height: document.documentElement.scrollHeight,
-      header: one('.site-header'), footer: one('.footer-inner'),
+      header: one('.site-header'), footer: one('.data-plate'),
       positions: ['header.header', 'button.site-menu-button'].map((q) => getComputedStyle(document.querySelector(q)).position),
-      title: shown('.home h1 .phrase').map(box), buttons: shown('.home-actions > :is(.button, .quiet)').map(box), versions: one('.home-versions'), schemes: shown('.schemes').map(box), samples: shown('.schemes > *').map(box), ruby,
-      left: ['.home h1 .phrase', '.home-actions > *', '.home-versions', '.scene h2 .phrase:first-child', '.ruby'].flatMap((q) => shown(q).map((el) => [q, start(el)])),
-      plates: shown('.plates .rim').map(box), // the frames of the two plates
+      title: shown('.home h1 .phrase').map(line), buttons: shown('.home-actions > .tube, .chips a, .halt').map(box), versions: one('.home-versions'), schemes: shown('.schemes').map(box), samples: shown('.schemes > *').map(box), ruby,
+      left: ['.home h1 .phrase', '.home-actions > *', '.home-versions', '.scene h2 .phrase:first-child', '.ruby', '.scene .tube'].flatMap((q) => shown(q).map((el) => [q, start(el)])),
+      plate: one('.home .ask-plate'),
       acts: [['.see', '.frame', '.photo .lit img'], ...scenes.map((name) => [`.scene-${name}`, `.scene-${name} .scene-still`, `.scene-${name} .scene-still img`]), ['.hand', '.cover', '.cover img']]
         .map(([act, picture, images]) => ({ name: act, act: one(act), picture: shown(picture).map(box)[0], loaded: shown(images).length > 0 && shown(images).every((image) => image.complete && image.naturalWidth > 0) })),
-      controls: shown('.home a, .home button, .home label').map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), target(el)]),
+      controls: shown('.home :is(a, button, label, summary, input:not(label input)), .data-plate a, .site-menu-button').map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), target(el)]),
       headings: scenes.map((name) => shown(`.scene-${name} h2`).map(box)[0]),
     };
   }, SCENES);
@@ -147,12 +161,11 @@ async function checkLayout(page, phone, isMoving = false) {
   const { viewport, header } = got;
   checkFirst(got, false);
   assert.equal(...got.positions, 'the menu button goes where the header goes');
-  for (const edge of ['left', 'right']) assert.ok(Math.abs(got.footer[edge] - header[edge]) <= 1, `the footer and the header share the ${edge} edge`);
+  for (const edge of ['left', 'right']) assert.ok(Math.abs(got.footer[edge] - header[edge]) <= 1, `the plate at the foot and the header share the ${edge} edge`);
   assert.ok(got.left.length >= 10, 'the title, the buttons, the versions, the headings and the Ruby are measured');
   assert.equal(got.isMoving, isMoving, `the page ${isMoving ? 'moves' : 'is one of pictures'}`);
   for (const [name, left] of got.left) assert.ok(Math.abs(left - header.left) <= 1, `${name} starts at ${left}, not at the common left edge ${header.left}`);
-  const [first, second] = got.plates;
-  assert.ok(got.plates.length === 2 && Math.abs(first.left - second.left) <= 1 && Math.abs(first.right - second.right) <= 1 && first.bottom <= second.top, 'the two plates share both edges and follow each other');
+  assert.ok(got.plate.left >= 20 && got.plate.right <= viewport.client - 20 && got.plate.bottom <= got.footer.top, 'the plate with the asks stands inside the window and above the one at the foot');
   // On a phone the cover begins over the end of the last scene.
   if (!isMoving) for (const [i, { name, act, picture }] of got.acts.entries()) {
     const end = Math.min(act.bottom, got.acts[i + 1]?.picture.top ?? Infinity);
@@ -228,7 +241,7 @@ async function checkPatches(page) {
       sum += Math.abs(gray - under.data[i]);
       count++;
     });
-    assert.ok(count > 1000 && sum / count <= PATCH_LIGHT, `${what} before its light is not from the picture that it lies on: it differs by ${(sum / count).toFixed(1)} of 255, over ${PATCH_LIGHT}`);
+    assert.ok(count > 500 && sum / count <= PATCH_LIGHT, `${what} before its light is not from the picture that it lies on: it differs by ${(sum / count).toFixed(1)} of 255, over ${PATCH_LIGHT}`);
   }
 }
 
@@ -263,30 +276,22 @@ async function checkPrint(page) {
   await page.emulateMedia({ media: 'print' });
   const got = await page.evaluate((scenes) => {
     const isSeen = (q) => document.querySelector(q).checkVisibility();
-    const words = ['.home h1', ...scenes.map((name) => `.scene-${name} h2`), '#home-prompt', '#home-command', '.home-versions'];
+    const words = ['.home h1', ...scenes.map((name) => `.scene-${name} h2`), '#agent h2', '#ask-docs-text', '#agent .ask:last-child summary', '.home-versions'];
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return {
-      painted: [...document.querySelectorAll('.home [data-paint], .home button, .schemes')].filter((el) => el.checkVisibility()).length,
+      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, form, [data-ask], [data-app]), .schemes, .data-plate [data-paint]')].filter((el) => el.checkVisibility()).length,
       lost: words.filter((q) => !isSeen(q)), light: words.filter((q) => color(q) !== 'rgb(0, 0, 0)'),
       height: document.documentElement.scrollHeight,
     };
   }, SCENES);
   await page.emulateMedia({ media: 'screen' });
-  assert.equal(got.painted, 0, 'a printed page has no painted layer and no button');
+  assert.equal(got.painted, 0, 'a printed page has no painted layer and nothing to press');
   assert.deepEqual([got.lost, got.light], [[], []], 'a printed page has its words, dark on white');
-  assert.ok(got.height < 1600, `a printed page has no empty acts (${got.height} px)`);
+  assert.ok(got.height < 2000, `a printed page has no empty acts (${got.height} px)`);
 }
 
-// The command as text that the reader selects, in the words and the lines
-// that the browser copies. A shell must read it to its end.
-async function checkCommandByHand(page) {
-  const text = (await page.evaluate(() => getSelection().toString())).trimEnd();
-  assert.equal(text, COMMAND_BY_HAND, 'the command copied by hand keeps its line breaks');
-  execFileSync('sh', ['-n'], { input: text });
-}
-
-/** No word is cut at an edge of the window, or stands outside its act. */
-async function checkCuts(page, what) {
+/** No word is cut at an edge of the window, or stands outside its part. */
+async function checkCuts(page, what, parts = '.see, .scene, .home .ask-plate, .data-plate, header.header') {
   const cut = await page.evaluate((acts) => {
     const found = [], { clientWidth } = document.documentElement;
     for (const act of document.querySelectorAll(acts)) {
@@ -304,12 +309,12 @@ async function checkCuts(page, what) {
       }
     }
     return found;
-  }, '.see, .scene, .plates > section, .footer-inner, header.header');
+  }, parts);
   assert.deepEqual(cut, [], `a word is cut ${what}`);
 }
 
 /** The logo, the links and the buttons of the header stand beside each other, also when the root has a larger text. */
-async function checkHeader(page, what) {
+async function checkHeader(page, what, least) {
   const { width, items } = await page.evaluate(() => ({
     width: innerWidth,
     items: [...document.querySelectorAll('.site-header > *, button.site-menu-button')].filter((el) => el.checkVisibility()).map((el) => {
@@ -317,93 +322,259 @@ async function checkHeader(page, what) {
       return { name: el.className.split(' ').at(-1), left, right };
     }),
   }));
-  assert.ok(items.length >= 3, `${what}: the logo, the search and the menu are in the header`);
+  assert.ok(items.length >= least, `${what}: the header holds ${items.length} things`);
   for (const [i, { name, left, right }] of items.entries()) {
     assert.ok(left >= 0 && right <= width, `${what}: "${name}" is cut at the edge of the header`);
     for (const other of items.slice(i + 1)) assert.ok(right <= other.left + 1 || left >= other.right - 1, `${what}: "${name}" lies over "${other.name}" in the header`);
   }
 }
 
-// The places of everything that a press must not move, in the document
-const places = (page) => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('.home .button, .home-command button, .home-versions, .plates > section, .scene, .hand')].filter((el) => el.checkVisibility()).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); })]));
+// ---- The asks ----
+const MENU = '#site__sidebar', GOAL = 'One <b>gateway</b> & 3 keys', IDS = Object.keys(ASKS.en);
+/** The menu has opened or closed, and ask.js knows it. */
+const isOpen = (page, value = true) => page.waitForFunction(([q, want]) => document.querySelector(q).matches(':popover-open') === want && document.querySelector('header.header').inert === want, [MENU, value]);
+/** Until everything stands where the last press has put it: the page scrolls in the next frame. */
+const rests = (page) => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+/** The open rows of a plate by their asks, what has the focus, and what cannot be reached */
+const stateOf = (page, id) => page.evaluate(([q, plate]) => {
+  const at = document.activeElement, nameOf = (row) => (row.matches('.own') ? 'the own words' : row.querySelector('.ask-body').id.replace(/^\w+?-/, ''));
+  const focus = at.matches('input') ? 'the field' : at.matches('.ask-plate') ? 'the plate' : at.matches('summary') ? nameOf(at.parentElement) : at.matches('.ask-text') ? `the text of ${nameOf(at.closest('.ask'))}` : at.className;
+  return {
+    rows: [...document.querySelectorAll(`#${plate} .ask`)].filter((row) => row.open).map(nameOf).join(),
+    focus: document.querySelector(q).contains(at) ? focus : `${at.tagName} outside the menu`,
+    inert: ['header.header', 'button.site-menu-button', '.main-frame', '.site-footer'].filter((part) => document.querySelector(part).inert).length, scroll: scrollY,
+  };
+}, [MENU, id]);
+const openMenu = async (page) => {
+  await page.locator('button.site-menu-button').click();
+  await isOpen(page);
+  await rests(page);
+};
+const closeMenu = async (page, way = 'Escape') => {
+  if (way === 'Escape') await page.keyboard.press('Escape');
+  else await page.locator('.shut').click();
+  await isOpen(page, false);
+};
 
-/** Presses the copy buttons, or only the one in the first screen, which a page that must not scroll has. */
-async function checkCopy(page, engine, isFirstOnly = false) {
-  const buttons = page.locator('.home button[data-copy]');
-  assert.equal(await buttons.count(), 3);
-  const prompt = await page.locator('#home-prompt').textContent();
-  const shown = page.locator('#home-shown');
-  const status = page.locator('#home-status');
-  const copied = await status.getAttribute('data-copied'), failed = await status.getAttribute('data-failed');
-  const read = (text) => page.waitForFunction(async (want) => (await navigator.clipboard.readText()) === want, text);
-  for (const enlarged of isFirstOnly ? [false] : [false, true]) {
-    if (enlarged) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${enlarged ? 200 : 100}% text`);
-    await checkCuts(page, `at ${enlarged ? 200 : 100}% text`);
-    const before = await places(page);
-    for (const [i, key] of [[0, 'Enter'], [0, 'Space'], ...(isFirstOnly ? [] : [[1, null], [2, null]])]) {
-      const button = buttons.nth(i);
-      const label = await button.textContent();
-      if (engine === chromium) await page.evaluate(() => navigator.clipboard.writeText(''));
-      if (key) { await button.focus(); await page.keyboard.press(key); } else await button.click();
-      await page.waitForFunction((el) => el.dataset.state === 'done', await button.elementHandle());
-      if (engine === chromium) await read(i === 2 ? COMMAND : prompt);
-      if (i < 2) assert.equal((await button.textContent()).trim(), copied, 'the pressed button says that it copied');
-      assert.equal(await status.textContent(), copied, 'a status message says it to screen readers');
-      assert.equal(await shown.isVisible(), i === 0, 'the first button shows the prompt that it copied');
-      assert.equal(await places(page), before, 'a press moves nothing');
-      if (i === 0) {
-        const over = await page.evaluate(() => {
-          const a = document.querySelector('#home-shown').getBoundingClientRect();
-          return [...document.querySelectorAll('.home-actions .button')].filter((el) => el.checkVisibility()).some((el) => { const b = el.getBoundingClientRect(); return a.left < b.right + 7 && a.right > b.left && a.top < b.bottom + 7 && a.bottom > b.top; });
-        });
-        if (!enlarged) assert.ok(!over, 'the shown prompt stands 8px or more from the buttons');
-        await page.keyboard.press('Escape');
-        assert.ok(!(await shown.isVisible()), 'Escape closes the shown prompt');
-      }
-      await page.waitForFunction((el) => !el.dataset.state, await button.elementHandle(), { timeout: 5000 });
-      assert.equal(await button.textContent(), label, 'the label comes back');
-      assert.equal(await status.textContent(), '');
+/**
+ * What is pressed for an ask opens the menu at it. The button of the menu or
+ * Escape closes it, and the reader is where they were. With the keyboard, the
+ * focus is on a row, where it can be seen. The field has it after a press on
+ * the tube, but not on a phone, whose keyboard would cover the rows.
+ */
+async function checkPresses(page, isWide, isMoving) {
+  const canWrite = await page.evaluate(() => matchMedia('(hover: hover)').matches);
+  const presses = await page.locator(isMoving ? '.see [data-ask]' : '.home [data-ask]').all();
+  assert.equal(presses.length, 4 + (isMoving ? 0 : SCENES.length), 'the tube, what stands below it, and the tubes of the scenes');
+  for (const [i, press] of presses.entries()) for (const way of ['click', i % 2 ? 'Enter' : 'Space']) {
+    const ask = await press.getAttribute('data-ask'), isTube = await press.evaluate((el) => el.matches('.tube')), what = `${way} on "${(await press.textContent()).trim()}"`;
+    assert.equal(await press.getAttribute('role'), 'button', `${what}: with scripts it is a button`);
+    await press.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    if (way === 'click') await press.click();
+    else {
+      await press.focus();
+      await page.keyboard.press(way);
     }
+    await isOpen(page);
+    const moves = await page.evaluate((q) => document.querySelector(q).getAnimations().map((a) => `${a.transitionProperty} ${a.effect.getComputedTiming().endTime}`), MENU);
+    assert.deepEqual(moves, isMoving ? [`transform ${COVER_CLOSES}`] : [], `${what}: the cover ${isMoving ? 'closes once' : 'is there at once'}`);
+    await page.waitForFunction((q) => !document.querySelector(q).getAnimations().length, MENU);
+    const now = await stateOf(page, 'menu');
+    assert.equal(now.rows, ask || (isWide ? IDS[0] : ''), `${what}: the row that is open`);
+    const focus = isTube && !ask && canWrite ? 'the field' : way !== 'click' ? ask || IDS[0] : ask ? `the text of ${ask}` : 'the plate';
+    assert.equal(now.focus, focus, `${what}: the focus`);
+    assert.equal(now.inert, 4, `${what}: nothing behind the menu can be reached`);
+    if (ask) {
+      const [title, line, shut] = await page.evaluate((id) => {
+        const row = document.getElementById(`menu-${id}`).parentElement;
+        return [row.querySelector('summary'), row.querySelector('.line'), document.querySelector('.shut')].map((el) => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; });
+      }, ask);
+      assert.ok(title.top >= 0 && line.bottom <= page.viewportSize().height && !overlaps(title, shut), `${what}: the title and the start of its text are on the screen, clear of the button that closes the menu`);
+    }
+    await closeMenu(page, way === 'click' ? 'Escape' : 'the button');
+    await page.waitForFunction((el) => el === document.activeElement, await press.elementHandle(), { timeout: 2000 }).catch(() => assert.fail(`${what}: the focus does not come back to it`));
+    const after = await stateOf(page, 'menu');
+    assert.deepEqual([after.scroll, after.inert], [before, 0], `${what}: a closed menu leaves the page where it was`);
   }
-  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-  if (isFirstOnly) return;
-  // The command, selected and copied with the keys of the browser
-  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('home-command')));
-  await checkCommandByHand(page);
-  if (engine === chromium) {
-    await page.keyboard.press('ControlOrMeta+c');
-    await read(COMMAND_BY_HAND);
+}
+
+/** One row is open at a time, and the pressed one stays where it is. In a wide window one is always open, and the plate keeps its size. */
+async function checkRows(page, id, isWide) {
+  const plate = page.locator(`#${id}`), sizes = new Set();
+  const place = (summary) => summary.evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect(), { width, height } = el.closest('.ask-plate').getBoundingClientRect();
+    return { top, bottom, plate: `${Math.round(width)}x${Math.round(height)}`, isAtStart: (el.closest('[popover]') ?? document.documentElement).scrollTop === 0 };
+  });
+  for (const i of [1, 4, 3, IDS.length - 1, 0, 2]) {
+    const summary = plate.locator('.ask:not(.own) summary').nth(i), what = `#${id}: the row ${IDS[i]}`;
+    await summary.scrollIntoViewIfNeeded();
+    for (const isAgain of [false, true]) {
+      const before = await place(summary);
+      await summary.click();
+      await rests(page);
+      const now = await place(summary);
+      assert.equal((await stateOf(page, id)).rows, isAgain && !isWide ? '' : IDS[i], `${what}: the open rows after ${isAgain ? 'a second' : 'a'} press`);
+      // Nothing is above the start of the menu that could take the place of a row that closes.
+      const isKept = Math.abs(now.top - before.top) <= 1 || (now.isAtStart && now.top >= 0 && now.bottom <= page.viewportSize().height);
+      assert.ok(isKept, `${what} goes from ${before.top.toFixed(0)} to ${now.top.toFixed(0)} px after ${isAgain ? 'a second' : 'a'} press`);
+      sizes.add(now.plate);
+    }
+    if (!isWide) await summary.click();
   }
-  // A browser that refuses the clipboard: the text itself, selected
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refused')) } }));
-  const before = await places(page);
-  for (const i of [0, 1, 2]) {
-    const button = buttons.nth(i);
+  if (isWide) assert.equal(sizes.size, 1, `#${id}: the plate changes its size with its rows: ${[...sizes].join(', ')}`);
+}
+
+// Notes what the page gives to the clipboard, which only Chromium lets a program read.
+const noteCopies = (page) => page.evaluate(() => {
+  const own = navigator.clipboard.writeText.bind(navigator.clipboard);
+  navigator.clipboard.writeText = (text) => { window.copied = text; return own(text); };
+});
+async function checkCopied(page, engine, text, what) {
+  assert.equal(await page.evaluate(() => window.copied), text, `${what}: the copied text`);
+  if (engine === chromium) assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text, `${what}: the text on the clipboard`);
+}
+// The places of everything on a plate, which a copy must not move
+const places = (page, id) => page.evaluate((plate) => JSON.stringify([...document.querySelectorAll(`#${plate}, #${plate} :is(summary, .ask-text, .ask-actions > *)`)].filter((el) => el.checkVisibility()).map((el) => { const { left, top, width, height } = el.getBoundingClientRect(); return [left, top, width, height].map(Math.round); })), id);
+
+/** Every button copies the text of its row, to the letter, and says so. */
+async function checkAskCopies(page, engine, id, lang) {
+  const { copy, copied } = HOME[lang], plate = page.locator(`#${id}`), status = plate.locator('[role="status"]');
+  let last;
+  for (const [i, ask] of IDS.entries()) {
+    const row = plate.locator('.ask:not(.own)').nth(i), button = row.locator('button'), what = `#${id} ${ask}`;
+    if (!await row.evaluate((el) => el.open)) await row.locator('summary').click();
+    await button.scrollIntoViewIfNeeded();
+    await rests(page);
+    const before = await places(page, id);
     await button.click();
+    await page.waitForFunction((el) => el.dataset.state === 'done', await button.elementHandle());
+    await checkCopied(page, engine, askText(lang, ask), what);
+    assert.deepEqual([(await button.textContent()).trim(), await status.textContent()], [copied, copied], `${what}: the button and the status say that it is copied`);
+    assert.equal(await places(page, id), before, `${what}: a copy moves nothing`);
+    if (last) assert.equal((await last.textContent()).trim(), copy, `${what}: the button before it has its label again`);
+    const apps = await row.locator('[data-app]').evaluateAll((links) => links.map((link) => link.href));
+    assert.deepEqual(apps, [claudeLink, codexLink].map((link) => link(askText(lang, ask))), `${what}: the links to an app hand over the same text`);
+    last = button;
+  }
+  await page.waitForFunction((el) => !el.dataset.state, await last.elementHandle(), { timeout: 5000 });
+  assert.deepEqual([(await last.textContent()).trim(), await status.textContent()], [copy, ''], `#${id}: the label comes back after a while`);
+}
+
+/** The own words of the reader: with Enter, with the ruby, and without any */
+async function checkOwn(page, engine, id, lang) {
+  const { first, goal, open, rest } = OWN[lang], plate = page.locator(`#${id}`), field = plate.locator('input'), row = plate.locator('.own');
+  assert.ok(!await row.isVisible(), `#${id}: there is no row for the own words before there are some`);
+  for (const [words, way] of [[`  ${GOAL} `, 'Enter'], [`${GOAL} 2`, 'the ruby'], ['   ', 'Enter'], ['', 'the ruby']]) {
+    const what = `#${id}: "${words}" with ${way}`, text = [first, words.trim() ? goal + words.trim() : open, ...rest].join('\n');
+    await field.fill(words);
+    if (way === 'Enter') await field.press('Enter');
+    else await plate.locator('form button').click();
+    await page.waitForFunction((el) => el.dataset.state === 'done', await row.locator('button').elementHandle());
+    await checkCopied(page, engine, text, what);
+    assert.equal((await stateOf(page, id)).rows, 'the own words', `${what}: the open row`);
+    assert.ok(await row.locator('.ask-text').isVisible() && await row.locator('.ask-text').textContent() === text, `${what}: the reader sees the text that is copied`);
+  }
+}
+
+/** A browser that refuses the clipboard: the text itself, selected */
+async function checkRefused(page, id, lang) {
+  const { failed, select } = HOME[lang], plate = page.locator(`#${id}`), ask = plate.locator('.ask:not(.own)').nth(3);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
+  if (!await ask.evaluate((el) => el.open)) await ask.locator('summary').click();
+  for (const [button, press] of [[ask.locator('button'), (button) => button.click()], [plate.locator('.own button'), () => plate.locator('input').press('Enter')]]) {
+    await press(button);
     await page.waitForFunction((el) => el.dataset.state === 'failed', await button.elementHandle());
-    if (i < 2) assert.equal((await button.textContent()).trim(), failed, 'the pressed button says that it failed');
-    assert.equal(await status.textContent(), await status.getAttribute('data-select'));
-    if (i === 2) await checkCommandByHand(page);
-    // Its sentences may stand on lines of their own.
-    else assert.equal((await page.evaluate(() => getSelection().toString())).replace(/\s/g, ''), prompt.replace(/\s/g, ''), 'the text to copy by hand is selected');
-    assert.equal(await places(page), before, 'a failure moves nothing');
-    await page.mouse.click(2, 2);
+    assert.deepEqual([(await button.textContent()).trim(), await plate.locator('[role="status"]').textContent()], [failed, select], 'the button and the status say that nothing was copied');
+    // Its lines may stand further apart than those of the text.
+    const [selected, text] = await button.evaluate((el) => [getSelection().toString(), document.getElementById(el.dataset.copy).textContent].map((words) => words.replace(/\s/g, '')));
+    assert.equal(selected, text, 'the text to copy by hand is selected');
+    await page.mouse.click(2, 300);
     assert.equal(await button.getAttribute('data-state'), null, 'a click elsewhere ends the failure');
   }
-  assert.ok(!(await shown.isVisible()), 'a click elsewhere closes the shown prompt');
+  await page.evaluate(() => { delete navigator.clipboard.writeText; });
+}
+
+/** From the first screen to a copied text and back, with the keyboard alone */
+async function checkKeyboard(page, engine, isWide) {
+  // WebKit goes to links with this key only.
+  const next = () => page.keyboard.press(engine === webkit ? 'Alt+Tab' : 'Tab', { delay: 60 });
+  const at = () => page.evaluate((q) => {
+    const el = document.activeElement;
+    return { isInMenu: document.querySelector(q).contains(el), isNowhere: el === document.body, name: el.dataset.copy ?? el.dataset.ask ?? (el.matches('summary') ? 'a row' : el.className) };
+  }, MENU);
+  const goTo = async (name) => {
+    for (let i = 0; i < 25; i++) {
+      await next();
+      if ((await at()).name === name) return;
+    }
+    assert.fail(`the Tab key does not reach "${name}"`);
+  };
+  await goTo(''); // the first tube
+  await page.keyboard.press('Enter');
+  await isOpen(page);
+  await rests(page);
+  await page.keyboard.type(GOAL);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#menu .own button').dataset.state === 'done');
+  await goTo('menu-words');
+  await goTo('a row');
+  await page.keyboard.press('Enter');
+  await rests(page);
+  assert.equal((await stateOf(page, 'menu')).rows, IDS[0], 'the Enter key opens the first row');
+  await goTo(`menu-${IDS[0]}-text`);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((id) => document.querySelector(`[data-copy="${id}"]`).dataset.state === 'done', `menu-${IDS[0]}-text`);
+  const way = [];
+  for (let i = 0; i < 26; i++) {
+    await next();
+    const now = await at();
+    assert.ok(now.isInMenu || now.isNowhere, `the Tab key leaves the open menu for "${now.name}"`);
+    way.push(now.name);
+  }
+  for (const name of ['language-link', 'shut']) assert.ok(way.includes(name), `the Tab key does not reach the ${name} of the menu`);
+  await closeMenu(page);
+  await page.waitForFunction(() => document.activeElement.matches('.home-actions > .tube'));
+}
+
+/** The menu in a window: no word is cut, and nothing goes past its edges. */
+async function checkMenuFits(page, what) {
+  await page.locator('.chips [data-ask="route"], .chips [data-ask="docker"]').first().click();
+  await isOpen(page);
+  await rests(page);
+  await checkCuts(page, `in the menu ${what}`, '#menu, .exits');
+  assert.ok(await page.evaluate((q) => { const menu = document.querySelector(q); return menu.scrollWidth <= menu.clientWidth; }, MENU), `the menu scrolls sideways ${what}`);
+  await closeMenu(page);
+}
+
+/** Without scripts, what is pressed leads to its row on the cover. The rows open, and their texts can be selected. What would do nothing is gone. */
+async function checkNoScript(page, lang) {
+  assert.equal(await page.locator('.home :is(button, form, [data-app]):visible').count(), 0, 'nothing to press that needs scripts');
+  assert.equal(await page.locator('.schemes').isVisible(), false, 'no paint to choose without JavaScript');
+  for (const press of await page.locator('.home [data-ask]').all()) {
+    const ask = await press.getAttribute('data-ask');
+    await press.click();
+    await page.waitForURL((url) => url.hash === (ask ? `#ask-${ask}` : '#agent'));
+    const plate = await page.locator('#agent h2').boundingBox(), row = ask && page.locator('#agent summary', { hasText: ASKS[lang][ask][0] }), box = ask && await row.boundingBox();
+    const isSeen = ({ y, height }) => y >= 0 && y + height <= page.viewportSize().height;
+    assert.ok(isSeen(ask ? box : plate), `without scripts, "${(await press.textContent()).trim()}" leads to ${ask ? 'its row' : 'the plate'}`);
+  }
+  for (const ask of ['debug', 'install']) {
+    const summary = page.locator('#agent summary', { hasText: ASKS[lang][ask][0] }), text = page.locator(`#ask-${ask}-text`);
+    if (!await text.isVisible()) await summary.click();
+    assert.ok(await text.isVisible() && await text.evaluate((el) => getComputedStyle(el).userSelect !== 'none'), `without scripts, the row ${ask} opens and its text can be selected`);
+    assert.equal(await page.locator('#agent .ask[open]').count(), 1, 'one row is open');
+  }
+  assert.deepEqual(await layers(page), FINISHED, 'the first picture is finished without JavaScript');
+  await checkPictures(page);
 }
 
 async function checkGuide(page, route, copy, scripts = true) {
-  const href = `${route === '/ja/' ? '/ja' : ''}${guidesOf(route).budget}`;
-  const link = page.locator(`.scene-budget h2 a[href="${href}"]`);
-  await link.focus();
-  await page.keyboard.press('Enter');
-  await page.waitForURL(new URL(href, server.url).href);
+  await page.goto(`${server.url}${route}guides/proxy-examples/`);
   const content = page.locator('.site-markdown-content');
   const blocks = content.locator('pre');
   const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code.trimEnd(), examples[id].ruby.code.trimEnd()]);
-  assert.equal(await blocks.count(), 6, 'the linked guide retains all six snippets');
+  assert.equal(await blocks.count(), 6, 'the guide retains all six snippets');
   for (const [i, code] of expected.entries()) await checkBlock(blocks.nth(i), code);
   const codeSections = await content.locator('h2, pre').evaluateAll(nodes => {
     const sections = [];
@@ -444,51 +615,18 @@ async function checkGuide(page, route, copy, scripts = true) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'the guide has no overall horizontal scroll');
 }
 
+/** The ways out: for whoever wants to read, in the menu, beside the versions and on the plate at the foot */
 async function followLinks(page, route) {
-  const homeUrl = server.url + route;
-  const prefix = route === '/ja/' ? '/ja' : '';
-  const inView = (el) => {
-    const box = el.getBoundingClientRect();
-    const header = document.querySelector('header.header').getBoundingClientRect();
-    return box.top >= header.bottom - 1 && box.top < innerHeight;
-  };
-  await page.goto(homeUrl);
-  await page.locator('.home-actions a[href="#docker"]').click();
-  await page.waitForURL(homeUrl + '#docker');
-  assert.ok(await page.locator('.home-command').evaluate(inView), 'the second button brings the command into view below the header');
-  const destinations = [
-    ...SCENES.map((name) => [`.scene-${name} h2`, prefix + guidesOf(route)[name]]),
-    ['.home-docker', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
-    ['.site-header', `${prefix}/docs/`],
-  ];
+  const prefix = route === '/ja/' ? '/ja' : '', other = prefix ? '/' : '/ja/';
+  const destinations = [['.exits', `${prefix}/docs/`], ['.exits', other], ['.data-plate', `${prefix}/docs/`], ['.data-plate', `${prefix}/llms.txt`]];
   if (await page.locator('.home-versions a[href^="/v2/"]').count()) destinations.push(['.home-versions', `/v2${prefix}/`]);
   for (const [from, href] of destinations) {
-    await page.goto(homeUrl);
+    await page.goto(server.url + route);
+    if (from === '.exits') await openMenu(page);
     await page.locator(`${from} a[href="${href}"]`).click();
     await page.waitForURL(new URL(href, server.url).href);
-    if (href.includes('#')) assert.ok(await page.locator(':is(h2, h3):target').evaluate(inView), `${href}: the section is in view`);
-    if (from === '.home-docker') {
-      const request = page.locator('.site-markdown-content pre').nth(1);
-      assert.match(await codeText(request), /^curl -K team\.conf [^\n]+\ndocker compose logs /);
-    }
-    assert.ok(await page.locator('main h1#_top').isVisible(), `${href} opens a documentation entry`);
+    if (!href.endsWith('.txt')) assert.ok(await page.locator('main h1#_top').isVisible(), `${href} opens a page`);
   }
-}
-
-// Without JavaScript a link to the box with the prompt takes the place of
-// the first button, and nothing asks for a press that would do nothing.
-async function checkNoScript(page) {
-  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('home-command')));
-  await checkCommandByHand(page);
-  assert.equal(await page.locator('.home button:visible').count(), 0, 'no copy button without JavaScript');
-  const link = page.locator('.home-actions .copy-link');
-  assert.ok(await link.isVisible());
-  await link.click();
-  assert.ok(await page.locator('#home-prompt').isVisible());
-  assert.ok(await page.locator('.home-box').evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'the link leads to the prompt');
-  assert.equal(await page.locator('.schemes').isVisible(), false, 'no paint to choose without JavaScript');
-  assert.deepEqual(await layers(page), FINISHED, 'the first picture is finished without JavaScript');
-  await checkPictures(page);
 }
 
 // Photographs of the first act that do not come. The small blurred one of the
@@ -539,11 +677,11 @@ const failed = async (label, page, error) => {
   throw error;
 };
 try {
-  for (const engine of engines) {
+  await Promise.all(engines.map(async (engine) => {
     const browser = await engine.launch();
     try {
       for (const route of routes) for (const viewport of patternsFor(engine.name())) {
-        const phone = viewport.width === PHONE.width;
+        const phone = viewport.width === PHONE.width, lang = langOf(route);
         // The page has one palette: the theme of the system changes nothing,
         // which the light one shows once.
         for (const [colorScheme, reducedMotion] of [['light', 'reduce'], ['dark', 'reduce'], ['dark', 'no-preference']]) {
@@ -551,6 +689,7 @@ try {
           const reduced = reducedMotion === 'reduce';
           const context = await browser.newContext({
             viewport, colorScheme, reducedMotion,
+            ...(phone && !reduced ? { isMobile: true, hasTouch: true } : {}), // no pointer that hovers
             ...(copy ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}),
           });
           const page = await context.newPage();
@@ -564,18 +703,38 @@ try {
             await checkMotion(page, reduced);
             await page.evaluate(() => document.fonts.ready);
             await checkLayout(page, phone, !reduced);
-            await checkCopy(page, engine, !reduced);
-            if (reduced) await checkStill(page, asked);
-            else assert.deepEqual(asked.filter((url) => MOVING.test(url)), [], 'nothing of the moving part is loaded before the reader goes down');
-            await checkPrint(page);
-            // Read before the page is left: WebKit reports the prefetches of
-            // Astro that a navigation ends as errors.
-            assert.deepEqual(errors, [], 'no page exception');
-            if (reduced) {
-              await page.goto(server.url + route);
+            if (!reduced) {
+              assert.deepEqual(asked.filter((url) => MOVING.test(url) || /\/hand-/.test(url)), [], 'nothing of the moving part or of the cover is loaded before the reader goes down');
+              await checkPresses(page, !phone, true);
+              assert.deepEqual(asked.filter((url) => MOVING.test(url)), [], 'the menu loads nothing of the moving part');
+              assert.ok(asked.some((url) => /\/hand-/.test(url)), 'the menu has the picture of the cover');
+            } else if (colorScheme === 'light') {
+              await checkPresses(page, !phone, false);
+              await checkStill(page, asked);
+              await checkPrint(page);
+              assert.deepEqual(errors, [], 'no page exception');
+              await followLinks(page, route);
               await checkGuide(page, route, copy);
+            } else {
+              await checkKeyboard(page, engine, !phone);
+              await page.goto(server.url + route);
+              for (const id of ['agent', 'menu']) {
+                if (id === 'menu') await openMenu(page);
+                await noteCopies(page);
+                await checkRows(page, id, !phone);
+                await checkAskCopies(page, engine, id, lang);
+                await checkOwn(page, engine, id, lang);
+                await checkRefused(page, id, lang);
+              }
+              // Twice the text, with a copied text of the reader in the menu
+              await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+              await checkCuts(page, 'in the menu at 200% text', '#menu, .exits');
+              await closeMenu(page);
+              await checkCuts(page, 'at 200% text');
+              assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal scroll at 200% text');
             }
-            if (colorScheme === 'light' && reduced) await followLinks(page, route);
+            // WebKit reports the prefetches of Astro that a navigation ends as errors.
+            if (colorScheme === 'dark') assert.deepEqual(errors, [], 'no page exception');
             states++;
           } catch (error) {
             await failed(`${engine.name()} ${route} ${viewport.width}px ${colorScheme} ${reducedMotion}`, page, error);
@@ -594,6 +753,7 @@ try {
             assert.equal(got.isMoving, reducedMotion !== 'reduce' && !isLow, 'a window that is high enough has the moving page');
             checkFirst(got, isLow);
             await checkCuts(page, `at ${width}x${height}`);
+            await checkMenuFits(page, `at ${width}x${height}`);
           } catch (error) {
             await failed(`${engine.name()} ${route} ${width}x${height} ${reducedMotion}, the first act`, page, error);
           } finally {
@@ -606,9 +766,9 @@ try {
           try {
             await page.goto(server.url + at);
             await page.evaluate(() => document.fonts.ready);
-            await checkHeader(page, what);
+            await checkHeader(page, what, at === route ? 2 : 3);
             await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-            await checkHeader(page, `${what} with 200% text`);
+            await checkHeader(page, `${what} with 200% text`, at === route ? 2 : 3);
             if (at !== route) continue;
             await checkCuts(page, `at ${width}px with 200% text`);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} with 200% text scrolls sideways`);
@@ -624,7 +784,7 @@ try {
           try {
             await page.goto(server.url + route);
             await page.evaluate(() => document.fonts.ready);
-            const lines = await page.evaluate(() => [...document.querySelectorAll('.home button.button > span')].map((label) => {
+            const lines = await page.evaluate(() => [...document.querySelectorAll('.home :is(.tube, .button) > span')].filter((label) => label.checkVisibility()).map((label) => {
               const range = document.createRange(), found = new Map(), walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
               for (let node = walker.nextNode(); node; node = walker.nextNode()) for (const { index, 0: word } of node.data.matchAll(/\S+/g)) {
                 range.setStart(node, index);
@@ -634,7 +794,7 @@ try {
               }
               return [...found.values()].map((words) => words.join(' '));
             }));
-            assert.equal(lines.length, 2);
+            assert.equal(lines.length, 2 + SCENES.length, 'the tubes and the button of the ask that is open');
             for (const label of lines) assert.ok(label.every((line) => line.includes(' ')), `a word stands alone on a line of a button: ${label.join(' / ')}`);
           } catch (error) {
             await failed(`${engine.name()} ${route} 320px, the lines of the buttons`, page, error);
@@ -699,9 +859,9 @@ try {
         const page = await context.newPage();
         try {
           await page.goto(server.url + route);
+          await page.evaluate(() => document.fonts.ready);
           await checkLayout(page, phone);
-          await checkNoScript(page);
-          await page.goto(server.url + route);
+          await checkNoScript(page, lang);
           await checkGuide(page, route, false, false);
           noScriptStates++;
         } catch (error) {
@@ -713,7 +873,7 @@ try {
     } finally {
       await browser.close();
     }
-  }
+  }));
   // Text of twice the size through the setting of the browser, which the widths and heights of the styles follow
   const large = await chromium.launch({ args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] });
   try {
@@ -725,6 +885,7 @@ try {
         await page.evaluate(() => document.fonts.ready);
         checkFirst(await measure(page), true, true);
         await checkCuts(page, 'with text of twice the size');
+        await checkMenuFits(page, 'with text of twice the size');
       } catch (error) {
         await failed(`${route} ${width}x${height} ${reducedMotion} with text of twice the size`, page, error);
       } finally {
@@ -737,4 +898,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, the buttons, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size, and in the header nothing lies over anything else; without its photographs the first act keeps the small blurred one or the dark one; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, what can be pressed, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size, in the page or in the menu, and in the header nothing lies over anything else; without its photographs the first act keeps the small blurred one or the dark one; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; what is pressed for an ask opens the menu at it, and the focus comes back; one row is open at a time, and the pressed one stays where it is; the buttons of ${IDS.length} asks in two places, and the own words of a reader, copy exactly their text, also with the keyboard alone, and select it where the clipboard is refused; without scripts the rows and their texts are there; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);

@@ -18,6 +18,6 @@ const stable = latestReleaseTag(repoDir);
 ---
 
 <div class="home-versions" role="group" aria-label={strings(lang).versions} data-banner="versions" data-pagefind-ignore>
-  {prerelease && <span>{t.gatewayFrom} <span class="together"><a data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>{t.inDevelopment}</span></span>}
-  <span>{t.stable} <a data-release={stable} href={isDeveloping ? versionLink(lang).href : releaseUrl(stable)}>{stable}</a></span>
+  {prerelease && <span><a data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>{t.inDevelopment}</span>}
+  <span><a data-release={stable} href={isDeveloping ? versionLink(lang).href : releaseUrl(stable)}>{stable}</a>{t.stable}</span>
 </div>

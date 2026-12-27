@@ -54,6 +54,7 @@ const MARGIN = 32; // px around the plate, for its shadow (--rim-out in home.css
 const SHADOWS = {
   gold: [[9, 11, 5, 0.78], [2, 3, 1.4, 0.8]],
   steel: [[7, 9, 4.2, 0.74], [1.5, 2, 1.2, 0.8]],
+  data: [[7, 9, 4.2, 0.74], [1.5, 2, 1.2, 0.8]],
 };
 
 async function shadowOf(alpha, [right, down, blur, strength]) {

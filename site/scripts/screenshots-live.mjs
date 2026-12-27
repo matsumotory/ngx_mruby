@@ -131,8 +131,8 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        assert.equal(await page.locator('.home button[data-copy]:visible').count(), 3, 'the three copy buttons are visible');
-        await page.locator('#docker').screenshot({ path: path.join(out, `${base}-quickstart.png`) });
+        assert.equal(await page.locator('.home button[data-copy]:visible').count(), 1, 'the button of the ask that is open is visible');
+        await page.locator('#agent').screenshot({ path: path.join(out, `${base}-asks.png`) });
       }
       if (id === 'proxy-examples') {
         const snippets = page.locator('.site-markdown-content .expressive-code');

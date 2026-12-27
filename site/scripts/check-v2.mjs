@@ -293,7 +293,9 @@ for (const file of files3) {
   checkReleaseOrder(all, where, ja);
   checkGuideOrder(all, where, ja);
   const want = ja ? '/v2/ja/' : '/v2/';
-  const version = all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
+  // The plate at the foot of a home page says which documents it links, so its links have no classes.
+  const plate = all.find((e) => hasClass(e, 'data-plate'));
+  const version = plate ? elements(plate).filter((e) => attr(e, 'href')?.startsWith(`/${V2_DIR}/`)) : all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
   if (version.length === 0 || version.some((e) => attr(e, 'href') !== want)) {
     problems.push(`${where}: the version link of the footer does not lead to ${want} (${version.map((e) => attr(e, 'href')).join(', ') || 'none'})`);
   }
