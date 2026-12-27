@@ -1,15 +1,15 @@
 // The rendered pictures of the home pages (src/home-page/stills/).
 //
-// A picture and the drawn engine take each other's place, so both have to
-// come from the same shapes, decals, paints and cameras. `engineMark` gives a
-// short mark for all of them. The program that renders the pictures writes it
-// to stills/source.json, and check-home.mjs compares it with the engine of
-// today. A change of the code that changes none of them keeps the mark.
+// They show the engine of art/engine/model/: its shapes, decals, paints and
+// cameras. `engineMark` gives a short mark for all of them. The program that
+// renders the pictures writes it to stills/source.json, and check-home.mjs
+// compares it with the engine of today. A change of the code that changes none
+// of them keeps the mark.
 //
 // `loadPictures` is for the programs that take photographs of a page.
 import { createHash } from 'node:crypto';
 
-const read = (name) => import(new URL(`../../src/home-page/engine/${name}`, import.meta.url));
+const read = (name) => import(new URL(`../../art/engine/model/${name}`, import.meta.url));
 
 // The greatest difference of two sums of the same engine. arm64 and x86-64 give
 // sums that are 0.00000000002 apart, and the last digit of a paint moves one of
@@ -35,21 +35,22 @@ function paper(log) {
 /**
  * Loads every picture of a home page that is open in a browser, also those
  * that load when a reader comes near them, and waits for the end of the
- * lights of the first act. A picture that is not decoded "sync" may be
- * missing in the next photograph of WebKit. Gives the number of acts and scenes
- * with a picture: in a tall window, the cover has a second one for its lower end.
+ * lights of the first screen. A picture that is not decoded "sync" may be
+ * missing in the next photograph of WebKit. Gives the number of pictures: on a
+ * page whose parts stand below each other, PICTURES.
  */
+export const PICTURES = 8; // the engine, two of each scene, and the ruby at the end
 export async function loadPictures(page) {
   await page.waitForFunction(() => {
     const { dataset } = document.documentElement;
-    return !('moving' in dataset) || dataset.lights === 'done';
+    return !('film' in dataset) || dataset.lights === 'done';
   });
-  const pictures = page.locator('.home :is(.photo .lit, .scene-still, .cover) img:visible');
+  const pictures = page.locator('.home :is(.photo .lit, .panel) img:visible');
   await pictures.evaluateAll((images) => Promise.all(images.map((image) => {
     Object.assign(image, { loading: 'eager', decoding: 'sync' });
     return image.decode();
   })));
-  return page.locator('.home :is(.photo .lit, .scene-still, .cover picture:not(.foot)) img:visible').count();
+  return pictures.count();
 }
 
 /**

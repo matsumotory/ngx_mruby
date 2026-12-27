@@ -1,12 +1,12 @@
-// A page of Chromium in which the modules of the home page (site/src/home-page/) can be imported, such as
-// /engine/decals.js. It has the face of the words on the machine, and draws with the graphics processor.
+// A page of Chromium in which the modules of the engine (engine/model/) can be imported, such as /model/decals.js. It
+// has the face of the words on the machine, and draws with the graphics processor.
 import { chromium } from 'playwright';
 import { serve } from '../../scripts/lib/serve.mjs';
-import { HOME_PAGE } from './paths.mjs';
+import { ENGINE } from './paths.mjs';
 
 /** Runs use(page), and closes the page after it. */
 export async function withPage(use) {
-  const server = await serve(HOME_PAGE), browser = await chromium.launch({
+  const server = await serve(ENGINE), browser = await chromium.launch({
     channel: 'chromium', // the whole browser: its headless shell may draw without the graphics processor
     args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'],
   });

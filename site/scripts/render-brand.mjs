@@ -1,6 +1,6 @@
 // Render the public sharing images (site/DESIGN.md, "Sharing and README
-// identity"). The one of the 3.x pages is the first act of the home page: its
-// photograph, its title and the logo of the header, set as they are there. The
+// identity"). The one of the 3.x pages has the photograph and the title of the
+// first screen of the home page, and the logo of the header. The
 // one of the 2.x pages has the flat C mark, the light palette of tokens.css
 // and the faces of the site: Schibsted Grotesk for text, Geist Mono for the
 // wordmark.
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { HOME } from '../src/home-page/text.mjs';
-import { titleLine } from '../src/home-page/typeset.mjs';
+import { largeLine } from '../src/home-page/typeset.mjs';
 import { SHARE_IMAGE as STABLE_IMAGE, V3_SHARE_IMAGE } from './lib/brand.mjs';
 import { themeColors } from './lib/tokens.mjs';
 
@@ -40,26 +40,26 @@ h1{font-family:Mono,monospace;font-weight:600;font-size:72px;line-height:1.1;mar
 .sub{font-size:32px;line-height:1.4;color:${c['--color-text-muted']};margin:16px 0 0}
 </style><main><img src="${mark}" alt=""><div><h1>ngx_mruby</h1><p class="lead">Ruby inside nginx.</p><p class="sub">HTTP and stream.</p></div></main></html>`;
 /**
- * The first act in a window of 1200 by 630. As on the page (home.css), the
+ * The first screen in a window of 1200 by 630. As on the page (home.css), the
  * photograph covers the window with its red light on a line of its own, here at
  * 68% of the width, so that the title has more room beside the engine.
  */
 const firstAct = () => {
   const photograph = data(bytes('src/home-page/stills/see-pc-midnight-2880.avif'), 'image/avif');
   const white = data(bytes('public/brand/ngx-mruby-white.svg'), 'image/svg+xml');
-  const words = data(bytes('src/home-page/fonts/zen-kaku-gothic-new-500.woff2'), 'font/woff2');
+  const words = data(bytes('src/home-page/fonts/ngx-sans-700.woff2'), 'font/woff2');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><style>
-@font-face{font-family:Words;src:url('${words}');font-weight:500}
+@font-face{font-family:Words;src:url('${words}');font-weight:700}
 @font-face{font-family:Mono;src:url('${mono}');font-weight:100 900}
 *{box-sizing:border-box;margin:0}
-body{position:relative;width:1200px;height:630px;overflow:hidden;background:${c['--color-bg-primary']};color:${c['--color-text-primary']};font:500 64px/1.28 Words}
-.photograph{position:absolute;left:68%;top:0;width:1344px;height:630px;margin-left:calc(1344px * -0.62)}
+body{position:relative;width:1200px;height:630px;overflow:hidden;background:${c['--color-bg-primary']};color:${c['--color-text-primary']};font:700 60px/1.36 Words}
+.photograph{position:absolute;left:68%;top:0;width:1344px;height:630px;margin-left:calc(1344px * -0.70)}
 .logo{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:14px;font:600 32px/1 Mono}
 .logo img{width:52px;height:52px}
 h1{position:absolute;left:64px;bottom:104px;font:inherit}
 h1 .phrase{display:block;margin-left:calc(var(--set-in) * -1em)}
 p{position:absolute;left:64px;bottom:52px;color:${c['--color-text-muted']};font-size:26px}
-</style><img class="photograph" src="${photograph}" alt=""><div class="logo"><img src="${white}" alt="">ngx_mruby</div><h1>${HOME.en.title.map((line) => titleLine(line, 'en')).join('')}</h1><p>v3, in development</p></html>`;
+</style><img class="photograph" src="${photograph}" alt=""><div class="logo"><img src="${white}" alt="">ngx_mruby</div><h1>${HOME.en.title.map(largeLine).join('')}</h1><p>v3, in development</p></html>`;
 };
 const html = v3 ? firstAct() : stable();
 const browser = await chromium.launch();

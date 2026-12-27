@@ -473,7 +473,7 @@ site instead (step 8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release and the
 newest pre-release of a later version, which the build reads from the git
-tags (`site/src/components/Banner.astro`), and no push starts a build
+tags (`site/src/home-page/Versions.astro`), and no push starts a build
 when the release creates its tag: the run that the push of the last
 merge started through `site-dispatch.yml` (on `master`) or the push
 itself (on `next`) built the

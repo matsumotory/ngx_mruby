@@ -1,54 +1,34 @@
 // The HTML of the words of the home pages (text.mjs): where a line may break,
 // and the spaces between large letters.
+import { ICONS } from './icons.mjs';
+
 const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-// Large words would seem to start at different edges, because a face leaves a
-// space before each letter: for ト it is a third of the letter. These are the
-// spaces of Zen Kaku Gothic New 500, in em. home.css takes them back.
-const BEFORE = {
-  A: 0.014, C: 0.044, M: 0.076, R: 0.076, S: 0.050, i: 0.067, m: 0.063, n: 0.067, s: 0.032, t: 0.026,
-  ト: 0.400, モ: 0.094, 予: 0.050, 振: 0.035, 選: 0.035,
-};
-// Kana stand in the middle of equal squares. In the title, these get closer to the next one, in em.
-const CLOSER = { ー: 0.20, ウ: 0.13, ェ: 0.11, ト: 0.10, 動: 0.07, 書: 0.07, く: 0.05 };
-const LATIN = 1.05; // the size of Latin words beside kana (home.css)
+// Large words would seem to start at different edges, because a face leaves a space before each letter. These are the
+// spaces of Hiragino Sans W7, in em, and home.css takes them back.
+const BEFORE = { A: 0.009, C: 0.041, M: 0.067, R: 0.067, S: 0.042, i: 0.058, m: 0.060, s: 0.040, t: 0.020, ト: 0.255, モ: 0.071, 振: 0.033, 止: 0.045, 選: 0.019, a: 0.037, n: 0.057 };
 
-function setIn(line, factor = 1) {
+/** A line of the title, or of the heading of a scene. It never breaks: home.css gives it a size with which it fits. */
+export function largeLine(line) {
   if (!(line[0] in BEFORE)) throw new Error(`typeset.mjs does not know the space before ${line[0]} (${line})`);
-  return `--set-in: ${+(BEFORE[line[0]] * factor).toFixed(3)}`;
+  return `<span class="phrase" style="--set-in: ${BEFORE[line[0]]}">${escape(line)}</span>`;
 }
 
-/** A line of the title */
-export function titleLine(line, lang) {
-  if (lang !== 'ja') return `<span class="phrase" style="${setIn(line)}">${escape(line)}</span>`;
-  const isLatin = /^[A-Za-z]/.test(line);
-  const letters = line.replace(/[A-Za-z]+|[^A-Za-z]/g, (part) => {
-    if (part === '|') return '<wbr>';
-    if (/^[A-Za-z]/.test(part)) return `<span class="latin">${part}</span>`;
-    return part in CLOSER ? `<span class="kern" style="--kern: ${CLOSER[part]}">${part}</span>` : part;
-  });
-  return `<span class="phrase" style="${setIn(line, isLatin ? LATIN : 1)}">${letters}</span>`;
+/**
+ * The text of an ask (asks.mjs): what the reader wants, the page to read, and
+ * the rules. The page stands there by its path, after a sign for a document,
+ * and each rule after a dot. What the eye does not need, the start of the
+ * address and the hyphens, is in the text all the same, and is copied with it.
+ * The end of a line is in its element: between two of them, a text that one can
+ * change would show it as an empty line.
+ */
+const unseen = (words) => `<span class="unseen">${words}</span>`;
+export const askLines = (lines) => lines.map((line, i) => askLine(line, i, i < lines.length - 1 ? '\n' : '')).join('');
+function askLine(line, i, end) {
+  const html = escape(line).replaceAll('|', '<wbr>');
+  if (i === 0) return `<span class="line want">${html}${end}</span>`;
+  const [, start, path] = /^([^:]+: https?:\/\/[^/]+\/(?:markdown\/)?)(\S+)$/.exec(html) ?? [];
+  if (path) return `<span class="line page">${ICONS.page}${unseen(start.slice(0, start.indexOf('http')))}<a href="${start.slice(start.indexOf('http'))}${path}" contenteditable="false">${unseen(start.slice(start.indexOf('http')))}${path.replaceAll('/', '/<wbr>')}</a>${end}</span>`;
+  if (line.startsWith('- ')) return `<span class="line rule">${unseen('- ')}${html.slice(2)}${end}</span>`;
+  return `<span class="line goal">${html}${end}</span>`;
 }
-
-/** A line of the heading of a scene, with what follows its last word */
-export const headingLine = (line, after = '') =>
-  `<span class="phrase" style="${setIn(line)}">${escape(line)}${after}</span>`;
-
-/** Words that stay on one line while there is room for them (home.css) */
-const together = (words) => `<span class="together">${escape(words.replaceAll('~', ' '))}</span>`;
-
-/**
- * The text of an ask (asks.mjs): each line stands on its own, and breaks at its
- * marks, or in a URL after a slash. The line breaks between them are copied.
- */
-export const askLines = (lines) => lines.map((line) => {
-  const html = escape(line).replaceAll('|', '<wbr>').replace(/(?<!\/)\/(?=[a-z0-9])/g, '/<wbr>');
-  return `<span class="${line.startsWith('- ') ? 'line item' : 'line'}">${html}</span>`;
-}).join('\n');
-
-/**
- * A line of Ruby. It breaks at its spaces and marks only: a browser would also
- * break it before a bracket.
- */
-export const rubyLine = (line) =>
-  line.split(' ').map((word) => word.split('|').map(together).join('<wbr>')).join(' ');

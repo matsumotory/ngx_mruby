@@ -1,6 +1,7 @@
 // Where the pictures of the home page are made, and the program that renders them. The environment can set
 //   WORK_DIR     what one step leaves for the next one, up to 3 GB (default: site/art/work)
 //   STILLS_DIR   the finished pictures (default: site/src/home-page/stills)
+//   FILM_DIR     those of the way around the engine (default: site/src/home-page/film)
 //   BLENDER      the program (default: blender on PATH, then its usual place on macOS)
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,7 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const inSite = (name) => fileURLToPath(new URL(`../../${name}`, import.meta.url));
-export const HOME_PAGE = inSite('src/home-page');
+/** The model of the engine and the face of its words */
+export const ENGINE = inSite('art/engine');
 
 /** The path of a file in the folder, which is made if it is not there */
 const folder = (directory) => (name) => {
@@ -18,7 +20,8 @@ const folder = (directory) => (name) => {
 };
 const WORK_DIR = path.resolve(process.env.WORK_DIR || inSite('art/work'));
 export const work = folder(WORK_DIR);
-export const still = folder(process.env.STILLS_DIR || path.join(HOME_PAGE, 'stills'));
+export const still = folder(process.env.STILLS_DIR || inSite('src/home-page/stills'));
+export const reel = folder(process.env.FILM_DIR || inSite('src/home-page/film'));
 
 export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 /** Nine digits are more than a 32-bit float holds, and the end of a longer number depends on the computer. */

@@ -1,0 +1,41 @@
+---
+// The cards with the texts of the asks (asks.mjs): one for each, and one for the
+// reader's own words. They are the only place of the page where one reads, and
+// a reader can change a text there before it is copied. The ticket comes out
+// below the button when a text has been copied (ask.js).
+import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
+import { ASKS, OWN } from './asks.mjs';
+import { ICONS } from './icons.mjs';
+import { HOME } from './text.mjs';
+import { askLines } from './typeset.mjs';
+
+const { lang } = Astro.props;
+const t = HOME[lang], open = PAGE_ACTION_LABELS[lang];
+const cards = [...Object.entries(ASKS[lang]).map(([name, { say, lines }]) => ({ name, title: say.join(lang === 'ja' ? '' : ' '), lines })), { name: 'words', title: t.own, lines: OWN[lang].lines }];
+---
+
+{cards.map(({ name, title, lines }) => (
+  <section class="card" id={`card-${name}`} popover="manual" role="dialog" aria-modal="true" aria-labelledby={`card-${name}-title`} data-goal={name === 'words' ? OWN[lang].goal : undefined} data-no-goal={name === 'words' ? OWN[lang].open : undefined}>
+    <div class="paper">
+      <button type="button" class="shut-card" popovertarget={`card-${name}`} popovertargetaction="hide" aria-label={t.close}><Fragment set:html={ICONS.close} /></button>
+      <h2 id={`card-${name}-title`} class="sr-only">{title}</h2>
+      <div class="ask-text" id={`text-${name}`} role="textbox" aria-multiline="true" aria-labelledby={`card-${name}-title`} contenteditable="plaintext-only" spellcheck="false" tabindex="0" set:html={askLines(lines)} />
+      <div class="card-actions">
+        <button type="button" class="pill" data-copy={name}>{t.copy}</button>
+        {/* ask.js writes the text into the links. */}
+        <a data-app="claude://code/new?q=">{open.claude}</a>
+        <a data-app="codex://new?prompt=">{open.codex}</a>
+        <button type="button" class="link" data-share>{t.share}</button>
+      </div>
+    </div>
+  </section>
+))}
+<div class="ticket" popover="manual">
+  <p class="ways">
+    <a data-app="claude://code/new?q=">{open.claude}</a>
+    <a data-app="codex://new?prompt=">{open.codex}</a>
+    <button type="button" data-share>{t.share}</button>
+    <button type="button" data-read>{t.read}</button>
+  </p>
+</div>
+<span class="sr-only" role="status" id="ask-status" data-copied={t.copied} data-select={t.select}></span>

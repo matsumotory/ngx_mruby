@@ -1,26 +1,24 @@
 ---
-// The foot of the home pages: the metal plate that an engine has, with its
-// papers, its maker and its license.
-import { GITHUB_URL, sectionLinks, versionLink } from '../site-nav.mjs';
+// Below the end of the way: the versions, the ways out for whoever wants to
+// read, the author and the license.
+import { GITHUB_URL, sectionLinks, strings, versionLink } from '../site-nav.mjs';
 import { GITHUB_REF } from '../../scripts/lib/site.mjs';
 import { HOME } from './text.mjs';
+import Versions from './Versions.astro';
 
 const { lang } = Astro.props;
-const { plate } = HOME[lang];
+const { by } = HOME[lang];
 const links = Object.fromEntries(sectionLinks(lang).map(({ key, ...link }) => [key, link]));
-const fields = [
-	[plate.docs, [links.docs, versionLink(lang), { label: 'llms.txt', href: `${lang === 'ja' ? '/ja' : ''}/llms.txt` }]],
-	[plate.project, [{ label: 'GitHub', href: GITHUB_URL }, links.releases, links.security, links.contributing]],
-	[plate.author, [{ label: lang === 'ja' ? '松本亮介' : 'Ryosuke Matsumoto', href: 'https://github.com/matsumotory' }]],
-	[plate.license, [{ label: 'MIT', href: `${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE` }]],
+const entries = [
+	links.docs, versionLink(lang), links.releases, links.security, links.contributing,
+	{ label: 'GitHub', href: GITHUB_URL }, { label: 'llms.txt', href: `${lang === 'ja' ? '/ja' : ''}/llms.txt` },
+	{ label: by, href: 'https://github.com/matsumotory' }, { label: 'MIT', href: `${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE` },
 ];
 ---
 
-<footer class="site-footer">
-  <div class="data-plate">
-    <i class="metal" data-paint aria-hidden="true"></i>
-    <dl>
-      {fields.map(([name, entries]) => <div><dt>{name}</dt>{entries.map(({ label, href }) => <dd><a href={href}>{label}</a></dd>)}</div>)}
-    </dl>
-  </div>
+<footer class="home-footer" lang={lang}>
+  <Versions lang={lang} />
+  <nav aria-label={strings(lang).site}>
+    {entries.map(({ label, href }) => <a href={href}>{label}</a>)}
+  </nav>
 </footer>

@@ -1,6 +1,6 @@
 // What is photographed: two views of the engine, for a wide window and for a phone, each in every paint of the page.
-import { compose, engineAt } from '../../src/home-page/engine/camera.js';
-import { SCHEMES } from '../../src/home-page/engine/paint.js';
+import { compose, engineAt } from './model/camera.js';
+import { SCHEMES } from './model/paint.js';
 
 /**
  *   window      the size in CSS pixels that the camera of the page composes the picture for (camera.js)

@@ -1,29 +1,26 @@
 ---
-// The document of the home pages / and /ja/ of 3.x: the head, the header,
-// the menu, the search and the footer of every page around Home.astro. What
+// The document of the home pages / and /ja/ of 3.x around Home.astro. What
 // only these pages use is in this folder, and what only the documentation
-// uses, such as the sidebar and the outline (src/own/DocPage.astro), is not
-// loaded here. The 2.x build has no home page and leaves this folder out
-// (scripts/build-v2.mjs).
+// uses, such as the menu, the sidebar and the outline (src/own/DocPage.astro),
+// is not loaded here. The 2.x build has no home page and leaves this folder
+// out (scripts/build-v2.mjs).
 import '../own/styles.mjs';
 import '../styles/tokens.css?home';
 import { getCollection } from 'astro:content';
 import Head from '../own/Head.astro';
 import Home from './Home.astro';
+import AskCards from './AskCards.astro';
 import HomeFooter from './HomeFooter.astro';
 import HomeHeader from './HomeHeader.astro';
-import HomeMenu from './HomeMenu.astro';
-import { SAMPLES } from './engine/paint.js';
+import { SCHEMES } from './film/schemes.mjs';
 import { inline } from './inline.mjs';
 import { TALL, pictureOf, seeds } from './stills.mjs';
-import { HOME, plain } from './text.mjs';
+import { HOME } from './text.mjs';
 import arrange from './head.js?raw';
-import PageFrame from '../components/PageFrame.astro';
 import SkipLink from '../own/SkipLink.astro';
 import { makeRoute } from '../own/routes.mjs';
 import printHref from '../own/styles/print.css?url&no-inline';
 import { themeColors } from '../../scripts/lib/tokens.mjs';
-import titleFace from './fonts/zen-kaku-gothic-new-500.woff2?url&no-inline';
 
 interface Props {
 	lang: 'en' | 'ja';
@@ -37,7 +34,7 @@ const { title, description } = HOME[lang];
 // The pictures go on beside the camera of a phone on its side.
 const viewport = { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' };
 const data = {
-	...own.data, title: plain(title.join(lang === 'ja' ? '' : ' ')), description,
+	...own.data, title: title.join(lang === 'ja' ? '' : ' '), description,
 	head: [...own.data.head, { tag: 'meta', attrs: viewport }],
 };
 const entry = { ...own, data };
@@ -56,34 +53,25 @@ const seed = (name) => `--seed: url(${seeds[`./stills/seed-dark-${name}.webp`]})
 {/* data-home gives the page its one palette (tokens.css), whatever theme the
     reader has chosen for the documentation: that choice is neither read nor
     changed here. */}
-<html lang={lang} dir="ltr" data-theme="dark" data-home data-scheme={Object.keys(SAMPLES)[0]}>
+<html lang={lang} dir="ltr" data-theme="dark" data-home data-scheme={SCHEMES[0]}>
 	<head>
 		<Head />
 		{/* Before the stylesheets, for which a script would wait */}
 		<script is:inline set:html={`{const DARK=${JSON.stringify(DARK)};\n${inline(arrange)}}`} />
-		<link rel="preload" href={titleFace} as="font" type="font/woff2" crossorigin />
-		{/* The first act before its photograph comes */}
+		{/* The first screen before its photograph comes */}
 		<style is:inline set:html={`:root{${seed('pc')}}@media ${TALL}{:root{${seed('phone')}}}:root[data-low]{${seed('low')}}`} />
 		<meta name="theme-color" content={themeColors('home')['--color-bg-primary']} />
 		{/* The mark by which the styles know that scripts run */}
 		<script is:inline>document.documentElement.dataset.themeScript = '';</script>
-		<style>
-			html {
-				/* The fixed header does not cover the target of a link. */
-				scroll-padding-top: calc(1.5rem + var(--header-height));
-			}
-		</style>
 		<link rel="stylesheet" href={printHref} media="print" />
 	</head>
 	<body>
 		<SkipLink />
-		<PageFrame>
-			<HomeHeader slot="header" lang={lang} />
-			<HomeMenu slot="menu" lang={lang} />
-			<main data-pagefind-body lang={lang} dir="ltr">
-				<Home lang={lang} />
-			</main>
-			<HomeFooter slot="footer" lang={lang} />
-		</PageFrame>
+		<HomeHeader lang={lang} />
+		<main data-pagefind-body lang={lang} dir="ltr">
+			<Home lang={lang} />
+		</main>
+		<HomeFooter lang={lang} />
+		<AskCards lang={lang} />
 	</body>
 </html>

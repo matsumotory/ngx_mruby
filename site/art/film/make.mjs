@@ -1,0 +1,137 @@
+// Makes the pictures of the way around the engine, which the home page shows by the scroll position, from Blender to
+// the files of the page (src/home-page/film/).
+//
+//   node site/art/film/make.mjs STEP [FORM]
+//
+//   times      when the pictures of a form are taken: WORK_DIR/film/times-FORM.json
+//   pictures   the pictures: WORK_DIR/film/FORM/. That takes hours, and goes on where it stopped.
+//   sharp      larger ones for the places at which the film rests: WORK_DIR/film/FORM-sharp/
+//   check      reads all of them, and removes those that are not whole or not there twice in a row
+//   runs       the files with the pictures: src/home-page/film/reel/
+//   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
+//   paints     the tables that give all pictures another paint: src/home-page/film/paints/
+//
+// FORM is `pc` for a wide window or `phone` for a tall one; without it, both. The steps need what
+// `node site/art/engine/make.mjs export` leaves in WORK_DIR. lib/paths.mjs has the folders.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { blender, readJson, reel, still, work, writeJson } from '../lib/paths.mjs';
+import { pack } from './pack.mjs';
+
+/**
+ * The size of the pictures, and how many light paths a pixel of each gets; the two sizes in which the page has them,
+ * `small` for a slow line; and that of the larger ones for the places at which the film rests
+ */
+const FORMS = {
+  pc: { size: [1792, 896], paths: 14, kinds: { small: [896, 448], full: [1792, 896] }, sharp: [2560, 1280] },
+  phone: { size: [800, 1600], paths: 14, kinds: { small: [480, 960], full: [720, 1440] }, sharp: [1290, 2580] },
+};
+const SHARP_PATHS = 40;
+/**
+ * The kinds of files, the better one first, and the loss that is allowed in the small pictures and in the full ones
+ * (src/home-page/film/index.js). Nearly every phone plays H.265: the others get the small pictures only.
+ */
+const CODECS = {
+  pc: { AV1: { small: 46, full: 38 }, H265: { small: 33, full: 30 } },
+  phone: { H265: { small: 33, full: 30 }, AV1: { small: 46 } },
+};
+const RUN = 12; // pictures from one whole picture to the next
+const REST_QUALITY = 58;
+/** Before and after of each scene, for the page without the way around the engine */
+const PANELS = { 'route-a': 28.2, 'route-b': 42.8, 'budget-a': 57.2, 'budget-b': 65.55, 'tools-a': 86.4, 'tools-b': 95.6, hand: 120 };
+const PANEL_WIDTHS = { pc: [1280, 1920], phone: [800] };
+
+const [step, only] = process.argv.slice(2), forms = Object.keys(FORMS).filter((form) => form === (only ?? form));
+const script = (name) => fileURLToPath(new URL(name, import.meta.url));
+const timesOf = (form) => readJson(work(`film/times-${form}.json`));
+const nameOf = (form, time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}`;
+const fileOf = (form, time, kind = '') => work(`film/${form}${kind}/${nameOf(form, time)}.png`);
+/** The times at which the film rests (RESTS in times.py) */
+const rests = () => /^RESTS = \[([^\]]*)\]/m.exec(fs.readFileSync(script('times.py'), 'utf8'))[1].split(',').filter((time) => time.trim()).map(Number);
+
+/** The pictures in another size */
+async function smaller(files, [width, height], folder) {
+  const made = files.map((file) => work(`${folder}/${path.basename(file)}`)), left = files.map((file, i) => [file, made[i]]);
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let next = left.pop(); next; next = left.pop()) await sharp(next[0]).removeAlpha().resize(width, height).png({ compressionLevel: 1 }).toFile(next[1]);
+  }));
+  return made;
+}
+
+const STEPS = {
+  times: (form) => blender(script('times.py'), [form, FORMS[form].size[0], work(`film/times-${form}.json`)]),
+  pictures: (form) => {
+    const { size, paths } = FORMS[form];
+    blender(script('pictures.py'), [form, ...size, paths, work(`film/times-${form}.json`), work(`film/${form}`)]);
+  },
+  sharp: (form) => {
+    const times = work('film/rests.json');
+    writeJson(times, rests());
+    blender(script('pictures.py'), [form, ...FORMS[form].sharp, SHARP_PATHS, times, work(`film/${form}-sharp`)]);
+  },
+  async check(form) {
+    for (const [times, kind, [width, height]] of [[timesOf(form), '', FORMS[form].size], [rests(), '-sharp', FORMS[form].sharp]]) {
+      for (const time of times) {
+        const file = fileOf(form, time, kind);
+        if (!fs.existsSync(file)) {
+          console.log(`${path.basename(file)}${kind} is missing`);
+          continue;
+        }
+        try {
+          const { data, info } = await sharp(file, { failOn: 'truncated' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          if (info.width !== width || info.height !== height || !data.length) throw new Error(`${info.width} x ${info.height}`);
+        } catch (error) {
+          console.log(`${path.basename(file)}${kind} is not whole (${error.message}): make it again`);
+          fs.rmSync(file);
+        }
+      }
+    }
+  },
+  async runs(form) {
+    const times = timesOf(form), folder = path.dirname(reel('reel/x')), { size, kinds: sizes } = FORMS[form], files = {};
+    for (const [kind, own] of Object.entries(sizes)) {
+      const made = times.map((time) => fileOf(form, time));
+      files[kind] = `${own}` === `${size}` ? made : await smaller(made, own, `film/${form}-${kind}`);
+    }
+    for (const file of fs.readdirSync(folder)) if (new RegExp(`^${form}[-.]`).test(file)) fs.rmSync(path.join(folder, file));
+    const index = { times, runs: null, codecs: {} };
+    for (const [codec, losses] of Object.entries(CODECS[form])) {
+      const kinds = index.codecs[codec.toLowerCase()] = [];
+      for (const [kind, loss] of Object.entries(losses)) {
+        const name = `${form}-${codec.toLowerCase()}-${kind}`, film = work(`film/${name}.mp4`), list = work(`film/${form}-${kind}.txt`);
+        fs.writeFileSync(list, `${files[kind].join('\n')}\n`);
+        blender(script('encode.py'), [film, codec, loss, RUN, ...sizes[kind], list]);
+        const { runs, ...about } = pack(film, folder, name), bytes = about.sizes.reduce((a, b) => a + b);
+        if (about.sizes.length !== times.length) throw new Error(`${about.sizes.length} pictures, but ${times.length} times`);
+        if (`${index.runs ??= runs}` !== `${runs}`) throw new Error('the runs are not the same in all files');
+        kinds.push(about);
+        console.log(`${name}: ${about.codec}, ${times.length} pictures in ${runs.length} runs, ${(bytes / 1e6).toFixed(2)} MB`);
+      }
+    }
+    fs.writeFileSync(path.join(folder, `${form}.json`), `${JSON.stringify(index)}\n`);
+  },
+  async stills(form) {
+    for (const time of rests()) {
+      const picture = await sharp(fileOf(form, time, '-sharp')).removeAlpha().avif({ quality: REST_QUALITY, effort: 8, bitdepth: 10 }).toBuffer();
+      fs.writeFileSync(reel(`rests/${nameOf(form, time)}.avif`), picture);
+    }
+    for (const [name, time] of Object.entries(PANELS)) {
+      const picture = sharp(fileOf(form, time, '-sharp')).removeAlpha(), [narrow] = PANEL_WIDTHS[form], panel = (width, type) => still(`panel-${form}-${name}-${width}.${type}`);
+      for (const width of PANEL_WIDTHS[form]) await picture.clone().resize(width).avif({ quality: 56, effort: 8, bitdepth: 10 }).toFile(panel(width, 'avif'));
+      await picture.clone().resize(narrow).webp({ quality: 78, effort: 6, smartSubsample: true }).toFile(panel(narrow, 'webp'));
+    }
+  },
+  paints(form) {
+    if (form !== forms[0]) return;
+    const pairs = work('film/paints'), others = ['gunmetal', 'candy'];
+    for (const scheme of ['midnight', ...others]) blender(script('paint_pairs.py'), [scheme, pairs]);
+    for (const scheme of others) blender(script('paint_table.py'), [pairs, scheme, reel(`paints/${scheme}.bin`), work(`film/paints-${scheme}.png`)]);
+  },
+};
+if (!STEPS[step] || !forms.length) {
+  console.error(`make.mjs: a step (${Object.keys(STEPS).join(', ')}), and a form (${Object.keys(FORMS).join(', ')}) or none`);
+  process.exit(2);
+}
+for (const form of forms) await STEPS[step](form);

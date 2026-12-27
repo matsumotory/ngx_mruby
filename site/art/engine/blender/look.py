@@ -1,8 +1,6 @@
 """How the engine is photographed: the lamps, the floor, the ruby, the lens and the paints.
 
-Lengths and places are those of the engine: x to the right, y up, z towards the reader. The large lamps are also in
-site/src/home-page/engine/studio.js, which draws the same engine on the page: a change here needs one there, or the
-photograph and the drawn engine no longer look alike.
+Lengths and places are those of the engine: x to the right, y up, z towards the reader.
 """
 
 WARM, COOL, RIM = (1.0, 0.985, 0.96), (0.88, 0.94, 1.0), (0.92, 0.96, 1.0)

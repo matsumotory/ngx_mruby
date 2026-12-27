@@ -1,0 +1,42 @@
+---
+// In the ruby at the end of the page: what the reader says to an agent, large,
+// and the button that hands it over. The names below it choose another one
+// (asks.mjs). The button copies the text, and the ruby answers (ask.js,
+// film/player.js). Nothing is sent from here. The text itself is on a card, for a
+// reader who wants to see or change it (AskCards.astro).
+//
+// Without scripts, the names open the cards.
+import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
+import { ASKS } from './asks.mjs';
+import { HOME } from './text.mjs';
+
+const { lang } = Astro.props;
+const t = HOME[lang], open = PAGE_ACTION_LABELS[lang], asks = Object.entries(ASKS[lang]);
+---
+
+<div class="handover">
+  <h2 id="agent-title" class="sr-only">{t.ask}</h2>
+  <div class="says">
+    {asks.map(([name, { say }], i) => (
+      <p data-say={name} class:list={{ now: i === 0 }}>{say.map((line, n) => <span class="phrase" style={`--line-number: ${n}`}>{line}</span>)}</p>
+    ))}
+    <p data-say="words"><input type="text" name="goal" aria-label={t.goalName} placeholder={t.goal} maxlength="300" autocomplete="off" enterkeyhint="done" /></p>
+  </div>
+  <button type="button" class="pill" data-ask="docker">{t.ask}</button>
+  <p class="ways">
+    <a data-app="claude://code/new?q=">{open.claude}</a>
+    <a data-app="codex://new?prompt=">{open.codex}</a>
+    <button type="button" data-share>{t.share}</button>
+    <button type="button" data-read>{t.read}</button>
+  </p>
+</div>
+<div class="names" role="radiogroup" aria-label={t.which}>
+  {[...asks.map(([name, ask]) => [name, ask.name]), ['words', t.own]].map(([name, label], i) => (
+    <label><input type="radio" name="ask" value={name} checked={i === 0} /><span>{label}</span></label>
+  ))}
+</div>
+<noscript>
+  <ul class="ask-list">
+    {asks.map(([name, { say }]) => <li><button type="button" popovertarget={`card-${name}`}>{say.join(lang === 'ja' ? '' : ' ')}</button></li>)}
+  </ul>
+</noscript>

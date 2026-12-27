@@ -2,263 +2,278 @@
  * The home pages (site/DESIGN.md, "The home page"). Colors and spacing come
  * from tokens.css; the numbers without a token place the pictures.
  *
- * The page has two arrangements of the same HTML (head.js): the moving one
- * (data-moving), in which the first two acts share a frame that stays in the
- * window, and the one of pictures, in which every act stands below the other.
+ * Only the pictures are rich. What a reader presses is plain: white, or a thin
+ * line, and always at the same place. The words are large, and stand in the
+ * dark beside the machine, or in its ruby.
+ *
+ * The page has two arrangements of the same HTML (head.js). In the moving one
+ * (data-film), a stage stays in the window, and the scroll position says what
+ * it shows (film/player.js). Without it, the parts stand below each other with
+ * their pictures.
  *
  * Gradients, masks, blending and the lights that go on after the load are for
- * painted layers only, and every such rule names data-paint in its selector
- * (scripts/check-css.mjs).
+ * painted layers only, and every such rule names data-paint in its selector,
+ * but for the light that shows a title (scripts/check-css.mjs).
  */
+/* Hiragino Sans is on every device of Apple. Others get the letters of Noto Sans JP (fonts/make.sh). */
 @font-face {
-  font-family: "Zen Kaku Gothic New";
-  font-weight: 500;
+  font-family: "ngx Sans";
+  font-weight: 100 599;
   font-display: swap;
-  src: url("./fonts/zen-kaku-gothic-new-500.woff2") format("woff2");
+  src: url("./fonts/ngx-sans-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "ngx Mono";
-  font-weight: 500;
+  font-family: "ngx Sans";
+  font-weight: 600 900;
   font-display: swap;
-  src: url("./fonts/ngx-mono-500.woff2") format("woff2");
+  src: url("./fonts/ngx-sans-700.woff2") format("woff2");
 }
-/* The words on the machine. descent/ asks for them before it draws. */
-@font-face {
-  font-family: "Barlow Condensed";
-  font-weight: 500;
-  src: url("./fonts/barlow-condensed-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Barlow Condensed";
-  font-weight: 600;
-  src: url("./fonts/barlow-condensed-600.woff2") format("woff2");
-}
-
 /* ---- Sizes and places ----
    The widths and heights at which the layout changes are in em: a reader
    whose browser has a larger text gets the layout of a narrower window. */
 
 :root[data-home] {
-  --font-home: "Zen Kaku Gothic New", var(--font-body);
-  --font-home-mono: "ngx Mono", var(--font-mono);
-  /* The red light, the ruby, the channel and the seam of the cover are on this line in every window. */
+  --font-home: "Hiragino Sans", "ngx Sans", var(--font-body);
+  --bar: 64px;
+  /* The ruby of the first screen is on this line. In a wide window the engine makes room for the title beside it. */
   --line: 62%;
-  /* The first screen, and the frame, which on a phone goes on under the bars of the browser */
+  --first-line: var(--line);
+  /* The first screen, and the stage, which on a phone goes on under the bars of the browser */
   --first: max(100svh, 35rem);
   --whole: var(--first);
-  /* The lengths of the way into the engine and of the second act, in windows.
-     descent/ sets the second one from its plan. */
-  --way-in: 0.66;
-  --decide: 2.6;
   /* Where the words start and end */
   --edge: calc(20px + env(safe-area-inset-left, 0px));
   --edge-end: calc(20px + env(safe-area-inset-right, 0px));
   --floor: calc(20px + env(safe-area-inset-bottom, 0px));
-  /* The title, and the height of the words below it. In a low window they
-     give the engine its size. On a phone the title ends 10px before the red
-     light; 11vw holds when only the text is enlarged. */
-  --title: min(11vw, clamp(1.625rem, 9.7vw - 0.3rem, 2rem));
-  --below-title: 13.75rem;
-  /* The heading of a scene and its Ruby: size, and lines times line height */
-  --heading: min(1.75rem, 10vw);
-  --heading-lines: 2.64;
-  --ruby: 0.875rem;
-  --ruby-lines: 3.2;
-  --words: calc(var(--heading) * var(--heading-lines) + var(--ruby) * var(--ruby-lines) + 1rem);
-  /* How high the words of the scenes end above the lower edge. In a tall
-     window that is above the button that stops the motion, and above the cover
-     when it starts to rise. */
-  --seat: max(var(--floor), 31 * var(--unit) - 0.5rem);
-  --button: 1.0625rem;
-  --small: 0.875rem;
-  /* The third act: how many pixels one pixel of its picture is, how far it
-     covers the act before, where the plates start, and their inner edge */
-  --unit: max(100vw / 402, 100svh / 874);
-  --lap: calc(72 * var(--unit));
-  --plate-top: calc(194 * var(--unit));
-  --plate-edge: var(--space-4);
-}
-@media (max-width: 37.4375em) {
-  :root[data-home]:lang(en) {
-    --title: min(11vw, clamp(1.5rem, 8.6vw - 0.25rem, 1.875rem));
-  }
-}
-/* A window of exactly 4:5 takes the tall pictures (stills.mjs). */
-@media not all and (max-aspect-ratio: 4/5) {
-  :root[data-home] {
-    --unit: max(100vw / 1440, 100svh / 900);
-    --plate-top: calc(187 * var(--unit));
-  }
+  /* The title, the heading of a scene, and what one says in the ruby. Each has the width of its longest line in em. */
+  --name-wide: calc(100vw - var(--edge) - var(--edge-end));
+  --title: calc(var(--name-wide) / var(--title-fit));
+  --title-fit: 12.1;
+  --heading: min(2.125rem, 10vw);
+  --say: min(1.5rem, 5.6vw);
+  /* In a low window, the height of the title gives the engine its size. */
+  --name-high: calc(var(--title) * 2.8);
+  --below-title: 6.5rem;
+  /* The middle of the ruby at the end, in shares of the stage */
+  --ruby-top: 42.5%;
 }
 @media (max-width: 22.4375em) {
   :root[data-home] {
-    --below-title: 14.5rem;
-    --ruby-lines: 4.8;
+    --heading: min(1.875rem, 10vw);
+    --below-title: 9.75rem;
   }
-}
-@media (max-width: 24.3125em) {
-  :root[data-home] {
-    --button: 0.9375rem;
+  .schemes:is(.see .schemes) {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+  .watch {
+    padding-inline: 12px 16px;
   }
 }
 @media (min-width: 37.5em) {
   :root[data-home] {
-    --edge: calc(32px + env(safe-area-inset-left, 0px));
-    --edge-end: calc(32px + env(safe-area-inset-right, 0px));
-    --floor: calc(40px + env(safe-area-inset-bottom, 0px));
-    --title: 2.75rem;
-    --below-title: 12rem;
-    --plate-edge: var(--space-6);
+    --edge: calc(40px + env(safe-area-inset-left, 0px));
+    --edge-end: calc(40px + env(safe-area-inset-right, 0px));
+    --name-wide: 34rem;
+    --heading: 3rem;
+    --say: 2.25rem;
   }
 }
-@media (min-width: 53.75em) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
   :root[data-home] {
-    --way-in: 0.72;
-    --decide: 3;
-    --edge: calc(48px + env(safe-area-inset-left, 0px));
-    --edge-end: calc(48px + env(safe-area-inset-right, 0px));
-    --floor: 12svh;
-    --below-title: 12.5rem;
-    --heading: 1.75rem;  /* clear of the ring around the ruby */
-    --heading-lines: 1.4;
-    --ruby: 0.9375rem;
-    --ruby-lines: 3.2;
-    --seat: calc(var(--floor) - 3.5rem);
-    --plate-edge: var(--space-7);
-    /* The large name on the cover stays free. */
-    --plate-wide: min(62vw, 72rem);
+    --bar: 80px;
+    --edge: calc(max(48px, 5.8vw) + env(safe-area-inset-left, 0px));
+    --edge-end: calc(max(48px, 5.8vw) + env(safe-area-inset-right, 0px));
+    --floor: calc(36px + env(safe-area-inset-bottom, 0px));
+    --title: min(3.75vw, 6.5svh);
+    --heading: min(3.7vw, 6.4svh);
+    --say: min(2.5vw, 4.1svh);
+    --ruby-top: 45%;
   }
 }
-@media (min-width: 68.75em) {
+/* In a wide window the words are beside the machine, in the dark on its left. In others they are below it. */
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 4/3) {
   :root[data-home] {
-    --heading: 2.5rem;
+    --title: min(4.6vw, 6svh);
   }
 }
-@media (min-width: 75em) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
   :root[data-home] {
-    --edge: calc(80px + env(safe-area-inset-left, 0px));
+    --first-line: 70%;
+    --title: min(3.75vw, 6.5svh);
   }
 }
-@media (min-width: 80em) {
+/* A narrow window that is not tall shows the wide pictures. Its title leaves room for the engine, and its last ruby is smaller than that of a phone. */
+@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
   :root[data-home] {
-    --title: 3.75rem;
-  }
-  :root[data-home]:lang(en) {
-    --title: 3.5rem;
-  }
-}
-/* In a wide window the words grow like the picture: --grow is 1% of the width
-   at 16:10, and less in a lower window. Small words grow less. */
-@media (min-width: 93.75em) {
-  :root[data-home] {
-    --grow: min(1vw, 1.6svh);
-    --edge: 5.6vw;
-    --edge-end: 3.4vw;
-    --title: max(3.75rem, 4.167 * var(--grow));
-    --heading: max(2.5rem, 2.8 * var(--grow));
-    --ruby: max(0.9375rem, 1.08 * var(--grow));
-    --button: max(1.0625rem, 0.5rem + 0.62 * var(--grow));
-    --small: max(0.875rem, 0.4rem + 0.53 * var(--grow));
-    --plate-edge: max(48px, 3.2 * var(--grow));
-  }
-  :root[data-home]:lang(en) {
-    --title: max(3.5rem, 3.889 * var(--grow));
+    --title: min(var(--name-wide) / var(--title-fit), 6.5svh);
+    --heading: min(3rem, 6.4svh);
+    --say: min(3.3vw, 4.1svh);
+    --ruby-top: 45%;
   }
 }
-:root[data-home][data-moving] {
+:root[data-home][lang="en"] {
+  --title-fit: 9.4;
+  --name-high: calc(var(--title) * 4.05);
+  --say: min(1.125rem, 4vw);
+}
+@media (min-width: 37.5em) {
+  :root[data-home][lang="en"] {
+    --say: min(1.875rem, 4vw);
+  }
+}
+@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
+  :root[data-home][lang="en"] {
+    --say: min(2.6vw, 3.2svh);
+  }
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+  :root[data-home][lang="en"] {
+    --say: min(1.95vw, 3.2svh);
+  }
+}
+:root[data-home][data-film] {
   --whole: max(100lvh, 35rem);
 }
 
-/* ---- The frame of every page ----
-   The header has no surface over the pictures, and stands between them and
-   the cover. The menu button of a phone goes where the header goes. */
+/* ---- The header ----
+   It has no surface over the pictures, and stays in the window. */
 
-:root[data-home] :is(header.header, button.site-menu-button) {
-  position: absolute;
-  z-index: 2;
+:root[data-home] {
+  scroll-padding-top: calc(1.5rem + var(--bar));
 }
-:root[data-home][data-moving] :is(header.header, button.site-menu-button) {
-  position: fixed;
-}
-:root[data-home] header.header {
-  overflow: clip;
-  padding-inline: var(--edge) var(--edge-end);
-  border-bottom-color: transparent;
-  background-color: transparent;
-}
-/* The focus is in the header, and the cover would hide it. */
-:root[data-home] :is(header.header, button.site-menu-button).front {
-  z-index: 5;
-  opacity: 1 !important;
-}
-:root[data-home] header.header.front {
+:root[data-home] body {
   background-color: var(--color-bg-primary);
 }
-:root[data-home] :is(.site-header, .footer-inner) {
-  max-width: none;
-}
-/* The other language and the button of the menu stand here at every width. */
-:root[data-home] .site-header {
-  padding-inline-end: calc(44px + var(--space-3));
-}
-:root[data-home] .site-header > .language-link {
-  display: inline-flex;
-  margin-inline-start: auto;
+.home-header {
+  position: fixed;
+  z-index: 4;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0 20px;
+  height: var(--bar);
+  padding-inline: var(--edge) var(--edge-end);
   font-family: var(--font-home);
+  font-size: 0.875rem;
+  pointer-events: none;
+  transform: translateY(calc(var(--past, 0) * -1px));  /* It goes with the stage (film/player.js). */
 }
-/* No room for the name beside them: a phone with text at 200% */
-@container site-header (max-width: 14rem) {
-  :root[data-home] .site-title span {
-    display: none;
-  }
+.home-header a {
+  flex: none;
+  pointer-events: auto;
+  text-decoration: none;
+  white-space: nowrap;
 }
-:root[data-home] .page-body {
-  padding-top: 0;
+.home-header a:not(.pill, .site-title) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: color-mix(in srgb, var(--color-text-primary) 82%, transparent);
 }
-/* Nothing follows the menu. */
-:root[data-home] .site-menu {
-  border-bottom: 0;
+.home-header a:not(.pill, .site-title):hover {
+  color: var(--color-text-primary);
+}
+/* Where there is no room for the name beside the logo, it goes to a second line, which is not seen. */
+.home-header .site-title {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 28px;
+  height: 44px;
+  margin-inline-end: auto;
+  overflow: hidden;
+}
+.home-header .site-title img {
+  height: 44px;
+  object-fit: contain;
 }
 /* The white logo, also without scripts on a system with a light theme */
-:root[data-home] .site-title .brand-light {
-  display: none;
-}
-:root[data-home] .site-title .brand-dark {
+.home-header .site-title .brand-dark {
   display: block;
 }
-:root[data-home] .site-footer {
-  position: relative;
-  z-index: 3;
-  margin-top: 0;
-  padding-inline: var(--edge) var(--edge-end);
-  border-top: 0;
-  background-color: var(--color-bg-primary);
+@media (max-width: 37.4375em) {
+  .home-header {
+    gap: 0 12px;
+    font-size: min(0.875rem, 4.375vw);
+  }
+  .home-header a.docs-link:not(.pill, .site-title) {
+    display: none;
+  }
+  .home-header .site-title {
+    font-size: 1rem;
+  }
+  .home-header .pill {
+    padding-inline: 13px;
+    font-size: inherit;
+  }
 }
 
-.home {
-  font-family: var(--font-home);
-  font-weight: var(--weight-home);
-  line-height: 1.7;
-  text-autospace: no-autospace;
-}
-.home a {
-  color: inherit;
-  text-decoration: none;
-}
-.home :is(p, h1, h2) {
-  margin: 0;
-  padding: 0;
+/* ---- What one presses ---- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
   border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-button-bg);
+  color: var(--color-button-text);
+  font-family: var(--font-home);
+  font-size: 0.875rem;
+  font-weight: var(--weight-home);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
 }
-.home :is(a, button, input) {
-  -webkit-tap-highlight-color: transparent;
+.home-header .pill {
+  color: var(--color-button-text);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: background-color 200ms, color 200ms, outline-color 200ms;
 }
-/* A phrase that stays together. Its first letter starts at the edge: --set-in
-   is the space that the face leaves before it (Home.astro). */
-.home .phrase {
-  display: inline-block;
-  max-width: 100%;
-  margin-inline-start: calc(var(--set-in, 0) * -1em);
+.home-header .pill:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-header .pill {
+    transition: none;
+  }
+}
+/* At the end the same button stands in the ruby, and this one makes room for it. */
+[data-film] .home-header .pill[data-off]:not(:hover, :focus-visible) {
+  outline-color: color-mix(in srgb, var(--color-text-primary) 38%, transparent);
+  background-color: color-mix(in srgb, var(--color-bg-primary) 56%, transparent);
+  color: var(--color-text-primary);
+}
+.pill:hover {
+  background-color: var(--light-white);
+}
+.watch,
+.round {
+  border: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
+  border-radius: var(--radius-pill);
+  background-color: color-mix(in srgb, var(--color-bg-primary) 56%, transparent);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.watch:hover,
+.round:hover {
+  border-color: var(--color-text-primary);
+}
+.watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  min-height: 48px;
+  padding: 0 24px 0 18px;
+  font-family: var(--font-home);
+  font-size: 1rem;
+  font-weight: var(--weight-home);
+  white-space: nowrap;
 }
 .home .icon {
   width: 20px;
@@ -270,6 +285,29 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.home .icon-start {
+  fill: currentColor;
+}
+
+/* ---- The stage ----
+   --windows is how far the reader scrolls (film/plan.js). On a phone, the last
+   picture is reached with and without the bars of the browser. */
+
+.home {
+  position: relative;
+  color: var(--color-text-primary);
+  font-family: var(--font-home);
+  font-weight: var(--weight-home);
+  text-autospace: no-autospace;
+}
+.home :is(p, h1, h2) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.home :is(a, button, input) {
+  -webkit-tap-highlight-color: transparent;
+}
 .home [data-paint] {
   pointer-events: none;
 }
@@ -279,52 +317,44 @@
   width: 100%;
   height: 100%;
 }
-
-/* ---- The frame of the first two acts ---- */
-
-.descent {
-  position: relative;
+[data-film] .home {
+  height: calc(var(--windows) * 100svh + 100lvh);
 }
-.frame {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--first);
-  overflow: hidden;
-  background-color: var(--color-bg-primary);
-}
-[data-moving] .frame {
+[data-film] .stage {
   position: sticky;
   top: 0;
   height: 100lvh;
   min-height: 35rem;
+  overflow: hidden;
+  background-color: var(--color-bg-primary);
 }
-.frame .layer,
-.frame canvas {
+.screen {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-/* The engine can be pressed. */
-[data-home-script] .frame {
-  cursor: default;
+.screen[data-paint] {
+  opacity: 0;
+}
+:root:not([data-film]) :is(.screen, .shade, .rounds, .watch) {
+  display: none;
 }
 
 /* The photograph covers the first screen, with its red light on the line and
-   its ruby at 46% of the height, or 37% in a tall window. descent/path.js takes
-   it from here, and the camera of the drawn engine follows it, so that their
-   edges meet in every window. --part is a length in the photograph, for the
-   layers of the lights. */
+   its ruby at 46% of the height, or 37% in a tall window. film/photo-way.js reads
+   these numbers, and takes it from here to the first picture of the film. --part
+   is a length in the photograph, for the layers of the lights. */
 .photo {
   --width: 1920;
   --height: 900;
   --point: 0.46;
-  --on-line: 0.62;
+  --on-line: 0.70;
   --part: 12.91cqw;
-  --at: calc(var(--first) * 0.46);
-  --wide: max(100%, var(--whole) * var(--width) / var(--height));
+  --at: var(--low-at);
+  --wide: max(100%, var(--low-wide) * 1.6);
   position: absolute;
-  left: var(--line);
+  left: var(--first-line);
   top: var(--at);
   width: var(--wide);
   aspect-ratio: var(--width) / var(--height);
@@ -332,37 +362,56 @@
   margin-inline-start: calc(var(--wide) * var(--on-line) * -1);
   container-type: inline-size;
 }
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .photo {
+    --at: calc(var(--first) * 0.46);
+    --wide: max(100%, var(--whole) * var(--width) / var(--height));
+  }
+}
 @media (max-aspect-ratio: 4/5) {
   .photo {
+    --wide: max(100%, var(--whole) * var(--width) / var(--height));
     --width: 402;
     --height: 940;
+    --on-line: 0.62;
     --point: 0.37;
     --part: 38.27cqw;
     /* 74.5vw: the engine stays below the words of the header when the window is low. */
     --at: max(var(--first) * 0.37, 74.5vw);
   }
 }
-/* In a low window (head.js) the engine is as high as there is room between the
-   header and the title: 0.6317 of the width of the photograph, 0.315 of it
-   above the ruby. The title takes 3.78 of its size in three lines. With a
-   much larger text no room is left, and the words stand on the engine, which
-   is dark behind them. */
-:root[data-low] {
-  --low-wide: clamp(80vw, (100svh - 3.78 * var(--title) - var(--below-title) - var(--floor) - 52px) / 0.6317, 185.3vw);
+/* Where the title is below the engine, but in a high tall window, the engine
+   is as high as there is room between the header and the title: 0.6317 of the
+   width of the low photograph (head.js), 0.315 of it above the ruby. The wide
+   one is the same, but wider. With a much larger text no room is left, and
+   the words stand on the engine, which is dark behind them. */
+:root[data-home] {
+  --low-wide: clamp(80vw, (100svh - var(--name-high) - var(--below-title) - var(--floor) - 52px) / 0.6317, 178vw);
   --low-at: calc(60px + 0.315 * var(--low-wide));
+  /* The dark behind the title begins above it, and above the lower edge of the photograph. */
+  --dark-from: min(var(--above-title), var(--low-at) + 0.405 * var(--low-wide) - 110px);
+  --above-title: calc(var(--first) - var(--floor) - var(--below-title) - var(--name-high) - 48px);
+}
+@media (max-aspect-ratio: 4/5) {
+  :root[data-home]:not([data-low]) {
+    --dark-from: var(--above-title);
+  }
+}
+:root[data-low] {
+  --first-line: max(51%, 100% - 0.379 * var(--low-wide));  /* The whole engine is in the window, and no edge of the photograph. */
 }
 [data-low] .photo {
   --width: 1200;
   --height: 900;
   --point: 0.46;
-  --on-line: 0.6203;
+  --on-line: 0.62;
   --part: 20.66cqw;
   --wide: var(--low-wide);
   --at: var(--low-at);
 }
 .photo picture,
 .photo .lit,
-[data-paint] .photo i {
+[data-paint].photo i {
   position: absolute;
   inset: 0;
   display: block;
@@ -370,28 +419,17 @@
   height: 100%;
 }
 /* Until the photograph comes, and when none comes, a small blurred one from the HTML */
-[data-paint] .photo::before {
+[data-paint].photo::before {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--seed) 0 0 / 100% 100%;
 }
-[data-moving][data-lights="done"] [data-paint] .photo[data-came="lit"]::before {
+[data-film][data-lights="done"] [data-paint].photo[data-came="lit"]::before {
   display: none;
 }
-/* The way back to the photograph is slower than the way from it. */
-[data-paint].engine-layer canvas {
-  opacity: 0;
-  transition: opacity 600ms linear;
-}
-[data-paint].engine-layer.drawn canvas {
-  opacity: 1;
-  transition-duration: 200ms;
-}
-/* Above a low photograph its wall goes on, and below it the floor goes dark
-   under the engine, for the photograph and for the drawn engine. On the way in
-   that ends (--rest). */
-[data-low] [data-paint] .photo::after {
+/* Above a low photograph its wall goes on, and below it the floor goes dark under the engine. */
+[data-low] [data-paint].photo::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -400,57 +438,41 @@
   opacity: 0.75;
   transition: opacity 500ms linear 250ms;
 }
-[data-low]:is([data-lights="on"], [data-lights="done"], :not([data-moving])) [data-paint] .photo::after {
+[data-low]:is([data-lights="on"], [data-lights="done"], :not([data-film])) [data-paint].photo::after {
   opacity: 1;
 }
-[data-low] [data-paint].engine-layer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent calc(var(--low-at) + 0.262 * var(--low-wide)), var(--color-bg-primary) calc(var(--low-at) + 0.39 * var(--low-wide)));
-  opacity: var(--rest, 1);
+/* On its way into the film (film/player.js), its floor goes over to that of the film. The mask reaches above it, to the
+   wall there. */
+[data-paint].photo[data-moves] {
+  mask: linear-gradient(currentColor 61%, transparent 66%) 0 50% / 100% 300% no-repeat no-clip;
 }
-/* When the bar of a phone's browser goes, a strip appears below the frame. The
-   lower edge of the frame goes over into the dark, but not at the top of the
-   page (--sink), where the floor is seen. */
-@media (max-aspect-ratio: 4/5) {
-  [data-moving] .sink[data-paint] {
-    position: absolute;
-    z-index: 5;
-    inset: auto 0 0;
-    height: 96px;
-    background: linear-gradient(transparent, var(--color-bg-primary));
-    opacity: var(--sink, 0);
-  }
-}
-
-/* ---- The lights of the first act ----
+/* ---- The lights of the first screen ----
    They go on once after the load (lights.js), on layers of the photograph:
    0.2 s to 1.5 s, a band of light passes over the paint; 1.75 s to 2.25 s, four
    requests go into the intakes; 2.1 s, the ruby lights; 2.3 s to 2.7 s, its
    red light goes down; and until 4.0 s the ruby calms down. */
 
-[data-moving]:not([data-lights="on"], [data-lights="done"]) .photo .lit,
+[data-film]:not([data-lights="on"], [data-lights="done"]) .photo .lit,
 .photo .lit.next {
   visibility: hidden;
 }
 /* The patches with the ruby and the way of the red light before their light,
    and the ruby at its brightest: where they are in the photograph */
-[data-paint] .photo .ruby-off {
-  inset: 38.222% auto auto 60.313%;
+[data-paint].photo .ruby-off {
+  inset: 38.222% auto auto 68.313%;
   width: 6.771%;
   height: auto;
   aspect-ratio: 1;
   mask: radial-gradient(44.3% 46.5%, currentColor 96%, transparent 101%);
 }
-[data-paint] .photo .beam-off {
-  inset: 64% auto auto 54.167%;
+[data-paint].photo .beam-off {
+  inset: 64% auto auto 62.167%;
   width: 15.625%;
   height: 36%;
   mask: linear-gradient(90deg, transparent, currentColor 15% 85%, transparent);
 }
-[data-paint] .photo .ruby-glow {
-  inset: 31.259% auto auto 56.493%;
+[data-paint].photo .ruby-glow {
+  inset: 31.259% auto auto 64.479%;
   width: 13.472%;
   height: auto;
   aspect-ratio: 1;
@@ -459,40 +481,40 @@
 }
 /* A band of light, from the upper left to the lower right. It is brightest on
    the paint, and the black behind stays black. */
-[data-paint] .photo .band {
+[data-paint].photo .band {
   --gray: color-mix(in srgb, var(--light-gray) 30%, transparent);
   top: -100%;
   height: 300%;
   background: linear-gradient(168.7deg, transparent 47%, var(--gray) 49.6%, color-mix(in srgb, var(--light-band) 74%, transparent) 50.7%, var(--gray) 51.5%, transparent 53.6%);
-  mask: linear-gradient(90deg, transparent 38%, currentColor 47% 78%, transparent 86%);
+  mask: linear-gradient(90deg, transparent 46%, currentColor 55% 86%, transparent 94%);
   mix-blend-mode: color-dodge;
   opacity: 0;
 }
 /* A request on its way into an intake, the light in the mouth of the intake,
    and what the ruby draws in. Each of the four has a place, a direction and a
    moment. */
-.photo .n0 { --x: 46.4%; --y: 8.1%; --turn: 58.7deg; --in-x: 1.30; --in-y: 1.36; --i: 0; --mouth-x: 46.64%; --mouth-y: 8.91%; --mouth-turn: -30.7deg; --mouth-high: 0.073; }
-.photo .n1 { --x: 77.5%; --y: 12.8%; --turn: 140.8deg; --in-x: -1.10; --in-y: 1.19; --i: 1; --mouth-x: 77.12%; --mouth-y: 13.41%; --mouth-turn: 51deg; --mouth-high: 0.026; }
-.photo .n2 { --x: 46.2%; --y: 82.6%; --turn: -55.3deg; --in-x: 1.32; --in-y: -1.34; --i: 2; --mouth-x: 46.39%; --mouth-y: 81.89%; --mouth-turn: 34.2deg; --mouth-high: 0.084; }
-.photo .n3 { --x: 77.7%; --y: 80.6%; --turn: -142.3deg; --in-x: -1.12; --in-y: -1.27; --i: 3; --mouth-x: 77.34%; --mouth-y: 79.96%; --mouth-turn: -52.6deg; --mouth-high: 0.030; }
+.photo .n0 { --x: 54.4%; --y: 8.1%; --turn: 58.7deg; --in-x: 1.30; --in-y: 1.36; --i: 0; --mouth-x: 54.64%; --mouth-y: 8.91%; --mouth-turn: -30.7deg; --mouth-high: 0.073; }
+.photo .n1 { --x: 85.5%; --y: 12.8%; --turn: 140.8deg; --in-x: -1.10; --in-y: 1.19; --i: 1; --mouth-x: 85.12%; --mouth-y: 13.41%; --mouth-turn: 51deg; --mouth-high: 0.026; }
+.photo .n2 { --x: 54.2%; --y: 82.6%; --turn: -55.3deg; --in-x: 1.32; --in-y: -1.34; --i: 2; --mouth-x: 54.39%; --mouth-y: 81.89%; --mouth-turn: 34.2deg; --mouth-high: 0.084; }
+.photo .n3 { --x: 85.7%; --y: 80.6%; --turn: -142.3deg; --in-x: -1.12; --in-y: -1.27; --i: 3; --mouth-x: 85.34%; --mouth-y: 79.96%; --mouth-turn: -52.6deg; --mouth-high: 0.030; }
 @media (max-aspect-ratio: 4/5) {
   .photo .n0 { --x: 15.4%; --y: 14.6%; --mouth-x: 16.1%; --mouth-y: 15.05%; }
   .photo .n1 { --x: 108.2%; --y: 17.2%; --mouth-x: 107.1%; --mouth-y: 17.56%; }
   .photo .n2 { --x: 14.7%; --y: 58.8%; --mouth-x: 15.43%; --mouth-y: 58.34%; }
   .photo .n3 { --x: 108.9%; --y: 57.5%; --mouth-x: 107.7%; --mouth-y: 57.15%; }
-  [data-paint] .photo .ruby-off { inset: 32.447% auto auto 56.716%; width: 19.9%; }
-  [data-paint] .photo .ruby-glow { inset: 28.262% auto auto 45.522%; width: 39.801%; }
-  [data-paint] .photo .beam-off { inset: 47.66% auto auto 38.31%; width: 47.26%; height: 52.34%; }
-  [data-paint] .photo .band { mask: none; }
+  [data-paint].photo .ruby-off { inset: 32.447% auto auto 56.716%; width: 19.9%; }
+  [data-paint].photo .ruby-glow { inset: 28.262% auto auto 45.522%; width: 39.801%; }
+  [data-paint].photo .beam-off { inset: 47.66% auto auto 38.31%; width: 47.26%; height: 52.34%; }
+  [data-paint].photo .band { mask: none; }
 }
-[data-low] .photo .n0 { --x: 37.073%; --y: 8.1%; --mouth-x: 37.457%; --mouth-y: 8.91%; }
-[data-low] .photo .n1 { --x: 86.833%; --y: 12.8%; --mouth-x: 86.225%; --mouth-y: 13.41%; }
-[data-low] .photo .n2 { --x: 36.753%; --y: 82.6%; --mouth-x: 37.057%; --mouth-y: 81.89%; }
-[data-low] .photo .n3 { --x: 87.153%; --y: 80.6%; --mouth-x: 86.577%; --mouth-y: 79.96%; }
-[data-low] [data-paint] .photo .ruby-off { inset: 38.222% auto auto 59.334%; width: 10.834%; }
-[data-low] [data-paint] .photo .ruby-glow { inset: 31.259% auto auto 53.222%; width: 21.555%; }
-[data-low] [data-paint] .photo .beam-off { inset: 64% auto auto 49.501%; width: 25%; height: 36%; }
-[data-paint] .photo .request {
+[data-low] .photo .n0 { --x: 37.04%; --y: 8.1%; --mouth-x: 37.424%; --mouth-y: 8.91%; }
+[data-low] .photo .n1 { --x: 86.8%; --y: 12.8%; --mouth-x: 86.192%; --mouth-y: 13.41%; }
+[data-low] .photo .n2 { --x: 36.72%; --y: 82.6%; --mouth-x: 37.024%; --mouth-y: 81.89%; }
+[data-low] .photo .n3 { --x: 87.12%; --y: 80.6%; --mouth-x: 86.544%; --mouth-y: 79.96%; }
+[data-low] [data-paint].photo .ruby-off { inset: 38.222% auto auto 59.301%; width: 10.834%; }
+[data-low] [data-paint].photo .ruby-glow { inset: 31.259% auto auto 53.189%; width: 21.555%; }
+[data-low] [data-paint].photo .beam-off { inset: 64% auto auto 49.468%; width: 25%; height: 36%; }
+[data-paint].photo .request {
   inset: var(--y) auto auto var(--x);
   width: calc(1.1 * var(--part));
   height: calc(0.16 * var(--part));
@@ -502,7 +524,7 @@
   overflow: hidden;
   mix-blend-mode: screen;
 }
-[data-paint] .photo .request::before {
+[data-paint].photo .request::before {
   --near: color-mix(in srgb, var(--light-request) 60%, transparent);
   content: "";
   position: absolute;
@@ -511,7 +533,7 @@
   background: linear-gradient(90deg, transparent, var(--near) 60%, var(--light-white)) 50% 50% / 100% 9% no-repeat, radial-gradient(60% 50% at 88% 50%, var(--near), color-mix(in srgb, var(--light-request) 18%, transparent) 55%, transparent);
   opacity: 0;
 }
-[data-paint] .photo .mouth {
+[data-paint].photo .mouth {
   inset: var(--mouth-y) auto auto var(--mouth-x);
   width: calc(0.42 * var(--part));
   height: calc(3.3 * var(--mouth-high) * var(--part));
@@ -521,7 +543,7 @@
   mix-blend-mode: color-dodge;
   opacity: 0;
 }
-[data-paint] .photo .drawn-in {
+[data-paint].photo .drawn-in {
   inset: var(--y) auto auto var(--x);
   width: calc(0.62 * var(--part));
   height: calc(0.62 * var(--part));
@@ -535,8 +557,8 @@
 .photo {
   --fall: 1.24;
 }
-[data-paint] .photo .spark {
-  inset: 65.9% auto auto 62%;
+[data-paint].photo .spark {
+  inset: 65.9% auto auto 70%;
   width: calc(0.10 * var(--part));
   height: calc(0.30 * var(--part));
   margin: calc(-0.30 * var(--part)) 0 0 calc(-0.05 * var(--part));
@@ -544,8 +566,8 @@
   mix-blend-mode: screen;
   opacity: 0;
 }
-[data-paint] .photo .spot {
-  inset: 88.8% auto auto 62%;
+[data-paint].photo .spot {
+  inset: 88.8% auto auto 70%;
   width: calc(1.5 * var(--part));
   height: calc(0.22 * var(--part));
   margin: calc(-0.11 * var(--part)) 0 0 calc(-0.75 * var(--part));
@@ -555,13 +577,13 @@
 }
 @media (max-aspect-ratio: 4/5) {
   .photo { --fall: 3.2; }
-  [data-paint] .photo .spark { top: 48.8%; }
-  [data-paint] .photo .spot { top: 62.4%; }
+  [data-paint].photo .spark { top: 48.8%; left: 62%; }
+  [data-paint].photo .spot { top: 62.4%; left: 62%; }
   .photo .request.n2 { opacity: 0.55; }  /* close above the title */
 }
 [data-low] .photo { --fall: 1.24; }
-[data-low] [data-paint] .photo .spark { top: 65.9%; left: 62.033%; }
-[data-low] [data-paint] .photo .spot { top: 88.8%; left: 62.033%; }
+[data-low] [data-paint].photo .spark { top: 65.9%; left: 62%; }
+[data-low] [data-paint].photo .spot { top: 88.8%; left: 62%; }
 /* When the lit photograph does not come, the dark one stays. */
 [data-lights="done"] .photo[data-came="lit"] .dark,
 [data-lights="done"] .photo :is(.patch, .request, .mouth, .drawn-in, .spark, .spot, .band:not(.passes)) {
@@ -569,17 +591,28 @@
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   /* The edge of a mask three times as high as the photograph */
-  [data-lights="on"] [data-paint] .photo .lit,
-  [data-paint] .photo .lit.passes {
+  [data-lights="on"] [data-paint].photo .lit,
+  [data-paint].photo .lit.passes {
     mask: linear-gradient(168.7deg, currentColor 48.7%, transparent 51.3%) 0 85% / 100% 300% no-repeat;
     animation: light-passes 1.3s cubic-bezier(0.35, 0.19, 0.65, 0.81) var(--after, 0.2s) both;
   }
-  [data-lights="on"] [data-paint] .photo .band,
-  [data-paint] .photo .band.passes {
+  [data-lights="on"] [data-paint].photo .band,
+  [data-paint].photo .band.passes {
     animation: light-band 1.3s cubic-bezier(0.35, 0.19, 0.65, 0.81) var(--after, 0.2s) both;
   }
   .photo :is(.lit, .band).passes {
     --after: 0s;
+  }
+  /* The same light shows the title: until it passes, the letters stand in the dark studio. */
+  [data-lights="off"] .see:not([data-under-way]) .words :is(h1, .watch, .schemes) {
+    opacity: 0.16;
+  }
+  [data-lights="on"] .see:not([data-under-way]) .words h1 .phrase {
+    mask: linear-gradient(100deg, currentColor 0 30%, color-mix(in srgb, currentColor 16%, transparent) 52%) 0 0 / 300% 100% no-repeat;
+    animation: light-shows 0.86s cubic-bezier(0.3, 0.1, 0.3, 1) calc(0.42s + var(--line-number, 0) * 0.13s) both;
+  }
+  [data-lights="on"] .see:not([data-under-way]) .words :is(.watch, .schemes) {
+    animation: light-comes 0.8s ease-out 0.86s both;
   }
   [data-lights="on"] [data-paint] .request::before {
     animation: light-flies 0.47s cubic-bezier(0.45, 0.05, 0.85, 0.65) calc(1.75s + var(--i) * 0.018s) both;
@@ -605,6 +638,15 @@
   [data-lights="on"] [data-paint] .spot {
     animation: light-lands 0.9s ease-out 2.46s both;
   }
+}
+/* From the left to the right */
+@keyframes light-shows {
+  from { mask-position: 100% 0; }
+  to { mask-position: 0 0; }
+}
+@keyframes light-comes {
+  from { opacity: 0.16; }
+  to { opacity: 1; }
 }
 @keyframes light-passes {
   from { mask-position: 0 85%; }
@@ -655,271 +697,142 @@
   14% { opacity: 1; }
 }
 
-/* ---- The second act in the frame ---- */
+/* ---- The words ----
+   --k says how far a part is there, from 0 to 1. A light goes over its words from the left, and when it goes
+   (data-goes), the dark comes from the left. --lit is the light on the second line of a heading: it stays gray until
+   what it says has happened. */
 
-.inside-layer {
-  visibility: hidden;
-  background-color: var(--color-bg-primary);
-  will-change: transform, opacity;
+.part:focus {
+  outline: 0;
 }
-@media (max-aspect-ratio: 4/5) {
-  /* As high as the window with the bars of a phone's browser. The words end
-     there too, so that they stand on the dark part of the picture on every phone. */
-  .frame .inside-layer {
-    bottom: auto;
-    height: var(--first);
-  }
-}
-[data-paint].inside-layer canvas {
-  opacity: 0;
-  transition: opacity 200ms linear;
-}
-[data-paint].inside-layer.drawn canvas {
-  opacity: 1;
-}
-[data-paint].inside-layer.dissolves {
-  transition: opacity 200ms linear;
-}
-/* Until the act can be drawn, its scene as a small blurred picture from the
-   HTML, and after 0.4 seconds as the finished one, over which the canvas
-   fades in */
-[data-paint] .waiting {
+[data-film] .part {
   position: absolute;
-  inset: 0;
-  background: var(--scene-1) var(--line) 46% / cover;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 100svh;
+  min-height: 35rem;
+  pointer-events: none;
 }
-[data-paint] .waiting[data-scene="1"] {
-  background-image: var(--scene-2);
+[data-film] .part.hand {
+  height: 100%;
 }
-[data-paint] .waiting[data-scene="2"] {
-  background-image: var(--scene-3);
-}
-[data-paint] .board {
-  opacity: 0;
-  transition: opacity 200ms;
-}
-[data-paint] .board.shown {
-  opacity: 1;
-}
-[data-paint].inside-layer .board.shown ~ canvas {
-  transition-duration: 260ms;
-}
-[data-paint] .board img {
-  object-fit: cover;
-  object-position: var(--line) 46%;
-}
-/* The shade on the inner side of the ring that the reader goes through */
-[data-paint].opening {
-  position: absolute;
-  left: -400px;
-  top: -400px;
-  width: 800px;
-  height: 800px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 86%, color-mix(in srgb, var(--color-bg-primary) 40%, transparent) 94%, var(--color-bg-primary));
-  visibility: hidden;
-}
-/* Behind the words and the header, the pictures go dark. */
-.shade {
-  position: absolute;
-  inset: 0;
-}
-.shade:not(.shade-title) {
-  opacity: 0;
-}
-[data-paint].shade-header {
-  background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 95%, transparent), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) 60px, color-mix(in srgb, var(--color-bg-primary) 42%, transparent) 118px, transparent 200px);
-}
-[data-paint].shade-words {
-  --top: calc(100svh - var(--seat) - var(--words));
-  background: linear-gradient(transparent calc(var(--top) - 56px), color-mix(in srgb, var(--color-bg-primary) 62%, transparent) calc(var(--top) - 20px), color-mix(in srgb, var(--color-bg-primary) 90%, transparent) calc(var(--top) + 8px), color-mix(in srgb, var(--color-bg-primary) 95%, transparent));
-}
-.shade-cover {
-  background-color: var(--color-bg-primary);
-}
-@media (max-aspect-ratio: 4/5) {
-  /* On a phone the head of the engine is close below the header. */
-  [data-paint].shade-header {
-    background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 94%, transparent), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) 54px, color-mix(in srgb, var(--color-bg-primary) 34%, transparent) 84px, transparent 128px);
-  }
-}
-
-/* ---- The words of the first act ---- */
-
-.see {
-  position: relative;
-  height: var(--first);
-  pointer-events: none;  /* The engine below them can be pressed. */
-}
-[data-moving] .see {
-  position: sticky;
-  top: 0;
-  margin-top: -100lvh;
-}
-.see-words {
-  position: absolute;
-  inset: auto var(--edge-end) var(--floor) var(--edge);
-  isolation: isolate;
-}
-.see-words :is(h1, a, button, .schemes) {
+[data-film] .part[data-shown] :is(a, button, input, label) {
   pointer-events: auto;
 }
-.see-words.gone,
-.see-words.gone * {
-  pointer-events: none !important;
-}
-/* On a page of pictures the words may need more room than the first screen. */
-:root:not([data-moving]) .see {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  height: auto;
-  min-height: 100svh;
-  padding: calc(var(--header-height) + 12px + env(safe-area-inset-top, 0px)) var(--edge-end) var(--floor) var(--edge);
-}
-:root:not([data-moving]) .see-words {
-  position: relative;
-  inset: auto;
-}
-/* Where the title and the engine lie over each other, it is dark behind the
-   words: as much as they do (--shade, descent/places.js). */
-.see-words .behind {
+.words {
   position: absolute;
-  z-index: -1;
-  inset: -48px calc(var(--edge-end) * -1) calc(var(--floor) * -1 - 2px) calc(var(--edge) * -1);
-  opacity: var(--shade, 0);
+  z-index: 1;
+  left: var(--edge);
+  bottom: calc(var(--floor) + 72px);
 }
-[data-paint].behind {
-  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg-primary) 66%, transparent) 64px, color-mix(in srgb, var(--color-bg-primary) 80%, transparent) 60%);
+.see .words {
+  bottom: calc(var(--floor) + 4px);
 }
-@media (max-aspect-ratio: 4/5), (max-width: 74.9375em) {
-  .see-words {
-    --shade: 1;
-  }
+:root[data-home][lang] .home :is(h1, h2) {
+  width: max-content;
+  max-width: none;
+  font-weight: var(--weight-title);
+  letter-spacing: 0.01em;
+  font-feature-settings: normal;  /* not the "palt" of the documentation */
 }
-.home h1#_top {
-  width: fit-content;
-  font-size: var(--title);
-  font-weight: var(--weight-home);
-  line-height: 1.26;
-  letter-spacing: 0.02em;
-}
-.home h1#_top:lang(en) {
-  letter-spacing: 0;
+.home :is(h1, h2, .says) .phrase {
+  display: block;
+  width: max-content;
+  line-height: 1.42;
+  white-space: nowrap;
+  margin-inline-start: calc(var(--set-in, 0) * -1em);
 }
 .home h1 .phrase {
-  display: block;
-  max-width: none;
-  overflow-wrap: anywhere;
+  font-size: var(--title);
 }
-.home h1 .phrase:lang(ja) {
-  word-break: keep-all;
+.home h2 .phrase {
+  font-size: var(--heading);
 }
-/* Latin words are a little larger beside kana, and the spaces that kana leave are evened out (Home.astro). */
-.home h1 .latin {
-  font-size: 1.05em;
-  line-height: 0;
-  letter-spacing: 0.01em;
+.home .phrase:nth-child(2) {
+  --line-number: 1;
 }
-.home h1 .kern {
-  margin-inline-end: calc(var(--kern) * -1em);
+.home .phrase:nth-child(3) {
+  --line-number: 2;
 }
-.home-actions {
+[data-film] .part[style] :is(h1, h2) .phrase {
+  --later: calc(var(--line-number, 0) * 24%);
+  --way: calc(var(--k, 0) * (160% + var(--later)));
+  mask: linear-gradient(100deg, currentColor calc(var(--way) - 60% - var(--later)), transparent calc(var(--way) - var(--later) / 3));
+}
+[data-film] .part[data-goes] :is(h1, h2) .phrase {
+  mask: linear-gradient(100deg, transparent calc(100% - var(--k, 0) * 140%), currentColor calc(140% - var(--k, 0) * 140%));
+}
+[data-film] .scene h2 .phrase:last-child {
+  color: color-mix(in srgb, var(--color-text-primary) calc(60% + var(--lit, 0) * 40%), var(--color-bg-primary));
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .words,
+  .see .words {
+    top: 48%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}
+
+/* ---- The first screen ---- */
+
+.watch {
+  margin-top: 28px;
+}
+.see .words {
   display: grid;
-  margin-top: var(--space-5);
-}
-/* What needs scripts */
-:root:not([data-home-script]) .home :is(.halt, .schemes) {
-  display: none;
-}
-.home-actions .tube {
-  width: 100%;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-.chips a {
-  display: inline-flex;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  min-height: 44px;
-  padding-inline: 14px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-primary);
-  font-size: 0.9375rem;
-  letter-spacing: 0.01em;
+  gap: 0 26px;
 }
-.chips a:hover {
-  border-color: var(--color-text-primary);
+.see h1 {
+  grid-column: 1 / -1;
 }
-.home-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px var(--space-4);
-  margin-top: var(--space-4);
+[data-film] .see[style] :is(.watch, .schemes) {
+  opacity: var(--k);
 }
-.home-versions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  color: var(--color-text-muted);
-  font-size: var(--small);
-  line-height: 1.72;
+/* The link that skips the header leads to the title, and not to where it stands at the top of the window. */
+[data-film] .see h1 {
+  scroll-margin-top: 100svh;
 }
-.home-versions span:lang(ja) {
-  word-break: keep-all;
-}
-.home-versions a {
-  position: relative;
-  color: var(--color-text-primary);
-  font-family: var(--font-home-mono);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-/* The place that can be pressed is larger than the number. */
-.home-versions a::after {
-  content: "";
+/* Where the title and the engine lie over each other, it is dark behind the words. */
+.see .behind {
   position: absolute;
-  inset: -12px -8px -16px;
+  z-index: 0;
+  inset: var(--dark-from) 0 0;
 }
-.home-versions a:hover {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.3em;
+[data-paint].behind {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg-primary) 72%, transparent) 68px, color-mix(in srgb, var(--color-bg-primary) 95%, transparent) 124px);
 }
-/* The row is as high as the line of versions, and the places that can be
-   pressed stand out above and below it. */
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .see .behind {
+    display: none;
+  }
+}
+/* The three paints */
 .schemes {
   display: flex;
-  align-items: center;
-  height: 24px;
-  margin-inline-end: var(--space-7);
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
+  gap: 14px;
+  margin-top: 28px;
 }
-.schemes > span {
-  margin-inline-end: var(--space-2);
+:root:not([data-film]) .schemes {
+  grid-column: 1 / -1;
 }
 .schemes label {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
+  width: 28px;
   height: 44px;
   cursor: pointer;
 }
 .schemes input {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  z-index: 1;
+  inset: 0 -6px;
+  width: calc(100% + 12px);
   height: 100%;
   margin: 0;
-  color: inherit;
   opacity: 0;
   cursor: pointer;
 }
@@ -927,577 +840,425 @@
   width: 24px;
   height: 24px;
   border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--light-white) 90%, transparent) 0 5%, color-mix(in srgb, var(--light-white) 28%, transparent) 12%, transparent 34%), radial-gradient(circle at 50% 42%, transparent 40%, color-mix(in srgb, var(--color-bg-primary) 62%, transparent) 76%), linear-gradient(128deg, var(--paint-main) 0 61%, var(--color-bg-primary) 61% 64%, var(--paint-second) 64%);
+  background: image-set(url("./stills/samples.avif") type("image/avif"), url("./stills/samples.webp") type("image/webp")) calc(-54px - 52px * var(--n)) -54px / 236px 132px no-repeat;
+  outline: 1px solid transparent;
+  outline-offset: 3px;
 }
 .schemes input:checked ~ i {
-  outline: 2px solid var(--color-text-primary);
-  outline-offset: 4px;
+  outline-color: var(--color-text-primary);
 }
 .schemes input:focus-visible ~ i {
-  outline: 2px solid var(--color-text-primary);
-  outline-offset: 8px;
+  outline-width: 3px;
 }
-/* The button that stops the motion stays in the window, until the cover comes
-   over it. A dark disk keeps its mark readable on bright metal. */
-.halt {
-  --above-floor: calc(var(--floor) + 2px);
-  position: fixed;
-  z-index: 2;
-  top: calc(var(--first) - var(--above-floor) - 44px);
-  right: calc(var(--edge-end) - 12px);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.halt .icon {
-  stroke-width: 2;
-}
-.halt .icon-start,
-[data-still] .halt .icon-stop {
-  display: none;
-}
-[data-still] .halt .icon-start {
-  display: block;
-  fill: currentColor;
-}
-:root:not([data-moving]) .halt {
+/* What needs scripts */
+:root:not([data-home-script]) .home :is(.schemes, .handover, .names) {
   display: none;
 }
 
-/* ---- The words of the second act ---- */
+/* ---- The shades ---- */
 
-.decide {
-  position: relative;
-}
-.scene {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: max(84svh, 30rem);
-  padding: 0 var(--edge-end) var(--space-5) var(--edge);
-  overflow: clip;
-}
-.scene > :not(.scene-still) {
-  position: relative;
-  z-index: 1;
-}
-.scene-still {
+.shade {
   position: absolute;
   inset: 0;
-  background-color: var(--color-bg-primary);
 }
-/* The dark part of the picture is behind the words, and its upper edge is cut. */
-.scene-still img {
-  object-fit: cover;
-  object-position: var(--line) 100%;
+[data-paint].shade-header {
+  height: 150px;
+  background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 88%, transparent), color-mix(in srgb, var(--color-bg-primary) 56%, transparent) 50%, transparent);
 }
-.scene-still .shade {
-  opacity: 1;
-}
-/* From the heading down it is dark, however many lines the words take. */
-.scene h2 .behind {
-  position: absolute;
-  z-index: -1;
-  inset: -56px -100vw -100vh;
-}
-[data-paint].behind-heading {
-  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg-primary) 74%, transparent) 48px, color-mix(in srgb, var(--color-bg-primary) 90%, transparent) 112px);
-}
-:root:not([data-moving]) .scene:last-child {
-  /* The edge of the cover comes over it. */
-  min-height: calc(max(84svh, 30rem) + var(--lap));
-  padding-bottom: calc(var(--space-5) + var(--lap));
-}
-@media (max-aspect-ratio: 4/5) {
-  /* As high as the window: the plate with the status, the ruby and the gauge stand above the heading. */
-  :root:not([data-moving]) .scene {
-    min-height: max(100svh, 30rem);
-  }
-  :root:not([data-moving]) .scene:last-child {
-    min-height: calc(max(100svh, 30rem) + var(--lap));
-  }
-  :root:not([data-moving]) .scene:last-child .scene-still {
-    bottom: var(--lap);
-  }
-  .scene-still img {
-    object-position: var(--line) 0;
-  }
-}
-.home .scene h2 {
-  font-size: var(--heading);
-  font-weight: var(--weight-home);
-  line-height: 1.32;
-  letter-spacing: 0.02em;
-}
-.home .scene h2 .phrase {
-  display: block;
-  max-width: none;
-}
-.scene .tube {
-  --high: 48px;
-  align-self: flex-start;
-  margin-top: var(--space-4);
-}
-/* The Ruby that decides: the line for a request that passes, and the one that
-   refuses. In the moving page the second takes the place of the first one when
-   the ruby refuses, and a line lights when the ruby decides (descent/words.js). */
-.home .ruby {
-  display: block;
-  margin-top: var(--space-2);
-  color: var(--color-text-primary);
-  font-family: var(--font-home-mono);
-  font-size: var(--ruby);
-  line-height: 1.6;
-  letter-spacing: -0.03em;
-  overflow-wrap: anywhere;
-}
-.home .ruby > span {
-  display: block;
-}
-.home .together {
-  display: inline-block;
-  max-width: 100%;
-}
-[data-moving]:not([data-still]) .home .ruby {
-  display: grid;
-}
-[data-moving]:not([data-still]) .ruby > span {
-  --bright: calc(0.66 + 0.34 * var(--decides, 1));
-  grid-area: 1 / 1;
-  opacity: var(--bright);
-}
-[data-moving]:not([data-still]) .ruby > .passes {
-  opacity: calc(var(--bright) * var(--passes, 1));
-}
-[data-moving]:not([data-still]) .ruby > .refuses {
-  opacity: var(--refuses, 0);
-}
-/* In the moving page the three scenes have their words in one place. */
-[data-moving] .decide {
-  height: calc((var(--decide) + 2) * 100svh);
-  margin-top: calc((var(--way-in) - 1) * 100svh);
-  overflow: clip;
-  pointer-events: none;
-}
-[data-moving] .scene-window {
-  position: sticky;
-  top: calc(100svh - var(--seat) - var(--words));
-  width: fit-content;
-  height: var(--words);
-  margin-inline: var(--edge) var(--edge-end);
-}
-[data-moving] .scene-stack {
-  display: grid;
-}
-[data-moving] .scene {
-  grid-area: 1 / 1;
-  justify-content: flex-start;
-  min-height: 0;
-  padding: 0;
-  overflow: visible;
+[data-paint].shade-words {
+  /* From a little above the heading: its two lines, and what is below them (.words) */
+  --high: calc(2.84 * var(--heading) + var(--floor) + 72px);
+  background: linear-gradient(transparent calc(100svh - var(--high) - 30px), color-mix(in srgb, var(--color-bg-primary) 66%, transparent) calc(100svh - var(--high) + 30px), color-mix(in srgb, var(--color-bg-primary) 90%, transparent) calc(100svh - 40px));
   opacity: 0;
 }
-[data-moving] .scene :is(.scene-still, .behind) {
-  display: none;
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  [data-paint].shade-words {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-bg-primary) 64%, transparent), color-mix(in srgb, var(--color-bg-primary) 64%, transparent) 31%, transparent 48%);
+  }
 }
-[data-moving] .scene.now a {
+
+/* Safari paints what is behind its lower bar in the color of the stage. So a tall picture goes over to it. */
+@media (max-aspect-ratio: 4/5) {
+  [data-paint].shade-floor {
+    background: linear-gradient(transparent calc(100svh - 120px), var(--color-bg-primary) calc(100svh - 4px));
+  }
+}
+[data-paint].shade-names {
+  background: linear-gradient(transparent calc(100svh - 250px), color-mix(in srgb, var(--color-bg-primary) 78%, transparent) calc(100svh - 170px), color-mix(in srgb, var(--color-bg-primary) 92%, transparent));
+  opacity: var(--names, 0);
+}
+@media (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
+  [data-paint].shade-names {
+    background: linear-gradient(transparent calc(100svh - 290px), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) calc(100svh - 204px), color-mix(in srgb, var(--color-bg-primary) 92%, transparent));
+  }
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+  [data-paint].shade-names {
+    background: linear-gradient(transparent calc(100svh - 150px), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) calc(100svh - 56px));
+  }
+}
+:root[data-home]:not([data-film]) .home-header {
+  background-color: var(--color-bg-primary);
+}
+
+/* ---- The two round buttons ---- */
+
+.rounds {
+  position: absolute;
+  z-index: 3;
+  top: calc(max(100svh, 35rem) - var(--floor) - 48px);
+  right: var(--edge-end);
+  display: flex;
+  gap: 10px;
+  opacity: var(--away, 0);
+  pointer-events: none;
+}
+.rounds[data-away] .round {
   pointer-events: auto;
 }
-
-/* ---- The third act: the cover, with two plates on it ----
-   Its picture has layers (descent/cover.js): the wide light, the narrow one
-   and the red light lie over it, and the valley for the red light is on the
-   line in every window. */
-
-.hand {
+.round {
   position: relative;
-  z-index: 3;
-  display: flow-root;
-  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
 }
-[data-moving] .hand {
-  margin-top: -100svh;
-}
-.cover {
+.ring {
   position: absolute;
-  inset: calc(var(--lap) * -1) 0 0;
-  isolation: isolate;
+  inset: -1px;
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
 }
-.cover.loads::before {
-  content: "";
-  position: absolute;
-  inset: calc(46 * var(--unit)) 0 0;
-  background-color: var(--cover);
+.ring circle {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+  stroke-dasharray: 1px;
+  stroke-dashoffset: calc(1px - var(--progress, 0) * 1px);  /* with a unit: Firefox takes no number from calc() here */
 }
-[data-paint].cover img {
-  object-fit: cover;
-  object-position: var(--line) 0;
-}
-.cover .foot {
+.rounds[data-state="play"] :is(.icon-start, .icon-again),
+.rounds[data-state="end"] :is(.icon-start, .icon-pause),
+.rounds:not([data-state="play"], [data-state="end"]) :is(.icon-pause, .icon-again) {
   display: none;
 }
-/* A tall picture keeps its size however many rows of the plate are open: its
-   lower part with the name stands at the end of the cover, and the plate is
-   over the place where the two parts meet. */
-@media (max-aspect-ratio: 4/5) {
-  [data-paint].cover img {
-    height: min(100%, 946 * var(--unit));
-  }
-  .cover .foot {
-    display: block;
-  }
-  [data-paint].cover .foot img {
-    inset: auto 0 0;
-    mask: linear-gradient(transparent 66%, currentColor 76%);
-  }
-}
-[data-moving] .cover .complete,
-:root:not([data-moving]) .cover .layer {
-  display: none;
-}
-[data-paint].cover :is(.wide, .narrow, .beam) img {
-  mix-blend-mode: screen;
-}
-.cover .wide img {
-  opacity: var(--wide, 1);
-}
-.cover .narrow img {
-  opacity: var(--narrow, 1);
-}
-/* The red light goes on above the cover, to meet that of the second act, until
-   the edge of the cover comes to where that starts (--above). */
-[data-moving] [data-paint].cover .beam img {
-  mask: linear-gradient(transparent, color-mix(in srgb, currentColor calc(var(--above, 1) * 100%), transparent) calc(38 * var(--unit)), currentColor calc(52 * var(--unit)));
-}
-/* Where the red light meets the edge of the plate */
-.arrival {
+
+/* ---- In the ruby ---- */
+
+.handover {
   position: absolute;
-  top: var(--plate-top);
-  left: var(--line);
-  width: min(300px, 76vw);
-  height: 7px;
-  margin-inline-start: max(-150px, -38vw);
-}
-[data-paint].arrival {
-  background: radial-gradient(closest-side, var(--light-white) 0, var(--light-red-pale) 5%, color-mix(in srgb, var(--light-red-hot) 90%, transparent) 16%, color-mix(in srgb, var(--light-red) 40%, transparent) 45%, transparent);
-  mix-blend-mode: screen;
-}
-[data-paint].arrival::before {
-  content: "";
-  position: absolute;
-  inset: 7px 10% auto;
-  height: 90px;
-  background: radial-gradient(50% 100% at 50% 0, color-mix(in srgb, var(--light-red) 30%, transparent), color-mix(in srgb, var(--light-red-deep) 8%, transparent) 50%, transparent);
-}
-[data-paint].arrival::after {
-  content: "";
-  position: absolute;
-  top: -14px;
+  z-index: 1;
+  top: var(--ruby-top);
   left: 50%;
-  width: 90px;
-  height: 34px;
-  margin-inline-start: -45px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--light-red-hot) 75%, transparent), color-mix(in srgb, var(--light-red-deep) 25%, transparent) 45%, transparent);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 100vw;
+  transform: translate(-50%, -50%);
 }
-.plates {
-  position: relative;
-  padding: calc(var(--plate-top) + 8px) calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px));
+[data-film] .hand > :is(.handover, .names) {
+  opacity: var(--k, 0);
 }
-/* Room for the name on the lower edge of the cover */
-.plates::after {
-  content: "";
-  display: block;
-  height: 108px;
+.says {
+  display: grid;
+  justify-items: center;
 }
-/* A rendered frame around a plate: its corners, and how far it stands out
-   with its shadow */
-.rim {
-  --rim: 57.6px;
-  --rim-out: 25.6px;
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--space-2));
-  border: 1px solid transparent;
-  border-image: image-set(url("./stills/plate-gold.avif") type("image/avif"), url("./stills/plate-gold.webp") type("image/webp")) 216 fill / var(--rim) / var(--rim-out);
+.says p {
+  grid-area: 1 / 1;
+  visibility: hidden;
 }
-/* The first screen does not wait for them. */
-[data-moving]:not([data-lights="done"]) .plates .rim {
-  border-image-source: none;
+.says p.now {
+  visibility: visible;
 }
-#agent {
-  scroll-margin-top: var(--plate-top);
+.home .says .phrase {
+  margin-inline: auto;
+  font-size: var(--say);
+  font-weight: var(--weight-title);
+  letter-spacing: 0.01em;
+  text-align: center;
 }
-
-/* ---- Phones ----
-   The last row holds the versions, the paints and the button that stops the
-   motion. */
-
-@media (max-width: 37.4375em) {
-  .home-state {
-    row-gap: 0;
-    margin-top: 20px;
-  }
-  .home-versions {
-    display: grid;
-    gap: 0;
-    line-height: 1.75;
-    letter-spacing: -0.01em;
-  }
-  .home-versions a::after {
-    inset-block: -3px;
-  }
-  #schemes-name {
-    display: none;
-  }
-  .schemes {
-    height: 44px;
-    margin-inline-end: var(--space-6);
-  }
+.says input {
+  width: min(56vw, 11em);
+  height: 2.84em;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text-primary) 50%, transparent);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--say);
+  font-weight: var(--weight-title);
+  text-align: center;
 }
-@media (max-width: 37.4375em) and (max-aspect-ratio: 4/5) {
-  /* The whole name on the lower edge of the cover, however low the window is */
-  .hand {
-    min-height: calc(874 * var(--unit));
-  }
+.says input::placeholder {
+  color: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+  opacity: 1;
 }
-@media (max-width: 24.3125em) {
-  .schemes label {
-    width: 40px;
-  }
+.handover .pill {
+  min-height: 52px;
+  margin-top: 24px;
+  padding: 0 30px;
+  font-size: 1rem;
+}
+.handover .ways {
+  justify-content: center;
+  margin-top: 10px;
 }
 @media (max-width: 22.4375em) {
-  .home-versions,
-  .home-versions a {
-    letter-spacing: -0.03em;
+  .handover .pill {
+    min-height: 46px;
+    margin-top: 16px;
+    padding: 0 22px;
+    font-size: 0.9375rem;
   }
-  .home-state {
-    column-gap: var(--space-2);
-  }
-  .schemes {
-    margin-inline-end: var(--space-6);
-  }
-  .schemes label {
-    width: 32px;
-  }
-  .chips {
-    gap: var(--space-1);
-  }
-  .chips a {
-    padding-inline: var(--space-2);
+  .handover .ways {
+    gap: 0 14px;
+    margin-top: 2px;
     font-size: 0.875rem;
-    letter-spacing: 0;
   }
-}
-
-/* ---- Wider windows ---- */
-
-@media (min-width: 37.5em) {
-  .home-actions {
-    max-width: 25rem;
-  }
-  .home-state {
-    margin-top: var(--space-3);
-  }
-  .halt {
-    --above-floor: calc(var(--floor) - 10px);
-  }
-  .plates {
-    padding-inline: calc(var(--edge) + 8px) calc(var(--edge-end) + 8px);
-  }
-}
-@media (min-width: 53.75em) {
-  /* One column at the left, clear of the engine */
-  .home-state {
-    margin-top: var(--space-2);
-  }
-  [data-paint].behind {
-    inset: -80px auto calc(var(--floor) * -1 - 2px) calc(var(--edge) * -1);
-    width: 78vw;
-    background: radial-gradient(76% 70% at 14% 62%, color-mix(in srgb, var(--color-bg-primary) 80%, transparent) 34%, color-mix(in srgb, var(--color-bg-primary) 46%, transparent) 66%, transparent);
-  }
-  [data-paint].shade-words {
-    background: radial-gradient(60% 46% at 12% 88%, color-mix(in srgb, var(--color-bg-primary) 92%, transparent) 20%, color-mix(in srgb, var(--color-bg-primary) 60%, transparent) 55%, transparent);
-  }
-  /* The word stands on the bright floor of the studio. */
-  .schemes {
-    gap: var(--space-3);
-    color: var(--color-text-primary);
-  }
-  .schemes label {
-    width: 48px;
-  }
-  .schemes i[data-paint] {
-    width: 28px;
-    height: 28px;
-  }
-  .scene {
-    padding-bottom: var(--space-7);
-  }
-  :root:not([data-moving]) .scene:last-child {
-    padding-bottom: calc(var(--space-7) + var(--lap));
-  }
-  .scene-still img {
-    object-position: var(--line) 25%;
-  }
-  .home .scene h2 {
-    line-height: 1.4;
-    white-space: nowrap;
-  }
-  .home .scene h2 .phrase {
-    display: inline-block;
-  }
-  .home .scene h2 .phrase + .phrase {
-    margin-inline-start: 0;
-  }
-  /* 44 letters, less than the dark panel in the lower left of the picture:
-     each line of Ruby then breaks into two of about the same length. */
-  .home .ruby {
-    max-width: min(24.2rem, 46vw);
-    margin-top: var(--space-1);
-    letter-spacing: -0.02em;
-  }
-  .plates {
-    width: calc(var(--plate-wide) + var(--edge-end) + 8px);
-    margin-inline-start: auto;
-    padding: calc(var(--plate-top) + 8px) calc(var(--edge-end) + 8px) 0 0;
-  }
-  /* The footer covers 92px of them, and a gap stays. */
-  .plates::after {
-    height: 116px;
-  }
-  .rim {
-    --rim: 72px;
-    --rim-out: 32px;
-  }
-  /* On the lower edge of the cover. Below that, the name on it would be cut. */
-  :root[data-home] .site-footer {
-    min-height: 92px;
-    margin-top: -92px;
-  }
-}
-/* The second engine, which only a wide window has, shows through at the left (descent/words.js). */
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
-  [data-paint].shade-header {
-    mask: linear-gradient(90deg, color-mix(in srgb, currentColor calc(var(--left, 1) * 100%), transparent) 34%, currentColor 60%);
-  }
-}
-@media (min-width: 53.75em) and (min-height: 35em) {
-  :root:not([data-moving]) .scene h2 .behind {
+  .handover .ways [data-share] {
     display: none;
   }
-  [data-paint].scene-still .shade {
-    background: radial-gradient(70% 62% at 8% 100%, color-mix(in srgb, var(--color-bg-primary) 90%, transparent) 34%, color-mix(in srgb, var(--color-bg-primary) 58%, transparent) 64%, transparent);
+}
+/* In a low window, and in one that is not much wider than high, the ring is too small for the links to the apps. Those of the English page are longer. */
+@media (min-aspect-ratio: 4/5) and (max-width: 53.7375em), (min-aspect-ratio: 4/5) and (max-aspect-ratio: 4/3), (min-aspect-ratio: 4/5) and (max-height: 46em) {
+  .handover .ways [data-app] {
+    display: none;
   }
 }
-@media (min-width: 80em) {
-  .home h1#_top {
-    letter-spacing: 0.01em;
-  }
-  .home h1#_top:lang(en) {
-    line-height: 1.28;
+@media (min-aspect-ratio: 4/5) and (max-height: 52.5em) {
+  :root[lang="en"] .handover .ways [data-app] {
+    display: none;
   }
 }
-@media (min-width: 93.75em) {
-  .home .ruby {
-    max-width: max(24.2rem, 26.9 * var(--grow));
+/* In a wide one the row stands below the two lower clamps of the stone, which are 9.4% of the height under its middle. */
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .handover {
+    align-content: space-between;
+    min-height: calc(18.8svh + 92px);
   }
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+  .handover .ways {
+    gap: 0 clamp(14px, 2.6svh, 24px);
+    font-size: clamp(0.875rem, 1.75svh, 1rem);
+  }
+}
+/* What has been handed over goes into the ruby, which answers (film/player.js). */
+.says,
+.handover .ways,
+.names {
+  transition: opacity 260ms, transform 420ms cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .says,
+  .handover .ways,
+  .names {
+    transition: none;
+  }
+}
+[data-answers] .says {
+  opacity: 0;
+  transform: translateY(1.2em) scale(0.4);
+}
+[data-answers] .handover .ways {
+  opacity: 0;
+}
+.names {
+  position: absolute;
+  z-index: 1;
+  top: calc(max(100svh, 35rem) - var(--floor) - 48px - 128px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 18px;
+  padding-inline: 24px;
+}
+.names label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.names label:hover,
+.names label:has(:checked) {
+  color: var(--color-text-primary);
+}
+.names input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.names label:has(:checked)::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 1px;
+  background-color: currentColor;
+}
+.names label:has(:focus-visible) {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+  .names {
+    top: calc(max(100svh, 35rem) - var(--floor) - 43px);
+    left: var(--edge);
+    right: calc(var(--edge-end) + 130px);
+    gap: 0 18px;
+    padding-inline: 0;
+  }
+}
+@media (min-width: 72em) and (min-aspect-ratio: 4/5) {
+  .names {
+    left: 0;
+    right: 0;
+  }
+}
+
+/* ---- The parts below each other ---- */
+
+[data-film] .panel {
+  display: none;
+}
+:root:not([data-film]) .see {
+  position: relative;
+  height: var(--first);
+}
+/* The photograph is wider than the window. */
+:root:not([data-film]) .stage {
+  overflow: clip;
+}
+:root:not([data-film]) .stage {
+  position: relative;
+}
+:root:not([data-film]) .stage > .photo {
+  z-index: 0;
+}
+:root:not([data-film]) .scene {
+  position: relative;
+}
+.panel {
+  position: relative;
+  height: 92svh;
+  overflow: hidden;
+}
+.panel img {
+  object-fit: cover;
+  object-position: 60% 48%;
+}
+.hand .panel {
+  height: max(100svh, 40rem);
+}
+.hand .panel img {
+  object-position: 50% 48%;
+}
+:root:not([data-film]) .hand {
+  position: relative;
+  scroll-margin-top: -1.5rem;  /* directly below the header */
+}
+:root:not([data-film]) .names {
+  top: auto;
+  right: var(--edge-end);
+  bottom: 24px;
+}
+:root:not([data-film]) .scene .words {
+  top: auto;
+  bottom: calc(var(--floor) + 20px);
+  transform: none;
+}
+.hand [data-paint].panel::after,
+[data-paint].panel-b::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 56%, color-mix(in srgb, var(--color-bg-primary) 86%, transparent) 84%);
+}
+.ask-list {
+  position: absolute;
+  inset: 20% var(--edge-end) auto var(--edge);
+}
+
+/* ---- Below the end of the way ---- */
+
+.home-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 40px;
+  padding: 40px var(--edge-end) 48px var(--edge);
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-muted);
+  font-family: var(--font-home);
+  font-size: 0.875rem;
+}
+/* Safari shows what is below the stage behind its lower bar. */
+@media (max-width: 37.4375em) {
+  .home-footer {
+    padding-top: 80px;
+  }
+}
+.home-footer nav,
+.home-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.home-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: inherit;
+  text-decoration: none;
+}
+.home-footer a:hover {
+  color: var(--color-text-primary);
+}
+.home-versions span {
+  white-space: nowrap;
 }
 
 /* ---- Low windows: a phone on its side, or a page at 400% ----
-   They always get the page of pictures. The title and the first button fit
-   into the first screen. */
+   They always get the parts below each other. */
 
 @media (max-height: 34.9375em) {
-  :root[data-home]:not([data-moving]) {
+  :root[data-home]:not([data-film]) {
     --first: max(100svh, 19rem);
-    --plate-top: max(112px, 187 * var(--unit));
+    --title: min(var(--name-wide) / var(--title-fit), 2.25rem);
+    --heading: min(2rem, 10vw);
+    --say: min(1.5rem, 5vw);
+    --ruby-top: 46%;
   }
-  :root:not([data-moving]) .scene,
-  :root:not([data-moving]) .scene:last-child {
-    min-height: max(100svh, 18rem);
+  .panel {
+    height: 24rem;
   }
-  /* Where the plate with the status is not cut */
-  :root:not([data-moving]) .scene-still img {
-    object-position: var(--line) 15%;
-  }
-  /* The engine comes up behind the header. */
-  :root:not([data-moving]) [data-paint].shade-title {
-    background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 94%, transparent), color-mix(in srgb, var(--color-bg-primary) 30%, transparent) 40px, color-mix(in srgb, var(--color-bg-primary) 84%, transparent) 24%, color-mix(in srgb, var(--color-bg-primary) 94%, transparent) 60%, var(--color-bg-primary) 84%);
-  }
-}
-@media (max-height: 34.9375em) and (max-width: 29.9375em) {
-  :root[data-home]:not([data-moving]) {
-    --first: max(100svh, 25rem);
-  }
-}
-@media (max-height: 34.9375em) and (max-width: 22.4375em) {
-  :root[data-home]:not([data-moving]) {
-    --first: max(100svh, 28.5rem);
-  }
-}
-@media (max-height: 34.9375em) and (min-width: 30em) {
-  /* The title on one line */
-  :root[data-home]:not([data-moving]) {
-    --title: min(2rem, 5.2vw);
-  }
-  :root[data-home]:not([data-moving]):lang(en) {
-    --title: min(2rem, 4.6vw);
-  }
-  /* The asks beside the tube */
-  :root:not([data-moving]) .home-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    max-width: none;
-    margin-top: var(--space-4);
-  }
-  :root:not([data-moving]) .home-actions .tube {
-    --high: 52px;
-    flex: 0 1 19rem;
-    width: auto;
-  }
-  :root:not([data-moving]) .chips {
-    flex: none;
-    margin-top: 0;
-  }
-  :root:not([data-moving]) .home h1 .phrase {
-    display: inline-block;
-    white-space: nowrap;
-  }
-  :root:not([data-moving]) .home h1 .phrase + .phrase {
-    margin-inline-start: 0;
-  }
-  :root:not([data-moving]) .home h1 .phrase:lang(ja) + .phrase {
-    margin-inline-start: 0.3em;
-  }
-}
-@media (max-height: 34.9375em) and (min-width: 37.5em) {
-  :root[data-home]:not([data-moving]) {
-    --floor: calc(24px + env(safe-area-inset-bottom, 0px));
-  }
-  :root:not([data-moving]) [data-paint].shade-title {
-    background: linear-gradient(color-mix(in srgb, var(--color-bg-primary) 94%, transparent), color-mix(in srgb, var(--color-bg-primary) 30%, transparent) 64px, transparent 22%, color-mix(in srgb, var(--color-bg-primary) 76%, transparent) 52%, color-mix(in srgb, var(--color-bg-primary) 94%, transparent) 74%);
+  .hand .panel {
+    height: 30rem;
   }
 }
 
-/* With forced colors, the controls keep their marks. */
+/* With forced colors, the paints keep their colors. */
 @media (forced-colors: active) {
-  .halt,
-  .home .scene a {
-    background-color: Canvas;
-    color: CanvasText;
-  }
   .schemes i[data-paint] {
     forced-color-adjust: none;
+  }
+  .handover .pill,
+  .paper,
+  .ticket[popover] {
+    border: 1px solid;
   }
 }
 
@@ -1506,42 +1267,29 @@
 @media print {
   :root[data-home][data-theme] {
     --color-bg-primary: Canvas;
-    --color-bg-tertiary: Canvas;
-    --color-bg-plate: Canvas;
     --color-text-primary: CanvasText;
     --color-text-muted: CanvasText;
     --edge: 0px;
     --edge-end: 0px;
-    --plate-edge: 0px;
     color-scheme: light;
   }
-  .frame,
-  :root[data-home] :is([data-paint], [data-app]),
-  .home :is(button, .schemes, .tube, .chips, .icon) {
+  :root[data-home] :is([data-paint], [data-app], [data-share], [data-read], .rounds, .schemes, .names, .pill, .icon, .watch),
+  .says p:not(.now) {
     display: none !important;
   }
-  :root[data-home] :is(header.header, .site-footer),
-  .home :is(.see, .see-words, .decide, .scene-window, .scene, .hand, .plates, .ask-plate) {
+  .home,
+  .home-header,
+  .home :is(.stage, .part, .words, .handover, .says) {
     position: static !important;
-    max-width: none !important;
+    display: block !important;
     height: auto !important;
     min-height: 0 !important;
-    margin: 0 !important;
     padding: 0 0 var(--space-3) !important;
     opacity: 1 !important;
     transform: none !important;
   }
-  .home :is(.scene-stack, .ruby) {
-    display: block !important;
-  }
-  .home .ruby > span {
-    opacity: 1 !important;
-  }
-  .plates::after,
-  :root[data-home] .brand-dark {
-    display: none;
-  }
-  :root[data-home] .brand-light {
-    display: block;
+  .home .phrase {
+    mask: none !important;
+    color: inherit !important;
   }
 }

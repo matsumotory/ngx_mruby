@@ -1,6 +1,9 @@
 // Desktop and mobile screenshots of the home page and reader destinations
 // ("The site" in AGENTS.md). The 2000px desktop view records the
 // wide-screen composition while the layout checks keep their own patterns.
+// The home page is taken with its parts below each other, and on a graphics
+// processor also as the film, at the start, before and after of each scene,
+// between them and at the end.
 //
 //   node scripts/screenshots.mjs [--dist DIR] [--out DIR]
 //
@@ -14,6 +17,8 @@ import { serve } from './lib/serve.mjs';
 import { PC, PHONE } from './lib/patterns.mjs';
 import { serveBadgeFixture } from './lib/project-badges.mjs';
 import { loadPictures } from './lib/home-stills.mjs';
+import { lightsAreOn } from './lib/home-film.mjs';
+import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -33,6 +38,9 @@ const VIEWPORTS = [
   { engine: 'webkit', width: PHONE.width, height: 874 },
   { engine: 'chromium', width: 2000, height: 1100, wide: true },
 ];
+
+// The film: the start, before and after of each scene, the ways between them, and the end
+const FILM = [0, 9.6, 21, 28.2, 42.8, 47, 57.2, 65.55, 72, 86.4, 95.6, 103.8, 120];
 
 function args() {
   const a = process.argv.slice(2);
@@ -55,6 +63,7 @@ async function main() {
   fs.mkdirSync(reviewDir, { recursive: true });
   const files = [];
   const failures = [];
+  let hasFilm = false;
 
   try {
     for (const [engine, driver] of Object.entries({ chromium, webkit })) {
@@ -97,27 +106,23 @@ async function main() {
                   }
                 }
                 if (page.id === 'home') {
-                  // The three acts, and the two seams between them with half
-                  // a screen of each side
-                  const clips = await tab.evaluate(() => {
-                    const at = (q) => { const { top, bottom } = document.querySelector(q).getBoundingClientRect(); return { top: top + scrollY, bottom: bottom + scrollY }; };
-                    const see = at('.see'), route = at('.scene-route'), tools = at('.scene-tools'), hand = at('.hand'), half = innerHeight / 2;
-                    return Object.entries({
-                      'act-1': [see.top, see.bottom], 'seam-1': [route.top - half, route.top + half], 'act-2': [route.top, tools.bottom],
-                      'seam-2': [hand.top - half, hand.top + half], 'act-3': [hand.top, hand.bottom],
-                    }).map(([name, [top, bottom]]) => [name, { x: 0, y: Math.floor(top), width: innerWidth, height: Math.ceil(bottom - top) }]);
-                  });
+                  // Every part of the page, from edge to edge
+                  const clips = await tab.evaluate(() => [...document.querySelectorAll('.part')].map((part) => {
+                    const { top, height } = part.getBoundingClientRect();
+                    return [part.dataset.words, { x: 0, y: Math.floor(top + scrollY), width: innerWidth, height: Math.ceil(height) }];
+                  }));
                   for (const [name, clip] of clips) await take(reviewDir, name, { fullPage: true, clip });
-                  // The menu, as the tube and one of the asks below it open it
-                  for (const [name, press] of [['menu', '.home-actions > .tube'], ['menu-ask', '.chips [data-ask="docker"]']]) {
+                  // What a reader sees after a press: the ticket, and the card with the text
+                  await tab.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+                  for (const [name, press] of [['ticket', '.home-header .pill'], ['card', '.ticket [data-read]']]) {
                     await tab.locator(press).click();
-                    await tab.waitForFunction(() => [...document.querySelectorAll('.lid img')].every((image) => image.complete && image.naturalWidth));
+                    await tab.waitForFunction((sheet) => document.querySelector(`.${sheet}:popover-open`), name);
                     await take(reviewDir, name);
-                    await tab.keyboard.press('Escape');
-                    await tab.waitForFunction(() => !document.querySelector('header.header').inert);
                   }
+                  await tab.keyboard.press('Escape');
+                  await tab.waitForFunction(() => !document.querySelector('.card:popover-open'));
                   const footer = path.join(reviewDir, `${base}-footer.png`);
-                  await tab.locator('.site-footer').screenshot({ path: footer });
+                  await tab.locator('.home-footer').screenshot({ path: footer });
                   files.push(path.relative(opt.out, footer));
                 }
                 if (page.id === 'request-phases') {
@@ -137,6 +142,35 @@ async function main() {
         await browser.close();
       }
     }
+    // The film, which has one palette, so that the theme changes nothing
+    const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'] });
+    try {
+      for (const [width, height] of [[PC.width, PC.height], [PHONE.width, 874]]) for (const lang of ['en', 'ja']) {
+        const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 640 ? 2 : 1 });
+        try {
+          const tab = await context.newPage();
+          await tab.goto(`${server.url}${lang === 'ja' ? '/ja/' : '/'}`);
+          await lightsAreOn(tab);
+          await tab.evaluate(() => { dispatchEvent(new Event('wheel')); });
+          hasFilm = await tab.waitForFunction(() => (!('film' in document.documentElement.dataset) ? 'parts' : ['full', 'sharp'].includes(window.ngxHome.film?.shown) && 'film'), null, { timeout: 30_000 }).then((found) => found.jsonValue()) === 'film';
+          if (!hasFilm) break;
+          for (const time of FILM) {
+            await tab.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.min(WINDOWS, scroll.inverse(time)) * height);
+            await tab.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && ['full', 'sharp'].includes(window.ngxHome.film.shown), time, { timeout: 30_000 });
+            await tab.waitForTimeout(900); // The sharp picture comes over the one of the film.
+            const file = path.join(reviewDir, `film-${lang}-${width}x${height}-${String(Math.round(time * 100)).padStart(5, '0')}.png`);
+            await tab.screenshot({ path: file });
+            files.push(path.relative(opt.out, file));
+          }
+        } catch (error) {
+          failures.push(`the film of ${lang} at ${width}x${height}: ${error.message.split('\n')[0]}`);
+        } finally {
+          await context.close();
+        }
+      }
+    } finally {
+      await browser.close();
+    }
   } finally {
     await server.close();
   }
@@ -148,6 +182,8 @@ async function main() {
     'Chromium 2000×1100 also records the home page, installation guide and model API proxy guide. Each view is captured in English and Japanese, in light and dark.',
     '',
     '## Contextual review',
+    '',
+    hasFilm ? 'The film of the home page has the time in its name, from 0 to 120.' : 'There was no graphics processor, so the film of the home page is missing here.',
     '',
     ...files.filter((file) => file.startsWith('review/')).sort().map((file) => `- ${file}`),
     '',

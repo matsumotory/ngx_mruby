@@ -4585,6 +4585,30 @@ checking whether a decision fits the evidence and requirements.
   Written in "Review and merge" of `AGENTS.md` and in "Promoting v3 to
   master" of `docs/DEVELOPMENT.md`; #1086 writes it on `master`, whose
   pull requests read `CODEOWNERS` from there.
+- **2026-12-27, the home page is one machine that moves with the scroll
+  position.** Adopted: one stage stays in the window, and the scroll position
+  moves a camera around the engine, through three scenes and into its ruby,
+  where the asks are. In each scene a line of Ruby is changed or another key
+  is used, and the next request gets something else: another model API, a
+  refusal when the budget of tokens is used up, a tool that passes. A button
+  lets the page go on by itself, through all of it in about a minute, and
+  whatever the reader does stops it. It is not a video. All pictures are
+  rendered from the model of the engine before; the browser takes them apart
+  with WebCodecs, and nothing is drawn while the page is read. They are in
+  the repository, but not in its source archives and tarballs. The header has
+  the logo, the documentation, the other language and a button that hands
+  over the ask of the scene, and a plain footer has the versions and the
+  links. Rationale: what a browser drew did not have the quality of the first
+  photograph, three places that looked alike did not show three different
+  uses, and controls and words that looked like parts of the machine competed
+  with it. Constraints: the parts of the page below each other say everything
+  without JavaScript, in print, with reduced motion, for a reader who saves
+  data, and without WebCodecs or a graphics processor; every picture is there
+  in two sizes, and the speed of the line chooses; the limits of words, links
+  and weight. It replaces the three acts, the inside that the browser draws
+  and the button that stops the motion of the decision of 2026-12-26 below,
+  and the menu, the cover, the header and the footer of the next one. Written
+  in "The home page" of `site/DESIGN.md`.
 - **2026-12-27, everything on the home page is asked of an agent.**
   Adopted: what can be pressed for something that a person wants to do gives
   a text for an agent: a trial with Docker, the installation, the three uses

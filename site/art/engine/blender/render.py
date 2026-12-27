@@ -116,7 +116,7 @@ def build(view, studio, scheme, layer):
 
 
 def camera(view, blur):
-    """The camera of the page (aim() in site/src/home-page/engine/camera.js), focused on the ruby. `blur` is explained
+    """The camera of the page (aim() in engine/model/camera.js), focused on the ruby. `blur` is explained
     in look.py."""
     given, (width, height) = view['camera'], view['size']
     data = bpy.data.cameras.new('camera')
@@ -205,4 +205,5 @@ def main():
     bpy.ops.render.render()
 
 
-main()
+if __name__ == '__main__':
+    main()

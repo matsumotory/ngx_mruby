@@ -1,59 +1,49 @@
 # The pictures of the home page
 
-The programs in this folder make the pictures of
-[`src/home-page/stills/`](../src/home-page/stills/). The build and the
-checks of the site do not run them: the pictures are committed. Run them when
-the engine, a paint, a lamp or the cover changes.
+The programs in this folder make the pictures of the home page: one engine,
+photographed for the first screen, and a way around and through it for
+everything below ([The home page](../DESIGN.md#the-home-page)). The build and
+the checks of the site do not run them. Run them when the engine, a paint, a
+lamp or the way changes.
 
-| Folder | Makes | With |
+| Folder | Makes | Where the page has it |
 |---|---|---|
-| `engine/` | the photographs of the first act: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | Blender |
-| `scenes/` | the finished pictures of the second act: `decide-*`, `seed-scene-*` | Chromium |
-| `cover/` | the cover of the third act, the gold frame on it and a silver plate for data: `hand-*`, `plate-*` | Blender |
-| `controls/` | the ruby as a button and a lamp, and the glass tube in which one writes: `jewel-*`, `tube.*` | Blender |
+| `engine/` | the photographs of the first screen: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | `src/home-page/stills/` |
+| `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
+| `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
 
-The first two take their shapes, paints and cameras from the modules that
-draw the page. So a change of `src/home-page/engine/` needs new photographs:
-`check-home.mjs` compares the mark of the engine with the one in
-`source.json`.
+All of them show the engine of `engine/model/`: its shapes, decals, paints
+and cameras. After a change there, `check-home.mjs` fails until the
+photographs have been made again: it compares the mark of the engine with the
+one in `source.json`.
 
 ## What you need
 
 - Node.js at the version of `site/.node-version`, and in `site/`
   `npm ci --ignore-scripts` and `npx playwright install chromium`.
-- Blender 5.3. The committed pictures were made with 5.3.1.
-- A graphics processor that Cycles can use. On a slower one, raise `seconds`
-  in `engine/make.mjs`, or the photographs get more noise.
+- Blender 5.3. The pictures were made with 5.3.1, whose own encoders also
+  write the files of the way.
+- A graphics processor that Cycles can use.
 
 | Variable | What it is | Default |
 |---|---|---|
 | `BLENDER` | the program file of Blender | `blender` on `PATH`, then its usual place on macOS |
-| `WORK_DIR` | what one step leaves for the next one, up to 3 GB. It can be deleted afterwards. | `site/art/work` |
-| `STILLS_DIR` | where the finished pictures go | `site/src/home-page/stills` |
+| `WORK_DIR` | what one step leaves for the next one, up to 8 GB. It can be deleted afterwards. | `site/art/work` |
+| `STILLS_DIR` | where the photographs go | `site/src/home-page/stills` |
+| `FILM_DIR` | where the pictures of the way go | `site/src/home-page/film` |
 
-Set `STILLS_DIR` to another folder to compare new pictures with the committed
-ones first. Cycles does not give the same bits twice on a graphics processor,
-so new files differ from the old ones by a few bytes.
-
-## Everything
-
-From the root of the repository, in about an hour:
-
-```sh
-node site/art/engine/make.mjs
-node site/art/scenes/make.mjs
-node site/art/cover/make.mjs
-node site/art/controls/make.mjs
-```
-
-The last two take the colors of their paints from the `export` step of the
-engine, which therefore runs before them.
+Set the last two to other folders to compare new pictures with the ones that
+are there first. Cycles does not give the same bits twice on a graphics
+processor, so new files differ from the old ones by a few bytes.
 
 ## The engine
 
+`node site/art/engine/make.mjs`, from the root of the repository, runs the
+first four steps, in about an hour.
+
 | Command | Time | Writes |
 |---|---|---|
-| `make.mjs export` | 3 s | shapes, paints, decals, lights and cameras for Blender |
+| `make.mjs export` | 3 s | shapes, paints, decals and cameras for Blender. The other folders need them, too. |
 | `make.mjs render [VIEW] [PAINT]` | 6 min each | `VIEW-PAINT.front.exr`, `.rear.exr` and `.ruby.exr`: the light of each lamp on its own |
 | `make.mjs finish [VIEW] [PAINT]` | 25 s each | `VIEW-PAINT.STATE.f32`: finished, still in the size of the render |
 | `make.mjs encode [VIEW] [PAINT]` | 1 min each | the files of the page. `source.json` only when VIEW and PAINT are left out. |
@@ -63,8 +53,9 @@ VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
 
 | To change | Look in |
 |---|---|
-| shapes, decals, paints, the camera | `src/home-page/engine/` |
-| lamps, floor, ruby, blur | `engine/blender/look.py`. The large lamps are also in `src/home-page/engine/studio.js`. |
+| shapes, decals, paints, the camera | `engine/model/` |
+| lamps, floor, ruby, blur | `engine/blender/look.py` |
+| the shape and the glass of the ruby | `engine/model/ruby.js`, and `stone_material()` in `engine/blender/scene.py` |
 | how a paint is built, and its numbers in a photograph | `lib/materials.py` |
 | which lights are on, the red light, from light to color | `engine/finish.mjs` |
 | the size of the renders | `engine/views.mjs` |
@@ -73,50 +64,43 @@ VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
 `home.css` has the places of the parts as well (`.ruby-off`, `.ruby-glow`,
 `.beam-off`). `encode` prints the one of `.ruby-glow`.
 
-## The scenes
+## The way around the engine
 
-`make.mjs draw` writes PNG files into `WORK_DIR`, and `make.mjs encode` the
-files of the page. Together they take a minute.
+The way has a time of its own, from 0 to 120, and a wide and a tall form with
+a camera of their own. `src/home-page/film/plan.js` says which time belongs
+to a scroll position, and when the words of a scene are there.
 
-## The cover and its plates
+`node site/art/film/make.mjs STEP [FORM]`, with `pc` or `phone` for FORM:
 
-| Command | Time | Writes |
+| Step | Time for a form | Writes |
 |---|---|---|
-| `make.mjs render [FORM]` | 2 to 4 min each | `cover/FORM.exr`: the light, a layer for each group of lamps |
-| `make.mjs grade [FORM]` | 20 s each | `cover/FORM-LAYER.png`: `base`, `strip`, `face` and `beam`, which the page adds up, and `full`, all in one |
-| `make.mjs encode [FORM]` | 2 to 3 min each | `hand-FORM-LAYER-WIDTH.avif`, and one width as WebP |
-| `make.mjs frames [KIND]` | 1 min each | `plate-KIND.avif` and `.webp` |
-
-FORM is `pc`, `phone` or `bare` (without the name, for the windows that would
-cut it), and KIND `gold` or `data`.
-
-| To change | Look in |
-|---|---|
-| samples, widths, kilobytes | `FORMS` in `cover/make.mjs` |
-| the size of a picture, the camera, the measures of the cover | `WIDE` and `TALL` in `cover/view.py` |
-| the name, paints, bolts, pipes | `cover/scene.py` |
-| the lamps | `cover/lights.py` |
-| the tones, the red light, the shadow on the act before | `cover/grade.py` |
-| the frame, the silver plate, and their shadows | `cover/frame.py`, and `SHADOWS` in `cover/encode.mjs` |
-
-A plate is a `border-image`: `216 fill / 72px / 32px`, or the same in a smaller
-size. `plate-data` also needs `stretch round`: its fine lines go from left to
-right, so the page stretches them only in that direction, and repeats them from
-top to bottom.
-
-## The jewel and the tube
-
-`make.mjs jewel` and `make.mjs tube` take a minute each, and without a name
-both are made. A picture has three pixels for a CSS pixel.
-
-| Files | Measures in px |
-|---|---|
-| `jewel-on.*`, `jewel-off.*` | 64 x 64, with the ring of 56 in its middle. Only the light in the stone differs, and what the ring shows of it. |
-| `tube.*` | 160 x 64, with 4 for the shadow above and below. As a `border-image`, `0 120 fill / 0 40px`. The jewel lies on its right end, with its middle 28 from the end. |
+| `times` | 10 s | `film/times-FORM.json`: when a picture is taken. They are closer where more moves. |
+| `pictures` | 2 to 3 h | `film/FORM/`, about 1100 pictures. It goes on where it stopped. |
+| `sharp` | 20 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
+| `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
+| `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
+| `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
+| `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
 | To change | Look in |
 |---|---|
-| the shape and the glass of the stone | `src/home-page/engine/ruby.js`, `engine/blender/look.py` and `stone_material()` in `engine/blender/scene.py` |
-| the ring, which facets shine, how bright on and off are | `controls/jewel.py` |
-| the fittings, the glass, its white lines | `controls/tube.py` |
-| samples, qualities | `controls/make.mjs` |
+| what happens when, and the two cameras | `film/timeline.py` |
+| the parts that move: the hub, the outlets, the meter, the lines of Ruby | `film/rig.py` |
+| the disc with the tools at the back, and its plugs | `film/magazine.py` |
+| shapes, paints and lights that they share | `film/kit.py` |
+| from light to color, blur, glow | `film/shoot.py` |
+| where the way rests | `RESTS` in `film/times.py` |
+| sizes, qualities, the moments of `panel-*` | `film/make.mjs` |
+
+The lines of Ruby on the machine are those of `RUBY` in
+`src/home-page/text.mjs`, and a test runs them.
+
+To judge a change, take a few small pictures: a list of times as JSON, and
+`blender -b --factory-startup -P site/art/film/pictures.py -- pc 640 320 10
+TIMES.json FOLDER`, with `WORK_DIR` set.
+
+## The samples of the paints
+
+`node site/art/samples/make.mjs` takes a minute. The picture has three pixels
+for a CSS pixel and 40 px around the samples, which stand 52 px apart
+(`.schemes i` in `home.css`).
