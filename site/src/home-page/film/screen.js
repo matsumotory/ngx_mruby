@@ -88,6 +88,8 @@ export function createScreen(canvas) {
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
     },
+    /** Gives the memory of a texture back. */
+    drop: (texture) => gl.deleteTexture(texture),
     /** The colors of a paint as a table of STEPS x STEPS x STEPS, or null for the paint of the pictures */
     paint(table) {
       isPainted = Boolean(table);

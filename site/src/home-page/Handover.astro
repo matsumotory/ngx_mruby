@@ -5,7 +5,8 @@
 // film/player.js). Nothing is sent from here. The text itself is on a card, for a
 // reader who wants to see or change it (AskCards.astro).
 //
-// Without scripts, the names open the cards.
+// Without scripts, the names open the cards. head.js takes the list out of its
+// noscript when the script of the page does not come.
 import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
 import { ASKS } from './asks.mjs';
 import { HOME } from './text.mjs';
@@ -35,7 +36,7 @@ const t = HOME[lang], open = PAGE_ACTION_LABELS[lang], asks = Object.entries(ASK
     <label><input type="radio" name="ask" value={name} checked={i === 0} /><span>{label}</span></label>
   ))}
 </div>
-<noscript>
+<noscript data-asks>
   <ul class="ask-list">
     {asks.map(([name, { say }]) => <li><button type="button" popovertarget={`card-${name}`}>{say.join(lang === 'ja' ? '' : ' ')}</button></li>)}
   </ul>

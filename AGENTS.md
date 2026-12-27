@@ -1615,7 +1615,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     load, which run once, end within five seconds in the finished photograph
     and move nothing but painted layers and the words of the first screen; the
     parts below each other, under reduced
-    motion, in print, without JavaScript, without WebGL 2, without a decoder and
+    motion, in print, without JavaScript, when the script of the page does not
+    come, without WebGL 2, without a decoder and
     for a reader who saves data, and nothing of the film loaded there; every
     ask, from what is pressed
     to the text on the clipboard, with the mouse and the keyboard, in the
@@ -1631,7 +1632,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     the photograph without a jump, a scroll position gives the same picture
     on the way down and up, nothing is drawn while nothing changes, the play
     button goes through it by its timetable, whatever the reader does stops it
-    and the reader goes on from there, the header offers the ask of the scene,
+    and the reader goes on from there, a run ends where the film does, the header
+    offers the ask of the scene,
     the ruby answers and is as before, the pictures keep up with the reader on a
     slow line and are the full ones on a fast one, the page shows its parts at
     the same scene where the film cannot go on, a window that turns keeps the

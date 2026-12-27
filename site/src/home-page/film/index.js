@@ -10,6 +10,7 @@ const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const TALL = matchMedia('(max-aspect-ratio: 4/5)');
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
+const isShown = () => 'film' in document.documentElement.dataset;
 
 /** The sharp pictures of a form, by the time in their name: pc-02850.avif is for 28.5 */
 const stillsOf = (files) => Object.entries(files).flatMap(([path, url]) => {
@@ -68,16 +69,26 @@ export function createFilm({ windowHeight, onFail }) {
     canvas, photo, remote, windowHeight, formOf,
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
   });
-  remote.onRun = () => { load(); player.toggle(); };
+  remote.onRun = () => {
+    load();
+    if (isShown()) player.toggle(); // Without a graphics processor, the page has just left it.
+  };
   remote.onTop = () => { player.stop(); player.goTo(0); };
 
   let screen = null, form = null, reel = null, scheme = null, most = 2;
+  /** The colors of a paint as a table, or null for the paint of the pictures. Throws when it does not come. */
+  async function tableOf(name) {
+    const url = PAINTS[`./paints/${name}.bin`];
+    if (!url) return null;
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(`${answer.status} for a paint`);
+    return new Uint8Array(await answer.arrayBuffer());
+  }
   async function paint(name) {
     scheme = name;
-    const url = PAINTS[`./paints/${name}.bin`];
-    const table = url && new Uint8Array(await (await fetch(url)).arrayBuffer());
-    if (scheme !== name || !screen) return;
-    screen.paint(table || null);
+    const table = await tableOf(name).catch(() => undefined);
+    if (table === undefined || scheme !== name || !screen) return; // The film keeps the paint that it has.
+    screen.paint(table);
     player.wake();
   }
   async function load() {
@@ -91,7 +102,7 @@ export function createFilm({ windowHeight, onFail }) {
       if (!found) throw new Error('the browser cannot take the film apart');
       reel?.close();
       reel = createReel(found.indexes, screen, {
-        guess: guessRate(), isThrifty: found.hasSmallOnly || isThrifty(), onPicture: () => player.wake(), onError: (error) => onFail(error.message),
+        guess: guessRate(), isThrifty: found.hasSmallOnly || isThrifty(), isShown, onPicture: () => player.wake(), onError: (error) => onFail(error.message),
       });
       screen.resize(most);
       player.give({ reel, screen, stills: found.stills, form: wanted, most });
@@ -107,7 +118,7 @@ export function createFilm({ windowHeight, onFail }) {
     // The bars of a phone's browser come and go. Nothing follows them.
     if (innerWidth === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
     [width, height] = [innerWidth, innerHeight];
-    if (!('film' in document.documentElement.dataset)) return;
+    if (!isShown()) return;
     if (form && form !== formOf()) load();
     player.fit();
   });

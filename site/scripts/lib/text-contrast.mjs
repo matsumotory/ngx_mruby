@@ -25,7 +25,7 @@ export function linesOf({ parts, least = 0.6, withHidden = false }) {
     if (shown < least) return;
     for (const { left, top, width, height } of boxes) if (width > 1) found.push({ text: text.trim(), shown, color: style.color, size: parseFloat(style.fontSize), left, top, width, height });
   };
-  const isRead = (element) => element.closest(parts) && !element.closest('.sr-only, .unseen, [data-paint], noscript') && element.checkVisibility({ visibilityProperty: !withHidden });
+  const isRead = (element) => element.closest(parts) && !element.closest('.sr-only, .unseen, [data-paint]') && element.checkVisibility({ visibilityProperty: !withHidden });
   // The name beside the logo is not seen where it has no room and goes to a second line (home.css).
   const isCutOff = ({ top }, element) => { const box = element.closest('.site-title')?.getBoundingClientRect(); return box && top >= box.bottom; };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

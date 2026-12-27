@@ -394,7 +394,8 @@ const OPEN = ':is(:popover-open, [data-open])'; // ask.js opens with an attribut
 const GOAL = 'One <b>gateway</b> & 3 keys', TICKET_STAYS = 7000; // milliseconds
 const WAYS = ['click', 'Enter', 'Space'];
 /** Until everything stands where the last press has put it: the page scrolls in the next frame. */
-const rests = (page) => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+/** Two frames later. Without scripts, a page calls nothing back, so a short while has to do. */
+const rests = (page) => Promise.race([page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); })), ...(page.hasNoScripts ? [page.waitForTimeout(150)] : [])]);
 const pillOf = (page) => page.locator('.home-header .pill');
 const choose = (page, name) => page.locator('.names label', { has: page.locator(`input[value="${name}"]`) }).click();
 // Notes what the page gives to the clipboard, which only Chromium lets a program read, and to another app.
@@ -699,7 +700,16 @@ async function checkKeyboard(page, engine, lang) {
   await goTo('the names');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await page.evaluate(() => document.querySelector('.names :checked').value), IDS[2], 'the arrow keys choose among the names');
+  const chosen = () => page.evaluate(() => document.querySelector('.names :checked').value);
+  assert.equal(await chosen(), IDS[2], 'the arrow keys choose among the names');
+  // To the last name, the one for the reader's own words, which have a field, and back
+  for (const [key, last] of [['ArrowRight', 'words'], ['ArrowLeft', IDS[2]]]) {
+    for (let i = 2; i < IDS.length; i++) {
+      await page.keyboard.press(key);
+      assert.equal(await at(), 'the names', `an arrow key leaves the names at ${await chosen()}`);
+    }
+    assert.equal(await chosen(), last, 'the arrow keys go through all the names');
+  }
   await page.locator('.handover > .pill').focus();
   await copies('Space', IDS[2]);
   await goTo('the button that opens the card');
@@ -758,6 +768,7 @@ async function checkNoScript(page, lang) {
   await page.waitForURL((url) => url.hash === '#agent');
   const list = page.locator('.ask-list button');
   assert.equal(await list.count(), IDS.length, 'without scripts, there is a list of the asks');
+  await checkContrast(page, [['.hand', 72]]);
   for (const [i, name] of IDS.entries()) {
     const button = list.nth(i), card = page.locator(`#card-${name}`), text = card.locator('.ask-text');
     if (!i) assert.ok(await button.evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'without scripts, the button of the header leads to the asks');
@@ -768,6 +779,46 @@ async function checkNoScript(page, lang) {
     await card.locator('.shut-card').click();
     await card.waitFor({ state: 'hidden', timeout: 2000 }).catch(() => assert.fail(`without scripts, the card of ${name} does not close`));
   }
+  await checkPictures(page);
+}
+/** A window that is turned shows the same part, where the parts stand below each other, too. */
+async function checkTurn(page, { width, height }) {
+  const inMiddle = () => page.evaluate(() => [...document.querySelectorAll('.part')].findLast((part) => part.getBoundingClientRect().top <= innerHeight / 2)?.dataset.words);
+  for (const name of [SCENES[0], SCENES.at(-1), 'hand']) {
+    await page.evaluate((part) => new Promise((resolve) => {
+      addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
+      document.querySelector(`.part[data-words="${part}"]`).scrollIntoView({ block: 'center', behavior: 'instant' });
+    }), name);
+    for (const [wide, high] of [[height, width], [width, height]]) {
+      await page.setViewportSize({ width: wide, height: high });
+      await page.waitForTimeout(400);
+      assert.equal(await inMiddle(), name, `a window that is turned to ${wide}x${high} shows another part`);
+    }
+  }
+}
+/** The script of the page does not come. After some seconds the page is as without scripts. When it comes then, nothing is missing. */
+async function checkLateScript(page, lang, url) {
+  let give;
+  const isGiven = new Promise((resolve) => { give = resolve; });
+  await page.route(/\/_astro\/Home\.astro[^/]*\.js$/, async (address) => { await isGiven; await address.continue(); });
+  await page.goto(url, { waitUntil: 'commit' });
+  const list = page.locator('.ask-list button'), card = page.locator(`#card-${IDS[1]}`);
+  await list.first().waitFor({ timeout: 15_000 }).catch(() => assert.fail('when the script of the page does not come, there is no list of the asks'));
+  assert.equal(await list.count(), IDS.length, 'the list has all asks');
+  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .names):visible').count(), 0, 'there is nothing to press that needs the script');
+  assert.equal(await isFilm(page), false, 'without its script, the page has no film');
+  await list.nth(1).click();
+  await card.waitFor();
+  assert.equal(await card.locator('.ask-text').textContent(), askText(lang, IDS[1]), 'the list opens the card');
+  await card.locator('.shut-card').click();
+  await card.waitFor({ state: 'hidden' });
+  give();
+  await page.locator('.handover > .pill').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
+  assert.deepEqual([await list.first().isVisible(), await isFilm(page)], [false, false], 'a script that comes late leaves the parts where they are');
+  await noteCopies(page);
+  await choose(page, IDS[2]);
+  await page.locator('.handover > .pill').click();
+  await page.waitForFunction((text) => window.copied === text, askText(lang, IDS[2]), { timeout: 3000 }).catch(() => assert.fail('a script that comes late does not copy an ask'));
   await checkPictures(page);
 }
 /** A browser without popovers: it knows neither their attributes, nor what a script does with them, nor :popover-open in a style. */
@@ -922,6 +973,7 @@ function look(browser, label, options, check, before = () => {}) {
   return own;
   async function attempt(isAgain = false) {
     const context = await browser.newContext(options), page = await context.newPage(), reasons = [];
+    page.hasNoScripts = options.javaScriptEnabled === false;
     page.on('console', (message) => { if (/^The page shows its pictures/.test(message.text())) reasons.push(message.text()); });
     try {
       await before(page);
@@ -1062,6 +1114,8 @@ async function checkRoute(browser, engine, route) {
     await checkGuide(page, route, false, false);
     counts.noScript++;
   }));
+  jobs.push(look(browser, at('a window that is turned'), calm, async (page) => { await open(page, url); await checkTurn(page, viewport); }));
+  jobs.push(look(browser, at('a script that does not come'), { viewport }, (page) => checkLateScript(page, lang, url)));
   jobs.push(look(browser, at('without scripts and popovers'), { viewport, javaScriptEnabled: false }, async (page) => {
     await open(page, url);
     for (const name of IDS) assert.ok(await page.locator(`#card-${name} .ask-text`).isVisible(), `without scripts and popovers, the text of ${name} is not on the page`);

@@ -118,7 +118,12 @@ function choose() {
   for (const line of says) line.classList.toggle('now', line.dataset.say === chosen());
   lead(hand, chosen());
 }
-for (const choice of choices) choice.addEventListener('change', () => { choose(); if (chosen() === 'words') words.focus({ preventScroll: true }); });
+// A press leads into the field for the reader's own words. The arrow keys go on among the names.
+let isPress = false;
+for (const [type, isPointer] of [['pointerdown', true], ['keydown', false]]) {
+  document.querySelector('.names').addEventListener(type, () => { isPress = isPointer; });
+}
+for (const choice of choices) choice.addEventListener('change', () => { choose(); if (chosen() === 'words' && isPress) words.focus({ preventScroll: true }); });
 give.addEventListener('click', async () => {
   if (!(await copy(chosen()))) return;
   say(give);

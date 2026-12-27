@@ -17,7 +17,7 @@ const there = ([a, b, c, d, ...again], time) => (again.length && time > d ? ther
 
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, formOf }) {
-  let film = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
+  let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
   let clear = 0, sharp = null, shownAsk = null, isUnderWay = false;
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
@@ -101,8 +101,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       image.src = near.url;
       await image.decode();
       if (sharp !== own) return;
-      film.screen.put(film.still ??= film.screen.texture(), image);
-      own.texture = film.still;
+      film.screen.put(still ??= film.screen.texture(), image);
+      own.texture = still;
       wake();
     } catch { /* The film is still there. */ }
   }
@@ -117,6 +117,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   }
   function tick(now) {
     frame = 0;
+    if (!('film' in dataset)) return; // The page shows its parts.
     const passed = Math.min(64, now - (last || now - 16)), before = time;
     last = now;
     let isDone = false;
@@ -177,6 +178,14 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     movedAt = performance.now();
     remote.set(why === 'end' ? 'end' : 'idle');
     wake();
+  }
+  /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
+  function leave() {
+    stop();
+    if (mode !== 'answer') return;
+    mode = 'hand';
+    time = goal = END;
+    delete dataset.answers;
   }
   function run() {
     if (time > END - 0.4) {
@@ -245,6 +254,6 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       wake();
     },
     toggle: () => (mode === 'play' ? stop() : run()),
-    stop, goTo, formOf,
+    stop, leave, goTo, formOf,
   };
 }

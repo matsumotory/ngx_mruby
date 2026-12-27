@@ -851,7 +851,8 @@
   outline-width: 3px;
 }
 /* What needs scripts */
-:root:not([data-home-script]) .home :is(.schemes, .handover, .names) {
+:root:not([data-home-script]) .home :is(.schemes, .handover, .names),
+[data-home-script] .ask-list {
   display: none;
 }
 
@@ -1188,6 +1189,10 @@
 .ask-list {
   position: absolute;
   inset: 20% var(--edge-end) auto var(--edge);
+}
+/* The list goes over all of the last picture. */
+:root:not([data-home-script]) .hand [data-paint].panel {
+  opacity: 0.3;
 }
 
 /* ---- Below the end of the way ---- */

@@ -28,10 +28,10 @@ const MISHAPS = 2;     // of the browser's decoder in a row
 
 /**
  * `indexes` has that of the small pictures and that of the full ones. `guess` is the rate of the line as far as it is
- * known, and `isThrifty` keeps to the small pictures. `onPicture` is called when a new picture is there, and `onError`
- * once when the browser cannot go on.
+ * known, and `isThrifty` keeps to the small pictures. Nothing more is asked for while `isShown()` is false. `onPicture` is
+ * called when a new picture is there, and `onError` once when the browser cannot go on.
  */
-export function createReel(indexes, screen, { guess, isThrifty, onPicture, onError }) {
+export function createReel(indexes, screen, { guess, isThrifty, isShown, onPicture, onError }) {
   const [{ times, runs }] = indexes, count = times.length, line = createLine(guess), indexOf = (size) => indexes[size - 1];
   const bytesOf = (run, size) => indexOf(size).runs[run].sizes.reduce((a, b) => a + b);
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
@@ -77,7 +77,7 @@ export function createReel(indexes, screen, { guess, isThrifty, onPicture, onErr
   }
   /** Brings what the reader needs next. */
   function ask() {
-    if (isBroken) return;
+    if (isBroken || !isShown()) return;
     const now = performance.now(), here = runOf(head), state = { here, way, pace, count: runs.length, hasMoved, rate: line.rate };
     const wanted = new Set(runsAhead(state));
     let under = 0, waiting = 0;
@@ -230,6 +230,9 @@ export function createReel(indexes, screen, { guess, isThrifty, onPicture, onErr
       isBroken = true;
       for (const { stopper } of files.values()) stopper?.abort();
       for (const decoder of decoders) if (decoder && decoder.state !== 'closed') decoder.close();
+      for (const { texture } of pictures.values()) screen.drop(texture);
+      for (const texture of free) screen.drop(texture);
+      pictures.clear();
     },
   };
 }

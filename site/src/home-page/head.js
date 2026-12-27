@@ -60,6 +60,9 @@
     dataset.lights = 'done';
     home.light?.();
     home.showStills();
+    // The asks that a browser without scripts shows (Handover.astro)
+    const asks = document.querySelector('noscript[data-asks]');
+    if (asks) asks.outerHTML = asks.textContent;
   };
   addEventListener('load', giveUp);
   setTimeout(giveUp, 9000);

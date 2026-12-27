@@ -386,7 +386,9 @@ chosen for the documentation.
   decides or answers, it lights.
 - **A color of light means one thing.** White light passes: a request, or an
   answer on its way. Gold is what has been used: the tokens. Red is where a rule
-  stops, and the letters of the line of Ruby that have just been changed.
+  stops: a refusal, and the limit, which is red in the line of Ruby, too. Other
+  letters of that line that have just been changed are white, and brighter than
+  the rest.
 - **Words are few, and part of the composition.** They are white, stand in the
   dark that the picture leaves for them, and have the size that their place
   asks for. The second line of a heading waits in gray and is lit when what it
@@ -472,7 +474,8 @@ an agent.
 - **A refused clipboard** opens the card with the text selected.
 - **Without scripts** the asks are a list in the ruby, and each opens its card.
   A browser without popovers shows the cards at the end of the page. The
-  buttons that need a script are gone.
+  buttons that need a script are gone. It is the same when the script of the
+  page does not come.
 
 Nothing is sent from the page.
 
@@ -490,7 +493,7 @@ What a part of the machine means is the same in every scene:
 | Gold rings that pile up | the tokens that the answers have used |
 | Red ring around them | the limit |
 | Valve at the intake | the refusal of the next request |
-| Disc with the openings `search`, `fetch` and `write` | the tools of an MCP server |
+| Disc with seven openings | the tools of an MCP server. The lines of Ruby name `search`, `fetch` and `write`. They do not name `list`, `archive`, `purge` and `export`, which stay shut. |
 | Plug with the name `reader` or `writer` | the client, by its key |
 
 Each scene shows what a test does with one Ruby file, `test/html/home_gateway.rb`
@@ -560,7 +563,9 @@ The page shows its parts below each other without JavaScript, in print, with
 reduced motion, for a reader who saves data, in a window lower than 35rem, and
 without WebCodecs, WebGL 2 or a graphics processor. It changes to them, at the
 same scene, when the server does not have the pictures, when they cannot be
-taken apart, and when the graphics processor goes. The console says the reason.
+taken apart, and when the graphics processor goes. Then it no longer goes on by
+itself, because the button that would stop it is not there. The console says the
+reason.
 When only the connection is lost, the last picture stays, the words and the asks
 go on, and the pictures come when it is back.
 
@@ -601,8 +606,10 @@ the device (`film/line.js`):
   and none follows a small one.
 - On a faster line the full files come at once, or take the place of the small
   ones.
-- On the line of a mobile network, and on a device with little memory, only the
-  small ones come. Where the reader rests, the larger picture still comes.
+- Only the small ones come where the browser says that the line is one of a
+  mobile network or that the device has little memory. Chromium says so. Safari
+  and Firefox do not, and there the speed alone decides. Where the reader rests,
+  the larger picture still comes.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
 

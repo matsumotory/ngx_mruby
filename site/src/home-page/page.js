@@ -22,6 +22,7 @@ function reasonAgainst() {
 let hasPartsOnly = false; // from now on, whatever the window is
 /** The parts below each other instead of the film */
 function showParts() {
+  film?.player.leave();
   const seen = look();
   delete dataset.film;
   photo.settle();
@@ -69,20 +70,25 @@ function look() {
   return [i, (middle - boxes[i].top) / boxes[i].height];
 }
 // Where the reader was before the window changes: afterwards, the parts have other heights at the same scroll position.
-let last;
-addEventListener('scroll', () => { if (!isFilm()) last = look(); }, { passive: true });
+let last, width = innerWidth;
+addEventListener('scroll', () => { if (!isFilm() && innerWidth === width) last = look(); }, { passive: true });
 function goBack([i, share]) {
   if (isFilm()) return film ? film.player.goTo(TIMES[i]) : scrollTo({ top: 0, behavior: 'instant' });
   const { top, height } = parts[i].getBoundingClientRect();
   if (i || scrollY) scrollTo({ top: Math.round(scrollY + top + share * height - innerHeight / 2), behavior: 'instant' });
 }
 addEventListener('resize', () => {
+  const isOther = innerWidth !== width; // The bars of a phone's browser change the height only.
+  width = innerWidth;
   const wasLow = 'low' in dataset;
   if (home.markLow() !== wasLow) { // another form of the photograph
     photo.finish();
     photo.change(dataset.scheme, { isAgain: true });
   }
-  if (isFilm() === (!hasPartsOnly && home.isHigh())) return;
+  if (isFilm() === (!hasPartsOnly && home.isHigh())) {
+    if (isOther && last && !isFilm()) goBack(last);
+    return;
+  }
   if (isFilm()) return showParts();
   const seen = last ?? look();
   dataset.film = '';
@@ -108,7 +114,9 @@ if (chosen !== dataset.scheme) {
 // ---- The start ----
 
 home.isStarted = true;
-const reason = reasonAgainst();
+const isLate = !('homeScript' in dataset); // The page has given up waiting for this script (head.js).
+dataset.homeScript = '';
+const reason = isLate ? 'its script has come late' : reasonAgainst();
 if (reason) stayWithParts(reason);
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {

@@ -14,7 +14,8 @@
 //   after a jump, and nothing is drawn while nothing changes.
 // - The play button goes through the film by its timetable. Whatever the reader
 //   does stops it, and the reader goes on from there, by hand or with the
-//   button. The other button leads back to the start.
+//   button. So does what takes the film away. The other button leads back to
+//   the start.
 // - The header offers the ask of the scene. At the end what one asks for stands
 //   in the middle of the ruby, which answers what is handed over, and is as
 //   before.
@@ -102,9 +103,11 @@ async function open(context, { prepare, url = home, waits = false } = {}) {
   page.on('request', (request) => page.asked.push(request.url()));
   page.got = { bytes: 0 };
   await page.addInitScript(() => {
-    window.draws = window.frames = window.pending = 0;
-    const { drawArrays } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;
+    window.draws = window.frames = window.pending = window.textures = 0;
+    const { drawArrays, createTexture, deleteTexture } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;
     WebGL2RenderingContext.prototype.drawArrays = function (...values) { window.draws++; return drawArrays.apply(this, values); };
+    WebGL2RenderingContext.prototype.createTexture = function () { window.textures++; return createTexture.call(this); };
+    WebGL2RenderingContext.prototype.deleteTexture = function (texture) { window.textures--; return deleteTexture.call(this, texture); };
     window.requestAnimationFrame = (call) => {
       window.frames++;
       window.pending++;
@@ -523,6 +526,40 @@ const CASES = {
     assert.deepEqual([await timeOf(page), (await numbers(page)).scroll], [0, 0], 'the other button leads back to the start');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.photo')).opacity), '1', 'the photograph is there again');
   },
+  async 'the play button, and what takes the film away meanwhile'(context) {
+    await context.close();
+    const isGone = async (page, how, part) => {
+      await page.waitForFunction(() => !('film' in document.documentElement.dataset), null, { timeout: 5000 }).catch(() => assert.fail(`${how} does not take the film away`));
+      await page.waitForTimeout(400);
+      await isQuiet(page, `after ${how}`, 1200);
+      assert.equal(await partOf(page), part, `after ${how}, the reader is at another scene`);
+    };
+    for (const [how, own, end] of [
+      ['less motion', PC, (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
+      ['a phone on its side', PHONE, (page) => page.setViewportSize({ width: PHONE.viewport.height, height: PHONE.viewport.width })],
+      ['the loss of the graphics processor', PC, (page) => page.evaluate(() => document.querySelector('.screen').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())],
+    ]) {
+      const other = await browser.newContext(own), page = await inFilm(other, 57.2);
+      await round(page).click();
+      await runs(page, how, 0.6);
+      await end(page);
+      await isGone(page, how, 'budget');
+      await other.close();
+    }
+    // The button of the first screen, where nothing comes
+    for (const [how, prepare] of [
+      ['an index that does not come', (tab) => tab.route(INDEX, (route) => route.abort())],
+      ['no graphics processor', (tab) => tab.addInitScript(() => {
+        const { getContext } = HTMLCanvasElement.prototype;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...more); };
+      })],
+    ]) {
+      const other = await browser.newContext(PC), page = await open(other, { prepare });
+      await page.evaluate(() => document.querySelector('.watch').click()); // A pointer over it would bring the film before.
+      await isGone(page, how, 'see');
+      await other.close();
+    }
+  },
   async 'a finger on the screen stops the film'(context) {
     await context.close();
     const other = await browser.newContext({ ...PHONE, hasTouch: true, isMobile: true }), page = await open(other);
@@ -632,6 +669,17 @@ const CASES = {
     const far = await differs(own, await pictureOf(page, 'now'));
     assert.ok(far <= SAME, `the first paint is another one after the others (${far.toFixed(2)} of 255, over ${SAME})`);
   },
+  async 'a paint that does not come'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(/\/_astro\/(gunmetal|candy)\.[^/]*\.bin$/, (route) => (route.request().url().includes('candy') ? route.abort() : route.fulfill({ status: 404, body: 'x'.repeat(40_000) }))) });
+    const own = await pictureOf(page, 'paint-own');
+    for (const scheme of ['gunmetal', 'candy']) {
+      await page.evaluate((value) => document.querySelector(`.schemes input[value="${value}"]`).click(), scheme);
+      await page.waitForTimeout(500);
+      const far = await differs(own, await pictureOf(page, 'now'));
+      assert.ok(far <= SAME, `without the paint ${scheme}, the film is another picture (${far.toFixed(2)} of 255, over ${SAME})`);
+    }
+    assert.deepEqual(errorsOf(page), []);
+  },
   async 'a device that plays only the second codec well'(context) {
     const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { navigator.mediaCapabilities.decodingInfo = async ({ video }) => ({ supported: true, smooth: true, powerEfficient: video.contentType.includes('hvc1') }); VideoDecoder.isConfigSupported = async (config) => ({ supported: true, config }); }) });
     await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
@@ -666,7 +714,7 @@ const CASES = {
     await other.close();
   },
   async 'another window on the way, and one that is too low'(context) {
-    const page = await inFilm(context, 57.2);
+    const page = await inFilm(context, 57.2), textures = () => page.evaluate(() => window.textures), before = await textures();
     for (const [width, height, form] of [[402, 874, 'phone'], [768, 1024, 'phone'], [1200, 800, 'pc'], [1440, 900, 'pc']]) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(300);
@@ -675,6 +723,8 @@ const CASES = {
       assert.ok(Math.abs(await timeOf(page) - 57.2) < 1, `the film goes to ${await timeOf(page)} at ${width}x${height}`);
       assert.ok(page.asked.some((url) => BUNDLE.exec(url)?.[1] === form), `the film for ${width}x${height} is loaded`);
     }
+    // Two runs of pictures and a part of a third one, at most, and never those of the other form
+    assert.ok(await textures() <= before + 24, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForFunction(() => !('film' in document.documentElement.dataset));
     await rests(page);
@@ -690,8 +740,10 @@ const CASES = {
     await context.close();
     const other = await browser.newContext(view(844, 390)), page = await open(other);
     assert.ok(!await isFilm(page));
-    await page.evaluate(() => document.querySelector('.scene-tools').scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.waitForTimeout(200);
+    await page.evaluate(() => new Promise((resolve) => {
+      addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
+      document.querySelector('.scene-tools').scrollIntoView({ block: 'center', behavior: 'instant' });
+    }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     await rests(page);
