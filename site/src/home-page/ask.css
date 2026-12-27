@@ -20,7 +20,7 @@
   padding-inline: calc(26 * var(--px)) calc(70 * var(--px));
   border-radius: var(--radius-pill);
   font-family: var(--font-home);
-  font-size: var(--button);
+  font-size: min(var(--button), 7vw);  /* on one line also with a larger text */
   font-weight: var(--weight-home);
   letter-spacing: 0.02em;
 }
@@ -274,7 +274,7 @@
     padding-block: var(--space-6);
   }
   .asks {
-    min-height: 29rem;
+    min-height: 31rem;
     margin-top: var(--space-4);
   }
   .ask summary {

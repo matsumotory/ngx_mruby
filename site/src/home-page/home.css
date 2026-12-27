@@ -746,7 +746,7 @@
   inset: auto var(--edge-end) var(--floor) var(--edge);
   isolation: isolate;
 }
-.see-words :is(h1, a, button, .schemes, .home-shown) {
+.see-words :is(h1, a, button, .schemes) {
   pointer-events: auto;
 }
 .see-words.gone,

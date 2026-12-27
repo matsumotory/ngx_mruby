@@ -1,8 +1,8 @@
 // What a reader can ask an agent for on the home pages (site/DESIGN.md, "The
 // asks of the home page"), in both languages. Each ask is a title and a
 // text to copy: the first line names the page that the agent reads, and the
-// others say what it checks, asks, shows and waits for. Asks.astro shows them
-// all, and check-home.mjs checks their size and their URLs.
+// others say what it checks, asks, shows and waits for. AskPlate.astro shows
+// them all, and check-home.mjs checks their size and their URLs.
 //
 // A | is a place where a line may break, and not part of the copied text. A
 // URL ends at a space, never at a punctuation mark, so that a client that

@@ -416,7 +416,7 @@ opened, the whole text with its button. So nobody copies a text unseen.
   fault. A scene without its ask, or a new capability on the page without
   one, is not finished.
 - **What an ask says.** The first line names the page of the documentation
-  that the agent reads and what it is asked to do. Three to five more lines
+  that the agent reads and what it is asked to do. Four to six more lines
   ask it to look at what is there first, to leave the decisions to the
   reader, to show what it will do and wait for a yes, and to check the
   result. Everything in it is true of the documentation that it names.

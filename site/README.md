@@ -334,8 +334,9 @@ to those files. Performance appears only as measurements of the perf lane
 with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
 no sample. It shows in pictures what `examples/agent-proxy` and
-`test/t/cases/mcp_tool_profiles.rb` do, and links to the guides ([The
-home page](DESIGN.md#the-home-page), since 2026-12-24); the
+`test/t/cases/mcp_tool_profiles.rb` do, and hands over a text for an agent for
+each of them ([The asks of the home
+page](DESIGN.md#the-asks-of-the-home-page)); the
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
