@@ -1,7 +1,8 @@
 ---
-// The header of the home pages: the logo alone. Beside it stands the button
-// of the menu (PageFrame.astro), and everything else is in the menu
-// (HomeMenu.astro) and on the plate at the foot of the page (HomeFooter.astro).
+// The header of the home pages: the logo and the other language. Beside them
+// stands the button of the menu (PageFrame.astro), and everything else is in the
+// menu (HomeMenu.astro) and on the plate at the foot of the page (HomeFooter.astro).
+import LanguageLink from '../components/LanguageLink.astro';
 import { strings } from '../site-nav.mjs';
 
 const { lang } = Astro.props;
@@ -12,4 +13,5 @@ const { lang } = Astro.props;
     <img class="brand-dark" src="/brand/ngx-mruby-white.svg" alt="" width="28" height="28" />
     <span translate="no">ngx_mruby</span>
   </a>
+  <LanguageLink class="header-link print:hidden" />
 </div>

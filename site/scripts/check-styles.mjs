@@ -602,8 +602,8 @@ function shadowsOnly(painted) {
 // items are on one line, inside the header's content box and apart from
 // their neighbours: at 1440 px the logo, Docs, search, the theme button, the
 // language link and GitHub, and at 402 px the logo, Docs and search, beside
-// the menu button. The home pages have the logo and the menu button at every
-// width.
+// the menu button. The home pages have the logo, the language link and the menu
+// button at every width.
 const HEADER_PAGES = ['/', '/guides/install/', '/ja/', '/ja/guides/install/'];
 function headerFit(cfg) {
   const fails = [];
@@ -615,7 +615,7 @@ function headerFit(cfg) {
   // site-search has no box of its own (display: contents)
   const items = [...document.querySelectorAll('.site-header > *')].filter(shown);
   const isHome = !!document.querySelector('.home'), hasMenu = isHome || cfg.phone;
-  const want = isHome ? ['.site-title'] : ['.site-title', '.docs-link', '.site-search', ...(cfg.phone ? [] : ['ngx-theme-toggle', '.language-link', '.github-link'])];
+  const want = isHome ? ['.site-title', '.language-link'] : ['.site-title', '.docs-link', '.site-search', ...(cfg.phone ? [] : ['ngx-theme-toggle', '.language-link', '.github-link'])];
   if (items.length !== want.length || items.some((el, i) => !el.matches(want[i]))) fails.push(`the header holds ${items.map((el) => el.className || el.tagName.toLowerCase()).join(', ')} at ${cfg.width} px, expected ${want.join(', ')}`);
   const menuButton = document.querySelector('button.site-menu-button');
   if (shown(menuButton) !== hasMenu) fails.push(`the menu button is ${hasMenu ? 'missing' : 'shown'} at ${cfg.width} px`);

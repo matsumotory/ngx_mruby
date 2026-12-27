@@ -312,6 +312,8 @@
   height: 100%;
   background-color: var(--cover);
   scrollbar-gutter: auto;
+  --edge-high: 76px; /* of the edge below which everything scrolls (ask.js) */
+  scroll-padding-top: var(--edge-high);
   transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 @starting-style {
@@ -353,6 +355,7 @@
   position: sticky;
   top: 0;
   display: block;
+  background-color: var(--cover);  /* The upper end of the picture lets it through. */
   height: 100lvh;
   margin-bottom: -100lvh;
 }
@@ -364,20 +367,34 @@
   object-fit: cover;
   object-position: var(--line) 0;
 }
+/* What scrolls by goes below the button that closes the menu, not behind it. */
+[data-paint].edge {
+  z-index: 1;
+  height: var(--edge-high);
+  margin-bottom: calc(-1 * var(--edge-high));
+  overflow: clip;
+  mask: linear-gradient(currentColor 60px, transparent);
+}
+.edge img {
+  height: 100lvh;
+}
 .ask-menu .shut {
   position: sticky;
   z-index: 2;
   top: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
   height: 44px;
-  margin: 10px calc(var(--edge-end) - 12px) 0 auto;
-  padding: 0;
+  margin: 10px calc(var(--edge-end) - 4px) 0 auto;
+  padding: 0 var(--space-3) 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-primary);
-  color: var(--color-text-primary);
+  background-color: var(--color-button-bg);
+  color: var(--color-button-text);
+  font-family: var(--font-home);
+  font-size: var(--text-nav);
   cursor: pointer;
 }
 .ask-menu .ask-plate {
@@ -413,6 +430,15 @@
   }
   .ask-menu .ask-plate {
     width: var(--plate-wide);
+  }
+}
+
+/* With forced colors, the ruby that is pressed, the one of the open row and the cover stay. */
+@media (forced-colors: active) {
+  .jewel,
+  .lamp,
+  .lid {
+    forced-color-adjust: none;
   }
 }
 
