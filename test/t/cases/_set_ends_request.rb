@@ -420,6 +420,8 @@ PLACES = {
   'answered_file' => "#{ANSWERED_FIELDS} alias static/file;",
   'answered_file_large' => "#{ANSWERED_FIELDS} alias static/larger;",
   'answered_error_page' => "#{ANSWERED_FIELDS} error_page 403 500 /page; alias static/file;",
+  # with a status that no error_page of the location is for
+  'answered_error' => "#{ANSWERED_FIELDS} error_page 403 500 /page; return 404;",
   'answered_cached' => "#{ANSWERED_FIELDS} #{CACHE.sub('/slow', '/fast')}",
   # filters of nginx and of ngx_mruby have changed the response
   'answered_gzip' => 'gzip on; gzip_min_length 1; gzip_types *; error_page 403 500 /page; alias static/file;',
@@ -507,7 +509,7 @@ ANSWERED = %w[answered answered_post_action].freeze
 ANSWERED_BY = %w[answered_send_timeout answered_redirect answered_file answered_file_large answered_error_page
                  answered_cached answered_gzip answered_body_filter answered_auth_request answered_auth_request_upstream
                  answered_auth_request_satisfy answered_auth_request_body_filter answered_real_ip
-                 answered_real_ip_upstream].freeze
+                 answered_real_ip_upstream answered_error].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
@@ -560,7 +562,7 @@ EXCHANGES = {
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered fields_held fields_held_slice earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER] +
-             ANSWERED_BY - %w[answered_send_timeout answered_file_large],
+             ANSWERED_BY - %w[answered_send_timeout answered_file_large answered_error],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
                    %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],

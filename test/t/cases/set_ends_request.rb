@@ -228,6 +228,7 @@ end
   'answered_file' => ['with a file', '-', '; charset=utf-8', ''],
   'answered_file_large' => ['with a file that nginx reads in parts', '-', '; charset=utf-8', ''],
   'answered_error_page' => ['with a file, in a location with an error_page', 'page', nil, ''],
+  'answered_error' => ['with an error, in a location with an error_page for others', 'page', nil, ''],
   'answered_cached' => ['from a cache', '-', '; charset=utf-8', ''],
   'answered_gzip' => ['with a file that nginx compresses', 'page', nil, ''],
   'answered_body_filter' => ['with a file that a body filter has changed', '-!', '', 'X-Filtered: 1'],
