@@ -4542,6 +4542,18 @@ checking whether a decision fits the evidence and requirements.
   often as before with other sizes. Scope: this comparison of the tag only;
   a later `WARN` or `FAIL` is decided anew ("Design principles" in
   `AGENTS.md`).
+- **2026-12-27, the owner approves the pull requests of others only.**
+  Adopted: a pull request to `master` or `next` needs the approval of the
+  owner of the code (`.github/CODEOWNERS`) unless the owner opened it. The
+  ruleset `owner-approves` asks for it and exempts the administrator, and
+  `protected-lines` keeps `ci-ok`, the pull request, and the refusal of a
+  force push and a deletion for everyone. A session merges without
+  `--admin`. Rationale: nearly all pull requests come from the owner's
+  account, so the approval of a second person never came, and every merge
+  passed over all rules, `ci-ok` included. A single account of someone else
+  still cannot change a line alone. It replaces the approval of
+  the decision of 2026-12-23 below. Written in "Review and merge" of
+  `AGENTS.md` and in "Promoting v3 to master" of `docs/DEVELOPMENT.md`.
 - **2026-12-26, the home page shows one machine.** Adopted: an engine,
   painted all over, with a ruby at its center, takes the place of the line
   drawings of 2026-12-24. The page has three acts: the engine with the

@@ -1,0 +1,4 @@
+# The owner of all code. The ruleset "owner-approves" asks for the approval of
+# an owner of the changed files on a pull request that someone else opens
+# ("Review and merge" in AGENTS.md).
+* @matsumotory

@@ -692,8 +692,7 @@ ruleset stands in the way of the merge:
   after the merge is then the tree of that head, which the local runs
   tested. When the fixes of two advisories are merged one after the other,
   the head of the second pull request contains the head of the first.
-- The ruleset `protected-lines` requires `ci-ok` and one approval on
-  `master` and `next`, and lets repository admins bypass it for pull
+- The ruleset `protected-lines` requires `ci-ok` on `master` and `next`, and lets repository admins bypass it for pull
   requests only. GitHub's page
   says that the protection rules of the branch are not enforced for a merge
   from an advisory. The rule suites of this repository show that this
