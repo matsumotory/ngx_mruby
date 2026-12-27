@@ -1,0 +1,25 @@
+---
+// The menu of the home pages: the cover of the engine closes over the page,
+// with the plate of the third act on it. Below the plate are the ways out for
+// whoever wants to read.
+import AskPlate from './AskPlate.astro';
+import Still from './Still.astro';
+import { ICONS } from './icons.mjs';
+import { HOME } from './text.mjs';
+import { GITHUB_URL, otherLanguage, sectionLinks } from '../site-nav.mjs';
+
+const { lang } = Astro.props;
+const docs = sectionLinks(lang).find(({ key }) => key === 'docs');
+const other = otherLanguage(lang, Astro.url.pathname);
+---
+
+<div class="ask-menu">
+  <div class="lid" data-paint aria-hidden="true"><Still name="hand-*-full" /></div>
+  <button type="button" class="shut" popovertarget="site__sidebar" popovertargetaction="hide" aria-label={HOME[lang].close}><Fragment set:html={ICONS.close} /></button>
+  <AskPlate lang={lang} prefix="menu" id="menu" />
+  <p class="exits">
+    <a href={docs.href}>{docs.label}</a>
+    <a href={GITHUB_URL}>GitHub</a>
+    <a class="language-link" href={other.href} lang={other.lang} hreflang={other.lang}>{other.label}</a>
+  </p>
+</div>

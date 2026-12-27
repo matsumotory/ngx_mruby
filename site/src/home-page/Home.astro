@@ -1,8 +1,10 @@
 ---
 // The home pages / and /ja/ (site/DESIGN.md, "The home page"): one machine in
-// three acts. The first is the engine with the title and the buttons, the
-// second the three decisions of the ruby, and the third the cover with the
-// prompt for an agent and one command.
+// three acts. The first is the engine with the title, the second the three
+// decisions of the ruby, and the third the cover with the plate on which
+// everything stands that a reader can ask an agent for (AskPlate.astro). What
+// can be pressed in the first two acts leads to an ask on that plate, or, with
+// scripts, on the same plate in the menu (ask.js).
 //
 // Every act has rendered pictures (stills.mjs), and with them alone the page
 // is complete. The moving page shows the same HTML in another arrangement
@@ -16,29 +18,26 @@
 // A picture waits in a template when a script decides whether and in which
 // form it is shown: nothing in a template is loaded. Without scripts, the
 // pictures of the noscript elements are there.
+import AskPlate from './AskPlate.astro';
+import AskTube from './AskTube.astro';
 import Still from './Still.astro';
 import Versions from './Versions.astro';
 import { SAMPLES } from './engine/paint.js';
+import { ICONS } from './icons.mjs';
 import { inline } from './inline.mjs';
-import { COMMAND, GUIDES, HOME, RUBY } from './text.mjs';
-import { commandLine, headingLine, phrases, prompt, rubyLine, titleLine } from './typeset.mjs';
+import { HOME, RUBY } from './text.mjs';
+import { headingLine, rubyLine, titleLine } from './typeset.mjs';
 import { seeds } from './stills.mjs';
 import lights from './lights.js?raw';
 import './home.css';
+import './ask.css';
 
 const lang = Astro.props.lang === 'ja' ? 'ja' : 'en';
 const t = HOME[lang];
-const prefix = lang === 'ja' ? '/ja' : '';
 const between = lang === 'ja' ? '' : ' '; // words of one title on several lines
 const [firstScheme, ...otherSchemes] = Object.keys(SAMPLES);
 const forms = [{ low: false, suffix: '' }, { low: true, suffix: '-low' }];
-const icon = (name, path) => `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
-const ICONS = icon('copy', '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>') + icon('done', '<path d="m5 13 5 5 9-11"/>');
-const GO = icon('go', '<path d="M5 12h14M13 6l6 6-6 6"/>');
-const MOTION = icon('stop', '<path d="M8 6v12M16 6v12"/>') + icon('start', '<path d="m8 5 11 7-11 7z"/>');
 const title = t.title.map((line) => titleLine(line, lang)).join(between);
-const words = prompt(t.prompt);
-const command = COMMAND.map((line) => `<span class="command-line">${commandLine(line)}</span>`).join(' ');
 const seed = (name) => `url(${seeds[`./stills/seed-${name}.webp`]})`;
 const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-${n}-${form}`)}`).join('; ');
 ---
@@ -83,9 +82,11 @@ const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-$
         <i class="behind" data-paint aria-hidden="true"></i>
         <h1 id="_top" set:html={title} />
         <div class="home-actions">
-          <button type="button" class="button" data-copy="home-prompt" data-shown="home-shown"><span set:html={phrases(t.copy)} /><Fragment set:html={ICONS} /></button>
-          <a class="button copy-link" href="#agent">{t.promptTitle}</a>
-          <a class="quiet" href="#docker">{t.docker}</a>
+          <AskTube href="#agent" label={t.ask} />
+          <div class="chips">
+            {Object.entries(t.first).map(([id, label]) => <a href={`#ask-${id}`} data-ask={id}>{label}</a>)}
+            <a href="#agent" data-ask="">{t.more}</a>
+          </div>
         </div>
         <div class="home-state">
           <Versions lang={lang} />
@@ -101,19 +102,15 @@ const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-$
             ))}
           </div>
         </div>
-        <div class="home-shown" id="home-shown" hidden>
-          <i class="rim" data-paint aria-hidden="true"></i>
-          <p class="home-prompt" id="home-shown-prompt" tabindex="-1" set:html={words} />
-        </div>
       </div>
-      <button type="button" class="halt" aria-label={t.stop} data-stop={t.stop} data-start={t.start}><Fragment set:html={MOTION} /></button>
+      <button type="button" class="halt" aria-label={t.stop} data-stop={t.stop} data-start={t.start}><Fragment set:html={ICONS.motion} /></button>
     </section>
     <div class="decide">
       <div class="scene-window">
         <div class="scene-stack">
           {Object.keys(t.scenes).map((name, i) => {
             const { lines } = RUBY[name], kinds = lines.length > 1 ? ['passes', 'refuses'] : [undefined];
-            const heading = t.scenes[name].map((line, k, all) => headingLine(line, k === all.length - 1 ? GO : '')).join(between);
+            const heading = t.scenes[name].map((line) => headingLine(line)).join(between);
             return (
               <section class={`scene scene-${name}`} aria-labelledby={`scene-${name}`}>
                 <div class="scene-still" data-paint aria-hidden="true">
@@ -121,8 +118,9 @@ const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-$
                   <template data-still><Still name={`decide-*-${i + 1}`} /></template>
                   <i class="shade"></i>
                 </div>
-                <h2 id={`scene-${name}`}><i class="behind behind-heading" data-paint aria-hidden="true"></i><a href={prefix + GUIDES[lang][name]} set:html={heading} /></h2>
+                <h2 id={`scene-${name}`}><i class="behind behind-heading" data-paint aria-hidden="true"></i><Fragment set:html={heading} /></h2>
                 <code class="ruby" translate="no">{lines.map((line, k) => <>{k > 0 && ' '}<span class={kinds[k]} set:html={rubyLine(line)} /></>)}</code>
+                <AskTube href={`#ask-${name}`} ask={name} label={t.askThis} about={`scene-${name}`} />
                 <p class="sr-only">{t.shows[name]}</p>
               </section>
             );
@@ -134,30 +132,17 @@ const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-$
   <div class="hand">
     <div class="cover" data-paint aria-hidden="true">
       <noscript><Still name="hand-*-full" class="complete" /></noscript>
-      <template data-still><Still name="hand-*-full" class="complete" /></template>
+      <template data-still><Still name="hand-*-full" class="complete" /><Still name="hand-*-full" class="foot" /></template>
       <template data-layers>
         <Still name="hand-*-base" class="layer base" />
         <Still name="hand-*-face" class="layer wide" />
         <Still name="hand-*-strip" class="layer narrow" />
         <Still name="hand-*-beam" class="layer beam" />
+        <Still name="hand-*-full" class="foot" />
       </template>
     </div>
     <div class="plates">
-      <section class="home-agent home-box" id="agent" aria-labelledby="agent-title">
-        <i class="rim" data-paint aria-hidden="true"></i>
-        <h2 class="sr-only" id="agent-title">{t.promptTitle}</h2>
-        <p class="home-prompt" id="home-prompt" tabindex="-1" set:html={words} />
-        <button type="button" class="button" data-copy="home-prompt"><span set:html={phrases(t.copy)} /><Fragment set:html={ICONS} /></button>
-      </section>
-      <section class="home-docker" id="docker" aria-labelledby="docker-title">
-        <i class="rim steel" data-paint aria-hidden="true"></i>
-        <h2 id="docker-title">{t.dockerTitle}</h2>
-        <div class="home-command">
-          <code id="home-command" tabindex="-1" set:html={command} />
-          <button type="button" data-copy="home-command" aria-label={t.copyCommand}><Fragment set:html={ICONS} /></button>
-        </div>
-        <a class="home-next" href={`${prefix}/guides/agent-proxy/#${t.nextAnchor}`}>{t.next}<Fragment set:html={GO} /></a>
-      </section>
+      <AskPlate lang={lang} prefix="ask" id="agent" isOpen />
     </div>
     <i class="arrival" data-paint aria-hidden="true"></i>
   </div>
@@ -165,7 +150,6 @@ const sceneSeeds = (form) => [1, 2, 3].map((n) => `--scene-${n}: ${seed(`scene-$
   {otherSchemes.map((scheme) => forms.map(({ low, suffix }) => (
     <template data-picture={`see-${scheme}${suffix}`}><Still name={`see-*-${scheme}`} low={low} first /></template>
   )))}
-  <span class="sr-only" id="home-status" role="status" data-copied={t.copied} data-failed={t.failed} data-select={t.select}></span>
 </div>
 {/* What stands in the second act until it can be drawn. It comes last, so that the first screen does not wait for it. */}
 <style is:inline set:html={`:root{${sceneSeeds('pc')}}@media (max-aspect-ratio: 4/5){:root{${sceneSeeds('phone')}}}`} />

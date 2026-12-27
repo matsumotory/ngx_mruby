@@ -47,8 +47,9 @@ export function measure(length) {
   place.windowHeight = innerHeight;
   place.end = root.scrollHeight - innerHeight;
   place.way = Math.max(1, place.hand - innerHeight - place.decide);
-  const cover = parts.cover.offsetHeight;
-  place.coverScale = place.isWide ? Math.max(width / 1440, cover / 972) : Math.max(width / 402, cover / 946);
+  // A tall picture stays as it is when the cover gets longer (home.css).
+  const cover = parts.cover.offsetHeight, unit = Math.max(width / 402, parts.see.offsetHeight / 874);
+  place.coverScale = place.isWide ? Math.max(width / 1440, cover / 972) : Math.max(width / 402, Math.min(cover / 946, unit));
   path.fit(place.isWide ? 'wide' : 'low' in root.dataset ? 'low' : 'tall');
   place.ruby = [path.point[0] / width, path.point[1] / place.height];
   shadeTitle();

@@ -37,23 +37,14 @@ export const headingLine = (line, after = '') =>
 /** Words that stay on one line while there is room for them (home.css) */
 const together = (words) => `<span class="together">${escape(words.replaceAll('~', ' '))}</span>`;
 
-/** Words that may break at their marks, and with a ~ stay together */
-export const phrases = (words) => words.split('|')
-  .map((part) => part.split(' ').map((word) => (word.includes('~') ? together(word) : escape(word))).join(' ')).join('<wbr>');
-
 /**
- * The prompt. A URL may break after its slashes. In a wide window each
- * sentence starts a line, and the last one keeps two words together.
+ * The text of an ask (asks.mjs): each line stands on its own, and breaks at its
+ * marks, or in a URL after a slash. The line breaks between them are copied.
  */
-export function prompt(words) {
-  const sentences = words.match(/.*?(?:。\|?|\.(?=\s|$)|$)/g).filter(Boolean);
-  return sentences.map((sentence, i) => {
-    const html = phrases(sentence).replace(/(?<!\/)\/(?=[a-z])/g, '/<wbr>');
-    const isLast = i === sentences.length - 1 && !/。$/.test(sentence);
-    const words = isLast ? html.replace(/\S+ \S+$/, (end) => `<span class="unbroken">${end}</span>`) : html;
-    return `<span class="sentence">${words}</span>`;
-  }).join('');
-}
+export const askLines = (lines) => lines.map((line) => {
+  const html = escape(line).replaceAll('|', '<wbr>').replace(/(?<!\/)\/(?=[a-z0-9])/g, '/<wbr>');
+  return `<span class="${line.startsWith('- ') ? 'line item' : 'line'}">${html}</span>`;
+}).join('\n');
 
 /**
  * A line of Ruby. It breaks at its spaces and marks only: a browser would also
@@ -61,15 +52,3 @@ export function prompt(words) {
  */
 export const rubyLine = (line) =>
   line.split(' ').map((word) => word.split('|').map(together).join('<wbr>')).join(' ');
-
-/**
- * A line of the command. It breaks after the slashes of a path. An option stays
- * in one piece, and so does the && with the last part of the path before it.
- */
-export function commandLine(line) {
-  const html = line.replace(/ &&$/, '').split(' ').map((word) => {
-    if (word.startsWith('--')) return `<span class="unbroken">${escape(word)}</span>`;
-    return escape(word).replace(/(?<=[^/]\/)(?=\w)/g, '<wbr>');
-  }).join(' ');
-  return line.endsWith(' &&') ? html.replace(/[^\s>]+$/, (end) => `<span class="command-end">${end} &amp;&amp;</span>`) : html;
-}
