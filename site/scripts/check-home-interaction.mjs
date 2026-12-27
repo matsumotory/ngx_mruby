@@ -404,6 +404,48 @@ async function checkPresses(page, isWide, isMoving) {
   }
 }
 
+/**
+ * The menu is a step of its own in the browser's history: it is open at that
+ * step and closed at every other one, however the reader comes there. A closed
+ * menu leaves the page where it was, also after the reader has read on.
+ */
+async function checkSteps(page, start, url) {
+  const press = () => page.evaluate(() => document.querySelector('button.site-menu-button').click()); // It can be above the window.
+  const goDown = async (top) => { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top); await rests(page); };
+  const expect = async (what, isMenu, place) => {
+    await isOpen(page, isMenu).catch(() => assert.fail(`${what}: the menu is not ${isMenu ? 'open' : 'closed'}`));
+    await page.waitForFunction((want) => Boolean(history.state?.menu) === want, isMenu);
+    await rests(page);
+    await rests(page);
+    const y = await page.evaluate(() => scrollY);
+    if (!isMenu) assert.ok(Math.abs(y - place) <= 1, `${what}: the page goes from ${place} to ${Math.round(y)} px`);
+  };
+  const reaches = {
+    'a step forward': async () => { await closeMenu(page, 'the button'); await page.goForward(); },
+    'the page loaded again': () => page.reload(),
+    'another page and a step back': async () => { await page.locator('.exits a').first().click(); await page.waitForURL((at) => at.href !== url); await page.goBack(); await page.waitForURL(url); },
+  };
+  for (const [i, [what, reach]] of Object.entries(reaches).entries()) {
+    await page.goto(start);
+    await page.goto(url);
+    await goDown(700);
+    await press();
+    await expect(`${what}, before it`, true);
+    await reach();
+    await expect(what, true);
+    const way = ['the step back', 'the button', 'Escape'][i];
+    await closeMenu(page, way);
+    await expect(`${what}, then ${way}`, false, 700);
+    await goDown(1600);
+    await press();
+    await expect(`${what}, further down`, true);
+    await closeMenu(page, way);
+    await expect(`${what}, further down, then ${way}`, false, 1600);
+    await page.goBack();
+    await page.waitForURL(start);
+  }
+}
+
 /** One row is open at a time, and the pressed one stays where it is. In a wide window one is always open, and the plate keeps its size. */
 async function checkRows(page, id, isWide) {
   const plate = page.locator(`#${id}`), sizes = new Set();
@@ -761,6 +803,18 @@ try {
             await checkMenuFits(page, `at ${width}x${height}`);
           } catch (error) {
             await failed(`${engine.name()} ${route} ${width}x${height} ${reducedMotion}, the first act`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
+        // The menu and the browser's history, on both pages
+        for (const reducedMotion of ['reduce', 'no-preference']) {
+          const page = await browser.newPage({ viewport, reducedMotion });
+          try {
+            await pretend(page);
+            await checkSteps(page, `${server.url}${route}docs/`, server.url + route);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${viewport.width}px ${reducedMotion}, the menu and the history`, page, error);
           } finally {
             await page.close();
           }
