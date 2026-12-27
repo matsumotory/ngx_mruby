@@ -486,6 +486,25 @@ const CASES = {
     await page.locator('header.header a').first().focus();
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('header.header')).opacity), '1', 'the focused header stands before the cover');
   },
+  async 'the keyboard goes back from the cover to the last scene'(context) {
+    const page = await open(context);
+    await descend(page);
+    for (const isStopped of [false, true]) {
+      if (isStopped) await page.evaluate(() => document.querySelector('.halt').click());
+      await goTo(page, ['cover', 1]);
+      await rests(page);
+      await page.evaluate(() => document.querySelector('#agent').focus({ preventScroll: true }));
+      await page.keyboard.press('Shift+Tab');
+      await rests(page);
+      const [name, isSeen] = await page.evaluate(() => {
+        const element = document.activeElement, { left, top, width, height } = element.getBoundingClientRect();
+        return [element.dataset.ask, element.contains(document.elementFromPoint(left + width / 2, top + height / 2))];
+      });
+      assert.equal(name, 'tools', 'the ask of the last scene has the focus');
+      assert.ok(isSeen, `the focused ask is seen, not covered${isStopped ? ', also when the motion is stopped' : ''}`);
+      assert.equal(await sceneNow(page), 2, 'its scene is shown');
+    }
+  },
   async 'the motion is stopped'(context) {
     const page = await open(context);
     await descend(page);

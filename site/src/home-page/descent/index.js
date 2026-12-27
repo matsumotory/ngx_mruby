@@ -467,12 +467,13 @@ export function createDescent({ showPictures, stayWithPictures }) {
     }, { passive: true });
   }
   // With the keyboard, the page goes to where the focus is, but not when its
-  // words are shown whole already, as after the menu has closed. The words of the
-  // first act are gone further down, and the header is under the cover.
+  // words are shown whole already, as after the menu has closed. While the motion
+  // is stopped they are whole under the cover too. The words of the first act are
+  // gone further down, and the header is under the cover.
   const isByKey = ({ target }) => isMoving() && target.matches(':focus-visible');
   const goToScene = (scene) => jump(place.decide + shareOf(scene) * place.way);
   parts.scenes.forEach((element, i) => element.addEventListener('focusin', (event) => {
-    if (isByKey(event) && Number(element.style.opacity) < 1) goToScene(i);
+    if (isByKey(event) && (state.cover > 0 || Number(element.style.opacity) < 1)) goToScene(i);
   }));
   parts.title.addEventListener('focusin', (event) => { if (isByKey(event) && state.into > 0.12) jump(0); });
   parts.halt.addEventListener('focusin', (event) => { if (isByKey(event) && state.cover > 0) jump(0); });
