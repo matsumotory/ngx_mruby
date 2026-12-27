@@ -6,7 +6,8 @@
 // starts below the header, unless it is in the header or the open menu,
 // (and the site's fixed bar "On this page" below 72rem), and the
 // element at the center of its first line box is the element
-// itself or inside it.
+// itself or inside it. On the home pages the same goes for their open menu,
+// which covers the page.
 //
 // WebKit's default setting moves Tab only between form controls and
 // elements with tabindex; Option-Tab (Alt) also moves to links, so WebKit
@@ -47,8 +48,10 @@ function focused() {
   // The fixed header, and below 72rem the site's fixed "On this page" bar
   const toc = document.querySelector('mobile-site-toc nav');
   const fixedBottom = (e) => (e && getComputedStyle(e).position === 'fixed' && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0);
-  const hb = Math.max(header ? header.getBoundingClientRect().bottom : 0, fixedBottom(toc));
-  const inChrome = !!el.closest('header.header, .sidebar-pane, dialog, .site-skip-link, .site-menu-button, mobile-site-toc');
+  // What scrolls in the menu of a home page goes below the edge with its button.
+  const isInAskMenu = !!el.closest('.ask-menu') && !el.matches('.shut');
+  const hb = isInAskMenu ? document.querySelector('.shut').getBoundingClientRect().bottom : Math.max(header ? header.getBoundingClientRect().bottom : 0, fixedBottom(toc));
+  const inChrome = !isInAskMenu && !!el.closest('header.header, .sidebar-pane, dialog, .site-skip-link, .site-menu-button, mobile-site-toc');
   const visible = r.width > 0 && r.height > 0;
   let covered = '';
   if (visible && !inChrome) {
@@ -82,24 +85,35 @@ async function main() {
         await tab.goto(server.url + page, { waitUntil: 'load' });
         await tab.evaluate(() => document.fonts.ready);
         const tag = `${page} ${engineName} ${size.width}x${size.height}`;
-        const seen = new Set();
-        let count = 0;
-        for (let i = 0; i < MAX_TABS; i++) {
-          await tab.keyboard.press(key, { delay: 60 });
-          const f = await tab.evaluate(focused);
-          if (!f) {
-            if (i > 0) break;
-            continue;
+        const walk = async (where) => {
+          const seen = new Set();
+          let count = 0;
+          for (let i = 0; i < MAX_TABS; i++) {
+            await tab.keyboard.press(key, { delay: 60 });
+            const f = await tab.evaluate(focused);
+            if (!f) {
+              if (i > 0) break;
+              continue;
+            }
+            if (seen.has(f.key)) break;
+            seen.add(f.key);
+            if (!f.visible) continue;
+            count++;
+            if (!f.ring) failures.push(`${where}: ${f.name}: no focus ring (outline ${f.outline})`);
+            if (f.covered) failures.push(`${where}: ${f.name}: covered: ${f.covered}`);
           }
-          if (seen.has(f.key)) break;
-          seen.add(f.key);
-          if (!f.visible) continue;
-          count++;
-          if (!f.ring) failures.push(`${tag}: ${f.name}: no focus ring (outline ${f.outline})`);
-          if (f.covered) failures.push(`${tag}: ${f.name}: covered: ${f.covered}`);
+          if (count < 5) failures.push(`${where}: only ${count} element(s) took the focus by ${key}`);
+          stops += count;
+        };
+        await walk(tag);
+        if (await tab.locator('.ask-menu').count()) {
+          await tab.reload({ waitUntil: 'load' });
+          await tab.locator('.site-menu-button').focus();
+          await tab.keyboard.press('Enter');
+          // ask.js has put the focus on the plate when nothing behind the menu can be reached.
+          await tab.waitForFunction(() => document.querySelector('header.header').inert);
+          await walk(`${tag} menu open`);
         }
-        if (count < 5) failures.push(`${tag}: only ${count} element(s) took the focus by ${key}`);
-        stops += count;
         await context.close();
       }
     }

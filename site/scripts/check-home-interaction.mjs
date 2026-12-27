@@ -27,6 +27,7 @@ import { chromium, webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
+import { contrasts, linesOf } from './lib/text-contrast.mjs';
 import { themeColors } from './lib/tokens.mjs';
 import { claudeLink, codexLink } from './lib/page-actions.mjs';
 import { examples } from './lib/proxy-examples.mjs';
@@ -537,6 +538,31 @@ async function checkKeyboard(page, engine, isWide) {
   await page.waitForFunction(() => document.activeElement.matches('.home-actions > .tube'));
 }
 
+/** However far the menu is scrolled, nothing that can be pressed is beside the button that closes it, where a finger could take one for the other. */
+async function checkShut(page) {
+  const beside = await page.evaluate((q) => {
+    const menu = document.querySelector(q), { left, right, top, bottom } = menu.querySelector('.shut').getBoundingClientRect(), found = new Set();
+    for (let y = 0; y <= menu.scrollHeight - menu.clientHeight; y += 8) {
+      menu.scrollTop = y;
+      for (const x of [left - 24, left - 4, right + 2]) for (const at of [top, (top + bottom) / 2, bottom]) {
+        const near = document.elementFromPoint(Math.min(x, innerWidth - 1), at)?.closest('button:not(.shut), input, summary, a');
+        if (near) found.add(`${near.tagName} ${near.className} "${near.textContent.trim()}"`);
+      }
+    }
+    menu.scrollTop = 0;
+    return [...found];
+  }, MENU);
+  assert.deepEqual(beside, [], 'the button that closes the menu stands alone');
+}
+
+/** With the colors of the system, the rubies that are pressed and the lamps of the rows stay. */
+async function checkForcedColors(page) {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const lost = await page.evaluate(() => [...document.querySelectorAll('.jewel, .lamp')].filter((el) => el.checkVisibility() && getComputedStyle(el).backgroundImage === 'none').length);
+  assert.equal(lost, 0, 'rubies are lost with forced colors');
+  await page.emulateMedia({ forcedColors: 'none' });
+}
+
 /** The menu in a window: no word is cut, and nothing goes past its edges. */
 async function checkMenuFits(page, what) {
   await page.locator('.chips [data-ask="route"], .chips [data-ask="docker"]').first().click();
@@ -545,6 +571,21 @@ async function checkMenuFits(page, what) {
   await checkCuts(page, `in the menu ${what}`, '#menu, .exits');
   assert.ok(await page.evaluate((q) => { const menu = document.querySelector(q); return menu.scrollWidth <= menu.clientWidth; }, MENU), `the menu scrolls sideways ${what}`);
   await closeMenu(page);
+}
+
+/** The words on the plates and in the menu against the pictures behind them. Those of the first two acts are read by check-home-3d.mjs. */
+async function checkContrast(page, parts) {
+  for (const part of parts) {
+    await page.locator(part).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await rests(page);
+    const lines = await page.evaluate(linesOf, { parts: part });
+    const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important } .icon { visibility: hidden !important }' });
+    const png = await page.screenshot({ scale: 'css' });
+    await hidden.evaluate((element) => element.remove());
+    const measured = await contrasts(png, lines);
+    assert.ok(measured.length >= 3, `${part} has ${measured.length} lines of words`);
+    for (const { text, contrast } of measured) assert.ok(contrast >= 4.5, `${part}: "${text}" has a contrast of ${contrast.toFixed(2)} with what is behind it, under 4.5`);
+  }
 }
 
 /** Without scripts, what is pressed leads to its row on the cover. The rows open, and their texts can be selected. What would do nothing is gone. */
@@ -710,6 +751,12 @@ try {
               assert.ok(asked.some((url) => /\/hand-/.test(url)), 'the menu has the picture of the cover');
             } else if (colorScheme === 'light') {
               await checkPresses(page, !phone, false);
+              await checkContrast(page, ['#agent', '.data-plate']);
+              await openMenu(page);
+              await checkContrast(page, ['#menu', '.exits']);
+              await checkShut(page);
+              if (engine === chromium) await checkForcedColors(page);
+              await closeMenu(page);
               await checkStill(page, asked);
               await checkPrint(page);
               assert.deepEqual(errors, [], 'no page exception');
@@ -898,4 +945,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, what can be pressed, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size, in the page or in the menu, and in the header nothing lies over anything else; without its photographs the first act keeps the small blurred one or the dark one; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; what is pressed for an ask opens the menu at it, and the focus comes back; one row is open at a time, and the pressed one stays where it is; the buttons of ${IDS.length} asks in two places, and the own words of a reader, copy exactly their text, also with the keyboard alone, and select it where the clipboard is refused; without scripts the rows and their texts are there; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} ${engines.map((engine) => engine.name()).join('/')} states and ${noScriptStates} without JavaScript; the first screen holds the title, what can be pressed, the versions and the ruby, on the moving page and on the page of pictures, also at ${WINDOWS.map((size) => size.join('x')).join(', ')}; no word is cut, also with text of twice the size, in the page or in the menu, and in the header nothing lies over anything else; without its photographs the first act keeps the small blurred one or the dark one; shared edges and the height of the page; the lights run once within ${MOTION_END} ms, only in painted layers of the first act, and end in the finished photograph; without motion, JavaScript or WebGL 2 every act has its picture, and nothing of the moving part is loaded; what is pressed for an ask opens the menu at it, and the focus comes back; the button that closes it stands alone; one row is open at a time, and the pressed one stays where it is; the buttons of ${IDS.length} asks in two places, and the own words of a reader, copy exactly their text, also with the keyboard alone, and select it where the clipboard is refused; without scripts the rows and their texts are there; the words on the plates have a contrast of 4.5 with the pictures behind them; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
