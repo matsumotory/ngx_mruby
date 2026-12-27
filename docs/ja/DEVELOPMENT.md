@@ -223,8 +223,8 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
 
 2026-12-27の時点で、リポジトリにはルールセットが7つあります。手順3は、そのうち最初の4つを変えます。
 
-- `protected-lines`は、`master`と`next`に掛かります。変更は、プルリクエストを通してだけ入ります。`ci-ok`のチェックが通らなければなりません。削除とforce pushはできません。管理者は、プルリクエストに限って、このルールを越えてマージできます。アドバイザリからの修正のマージに要るためです([docs/releases/README.md](releases/README.md))。
-- `owner-approves`は、`master`と`next`に掛かります。プルリクエストには、コードのオーナー(`.github/CODEOWNERS`)の承認が要ります。リポジトリの管理者は対象外なので、オーナー自身のプルリクエストには要りません(AGENTS.mdの[「Review and merge」](../../AGENTS.md#review-and-merge))。
+- `protected-lines`は、`master`と`next`に掛かります。変更は、プルリクエストを通してだけ入ります。`ci-ok`のチェックが通らなければなりません。削除とforce pushはできません。管理者は、プルリクエストに限って、このルールを越えてマージできます。アドバイザリからの修正のマージでは、この範囲をしばらく広げます([docs/releases/README.md](releases/README.md))。
+- `owner-approves`は、`master`と`next`に掛かります。プルリクエストには、コードのオーナー(`.github/CODEOWNERS`)の承認が要ります。最後のpushは、pushした人以外が承認しなければなりません。リポジトリの管理者は対象外なので、オーナー自身のプルリクエストには要りません(AGENTS.mdの[「Review and merge」](../../AGENTS.md#review-and-merge))。
 - `v2x-mirror`は、`v2.x`に掛かります。削除とforce pushはできません。
 - `v2x-update-by-admin`は、`v2.x`に掛かります。更新できるのは、リポジトリの管理者だけです。ワークフローを例外にすることはできません。個人のアカウントが持つリポジトリのルールセットでは、GitHub Actionsを例外に指定できないからです。
 - `release-tags`は、`v*`のタグに掛かります。タグを作り、動かし、消せるのは、リポジトリの管理者だけです。

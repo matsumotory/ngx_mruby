@@ -624,13 +624,21 @@ The branch rules of `master` and `next` (and of `v2.x` once v3 is promoted)
 require `ci-ok` on every pull request. A pull request of anyone but the owner
 also needs the owner's approval: the ruleset `owner-approves` asks for one
 from the owner of the code (`.github/CODEOWNERS`), and the administrator of
-the repository is exempt from it. A session opens its pull requests with the
-owner's account, so when the conditions hold, it merges them with
-`gh pr merge <number> --merge --match-head-commit <head commit>`. It does not
-use `--admin`, which passes over the required `ci-ok`. Right before the
-merge, `gh pr view <number> --json reviewDecision` must not give
-`CHANGES_REQUESTED`: the review above is a comment, and this field would come
-from another reader of the pull request.
+the repository is exempt from it. When the conditions hold, a session merges
+with the owner's account: `gh pr merge <number> --merge --match-head-commit
+<head commit>`. It does not use `--admin`, which passes over the required
+`ci-ok`. Right before the merge, two things are read, and the merge is not
+made without them:
+
+- `gh pr checks <number>` lists `ci-ok` as `pass`. The exit status is not
+  enough: the command also exits with 0 when no check has that name, as for
+  a draft.
+- `gh pr view <number> --json reviewDecision` does not give
+  `CHANGES_REQUESTED`. `REVIEW_REQUIRED` is usual for a pull request that
+  the exemption covers. GitHub grants the exemption to the account that
+  merges, whoever opened the pull request, so for one that another person
+  opened, the field must give `APPROVED`. A pull request of Dependabot needs
+  no approval besides the review above.
 
 If any condition cannot be met, the session says which one and why, and asks
 the owner instead of merging.
