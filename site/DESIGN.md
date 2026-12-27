@@ -426,9 +426,11 @@ opened, the whole text with its button. So nobody copies a text unseen.
 - **One plate, two places.** It stands on the cover at the end of the page,
   and in the menu. The menu is that cover: it closes over the page from below
   in 360 ms, and opens again to where the reader was. Whatever is pressed in
-  the first two acts closes the cover, with its ask open. Below the plate in
-  the menu stand the ways out for a person who reads: the documentation,
-  GitHub and the other language.
+  the first two acts closes the cover, with its ask open. When the menu
+  scrolls, everything goes below its upper edge, so nothing else stands
+  beside the button that closes it. Below the plate in the menu stand the
+  ways out for a person who reads: the documentation, GitHub and the other
+  language.
 - **Rows.** One row is open at a time. When one opens, the row that was
   pressed stays where it is. From 80em the text stands beside the rows,
   one is always open, and the plate keeps its size. The ruby in front of the

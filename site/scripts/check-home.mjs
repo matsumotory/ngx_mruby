@@ -321,7 +321,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const [firstScheme, ...schemes] = Object.keys(t.schemes), still = scenes.map((_, i) => `decide ${i + 1}`);
   const templates = elements(home).filter((e) => e.tagName === 'template');
   expect('the page without scripts', nodes.filter((e) => e.tagName === 'picture').map((e) => pictureOf(e)), [`see ${firstScheme}`, ...still, 'hand full']);
-  expect('the menu', picturesIn(menu), ['hand full']);
+  expect('the menu, with its upper edge,', picturesIn(menu), ['hand full', 'hand full']);
   expect('the page of pictures', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), [...still, 'hand full', 'hand full']);
   expect('the cover', templates.filter((e) => e.properties.dataLayers !== undefined).flatMap((e) => picturesIn(e)), ['base', 'face', 'strip', 'beam', 'full'].map((layer) => `hand ${layer}`));
   const waiting = new Map(templates.filter((e) => e.properties.dataPicture).map((e) => [String(e.properties.dataPicture), e]));

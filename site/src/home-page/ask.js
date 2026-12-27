@@ -27,7 +27,7 @@ function openMenu(name, { isWriting, isByKey }) {
   if (row) {
     row.open = true;
     row.querySelector(isByKey ? 'summary' : '.ask-text').focus({ preventScroll: true });
-    if (!isWide.matches) menu.scrollTop = topOf(row) - 72;
+    if (!isWide.matches) menu.scrollTop = topOf(row) - 76; // below the edge of the cover (ask.css)
   } else (isWriting ? plate.querySelector('input') : isByKey ? plate.querySelector('.ask:not(.own) summary') : plate).focus({ preventScroll: true });
 }
 for (const link of document.querySelectorAll('a[data-ask]')) {
