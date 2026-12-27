@@ -657,10 +657,10 @@ The owner checks that all of these hold and gives the go before step 1:
    workflow file from the merge commit of step 5.
 3. **Protect `v2.x` like the other lines (owner).** Add `refs/heads/v2.x` to
    the targets of `protected-lines` and `owner-approves`, and delete
-   `v2x-mirror` and `v2x-update-by-admin`. From then on, `v2.x` changes only through pull
-   requests, under the same rules as `master`. CI needs no change:
-   [test.yml](../.github/workflows/test.yml) already runs on pushes and pull
-   requests to `v*.x`.
+   `v2x-mirror` and `v2x-update-by-admin`. From then on, `v2.x` changes only
+   through pull requests, under the same rules as `master`. CI needs no
+   change: [test.yml](../.github/workflows/test.yml) already runs on pushes
+   and pull requests to `v*.x`.
 4. **Prepare `next` (agent).** Two pull requests to `next`, merged in this
    order:
    - A pull request that deletes `.github/workflows/mirror-v2x.yml` and
