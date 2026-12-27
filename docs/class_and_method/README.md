@@ -2205,7 +2205,7 @@ An access or post-read handler that ends after the subrequest without output and
 While a handler waits for the subrequest, its code does not start again, also when a handler of an earlier phase waited for a subrequest (since 2.8.3).
 After the handler, the request goes on, or ends, when nginx has finished the subrequest, and the subrequests of `mruby_set*` handlers that still run (since 2.8.3). Up to 2.8.2, it went on before nginx had finished the subrequest: see [the 2.8.3 release notes](../releases/v2.8.3.md).
 In a location to which the `mirror` directive sends a copy of a request, the copy ends when its handlers have ended, and nginx then answers the next request on the connection of the client (since 2.8.3). nginx runs no post-read and no access handler for such a copy, as for any subrequest.
-nginx does not wait for an `mruby_set*` handler that calls it, unless the code slept in `Nginx::Async.sleep` before: the request goes on, the variable does not get the value of the code and keeps the one that it had (empty when nothing had set it), and the end of the code does not move the request on to another phase (since 2.8.3).
+nginx does not wait for an `mruby_set*` handler that calls it, unless the code slept in `Nginx::Async.sleep` before: the request goes on, the variable does not get the value of the code and keeps the one that it had (empty when nothing had set it), and the end of the code does not move the request on to another phase (since 2.8.3). `$args` is the exception: it is empty from then on, so that neither its earlier value nor the query of the client is left, and an upstream gets no query.
 The end of the code still ends the request in these cases:
 
 - The code raises an exception: the client gets 500.
