@@ -1,4 +1,4 @@
-// Makes the files of the page from the finished pictures of the cover and of the metal frames: reads PNG files in
+// Makes the files of the page from the finished pictures of the cover and of its plates: reads PNG files in
 // WORK_DIR/cover/, and writes hand-* and plate-* in STILLS_DIR.
 import fs from 'node:fs';
 import sharp from 'sharp';
@@ -46,14 +46,13 @@ export async function encodeCover(form, type, budgets) {
   }
 }
 
-// ---- The frames ----
+// ---- The gold frame and the silver plate ----
 
 const PIXELS = 3; // for a px of the plate, whose side is 120 px
 const MARGIN = 32; // px around the plate, for its shadow (--rim-out in home.css)
 /** The brightest lamps are above on the left, so there are two shadows: [px to the right, px down, blur, strength]. */
 const SHADOWS = {
   gold: [[9, 11, 5, 0.78], [2, 3, 1.4, 0.8]],
-  steel: [[7, 9, 4.2, 0.74], [1.5, 2, 1.2, 0.8]],
   data: [[7, 9, 4.2, 0.74], [1.5, 2, 1.2, 0.8]],
 };
 
@@ -67,7 +66,7 @@ async function shadowOf(alpha, [right, down, blur, strength]) {
   return { input, raw: { width, height, channels: 4 } };
 }
 
-/** Puts a frame on its shadows, and writes its two files. */
+/** Puts a plate on its shadows, and writes its two files. */
 export async function encodeFrame(kind) {
   const file = work(`cover/plate-${kind}.png`), alpha = await sharp(file).extractChannel(3).png().toBuffer();
   const shadows = await Promise.all(SHADOWS[kind].map((shadow) => shadowOf(alpha, shadow)));

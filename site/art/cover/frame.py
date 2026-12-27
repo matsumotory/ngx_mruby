@@ -1,4 +1,4 @@
-"""Renders a metal frame, gold or steel, for the plates that lie on the cover, or a silver plate for data.
+"""Renders the gold frame of the plate that lies on the cover, or a silver plate for data.
 
     blender -b --factory-startup -P frame.py -- KIND SAMPLES FILE.exr
 
@@ -34,9 +34,6 @@ KINDS = {
     'gold': {
         'width': 6.4, 'height': 3.4, 'outer': 1.8, 'inner': 1.6,
         'light': 1.0, 'sweep': (34, 22, 1.5), 'fades': (41, 78)},
-    'steel': {
-        'width': 3.6, 'height': 2.2, 'outer': 1.1, 'inner': 1.0,
-        'light': 0.75, 'sweep': (9, 6, 1.0), 'fades': (41, 78)},
     'data': {
         'width': 3.0, 'height': 1.7, 'outer': 1.1, 'inner': 0.9,
         'light': 0.8, 'sweep': (7, 5, 0.5), 'fades': (3, 39)},
@@ -54,11 +51,9 @@ def main():
         add_lamps(numbers['light'], numbers['sweep'], only=[frame])
         add_even_light(plate)
     else:
-        metal = gold() if kind == 'gold' else steel()
-        black = matte((0.0030, 0.0036, 0.0050), 0.55, reflection=0.16)
-        add_plate(numbers, metal, black, has_groove=kind == 'gold')
-        if kind == 'gold':
-            add_bolts(metal)
+        metal = gold()
+        add_plate(numbers, metal, matte((0.0030, 0.0036, 0.0050), 0.55, reflection=0.16), has_groove=True)
+        add_bolts(metal)
         add_lamps(numbers['light'], numbers['sweep'])
     parts.add_sky(scene, 0.02)
 
@@ -77,13 +72,6 @@ def gold():
     """The paint of the ring around the ruby (`decal` in materials.py), without its grains"""
     numbers = {**mt.tuned('gold', 'midnight', 'decal'), 'flake': 0.0, 'rough': 0.24}
     return mt.paint('gold', 'midnight', scale=parts.SCALE, edge=None, **numbers)
-
-
-def steel():
-    material, g = mt.material('steel')
-    uneven = g.lerp(0.85, 1.12, g.noise(g.position, 9.0, 3.0, 0.6))
-    g.surface(g.principled(base_color=g.scale((0.255, 0.252, 0.250), uneven), metallic=1.0, roughness=0.31))
-    return material
 
 
 def polished():
