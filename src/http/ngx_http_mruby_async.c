@@ -896,16 +896,42 @@ static void ngx_mrb_async_drop_postponed(ngx_http_request_t *r)
 }
 
 /*
+ * Drops the module contexts of a response that another one takes the place of, as nginx
+ * does for its own (ngx_http_filter_finalize_request). Those of the modules below stay:
+ * they are of the request, and variables that the access log can have, such as
+ * $realip_remote_addr, read them. The modules are found by their names, because not every
+ * nginx has them.
+ */
+static void ngx_mrb_async_drop_response_contexts(ngx_http_request_t *r)
+{
+  static const char *kept[] = {"ngx_http_realip_module",      "ngx_http_proxy_module", "ngx_http_fastcgi_module",
+                               "ngx_http_secure_link_module", "ngx_http_json_module",  NULL};
+  ngx_module_t **module;
+  const char **name;
+
+  for (module = ngx_cycle->modules; *module != NULL; module++) {
+    if ((*module)->type != NGX_HTTP_MODULE || r->ctx[(*module)->ctx_index] == NULL) {
+      continue;
+    }
+    for (name = kept; *name != NULL && ngx_strcmp(*name, (*module)->name) != 0; name++) {
+    }
+    if (*name == NULL) {
+      r->ctx[(*module)->ctx_index] = NULL;
+    }
+  }
+}
+
+/*
  * Takes the response of ngx_mrb_async_response_waits back, but for the fields of its
  * header (ngx_mrb_drop_response_header). The request is as it was before nginx has sent
- * the header: the filters start again for the next response, and have no module context,
- * as after an internal redirect. No thread reads a file for them any more.
+ * the header: the filters start again for the next response, and have no module context.
+ * No thread reads a file for them any more.
  */
 static void ngx_mrb_async_take_back(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
 {
   ngx_connection_t *c = r->connection;
 
-  ngx_memzero(r->ctx, sizeof(void *) * ngx_http_max_module);
+  ngx_mrb_async_drop_response_contexts(r);
   ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
   ctx->phase = NGX_HTTP_MRUBY_FILTER_START;
   ctx->body = NULL;
