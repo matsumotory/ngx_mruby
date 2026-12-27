@@ -20,6 +20,15 @@ export const isFilm = (page) => page.evaluate(() => 'film' in document.documentE
 /** Until the lights of the first screen have gone on. A page of parts has none. */
 export const lightsAreOn = (page) => page.waitForFunction(() => document.documentElement.dataset.lights === 'done' || !('film' in document.documentElement.dataset), null, { timeout: 15_000 });
 /**
+ * Gives the page another window, as a phone does that is turned. Safari on a phone moves the page to a scroll position of
+ * its own some 300 ms after the page has been told of the window. Here every browser does.
+ */
+export async function turnTo(page, size) {
+  await page.evaluate(() => addEventListener('resize', () => setTimeout(() => scrollTo({ top: scrollY * 0.7 + 90, behavior: 'instant' }), 300), { once: true }));
+  await page.setViewportSize(size);
+  await page.waitForTimeout(700);
+}
+/**
  * Whether the letters of these words are all there. The light that shows them
  * is a mask, which stays when it has passed: without it, nothing may change.
  */

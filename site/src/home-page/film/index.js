@@ -61,12 +61,15 @@ function guessRate() {
 /** On a line of a mobile network, or on a small device, the small pictures are enough: the film is sharp where it rests. */
 const isThrifty = () => navigator.connection?.type === 'cellular' || /2g|3g/.test(navigator.connection?.effectiveType) || navigator.deviceMemory < 3;
 
-/** `windowHeight` gives the height of the window with the bars of a phone's browser, and `onFail` is told why there is no film. */
-export function createFilm({ windowHeight, onFail }) {
+/**
+ * `windowHeight` gives the height of the window with the bars of a phone's browser. While `isTurning()`, the page has not
+ * yet been told that it has another window. `onFail` is told why there is no film.
+ */
+export function createFilm({ windowHeight, isTurning, onFail }) {
   const stage = document.querySelector('.stage'), canvas = stage.querySelector('.screen'), photo = createPhotoWay(stage.querySelector('.photo'), formOf);
   const remote = createRemote(document.querySelector('.rounds'), document.querySelector('.home-header .pill'));
   const player = createPlayer({
-    canvas, photo, remote, windowHeight, formOf,
+    canvas, photo, remote, windowHeight, isTurning, formOf,
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
   });
   remote.onRun = () => {
@@ -113,11 +116,12 @@ export function createFilm({ windowHeight, onFail }) {
   }
   canvas.addEventListener('webglcontextlost', () => onFail('the graphics processor has gone'));
 
-  let width = innerWidth, height = innerHeight;
+  const widthNow = () => document.documentElement.clientWidth; // also when a reader has zoomed in
+  let width = widthNow(), height = innerHeight;
   addEventListener('resize', () => {
     // The bars of a phone's browser come and go. Nothing follows them.
-    if (innerWidth === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
-    [width, height] = [innerWidth, innerHeight];
+    if (widthNow() === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
+    [width, height] = [widthNow(), innerHeight];
     if (!isShown()) return;
     if (form && form !== formOf()) load();
     player.fit();

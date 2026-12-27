@@ -18,7 +18,7 @@
 // a low window, print, a page without JavaScript and a browser without WebGL 2
 // or without a decoder show the finished pictures and load nothing of the film.
 //
-//   node scripts/check-home-interaction.mjs [--engine chromium|webkit]
+//   node scripts/check-home-interaction.mjs [--engine chromium|webkit] [--only WORD]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,7 @@ import { chromium, webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
-import { allowFilm, areWhole, isFilm } from './lib/home-film.mjs';
+import { allowFilm, areWhole, isFilm, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
 import { contrasts, linesOf } from './lib/text-contrast.mjs';
 import { themeColors } from './lib/tokens.mjs';
@@ -39,9 +39,13 @@ import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { HOME } from '../src/home-page/text.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
-const [option, only] = process.argv.slice(2);
-assert.ok(!option || (option === '--engine' && ['chromium', 'webkit'].includes(only)), 'usage: check-home-interaction.mjs [--engine chromium|webkit]');
-const engines = [chromium, webkit].filter((engine) => !only || engine.name() === only);
+const options = { engine: '', only: '' };
+for (let i = 2; i < process.argv.length; i += 2) {
+  const name = process.argv[i].slice(2), value = process.argv[i + 1];
+  assert.ok(value && name in options && (name !== 'engine' || ['chromium', 'webkit'].includes(value)), 'usage: check-home-interaction.mjs [--engine chromium|webkit] [--only WORD]');
+  options[name] = value;
+}
+const engines = [chromium, webkit].filter((engine) => !options.engine || engine.name() === options.engine);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
 // site/DESIGN.md, "The home page": the longest page whose parts stand below each other
@@ -377,7 +381,8 @@ async function checkContrast(page, parts) {
       const lines = await page.evaluate(linesOf, { parts: part, withHidden: true });
       const read = left.filter((i) => lines[i].top >= edge - 1 && lines[i].top + lines[i].height <= height);
       assert.ok(read.length, `${part}: "${text}" cannot be read whole in the window`);
-      const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }' });
+      // Without scripts, addStyleTag waits for good.
+      const hidden = await page.evaluateHandle((content) => { const style = document.createElement('style'); style.textContent = content; document.head.append(style); return style; }, 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }');
       const png = await page.screenshot({ scale: 'css' });
       await hidden.evaluate((element) => element.remove());
       const measured = await contrasts(png, read.map((i) => lines[i]));
@@ -786,15 +791,22 @@ async function checkTurn(page, { width, height }) {
   const inMiddle = () => page.evaluate(() => [...document.querySelectorAll('.part')].findLast((part) => part.getBoundingClientRect().top <= innerHeight / 2)?.dataset.words);
   for (const name of [SCENES[0], SCENES.at(-1), 'hand']) {
     await page.evaluate((part) => new Promise((resolve) => {
+      dispatchEvent(new Event('wheel')); // It is the reader who goes there.
       addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
       document.querySelector(`.part[data-words="${part}"]`).scrollIntoView({ block: 'center', behavior: 'instant' });
     }), name);
     for (const [wide, high] of [[height, width], [width, height]]) {
-      await page.setViewportSize({ width: wide, height: high });
-      await page.waitForTimeout(400);
+      await turnTo(page, { width: wide, height: high });
       assert.equal(await inMiddle(), name, `a window that is turned to ${wide}x${high} shows another part`);
     }
   }
+  // Whoever scrolls right after the turn is not held.
+  const isTold = page.evaluate(() => new Promise((resolve) => { addEventListener('resize', () => requestAnimationFrame(resolve), { once: true }); }));
+  await page.setViewportSize({ width: height, height: width });
+  await isTold;
+  await page.evaluate(() => { dispatchEvent(new Event('wheel')); scrollTo({ top: 0, behavior: 'instant' }); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => scrollY), 0, 'after a turn, the reader cannot scroll');
 }
 /** The script of the page does not come. After some seconds the page is as without scripts. When it comes then, nothing is missing. */
 async function checkLateScript(page, lang, url) {
@@ -812,7 +824,15 @@ async function checkLateScript(page, lang, url) {
   assert.equal(await card.locator('.ask-text').textContent(), askText(lang, IDS[1]), 'the list opens the card');
   await card.locator('.shut-card').click();
   await card.waitFor({ state: 'hidden' });
+  // A card that is open when the script comes stays open.
+  await list.nth(1).click();
+  await card.waitFor();
   give();
+  await page.waitForFunction(() => window.ngxHome.isStarted && document.readyState === 'complete', null, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  assert.ok(await card.isVisible(), 'a script that comes late shuts the card that is open');
+  await card.locator('.shut-card').click();
+  await card.waitFor({ state: 'hidden' });
   await page.locator('.handover > .pill').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
   assert.deepEqual([await list.first().isVisible(), await isFilm(page)], [false, false], 'a script that comes late leaves the parts where they are');
   await noteCopies(page);
@@ -966,14 +986,15 @@ const requestsOf = (page) => { const asked = []; page.on('request', (request) =>
 const LOST = /^The page shows its pictures: (null|the graphics processor has gone)\.$/;
 const TOGETHER = 4; // pages of one browser at the same time
 const lines = new Map(); // of the pages that wait for their turn, for each browser
-/** One page of its own for `check`, which throws when something is wrong with it. `options` are those of the browser, and `before` runs before the page is opened. */
-function look(browser, label, options, check, before = () => {}) {
-  const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), own = line.shift().then(() => attempt());
-  line.push(own);
-  return own;
+/** One page of its own for `check`, which throws when something is wrong with it. `own` are the options of the browser, and `before` runs before the page is opened. */
+function look(browser, label, own, check, before = () => {}) {
+  if (!label.includes(options.only)) return undefined;
+  const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), turn = line.shift().then(() => attempt());
+  line.push(turn);
+  return turn;
   async function attempt(isAgain = false) {
-    const context = await browser.newContext(options), page = await context.newPage(), reasons = [];
-    page.hasNoScripts = options.javaScriptEnabled === false;
+    const context = await browser.newContext(own), page = await context.newPage(), reasons = [];
+    page.hasNoScripts = own.javaScriptEnabled === false;
     page.on('console', (message) => { if (/^The page shows its pictures/.test(message.text())) reasons.push(message.text()); });
     try {
       await before(page);
@@ -1187,4 +1208,4 @@ if (failures.length) {
   process.exit(1);
 }
 const names = engines.map((engine) => engine.name()).join('/');
-console.log(`check-home-interaction: ok; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the lights run once within ${MOTION_END} ms and end in the finished photograph with the whole title; without its photographs, the first screen keeps the small blurred one or the dark one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);
+console.log(`check-home-interaction: ok${options.only ? ` (only "${options.only}")` : ''}; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the lights run once within ${MOTION_END} ms and end in the finished photograph with the whole title; without its photographs, the first screen keeps the small blurred one or the dark one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);

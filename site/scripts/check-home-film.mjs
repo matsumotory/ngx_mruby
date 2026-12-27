@@ -35,7 +35,7 @@ import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
 import { ANSWER, END, LIT, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
-import { areWhole } from './lib/home-film.mjs';
+import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
 import { serve } from './lib/serve.mjs';
 import { contrasts, linesOf } from './lib/text-contrast.mjs';
@@ -716,8 +716,7 @@ const CASES = {
   async 'another window on the way, and one that is too low'(context) {
     const page = await inFilm(context, 57.2), textures = () => page.evaluate(() => window.textures), before = await textures();
     for (const [width, height, form] of [[402, 874, 'phone'], [768, 1024, 'phone'], [1200, 800, 'pc'], [1440, 900, 'pc']]) {
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(300);
+      await turnTo(page, { width, height });
       await rests(page);
       assert.equal(await partOf(page), 'budget', `the reader does not stay at the scene at ${width}x${height}`);
       assert.ok(Math.abs(await timeOf(page) - 57.2) < 1, `the film goes to ${await timeOf(page)} at ${width}x${height}`);
@@ -725,13 +724,12 @@ const CASES = {
     }
     // Two runs of pictures and a part of a third one, at most, and never those of the other form
     assert.ok(await textures() <= before + 24, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.waitForFunction(() => !('film' in document.documentElement.dataset));
+    await turnTo(page, { width: 844, height: 390 });
+    assert.ok(!await isFilm(page));
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene on a page of parts');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForFunction(() => 'film' in document.documentElement.dataset);
-    await page.waitForTimeout(300);
+    await turnTo(page, { width: 390, height: 844 });
+    assert.ok(await isFilm(page));
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene when the film is back');
     assert.deepEqual(errorsOf(page), []);
@@ -744,7 +742,7 @@ const CASES = {
       addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
       document.querySelector('.scene-tools').scrollIntoView({ block: 'center', behavior: 'instant' });
     }));
-    await page.setViewportSize({ width: 390, height: 844 });
+    await turnTo(page, { width: 390, height: 844 });
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     await rests(page);
     assert.equal(await partOf(page), 'tools', 'the reader does not stay at the scene');

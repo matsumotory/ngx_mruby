@@ -16,7 +16,7 @@ const PER_SECOND = 1.7; // of its own time, while the ruby answers
 const there = ([a, b, c, d, ...again], time) => (again.length && time > d ? there(again, time) : smooth(a, b, time) * (1 - smooth(c, d, time)));
 
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
-export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, formOf }) {
+export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
   let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
   let clear = 0, sharp = null, shownAsk = null, isUnderWay = false;
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
@@ -158,7 +158,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   addEventListener('scroll', () => {
     // Below the end of the way, the header goes up with the stage.
     if ('film' in dataset) header.style.setProperty('--past', Math.max(0, Math.round(scrollY - endOfStage())));
-    if (mode === 'play' || !('film' in dataset)) return;
+    if (mode === 'play' || !('film' in dataset) || isTurning()) return;
     const now = timeOfScroll();
     if (Math.abs(now - goal) < 1e-4) return;
     mode = 'hand';
@@ -230,6 +230,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     get time() { return time; },
     /** Where the film goes: the moment of the scroll position */
     get goal() { return mode === 'hand' ? goal : time; },
+    /** The same, also before the film knows that the page has been scrolled */
+    get place() { return timeOfScroll(); },
     get isRunning() { return mode === 'play'; },
     /** Which picture is on the screen, for the checks: a sharp one, a full or a small one of the film, or one from before or after */
     get shown() {
