@@ -853,7 +853,8 @@ static void ngx_mrb_async_drop_file(ngx_http_request_t *r)
  *   body (postpone_output). A header longer than that goes out, and so does each one of
  *   HTTP/2 and HTTP/3.
  * Another subrequest whose response goes to the client, such as a part of slice, would
- * send the header, and a part of the response, with it.
+ * send the header, and a part of the response, with it. That of auth_request has no
+ * response, and stays in r->postponed when it ends before the active one.
  */
 static ngx_flag_t ngx_mrb_async_response_waits(ngx_http_request_t *r)
 {
@@ -865,7 +866,7 @@ static ngx_flag_t ngx_mrb_async_response_waits(ngx_http_request_t *r)
     return 0;
   }
   for (pr = r->postponed; pr != NULL; pr = pr->next) {
-    if (pr->request != NULL && !pr->request->subrequest_in_memory) {
+    if (pr->request != NULL && !pr->request->subrequest_in_memory && !pr->request->header_only) {
       return 0;
     }
   }
