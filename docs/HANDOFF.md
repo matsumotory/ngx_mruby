@@ -4542,6 +4542,21 @@ checking whether a decision fits the evidence and requirements.
   often as before with other sizes. Scope: this comparison of the tag only;
   a later `WARN` or `FAIL` is decided anew ("Design principles" in
   `AGENTS.md`).
+- **2026-12-27, everything on the home page is asked of an agent.**
+  Adopted: what can be pressed for something that a person wants to do gives
+  a text for an agent: a trial with Docker, the installation, the three uses
+  of the scenes, a rule of one's own, an upgrade, the search for a fault, and
+  questions. Each text is seen in full before it is copied, and a field takes
+  the reader's own words. The link to Docs left the header, the scenes no
+  longer lead to guides, and the command left the cover. The header has the
+  logo and the menu, the menu is the cover of the engine, which closes over
+  the page, and the footer is the metal plate of the engine. Rationale: text
+  is read by agents, so a link to a document in the middle of the page gave
+  a person something to read. The documents stay reachable from the menu and
+  the plate at the foot. It replaces the setup prompt, the command and the
+  header and the footer of every page in the decisions of 2026-12-26 and
+  2026-12-24 below. Written in "The asks of the home page" of
+  `site/DESIGN.md`.
 - **2026-12-26, the home page shows one machine.** Adopted: an engine,
   painted all over, with a ruby at its center, takes the place of the line
   drawings of 2026-12-24. The page has three acts: the engine with the
