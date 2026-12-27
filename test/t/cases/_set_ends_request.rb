@@ -21,6 +21,8 @@
 #
 # KEY_status=  $status in the access log, for a request whose response had started, or
 #           with the handler in the location of a post_action
+# KEY_logged=  $remote_addr, $realip_remote_addr and $proxy_host in the access log, for a place
+#           whose name starts with "answered_real_ip"
 # KEY_fields=  the fields of the response header, but for those that nginx writes for every
 #           response, joined with " | ", for HTTP/1.1 and a place whose name starts with
 #           "fields_held" or "answered"
@@ -349,6 +351,8 @@ BODY_FILTER = 'mruby_output_body_filter_code \'f = Nginx::Filter.new; f.body = f
 # The fields of the response that the location makes.
 ANSWERED_FIELDS = 'add_header X-Location 1; add_header Cache-Control max-age=60; charset utf-8;'.freeze
 
+REAL_IP = 'set_real_ip_from 127.0.0.1; real_ip_header X-Client;'.freeze
+
 # Where nginx is with the request then.
 PLACES = {
   # an upstream that takes 500 ms to answer
@@ -426,6 +430,9 @@ PLACES = {
   'answered_auth_request_upstream' => "auth_request /fast_auth; #{PROXY}/fast;",
   'answered_auth_request_satisfy' => 'satisfy any; deny all; auth_request /fast_auth; alias static/file;',
   'answered_auth_request_body_filter' => "auth_request /fast_auth; #{BODY_FILTER} alias static/file;",
+  # so it has, for a client whose address nginx takes from a header of the request
+  'answered_real_ip' => "#{REAL_IP} alias static/file;",
+  'answered_real_ip_upstream' => "#{REAL_IP} #{PROXY}/fast;",
   # so it has, and nginx makes another subrequest for what follows
   'answered_addition' => 'add_after_body /slow_check; addition_types *; ' \
                          'mruby_content_handler_code \'Nginx.rputs "part" * 1_000\';'
@@ -499,7 +506,8 @@ POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 ANSWERED_BY = %w[answered_send_timeout answered_redirect answered_file answered_file_large answered_error_page
                  answered_cached answered_gzip answered_body_filter answered_auth_request answered_auth_request_upstream
-                 answered_auth_request_satisfy answered_auth_request_body_filter].freeze
+                 answered_auth_request_satisfy answered_auth_request_body_filter answered_real_ip
+                 answered_real_ip_upstream].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 FIELDS_HELD = %w[fields_held fields_held_unbuffered fields_held_error_page].freeze
 EXCHANGES = {
@@ -648,6 +656,7 @@ def exchange(nginx, result, ending, place, connection)
   client = (connection == 'http2' ? Http2 : Http1).new(sock)
   headers = connection == 'close' ? "Connection: close\r\n" : ''
   headers += "Accept-Encoding: gzip\r\n" if place == 'answered_gzip'
+  headers += "X-Client: 192.0.2.1\r\n" if place.start_with?('answered_real_ip')
   # the connection closes with what is left of the body
   body = %w[request_body reading].include?(place) ? ['first', "\r\n\r\nGET /next HTTP/1.1\r\nHost: b\r\n\r\n"] : nil
   parts = [client.request(body ? 'POST' : 'GET', path, headers, body)]
@@ -663,7 +672,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
       default_type text/plain;
       proxy_cache_path cache keys_zone=answers:128k;
       limit_req_zone $arg_key zone=limited:128k rate=3r/s;
-      log_format keyed '$request_uri $status';
+      log_format keyed '$request_uri $status $remote_addr $realip_remote_addr $proxy_host';
       access_log logs/keyed.log keyed;
       server {
           listen 127.0.0.1:18370;
@@ -713,7 +722,8 @@ CONF
     slice.to_h { |e| [e.join('_'), Thread.new { exchange(nginx, result, *e) }] }.each { |key, thread| result[key] = thread.value }
   end
   File.foreach(File.join(nginx.dir, 'logs', 'keyed.log')) do |line|
-    key, status = line[/key=(.*)/, 1].to_s.split
+    key, status, *logged = line[/key=(.*)/, 1].to_s.split
+    result["#{key}_logged"] = logged.join(' ') if key.to_s.include?('_answered_real_ip')
     result["#{key}_status"] = status if (STARTED + POST_ACTIONS + [AFTER]).any? { |place| key.to_s.include?("_#{place}_") }
   end
   result['resumed'] = Http1.new(nginx.tcp(18370)).request('GET', '/resumed')

@@ -234,7 +234,9 @@ end
   'answered_auth_request' => ['with a file, after auth_request', '-', '; charset=utf-8', ''],
   'answered_auth_request_upstream' => ['from an upstream, after auth_request', '-', '', ''],
   'answered_auth_request_satisfy' => ['with a file, after auth_request and with satisfy any', '-', '', ''],
-  'answered_auth_request_body_filter' => ['with a file that a body filter has changed, after auth_request', '-!', '', ''] }
+  'answered_auth_request_body_filter' => ['with a file that a body filter has changed, after auth_request', '-!', '', ''],
+  'answered_real_ip' => ['with a file, for a client behind a proxy', '-', '', ''],
+  'answered_real_ip_upstream' => ['from an upstream, for a client behind a proxy', '-', '', ''] }
   .each do |place, (where, page, charset, field)|
   { 'status' => ['a status', '403'], 'raise' => ['an exception', '500'], 'output' => ['text', '200'],
     'redirect' => ['Nginx.redirect', '302'], 'status_and_fields' => ['a status and fields of the code', '403'],
@@ -267,6 +269,16 @@ end
       end
       # HTTP/2 has the header of the response
       t.assert_true r["#{key}_#{place}_http2"].to_s.end_with?(', 200 next'), "#{key}_#{place}_http2"
+    end
+  end
+end
+
+# The values that nginx has for the request, and not for the response, stay.
+t.assert('mruby_set ends the request', 'the access log has the addresses of the client and of the upstream') do
+  { 'answered_real_ip' => '192.0.2.1 127.0.0.1 -', 'answered_real_ip_upstream' => '192.0.2.1 127.0.0.1 127.0.0.1:18371' }
+    .each do |place, logged|
+    %w[status raise output value].product(%w[keep close]) do |key, connection|
+      t.assert_equal logged, r["#{key}_#{place}_#{connection}_logged"], "#{key} #{place} #{connection}"
     end
   end
 end
