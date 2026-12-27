@@ -222,5 +222,6 @@ export async function exportEngine() {
   exportShapes(paints[FIRST_PAINT]);
   exportStudio();
   await exportDecals(2);
-  writeJson(work('source.json'), { engine: await engineMark() });
+  // With every digit: check-home.mjs compares the sums to 0.00001.
+  fs.writeFileSync(work('source.json'), `${JSON.stringify({ engine: await engineMark() }, null, 2)}\n`);
 }

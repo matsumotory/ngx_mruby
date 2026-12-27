@@ -5,7 +5,7 @@
 //   gem0-*, beam0-*           parts of the photograph without the light of the ruby and without the red light
 //   gem1-*                    what the ruby adds when it is brightest
 //   seed-dark-*               small blurred pictures for the HTML
-//   source.json               the number of the engine that they show (scripts/lib/home-stills.mjs)
+//   source.json               the mark of the engine that they show (scripts/lib/home-stills.mjs)
 // The widths are those that site/src/home-page/stills.mjs asks for. As WebP there is one width only.
 import fs from 'node:fs';
 import { RUBY } from '../../src/home-page/engine/engine.js';

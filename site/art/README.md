@@ -13,7 +13,7 @@ the engine, a paint, a lamp or the cover changes.
 
 The first two take their shapes, paints and cameras from the modules that
 draw the page. So a change of `src/home-page/engine/` needs new photographs:
-`check-home.mjs` compares the number of the engine with the one in
+`check-home.mjs` compares the mark of the engine with the one in
 `source.json`.
 
 ## What you need
