@@ -113,11 +113,12 @@ export function createFilm({ windowHeight, onFail }) {
   }
   canvas.addEventListener('webglcontextlost', () => onFail('the graphics processor has gone'));
 
-  let width = innerWidth, height = innerHeight;
+  const widthNow = () => document.documentElement.clientWidth; // also when a reader has zoomed in
+  let width = widthNow(), height = innerHeight;
   addEventListener('resize', () => {
     // The bars of a phone's browser come and go. Nothing follows them.
-    if (innerWidth === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
-    [width, height] = [innerWidth, innerHeight];
+    if (widthNow() === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
+    [width, height] = [widthNow(), innerHeight];
     if (!isShown()) return;
     if (form && form !== formOf()) load();
     player.fit();

@@ -70,16 +70,17 @@ function look() {
   return [i, (middle - boxes[i].top) / boxes[i].height];
 }
 // Where the reader was before the window changes: afterwards, the parts have other heights at the same scroll position.
-let last, width = innerWidth;
-addEventListener('scroll', () => { if (!isFilm() && innerWidth === width) last = look(); }, { passive: true });
+const widthNow = () => document.documentElement.clientWidth; // Safari's innerWidth is that of the part to which a reader has zoomed.
+let last, width = widthNow();
+addEventListener('scroll', () => { if (!isFilm() && widthNow() === width) last = look(); }, { passive: true });
 function goBack([i, share]) {
   if (isFilm()) return film ? film.player.goTo(TIMES[i]) : scrollTo({ top: 0, behavior: 'instant' });
   const { top, height } = parts[i].getBoundingClientRect();
   if (i || scrollY) scrollTo({ top: Math.round(scrollY + top + share * height - innerHeight / 2), behavior: 'instant' });
 }
 addEventListener('resize', () => {
-  const isOther = innerWidth !== width; // The bars of a phone's browser change the height only.
-  width = innerWidth;
+  const isOther = widthNow() !== width; // The bars of a phone's browser change the height only.
+  width = widthNow();
   const wasLow = 'low' in dataset;
   if (home.markLow() !== wasLow) { // another form of the photograph
     photo.finish();

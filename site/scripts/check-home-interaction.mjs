@@ -817,7 +817,15 @@ async function checkLateScript(page, lang, url) {
   assert.equal(await card.locator('.ask-text').textContent(), askText(lang, IDS[1]), 'the list opens the card');
   await card.locator('.shut-card').click();
   await card.waitFor({ state: 'hidden' });
+  // A card that is open when the script comes stays open.
+  await list.nth(1).click();
+  await card.waitFor();
   give();
+  await page.waitForFunction(() => window.ngxHome.isStarted && document.readyState === 'complete', null, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  assert.ok(await card.isVisible(), 'a script that comes late shuts the card that is open');
+  await card.locator('.shut-card').click();
+  await card.waitFor({ state: 'hidden' });
   await page.locator('.handover > .pill').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
   assert.deepEqual([await list.first().isVisible(), await isFilm(page)], [false, false], 'a script that comes late leaves the parts where they are');
   await noteCopies(page);

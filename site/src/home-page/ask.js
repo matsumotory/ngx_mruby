@@ -211,7 +211,7 @@ addEventListener('keydown', (event) => {
 });
 // A page that is loaded at the step of a card opens it.
 addEventListener('load', () => setTimeout(() => {
-  if (isAt(here())) return;
+  if (!history.state?.card || isAt(here())) return;
   scrollTo({ top: history.state?.place, behavior: 'instant' }); // Safari does not go back to a place that was under something open.
   follow();
 }));
