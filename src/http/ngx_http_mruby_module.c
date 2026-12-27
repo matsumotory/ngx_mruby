@@ -1466,9 +1466,9 @@ static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t statu
 // because nginx copies a value with memcpy and passes it to a regular
 // expression of "if" also when it is empty. $args without data is the state of
 // a request without a query, in which Nginx::Var#args is nil.
-static void ngx_mrb_set_empty_result(ngx_http_mruby_ctx_t *ctx, ngx_str_t *result)
+static void ngx_mrb_set_empty_result(ngx_str_t *target, ngx_str_t *result)
 {
-  if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target)) {
+  if (ngx_mrb_set_var_target_is_args(target)) {
     ngx_str_null(result);
   } else {
     ngx_str_set(result, "");
@@ -1818,7 +1818,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       return NGX_ERROR;
     }
     if (mrb_nil_p(*mrb_result)) {
-      ngx_mrb_set_empty_result(ctx, result);
+      ngx_mrb_set_empty_result(&ctx->set_var_target, result);
     } else {
       // a String: converted above
       result_len = RSTRING_LEN(*mrb_result);
@@ -1853,7 +1853,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     if (limit_over) {
       return NGX_ERROR;
     }
-    ngx_mrb_set_empty_result(ctx, result);
+    ngx_mrb_set_empty_result(&ctx->set_var_target, result);
     return NGX_OK;
   }
 
@@ -2556,6 +2556,8 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
   ngx_http_script_code_pt *redirect_code;
   ndk_set_var_t filter;
   ngx_http_mruby_set_var_data_t *filter_data;
+  ngx_http_variable_t *variable;
+  ngx_str_t name;
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
   ngx_http_mruby_loc_conf_t *mlcf = conf;
   ngx_int_t rc;
@@ -2627,6 +2629,21 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
 
   if ((msg = ndk_set_var_multi_value_core(cf, &filter_data->target, &value[3], &filter)) != NGX_CONF_OK) {
     return msg;
+  }
+
+  // NDK has added the variable, whose name is the target without the "$"
+  name.len = filter_data->target.len - 1;
+  name.data = filter_data->target.data + 1;
+  variable = ngx_http_add_variable(cf, &name, NGX_HTTP_VAR_CHANGEABLE);
+  if (variable == NULL) {
+    return NGX_CONF_ERROR;
+  }
+  filter_data->index = NGX_CONF_UNSET;
+  if (variable->set_handler == NULL) {
+    filter_data->index = ngx_http_get_variable_index(cf, &name);
+    if (filter_data->index == NGX_ERROR) {
+      return NGX_CONF_ERROR;
+    }
   }
 
   rlcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_rewrite_module);
@@ -2770,6 +2787,40 @@ NGX_MRUBY_DEFINE_METHOD_NGX_INLINE_HANDLER(content, mlcf->content_inline_code, N
 NGX_MRUBY_DEFINE_METHOD_NGX_INLINE_HANDLER(log, mlcf->log_inline_code, NGX_HTTP_MRUBY_HANDLER_LOG)
 
 #if defined(NDK) && NDK
+/*
+ * The value v of the variable when the code of an mruby_set handler has none, for the
+ * directives of the same script after it. nginx stores v in the variable for every result
+ * rc, and NDK gives v a value for NGX_OK only: v would be that of an earlier directive,
+ * which has used the same place on the stack of the script.
+ * - The code waits (NGX_DONE, and NGX_AGAIN for a subrequest): the variable keeps the
+ *   value that it has. One without a value is empty.
+ * - The code has returned nil after a status, which rc has then: the variable is empty,
+ *   as without the status.
+ */
+static ngx_int_t ngx_http_mruby_set_no_value(ngx_http_request_t *r, ngx_http_mruby_set_var_data_t *filter_data,
+                                             ngx_int_t rc, ngx_http_variable_value_t *v)
+{
+  ngx_http_variable_value_t *earlier;
+  ngx_str_t value;
+
+  if (rc == NGX_OK) {
+    return rc;
+  }
+
+  ngx_mrb_set_empty_result(&filter_data->target, &value);
+  if ((rc == NGX_DONE || rc == NGX_AGAIN) && filter_data->index != NGX_CONF_UNSET) {
+    earlier = &r->variables[filter_data->index];
+    if (earlier->valid && !earlier->not_found && earlier->len != 0) {
+      value.len = earlier->len;
+      value.data = earlier->data;
+    }
+  }
+  v->len = value.len;
+  v->data = value.data;
+
+  return rc;
+}
+
 static ngx_int_t ngx_http_mruby_set_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
                                             void *data)
 {
@@ -2790,7 +2841,9 @@ static ngx_int_t ngx_http_mruby_set_handler(ngx_http_request_t *r, ngx_str_t *va
   }
   ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby file-based set_handler code: %s",
                 filter_data->code->code.file);
-  return ngx_mrb_run(r, filter_data->state, filter_data->code, mlcf->cached, val, NGX_HTTP_MRUBY_HANDLER_SET);
+  return ngx_http_mruby_set_no_value(
+      r, filter_data,
+      ngx_mrb_run(r, filter_data->state, filter_data->code, mlcf->cached, val, NGX_HTTP_MRUBY_HANDLER_SET), v);
 }
 
 static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
@@ -2803,7 +2856,8 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 
   ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %uz bytes",
                 ngx_strlen(filter_data->code->code.string));
-  return ngx_mrb_run(r, filter_data->state, filter_data->code, 1, val, NGX_HTTP_MRUBY_HANDLER_SET);
+  return ngx_http_mruby_set_no_value(
+      r, filter_data, ngx_mrb_run(r, filter_data->state, filter_data->code, 1, val, NGX_HTTP_MRUBY_HANDLER_SET), v);
 }
 #endif
 
