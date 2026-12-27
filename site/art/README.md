@@ -9,7 +9,8 @@ the engine, a paint, a lamp or the cover changes.
 |---|---|---|
 | `engine/` | the photographs of the first act: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | Blender |
 | `scenes/` | the finished pictures of the second act: `decide-*`, `seed-scene-*` | Chromium |
-| `cover/` | the cover of the third act and the metal frames on it: `hand-*`, `plate-*` | Blender |
+| `cover/` | the cover of the third act, the metal frames on it and a silver plate for data: `hand-*`, `plate-*` | Blender |
+| `controls/` | the ruby as a button and a lamp, and the glass tube in which one writes: `jewel-*`, `tube.*` | Blender |
 
 The first two take their shapes, paints and cameras from the modules that
 draw the page. So a change of `src/home-page/engine/` needs new photographs:
@@ -42,10 +43,11 @@ From the root of the repository, in about an hour:
 node site/art/engine/make.mjs
 node site/art/scenes/make.mjs
 node site/art/cover/make.mjs
+node site/art/controls/make.mjs
 ```
 
-The cover takes the colors of its paints from the `export` step of the
-engine, which therefore runs before it.
+The last two take the colors of their paints from the `export` step of the
+engine, which therefore runs before them.
 
 ## The engine
 
@@ -86,7 +88,7 @@ files of the page. Together they take a minute.
 | `make.mjs frames [KIND]` | 1 min each | `plate-KIND.avif` and `.webp` |
 
 FORM is `pc`, `phone` or `bare` (without the name, for the windows that would
-cut it), and KIND `gold` or `steel`.
+cut it), and KIND `gold`, `steel` or `data`.
 
 | To change | Look in |
 |---|---|
@@ -96,3 +98,25 @@ cut it), and KIND `gold` or `steel`.
 | the lamps | `cover/lights.py` |
 | the tones, the red light, the shadow on the act before | `cover/grade.py` |
 | the frames, and their shadows | `cover/frame.py`, and `SHADOWS` in `cover/encode.mjs` |
+
+A plate is a `border-image`: `216 fill / 72px / 32px`, or the same in a smaller
+size. `plate-data` also needs `stretch round`: its fine lines go from left to
+right, so the page stretches them only in that direction, and repeats them from
+top to bottom.
+
+## The jewel and the tube
+
+`make.mjs jewel` and `make.mjs tube` take a minute each, and without a name
+both are made. A picture has three pixels for a CSS pixel.
+
+| Files | Measures in px |
+|---|---|
+| `jewel-on.*`, `jewel-off.*` | 64 x 64, with the ring of 56 in its middle. Only the light in the stone differs, and what the ring shows of it. |
+| `tube.*` | 160 x 64, with 4 for the shadow above and below. As a `border-image`, `0 120 fill / 0 40px`. The jewel lies on its right end, with its middle 28 from the end. |
+
+| To change | Look in |
+|---|---|
+| the shape and the glass of the stone | `src/home-page/engine/ruby.js`, `engine/blender/look.py` and `stone_material()` in `engine/blender/scene.py` |
+| the ring, which facets shine, how bright on and off are | `controls/jewel.py` |
+| the fittings, the glass, its white lines | `controls/tube.py` |
+| samples, qualities | `controls/make.mjs` |
