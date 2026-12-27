@@ -41,8 +41,9 @@ let coming, film, windowHeight = 0; // with the bars of a phone's browser: measu
 addEventListener('resize', () => { windowHeight = 0; });
 function start() {
   coming ??= import('./film/index.js').then(({ createFilm }) => {
-    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), isTurning: () => widthNow() !== width, onFail: stayWithParts });
+    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), isTurning, onFail: stayWithParts });
     home.film = film.player;
+    last ??= look(); // The browser may have gone back to where the reader was.
     if (dataset.scheme !== schemes.querySelector('input').value) film.paint(dataset.scheme);
     return film;
   }).catch((error) => stayWithParts(`the film does not work here (${error.message})`));
@@ -75,12 +76,14 @@ const widthNow = () => document.documentElement.clientWidth; // Safari's innerWi
 const HOLD = 1000; // ms
 let last, width = widthNow(), heldUntil = 0;
 const isHeld = () => performance.now() < heldUntil;
+/** The window is another one, and the page has not been told yet. A scrollbar that comes or goes is less. */
+const isTurning = () => Math.abs(widthNow() - width) > 40;
 addEventListener('scroll', () => {
-  if (widthNow() !== width || (isFilm() && !film)) return;
+  if (isTurning() || (isFilm() && !film)) return;
   if (isHeld() && !film?.player.isRunning) goBack(last);
   else last = look();
 }, { passive: true });
-for (const sign of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(sign, () => { heldUntil = 0; }, { passive: true, capture: true });
+for (const sign of ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) addEventListener(sign, () => { heldUntil = 0; }, { passive: true, capture: true });
 function goBack([i, share, time = TIMES[i]]) {
   if (isFilm()) return film ? film.player.goTo(time) : scrollTo({ top: 0, behavior: 'instant' });
   const { top, height } = parts[i].getBoundingClientRect();
@@ -143,4 +146,7 @@ if (isFilm()) {
   const waiting = setTimeout(now, scrollY > 8 ? 0 : 3200);
   for (const sign of early) addEventListener(sign, now, { passive: true });
   document.querySelector('.watch').addEventListener('pointerenter', now, { once: true });
-} else home.showStills();
+} else {
+  home.showStills();
+  last ??= look();
+}
