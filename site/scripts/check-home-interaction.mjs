@@ -26,7 +26,7 @@ import { chromium, webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
-import { allowFilm, areWhole, isFilm } from './lib/home-film.mjs';
+import { allowFilm, areWhole, isFilm, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
 import { contrasts, linesOf } from './lib/text-contrast.mjs';
 import { themeColors } from './lib/tokens.mjs';
@@ -791,15 +791,22 @@ async function checkTurn(page, { width, height }) {
   const inMiddle = () => page.evaluate(() => [...document.querySelectorAll('.part')].findLast((part) => part.getBoundingClientRect().top <= innerHeight / 2)?.dataset.words);
   for (const name of [SCENES[0], SCENES.at(-1), 'hand']) {
     await page.evaluate((part) => new Promise((resolve) => {
+      dispatchEvent(new Event('wheel')); // It is the reader who goes there.
       addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
       document.querySelector(`.part[data-words="${part}"]`).scrollIntoView({ block: 'center', behavior: 'instant' });
     }), name);
     for (const [wide, high] of [[height, width], [width, height]]) {
-      await page.setViewportSize({ width: wide, height: high });
-      await page.waitForTimeout(400);
+      await turnTo(page, { width: wide, height: high });
       assert.equal(await inMiddle(), name, `a window that is turned to ${wide}x${high} shows another part`);
     }
   }
+  // Whoever scrolls right after the turn is not held.
+  const isTold = page.evaluate(() => new Promise((resolve) => { addEventListener('resize', () => requestAnimationFrame(resolve), { once: true }); }));
+  await page.setViewportSize({ width: height, height: width });
+  await isTold;
+  await page.evaluate(() => { dispatchEvent(new Event('wheel')); scrollTo({ top: 0, behavior: 'instant' }); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => scrollY), 0, 'after a turn, the reader cannot scroll');
 }
 /** The script of the page does not come. After some seconds the page is as without scripts. When it comes then, nothing is missing. */
 async function checkLateScript(page, lang, url) {

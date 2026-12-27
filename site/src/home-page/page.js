@@ -21,9 +21,8 @@ function reasonAgainst() {
 }
 let hasPartsOnly = false; // from now on, whatever the window is
 /** The parts below each other instead of the film */
-function showParts() {
+function showParts(seen = isHeld() ? last : look()) {
   film?.player.leave();
-  const seen = look();
   delete dataset.film;
   photo.settle();
   home.showStills();
@@ -42,7 +41,7 @@ let coming, film, windowHeight = 0; // with the bars of a phone's browser: measu
 addEventListener('resize', () => { windowHeight = 0; });
 function start() {
   coming ??= import('./film/index.js').then(({ createFilm }) => {
-    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), onFail: stayWithParts });
+    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), isTurning: () => widthNow() !== width, onFail: stayWithParts });
     home.film = film.player;
     if (dataset.scheme !== schemes.querySelector('input').value) film.paint(dataset.scheme);
     return film;
@@ -57,24 +56,33 @@ async function prepare() {
 // ---- The layout ----
 
 /**
- * Which part the reader sees, and how far it is above the middle of the window. In the film it is a time: TIMES has a
- * good one of each part, and FROM the one at which it begins.
+ * Which part the reader sees, how far it is above the middle of the window, and in the film its time. TIMES has a good
+ * time of each part, and FROM the one at which it begins.
  */
 const TIMES = [0, 28.2, 57.2, 86.4, 120], FROM = [0, 24, 48, 75, 108];
 function look() {
   if (isFilm()) {
-    const time = film?.player.goal ?? 0;
-    return [FROM.findLastIndex((from) => time >= from), 0.5];
+    const time = film?.player.place ?? 0;
+    return [FROM.findLastIndex((from) => time >= from), 0.5, time];
   }
   const middle = innerHeight / 2, boxes = parts.map((part) => part.getBoundingClientRect()), i = Math.max(0, boxes.findLastIndex(({ top }) => top <= middle));
   return [i, (middle - boxes[i].top) / boxes[i].height];
 }
-// Where the reader was before the window changes: afterwards, the parts have other heights at the same scroll position.
+// Where the reader was before the window changes: afterwards, the same scroll position is another place. When a phone is
+// turned, Safari scrolls before it tells about it, and once more some 300 ms later. So the place is held for a while,
+// until the reader does something.
 const widthNow = () => document.documentElement.clientWidth; // Safari's innerWidth is that of the part to which a reader has zoomed.
-let last, width = widthNow();
-addEventListener('scroll', () => { if (!isFilm() && widthNow() === width) last = look(); }, { passive: true });
-function goBack([i, share]) {
-  if (isFilm()) return film ? film.player.goTo(TIMES[i]) : scrollTo({ top: 0, behavior: 'instant' });
+const HOLD = 1000; // ms
+let last, width = widthNow(), heldUntil = 0;
+const isHeld = () => performance.now() < heldUntil;
+addEventListener('scroll', () => {
+  if (widthNow() !== width || (isFilm() && !film)) return;
+  if (isHeld() && !film?.player.isRunning) goBack(last);
+  else last = look();
+}, { passive: true });
+for (const sign of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(sign, () => { heldUntil = 0; }, { passive: true, capture: true });
+function goBack([i, share, time = TIMES[i]]) {
+  if (isFilm()) return film ? film.player.goTo(time) : scrollTo({ top: 0, behavior: 'instant' });
   const { top, height } = parts[i].getBoundingClientRect();
   if (i || scrollY) scrollTo({ top: Math.round(scrollY + top + share * height - innerHeight / 2), behavior: 'instant' });
 }
@@ -86,12 +94,13 @@ addEventListener('resize', () => {
     photo.finish();
     photo.change(dataset.scheme, { isAgain: true });
   }
-  if (isFilm() === (!hasPartsOnly && home.isHigh())) {
-    if (isOther && last && !isFilm()) goBack(last);
-    return;
-  }
-  if (isFilm()) return showParts();
-  const seen = last ?? look();
+  const isSame = isFilm() === (!hasPartsOnly && home.isHigh());
+  if (isSame && !isOther) return;
+  last ??= look();
+  heldUntil = performance.now() + HOLD;
+  if (isSame) return isFilm() || goBack(last); // The film stays where it is by itself (film/index.js).
+  const seen = last;
+  if (isFilm()) return showParts(seen);
   dataset.film = '';
   start().then(() => { film?.load(); film?.player.fit(); goBack(seen); });
 });
