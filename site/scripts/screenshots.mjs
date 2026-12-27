@@ -108,6 +108,14 @@ async function main() {
                     }).map(([name, [top, bottom]]) => [name, { x: 0, y: Math.floor(top), width: innerWidth, height: Math.ceil(bottom - top) }]);
                   });
                   for (const [name, clip] of clips) await take(reviewDir, name, { fullPage: true, clip });
+                  // The menu, as the tube and one of the asks below it open it
+                  for (const [name, press] of [['menu', '.home-actions > .tube'], ['menu-ask', '.chips [data-ask="docker"]']]) {
+                    await tab.locator(press).click();
+                    await tab.waitForFunction(() => [...document.querySelectorAll('.lid img')].every((image) => image.complete && image.naturalWidth));
+                    await take(reviewDir, name);
+                    await tab.keyboard.press('Escape');
+                    await tab.waitForFunction(() => !document.querySelector('header.header').inert);
+                  }
                   const footer = path.join(reviewDir, `${base}-footer.png`);
                   await tab.locator('.site-footer').screenshot({ path: footer });
                   files.push(path.relative(opt.out, footer));

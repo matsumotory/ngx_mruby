@@ -9,7 +9,7 @@ the engine, a paint, a lamp or the cover changes.
 |---|---|---|
 | `engine/` | the photographs of the first act: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | Blender |
 | `scenes/` | the finished pictures of the second act: `decide-*`, `seed-scene-*` | Chromium |
-| `cover/` | the cover of the third act, the metal frames on it and a silver plate for data: `hand-*`, `plate-*` | Blender |
+| `cover/` | the cover of the third act, the gold frame on it and a silver plate for data: `hand-*`, `plate-*` | Blender |
 | `controls/` | the ruby as a button and a lamp, and the glass tube in which one writes: `jewel-*`, `tube.*` | Blender |
 
 The first two take their shapes, paints and cameras from the modules that
@@ -78,7 +78,7 @@ VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
 `make.mjs draw` writes PNG files into `WORK_DIR`, and `make.mjs encode` the
 files of the page. Together they take a minute.
 
-## The cover and its frames
+## The cover and its plates
 
 | Command | Time | Writes |
 |---|---|---|
@@ -88,7 +88,7 @@ files of the page. Together they take a minute.
 | `make.mjs frames [KIND]` | 1 min each | `plate-KIND.avif` and `.webp` |
 
 FORM is `pc`, `phone` or `bare` (without the name, for the windows that would
-cut it), and KIND `gold`, `steel` or `data`.
+cut it), and KIND `gold` or `data`.
 
 | To change | Look in |
 |---|---|
@@ -97,7 +97,7 @@ cut it), and KIND `gold`, `steel` or `data`.
 | the name, paints, bolts, pipes | `cover/scene.py` |
 | the lamps | `cover/lights.py` |
 | the tones, the red light, the shadow on the act before | `cover/grade.py` |
-| the frames, and their shadows | `cover/frame.py`, and `SHADOWS` in `cover/encode.mjs` |
+| the frame, the silver plate, and their shadows | `cover/frame.py`, and `SHADOWS` in `cover/encode.mjs` |
 
 A plate is a `border-image`: `216 fill / 72px / 32px`, or the same in a smaller
 size. `plate-data` also needs `stretch round`: its fine lines go from left to

@@ -65,16 +65,6 @@ async function inspect(page, label, enlarged = false) {
       } else if (el.scrollWidth > el.clientWidth + 1) errors.push(`${el.tagName}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
       if (el.scrollHeight > el.clientHeight + 1) errors.push(`${el.tagName}: vertical clipping`);
     }
-    for (const code of document.querySelectorAll('.home-command code')) {
-      const frame = code.parentElement.getBoundingClientRect();
-      const button = code.parentElement.querySelector('button').getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      for (const line of range.getClientRects()) {
-        if (line.left < frame.left - 1 || line.right > frame.right + 1) errors.push('the command extends beyond its surface');
-        if (button.width && line.right > button.left + 1 && line.top < button.bottom && line.bottom > button.top) errors.push('the command runs under its copy button');
-      }
-    }
     for (const header of document.querySelectorAll('.expressive-code .frame .header')) {
       if (!header.getClientRects().length) continue;
       const frame = header.closest('.frame').getBoundingClientRect();

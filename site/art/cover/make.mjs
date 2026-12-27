@@ -1,13 +1,12 @@
-// Makes the pictures of the cover of the engine for the third act of the home page, of the metal frames of the two
-// plates that lie on it, and of a silver plate for data. Blender renders all of them.
+// Makes the pictures of the cover of the engine for the third act of the home page, of the gold frame of the plate that
+// lies on it, and of a silver plate for data. Blender renders all of them.
 //
 //   node site/art/cover/make.mjs [STEP] [FORM]
 //
 //   render   the light of each form of the cover: FORM.exr in WORK_DIR/cover/
 //   grade    from its light to its pictures: FORM-LAYER.png
 //   encode   from them to the files of the page: hand-FORM-LAYER-WIDTH.avif and .webp in STILLS_DIR
-//   frames   the frames and the silver plate from the render to the files of the page: plate-gold.*, plate-steel.* and
-//            plate-data.*
+//   frames   the frame and the silver plate from the render to the files of the page: plate-gold.* and plate-data.*
 //
 // Without STEP, or with `all`, all of them in this order. FORM is one of FORMS or FRAMES and leaves the others out. The
 // colors of the paints come from WORK_DIR/paint.json, which `node site/art/engine/make.mjs export` writes.
@@ -39,7 +38,7 @@ const FORMS = {
     avif: { 1536: [106, 57], 2304: [154, 85] }, webp: { 1536: [118, 70] },
   },
 };
-const FRAMES = ['gold', 'steel', 'data'], FRAME_SAMPLES = 1024;
+const FRAMES = ['gold', 'data'], FRAME_SAMPLES = 1024;
 
 const [step = 'all', only] = process.argv.slice(2);
 const chosen = (names) => names.filter((name) => name === (only ?? name));

@@ -31,6 +31,7 @@ import sharp from 'sharp';
 import { makePlan } from '../src/home-page/descent/plan.js';
 import { CUES } from '../src/home-page/inside/cues.js';
 import { serve } from './lib/serve.mjs';
+import { contrasts, linesOf } from './lib/text-contrast.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname), SKIPPED = 77;
 const options = { dist: path.join(site, 'dist'), out: path.join(site, 'build-screenshots/home-3d'), only: '' };
@@ -46,7 +47,7 @@ const WINDOWS = { PC, PHONE, LOW, LARGE: window(2560, 1440), TABLET: window(1180
 // edges (1: the same) and the greatest mean difference of the light (of 255)
 const JOIN = { shift: 0.5, likeness: 0.6, light: 10 };
 // Letters of 24px and more need 3, which counts here only while the engine runs.
-const CONTRAST = 4.5, LARGE = { size: 24, contrast: 3 }, GLINT = 0.01;
+const CONTRAST = 4.5, LARGE = { size: 24, contrast: 3 };
 const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
 const HALF = 300; // milliseconds in which one picture may lie half transparent over another one
 
@@ -269,49 +270,29 @@ async function checkWay(name, options3d) {
 }
 
 // ---- The words over what is behind them ----
-const luminance = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 /** The least contrast of the words of the first two acts and of the header, where they are shown whole */
 async function checkWords(name, options3d) {
   const context = await browser.newContext(options3d), page = await open(context), ratio = options3d.deviceScaleFactor;
   await page.mouse.move(options3d.viewport.width / 2, options3d.viewport.height / 2);
   let least = [Infinity];
-  /** The contrast of every line that is shown now, with the brightest part behind it */
+  /** The contrast of every line that is shown now */
   const look = async () => {
-    const lines = await page.evaluate(() => {
-      const found = [], opacity = (e) => (e ? Number(getComputedStyle(e).opacity) * opacity(e.parentElement) : 1);
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const element = node.parentElement;
-        if (!node.data.trim() || !element.closest('.see-words, .scene, header.header') || element.closest('.sr-only, .button, [data-paint], noscript') || !element.checkVisibility()) continue;
-        const shown = opacity(element);
-        // A line that comes or goes is not read. The line of Ruby that waits for its decision has two thirds.
-        if (shown < 0.6) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const { color, fontSize } = getComputedStyle(element);
-        for (const { left, top, width, height } of range.getClientRects()) if (width > 1 && top < innerHeight && top + height > 0) found.push({ text: node.data.trim(), shown, color, size: parseFloat(fontSize), left, top, width, height });
-      }
-      return found;
-    });
-    const hidden = await page.addStyleTag({ content: '.see-words :not(.behind), .scene *, header.header *, .halt { visibility: hidden !important }' });
-    const { data, info } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    // The line of Ruby that waits for its decision has two thirds of its light.
+    const lines = await page.evaluate(linesOf, { parts: '.see-words, .scene, header.header', least: 0.6 });
+    // The words go, and what is behind them stays: the glass of a tube is a part of the picture.
+    const hidden = await page.addStyleTag({ content: `
+      .see-words :not(.behind), .scene *, header.header *, .halt { visibility: hidden !important }
+      .tube, .tube [data-paint], .chips a { visibility: visible !important; color: transparent !important }
+    ` });
+    const png = await page.screenshot();
     await hidden.evaluate((element) => element.remove());
-    return lines.flatMap(({ text, shown, color, size, left, top, width, height }) => {
-      const behind = [];
-      for (let y = Math.max(0, Math.floor(top * ratio)); y < Math.min(info.height, (top + height) * ratio); y++) {
-        for (let x = Math.max(0, Math.floor(left * ratio)); x < Math.min(info.width, (left + width) * ratio); x++) behind.push([...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)]);
-      }
-      if (!behind.length) return [];
-      const own = color.match(/[\d.]+/g).slice(0, 3).map(Number), bright = behind.map((rgb) => [luminance(rgb), rgb]).sort(([a], [b]) => a - b);
-      const [light, rgb] = bright[Math.floor((1 - GLINT) * (bright.length - 1))];
-      return [{ text, size, contrast: (luminance(own.map((v, i) => v * shown + rgb[i] * (1 - shown))) + 0.05) / (light + 0.05) }];
-    });
+    return contrasts(png, lines, ratio);
   };
   const judge = async (measured, place, isRunning = false) => {
     for (const { text, size, contrast } of measured) {
       const limit = isRunning && size >= LARGE.size ? LARGE.contrast : CONTRAST;
       if (contrast < limit) fs.writeFileSync(path.join(options.out, `${name}-words.png`), await page.screenshot());
-      assert.ok(contrast >= limit, `${name}, ${place}: "${text}" has a contrast of ${contrast.toFixed(2)} with the brightest part behind it, under ${limit}`);
+      assert.ok(contrast >= limit, `${name}, ${place}: "${text}" has a contrast of ${contrast.toFixed(2)} with what is behind it, under ${limit}`);
       if (!isRunning && contrast < least[0]) least = [contrast, text, place];
     }
     return measured.length;
@@ -404,7 +385,7 @@ async function showsPictures(page, reason) {
     await act.scrollIntoViewIfNeeded();
     const name = await act.getAttribute('class');
     if (name !== 'see') await act.locator('.scene-still img, .cover .complete img').first().evaluate((image) => image.decode());
-    assert.ok(await act.locator('h1, h2, .home-prompt').first().isVisible(), `${name} has its words`);
+    assert.ok(await act.locator('h1, h2').first().isVisible(), `${name} has its words`);
   }
   await quiet(page, 'on a page of pictures');
 }
@@ -473,23 +454,23 @@ const CASES = {
     await page.keyboard.press('Home');
     await showsPhotograph(page, 'midnight');
   },
-  async 'a link to the prompt'(context) {
+  async 'a link to the plate with the asks'(context) {
     const page = await open(context, { url: `${home}#agent`, waits: false });
     await hasDrawn(page, 'inside');
     await rests(page);
     const top = await page.evaluate(() => document.querySelector('#agent').getBoundingClientRect().top);
-    assert.ok(top > 0 && top < 400, `the plate of the prompt is at ${top.toFixed(0)} px`);
+    assert.ok(top > 0 && top < 400, `the plate is at ${top.toFixed(0)} px`);
   },
   async 'the keyboard goes from the top to the first scene'(context) {
     const page = await open(context);
     const isThere = () => page.evaluate(() => !!document.activeElement.closest('.scene-route'));
     for (let i = 0; i < 30 && !await isThere(); i++) await page.keyboard.press('Tab');
-    assert.ok(await isThere(), 'the Tab key reaches the link of the first scene');
+    assert.ok(await isThere(), 'the Tab key reaches the ask of the first scene');
     await hasDrawn(page, 'inside');
     await rests(page);
-    assert.equal(await sceneNow(page), 0, 'the scene of the focused link is shown');
+    assert.equal(await sceneNow(page), 0, 'the scene of the focused ask is shown');
     const { top, bottom } = await page.evaluate(() => { const { top, bottom } = document.activeElement.getBoundingClientRect(); return { top, bottom }; });
-    assert.ok(top > 0 && bottom < PC.viewport.height, `the focused link is at ${top.toFixed(0)} px`);
+    assert.ok(top > 0 && bottom < PC.viewport.height, `the focused ask is at ${top.toFixed(0)} px`);
   },
   async 'the keyboard goes through the scenes'(context) {
     const page = await open(context);
@@ -498,12 +479,31 @@ const CASES = {
     for (const scene of [0, 1, 2]) {
       for (let i = 0; i < 20 && !await page.evaluate((k) => document.querySelectorAll('.scene')[k].contains(document.activeElement), scene); i++) await page.keyboard.press('Tab');
       await rests(page);
-      assert.equal(await sceneNow(page), scene, 'the scene of the focused link is shown');
+      assert.equal(await sceneNow(page), scene, 'the scene of the focused ask is shown');
     }
     await goTo(page, ['cover', 1]);
     await rests(page);
     await page.locator('header.header a').first().focus();
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('header.header')).opacity), '1', 'the focused header stands before the cover');
+  },
+  async 'the keyboard goes back from the cover to the last scene'(context) {
+    const page = await open(context);
+    await descend(page);
+    for (const isStopped of [false, true]) {
+      if (isStopped) await page.evaluate(() => document.querySelector('.halt').click());
+      await goTo(page, ['cover', 1]);
+      await rests(page);
+      await page.evaluate(() => document.querySelector('#agent').focus({ preventScroll: true }));
+      await page.keyboard.press('Shift+Tab');
+      await rests(page);
+      const [name, isSeen] = await page.evaluate(() => {
+        const element = document.activeElement, { left, top, width, height } = element.getBoundingClientRect();
+        return [element.dataset.ask, element.contains(document.elementFromPoint(left + width / 2, top + height / 2))];
+      });
+      assert.equal(name, 'tools', 'the ask of the last scene has the focus');
+      assert.ok(isSeen, `the focused ask is seen, not covered${isStopped ? ', also when the motion is stopped' : ''}`);
+      assert.equal(await sceneNow(page), 2, 'its scene is shown');
+    }
   },
   async 'the motion is stopped'(context) {
     const page = await open(context);
@@ -705,18 +705,47 @@ const CASES = {
     assert.ok(far <= SAME, `the act that comes late is another one (${far.toFixed(2)} of 255, over ${SAME})`);
     assert.equal(fresh.asked.filter((url) => /decide-/.test(url)).length, 0, 'where the act comes in time, no finished picture is loaded');
   },
-  async 'the prompt and the command are copied at the end of the way'(context) {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  async 'an ask in the middle of the way'(context) {
     const page = await open(context);
-    await goTo(page, ['cover', 1], 8);
-    await hasDrawn(page, 'inside');
+    await descend(page);
+    await goTo(page, ['p', 0.6], 4);
     await rests(page);
-    for (const id of ['home-prompt', 'home-command']) {
-      const button = page.locator(`.plates button[data-copy="${id}"]`), before = await page.evaluate(() => scrollY);
-      await button.click();
-      await page.waitForFunction((element) => element.dataset.state === 'done', await button.elementHandle());
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(`#${id}`).textContent());
-      assert.equal(await page.evaluate(() => scrollY), before, 'the press moves nothing');
+    const before = await page.evaluate(() => scrollY), isOpen = (value) => page.waitForFunction((want) => document.querySelector('#site__sidebar').matches(':popover-open') === want, value);
+    await page.locator('.scene-budget .tube').click();
+    await isOpen(true);
+    assert.ok(await page.locator('#menu-budget-text').isVisible(), 'the menu has the ask of the scene');
+    await quiet(page, 'under the menu');
+    await page.keyboard.press('Escape');
+    await isOpen(false);
+    await rests(page);
+    assert.deepEqual([await sceneNow(page), await page.evaluate(() => scrollY)], [1, before], 'the reader is at the same scene again');
+  },
+  async 'the asks at the end of the way'(context) {
+    await context.close();
+    for (const own of [PC, PHONE]) {
+      const other = await browser.newContext({ ...own, permissions: ['clipboard-read', 'clipboard-write'] }), page = await open(other);
+      await goTo(page, ['cover', 1], 8);
+      await hasDrawn(page, 'inside');
+      await rests(page);
+      for (const ask of ['install', 'docker']) {
+        const copy = `[data-copy="ask-${ask}-text"]`, button = page.locator(copy), summary = page.locator(`#agent .ask:has(${copy}) summary`);
+        await summary.scrollIntoViewIfNeeded();
+        await rests(page);
+        const top = () => summary.evaluate((element) => element.getBoundingClientRect().top), before = await top();
+        await summary.click();
+        await rests(page);
+        assert.ok(Math.abs(await top() - before) <= 1, `the row ${ask} stays where it was pressed`);
+        await button.scrollIntoViewIfNeeded();
+        await rests(page);
+        const at = await page.evaluate(() => scrollY);
+        await button.click();
+        await page.waitForFunction((element) => element.dataset.state === 'done', await button.elementHandle());
+        await rests(page);
+        assert.equal(await page.evaluate(() => scrollY), at, 'a copy moves nothing');
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(`#ask-${ask}-text`).textContent());
+      }
+      await quiet(page, 'under the cover');
+      await other.close();
     }
   },
   async 'a page that is printed in the middle of the way'(context) {
@@ -726,10 +755,10 @@ const CASES = {
     await page.emulateMedia({ media: 'print' });
     const lost = await page.evaluate(() => {
       const isSeen = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(element).color === 'rgb(0, 0, 0)';
-      return ['.home h1', '.scene h2', '.ruby > span', '#home-prompt', '#home-command'].filter((q) => ![...document.querySelectorAll(q)].every(isSeen));
+      return ['.home h1', '.scene h2', '.ruby > span', '#agent h2', '#ask-docs-text'].filter((q) => ![...document.querySelectorAll(q)].every(isSeen));
     });
     assert.deepEqual(lost, [], 'a printed page has all of its words, dark on white');
-    assert.equal(await page.locator('.home [data-paint]:visible').count(), 0);
+    assert.equal(await page.locator(':is(.home, .data-plate) [data-paint]:visible').count(), 0);
   },
   async 'the photograph of a paint does not come'(context) {
     const page = await open(context, { prepare: (tab) => tab.route(/see-\w+-candy/, (route) => route.abort()) });

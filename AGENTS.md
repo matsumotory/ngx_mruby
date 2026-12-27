@@ -1606,7 +1606,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     which loads nothing of the moving part; every ask, from what is pressed
     to the text on the clipboard, with the mouse and the keyboard, at 100%
     and 200% text, in the reader's own words, with a refused clipboard and
-    without JavaScript; the menu, which gives the focus back; and every link
+    without JavaScript; the menu, which gives the focus back; the contrast
+    of the words on the plates with the pictures behind them; and every link
     of the page. It
     then checks the six snippets of the configuration examples guide, with
     the real clipboard in Chromium;
@@ -1619,8 +1620,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     scene when the window turns, and the words keep their contrast. Without a graphics processor it says so and exits
     with 77, and `check-ci.sh` lists it as skipped;
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
-    and WebKit (Option-Tab there), every focused element has a focus ring
-    and the fixed header does not cover it;
+    and WebKit (Option-Tab there), and through the open menu of the home
+    pages, every focused element has a focus ring and the fixed header does
+    not cover it;
   - `node scripts/check-page-actions.mjs --browser`: on every page, in
     Chromium, the buttons under the title put exactly the request and the
     bytes of the page's Markdown on the clipboard; on five pages in both
@@ -1659,7 +1661,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
   `review/` contains the acts of the home page as pictures, the plate with
-  the asks, the footer and the request phases diagram. `index.md` lists the captures.
+  the asks, the menu, the footer and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests
   it, and keep generated images out of source history (`site/DESIGN.md`,
