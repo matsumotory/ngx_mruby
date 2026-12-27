@@ -82,6 +82,8 @@ typedef struct {
   ngx_http_mruby_ctx_t *ctx;
   // r->header_sent when the fiber yielded for the first time
   ngx_flag_t header_sent;
+  // r->error_page when the handler started
+  ngx_flag_t error_page;
   // the fiber is that of an mruby_set handler that nginx does not wait for
   // (ngx_mrb_fiber_holds_request)
   ngx_flag_t detached;
@@ -361,6 +363,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->slot = NGX_MRB_GC_ROOTS_NONE;
   f->kind = kind;
   f->phase_handler = NGX_CONF_UNSET;
+  f->error_page = r->error_page;
   f->ctx = ctx;
   f->result = result;
   if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
@@ -1234,6 +1237,9 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
     ngx_mrb_drop_upstream_header(r);
     if (started) {
       ngx_mrb_drop_response_header(r, saved);
+      // an error of the location has used the one error_page of a request, also when none
+      // of them was for its status
+      r->error_page = f->error_page;
       ctx->async_takes_back = 1;
     }
     // nor is the page one of the parts from which the slice module puts a response
