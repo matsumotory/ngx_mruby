@@ -100,7 +100,7 @@ try {
   assert.equal(once.evidence.complete, true);
   assert.equal(once.evidence.pages.length, 16);
   for (const page of once.evidence.pages.filter(({ route }) => route === '/' || route === '/ja/')) {
-    assert.ok(fs.existsSync(path.join(once.out, `${page.files}-quickstart.png`)), `${page.route}: the short quick start was captured`);
+    assert.ok(fs.existsSync(path.join(once.out, `${page.files}-asks.png`)), `${page.route}: the plate with the asks was captured`);
   }
   const guides = once.evidence.pages.filter(({ route }) => route.endsWith('/guides/proxy-examples/'));
   assert.equal(guides.length, 4, 'both guide languages are visited in both engines');

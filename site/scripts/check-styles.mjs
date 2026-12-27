@@ -17,13 +17,11 @@
 // - at 402 px, the text of two cells of numbers side by side in a table
 //   row at least --space-4 (16 px) apart;
 // - no box-shadow, text-shadow, filter, backdrop-filter or gradient, on any
-//   page, but for the gradients of the pictures of the home pages (site/DESIGN.md,
-//   "The pictures of the home page"): SVG gradients inside .art, and the
-//   mask of the lines above the prompt;
-//   and no border on the left or right of a box without one on the other
-//   side (site/DESIGN.md, "Color and typography"),
+//   page, and no border on the left or right of a box without one on the
+//   other side (site/DESIGN.md, "Color and typography"),
 //   also with the search dialog open (while its results load and after
-//   they have loaded), and at 402 px with the menu open;
+//   they have loaded), with the menu open at 402 px, and on the home pages with
+//   the ticket and with a card open, at both widths;
 // - margins, paddings, gaps from the set of "Layout" in site/DESIGN.md and radii from the set of
 //   site/DESIGN.md, "Components and interactions", {0, 4, 8, 999} (computed values
 //   through the CSS Typed OM, so that auto and percentages stay keywords);
@@ -34,9 +32,15 @@
 //   its items, each on one line, inside its content box, without overlap;
 // - no horizontal scroll of the page (site/DESIGN.md, "Components and interactions"), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (site/DESIGN.md, "Layout");
-// - the home page heading uses --text-home and takes one line at 1440 px
-//   and two at 402 px, and the headings of its scenes use --text-scene and
-//   take one line at 1440 px and at most two at 402 px;
+// - the home pages in both of their forms, the film and, under reduced motion,
+//   the parts below each other: in their own palette, whatever the theme is
+//   (site/DESIGN.md, "Color and typography"), whose colors may let the picture
+//   through, with the sizes that home.css gives their words, and each heading
+//   in the lines that text.mjs gives it. Their painted layers ([data-paint])
+//   are pictures and are not measured; check-home.mjs sees that they hold no
+//   word. Their words stand where the pictures leave room for them, not in steps
+//   of "Layout". What moves when a reader presses something has the times of
+//   check-css.mjs;
 // - the footer spans the viewport and has the common inner width; prose and
 //   top-level code in the docs stay within the same 42.5rem measure;
 // - at 402 px the right edge of Japanese text blocks (site/DESIGN.md, "Layout"), and on English
@@ -67,6 +71,7 @@ import { serve } from './lib/serve.mjs';
 import { PC, PHONE, patternsFor } from './lib/patterns.mjs';
 import { themeColors } from './lib/tokens.mjs';
 import { allowedSpanColors } from './lib/code-themes.mjs';
+import { allowFilm, isFilm, lightsAreOn } from './lib/home-film.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -92,6 +97,15 @@ const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
 // site/DESIGN.md, "Layout": --space-1 to --space-9, and 20 px, the narrow gutter of "Layout" in site/DESIGN.md.
 const SPACES = [0, 4, 8, 12, 16, 24, 32, 36, 48, 64, 80, 96];
 const GUTTER_NARROW = 20;
+// The painted layers of the home pages, which are pictures (src/home-page/),
+// the letters that a light shows, and what moves when a reader presses
+// something, for how many milliseconds (check-css.mjs has the same rules)
+const PAINTED = '.home [data-paint]';
+const LETTERS = '.home :is(h1, h2) .phrase';
+const SMALL_HOME = 20; // px, the largest of the small words of a home page
+const MOVES = [['.ticket', 300], ['.card, .paper', 360], ['.says, .handover .ways, .names', 420]];
+// The second line of the heading of a scene, which is gray until it is lit
+const UNLIT = '[data-film] .scene h2 .phrase:last-child';
 // site/DESIGN.md, "Components and interactions": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
 const RADII = [0, 4, 8, 999];
@@ -133,14 +147,15 @@ function inspect(cfg) {
   const scale = Object.fromEntries(Object.entries(cfg.scale[lang]).map(([k, v]) => [k, v * rem]));
   const sizes = new Set(Object.values(scale));
   const isHome = !!document.querySelector('.home');
-  const [home, scene] = !isHome ? [] : ['--text-home', '--text-scene'].map((token) => {
+  // The sizes of the home pages depend on the window (src/home-page/home.css).
+  const own = Object.fromEntries((isHome ? ['title', 'heading', 'say'] : []).map((size) => {
     const probe = document.createElement('span');
-    probe.style.cssText = `position: absolute; font-size: var(${token})`;
+    probe.style.cssText = `position: absolute; font-size: var(--${size})`;
     document.querySelector('.home').append(probe);
-    const size = parseFloat(getComputedStyle(probe).fontSize);
+    const px = parseFloat(getComputedStyle(probe).fontSize);
     probe.remove();
-    return size;
-  });
+    return [size, px];
+  }));
   const tokens = new Set(cfg.tokens);
   const spans = new Set(cfg.spans);
   const name = (el) => {
@@ -159,16 +174,19 @@ function inspect(cfg) {
     return el.getClientRects().length > 0;
   };
   const hex = (c) => {
-    const m = c.match(/^rgba?\(([^)]+)\)$/);
+    const m = c.match(/^(rgba?|color)\((?:srgb )?([^)]+)\)$/);
     if (!m) return { other: c };
-    const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
+    const [r, g, b, a = '1'] = m[2].split(/[ ,/]+/).filter(Boolean);
     if (parseFloat(a) === 0) return { transparent: true };
-    const h = '#' + [r, g, b].map((x) => Math.round(parseFloat(x)).toString(16).padStart(2, '0')).join('');
-    return parseFloat(a) < 1 ? { other: `${h} at alpha ${a}` } : { hex: h };
+    const h = '#' + [r, g, b].map((x) => Math.round(parseFloat(x) * (m[1] === 'color' ? 255 : 1)).toString(16).padStart(2, '0')).join('');
+    // On a home page, a color may let the picture behind it through.
+    if (parseFloat(a) < 1 && !isHome) return { other: `${h} at alpha ${a}` };
+    return { hex: h };
   };
   const checkColor = (el, prop, value, where = '') => {
     const c = hex(value);
     if (c.transparent) return;
+    if (prop === 'color' && !where && el.matches(cfg.unlit)) return;
     if (c.other) return fail(el, `${prop}${where} ${c.other} is not a token value`);
     const sharedSyntax = prop === 'color' && el.closest('.expressive-code') && cfg.syntax.includes(c.hex);
     if (!tokens.has(c.hex) && !sharedSyntax) fail(el, `${prop}${where} ${c.hex} is not a token value`);
@@ -178,14 +196,14 @@ function inspect(cfg) {
   for (const el of all) {
     // Before the test of visibility: a gradient has no box of its own, and
     // the shape that it paints may be anywhere on the page.
-    if (/Gradient$/.test(el.tagName) && !el.closest('.home .art')) fail(el, 'an SVG gradient outside the pictures of the home page');
-    if (!visible(el)) continue;
+    if (/Gradient$/.test(el.tagName)) fail(el, 'an SVG gradient');
+    if (el.closest(cfg.painted) || !visible(el)) continue;
     const cs = getComputedStyle(el);
     const isSvg = el instanceof SVGElement;
     // Colors (site/DESIGN.md, "Color and typography")
     for (const [where, style] of [['', cs], ['::before', getComputedStyle(el, '::before')], ['::after', getComputedStyle(el, '::after')]]) {
       if (where && (style.content === 'none' || style.content === 'normal' || style.display === 'none')) continue;
-      if (!isSvg) checkColor(el, 'color', style.color, where);
+      if (!isSvg && !el.matches('input[type="radio"]')) checkColor(el, 'color', style.color, where); // A radio button has no text.
       checkColor(el, 'background-color', style.backgroundColor, where);
       for (const side of ['top', 'right', 'bottom', 'left']) {
         if (parseFloat(style[`border-${side}-width`]) > 0 && style[`border-${side}-style`] !== 'none') checkColor(el, `border-${side}-color`, style[`border-${side}-color`], where);
@@ -199,7 +217,7 @@ function inspect(cfg) {
       const bf = style.backdropFilter ?? style.webkitBackdropFilter;
       if (bf && bf !== 'none') fail(el, `backdrop-filter${where} ${bf}`);
       if (style.filter && style.filter !== 'none') fail(el, `filter${where} ${style.filter}`);
-      if (/gradient/.test(style.maskImage ?? style.webkitMaskImage ?? '') && !el.matches('.art.gather')) fail(el, `a gradient as a mask${where}, outside the pictures of the home page`);
+      if (/gradient/.test(style.maskImage ?? style.webkitMaskImage ?? '') && !el.matches(cfg.letters)) fail(el, `a gradient as a mask${where}`);
       if (/gradient/.test(style.backgroundImage)) fail(el, `background-image${where} ${style.backgroundImage.slice(0, 80)}`);
       // site/DESIGN.md, "Color and typography": no line on one side of a box
       // only (a bar on the start or end edge of a card, note, quote or
@@ -212,7 +230,8 @@ function inspect(cfg) {
       }
     }
     if (isSvg) {
-      for (const p of ['fill', 'stroke']) {
+      // An svg and a group paint nothing themselves: their shapes take the color, and are looked at.
+      if (!el.matches('svg, g')) for (const p of ['fill', 'stroke']) {
         const v = cs[p];
         if (v && v !== 'none' && !v.startsWith('url(')) checkColor(el, p, v);
       }
@@ -226,13 +245,15 @@ function inspect(cfg) {
       // sizes in px, so inside it the same sizes in px are allowed too; the
       // two differ only at 640 px and below.
       const allowed = new Set([...sizes, ...(el.closest('.pagefind-ui') ? Object.values(cfg.scale[lang]) : [])]);
-      if (isHome) for (const size of [home, scene]) allowed.add(size);
-      if (![...allowed].some((s) => Math.abs(s - fs) < 0.05)) fail(el, `font-size ${fs}px is not a size of the ${lang} scale (${[...allowed].join(', ')})`);
+      for (const size of Object.values(own)) allowed.add(size);
+      // Beside its large words, a home page has small ones: what one presses, and the text of an ask.
+      const isSmall = isHome && fs >= 13.95 && fs <= cfg.smallHome;
+      if (!isSmall && ![...allowed].some((s) => Math.abs(s - fs) < 0.05)) fail(el, `font-size ${fs}px is not a size of the ${lang} scale (${[...allowed].join(', ')})`);
       if (fs < 13.95) fail(el, `font-size ${fs}px is below 14 px`);
     }
     // Spacing and radii (site/DESIGN.md, "Layout", "Components and interactions"), computed values through the Typed OM
     const map = el.computedStyleMap();
-    for (const p of ['margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'row-gap', 'column-gap']) {
+    if (!isHome) for (const p of ['margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'row-gap', 'column-gap']) {
       // The site's layout reserves the size of its fixed header, its
       // mobile table of contents and its sidebar with padding: sizes of
       // those elements, not spacing between content.
@@ -280,9 +301,7 @@ function inspect(cfg) {
         const chars = hang / ch;
         return Math.abs(n - 16 - hang) < 0.5 && Math.abs(chars - Math.round(chars)) < 0.05 && chars <= k + 0.05;
       })();
-      // The hanging indent of the command of the home pages, two characters
-      const commandIndent = p === 'padding-left' && el.matches('.home-command .command-line') && Math.abs(n + parseFloat(cs.textIndent)) < 0.01;
-      const ok = copyRoom || wrapIndent || commandIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
+      const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
       if (!ok) fail(el, `${p} ${v} is not a value of "Layout" in site/DESIGN.md`);
     }
     for (const p of ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']) {
@@ -294,10 +313,12 @@ function inspect(cfg) {
     // Durations (site/DESIGN.md, "Components and interactions")
     const durations = `${cs.transitionDuration},${cs.animationDuration}`.split(',').map((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000));
     const longest = Math.max(...durations.filter((d) => !Number.isNaN(d)));
-    if (longest > (cfg.reduced ? 0 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
+    const move = isHome && cfg.moves.find(([selector]) => el.matches(selector));
+    const most = cfg.reduced ? 0 : move ? move[1] : 200;
+    if (longest > most) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
     if (parseFloat(cs.transitionDuration) > 0) {
       for (const tp of cs.transitionProperty.split(',').map((x) => x.trim())) {
-        if (!cfg.transitions.includes(tp)) fail(el, `transition-property ${tp} is not one of "Components and interactions" in site/DESIGN.md`);
+        if (!cfg.transitions.includes(tp) && !(move && el.matches('[popover]') && ['display', 'overlay'].includes(tp))) fail(el, `transition-property ${tp} is not one of "Components and interactions" in site/DESIGN.md`);
       }
     }
   }
@@ -321,10 +342,10 @@ function inspect(cfg) {
   const role = (sel, px, what) => {
     for (const el of document.querySelectorAll(sel)) if (visible(el) && Math.abs(parseFloat(getComputedStyle(el).fontSize) - px) > 0.05) fail(el, `${what} at ${getComputedStyle(el).fontSize}, expected ${px}px`);
   };
-  role('h1#_top', isHome ? home : scale.h1, isHome ? 'the home page heading' : 'the page title');
-  role('.scene h2', scene, 'the heading of a scene');
-  role('.home .home-box .home-prompt', scale.body, 'the prompt');
-  role('.home-command code', scale.nav, 'the command');
+  if (!isHome) role('h1#_top', scale.h1, 'the page title');
+  role('.home h1 .phrase', own.title, 'the home page heading');
+  role('.home h2 .phrase', own.heading, 'the heading of a scene');
+  role('.says :is(.phrase, input)', own.say, 'what one says to an agent');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p', scale.body, 'body text');
@@ -434,24 +455,27 @@ function inspect(cfg) {
     }
   }
   if (isHome && cfg.width > 0) {
-    const h1 = document.querySelector('h1#_top');
-    const n = h1 ? lines(h1).length : 0;
-    const max = cfg.phone ? 2 : 1;
-    if (!n) fails.push('the home page has no visible h1#_top');
-    else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
-    for (const h2 of document.querySelectorAll('.scene h2')) if (lines(h2).length > max) fail(h2, `the heading of a scene takes ${lines(h2).length} lines at ${cfg.width} px, over ${max}`);
-    cfg.counts.homeHeading = n;
+    const large = [...document.querySelectorAll('h1#_top, .scene h2, .says .now')];
+    if (large.length !== 5) fails.push(`the home page shows ${large.length} of its title, its three headings and what one says to an agent`);
+    for (const el of large) {
+      const n = lines(el).length, want = el.querySelectorAll('.phrase').length;
+      if (!n || n !== want) fail(el, `the large words take ${n} lines at ${cfg.width} px, not their ${want}`);
+      if (el.id === '_top') cfg.counts.homeHeading = n;
+    }
   }
   if (cfg.pc || cfg.phone) {
-    const footer = document.querySelector('.site-footer');
-    const inner = footer?.querySelector(':scope > .footer-inner');
-    if (!inner || footer.closest('main')) fails.push('the shared footer must have its own outer section and centered inner content');
+    const footer = document.querySelector(isHome ? '.home-footer' : '.site-footer');
+    const inner = isHome ? footer : footer?.querySelector(':scope > .footer-inner');
+    if (!inner || footer.closest('main')) fails.push('the footer must have its own outer section, outside main, and its inner content');
     else {
       const outerBox = footer.getBoundingClientRect();
       const innerBox = inner.getBoundingClientRect();
-      if (Math.abs(outerBox.left) > 1 || Math.abs(outerBox.right - innerWidth) > 1) fail(footer, 'the footer does not span the viewport');
-      if (Math.abs((innerBox.left + innerBox.right) / 2 - innerWidth / 2) > 1) fail(inner, 'the footer content is not centered');
-      if (cfg.pc && Math.abs(innerBox.width - 1120) > 1) fail(inner, `the footer inner width is ${innerBox.width}px, expected 1120px`);
+      if (Math.abs(outerBox.left) > 1 || Math.abs(outerBox.right - document.documentElement.clientWidth) > 1) fail(footer, 'the footer does not span the viewport');
+      // The home pages have edges of their own, which the header, the words and the footer share.
+      const edges = (el) => { const { left, right } = el.getBoundingClientRect(), s = getComputedStyle(el); return [left + parseFloat(s.paddingLeft), right - parseFloat(s.paddingRight)]; };
+      if (isHome && edges(footer).some((x, i) => Math.abs(x - edges(document.querySelector('.home-header'))[i]) > 1)) fail(footer, 'the footer content does not have the edges of the header');
+      if (!isHome && Math.abs((innerBox.left + innerBox.right) / 2 - innerWidth / 2) > 1) fail(inner, 'the footer content is not centered');
+      if (!isHome && cfg.pc && Math.abs(innerBox.width - 1120) > 1) fail(inner, `the footer inner width is ${innerBox.width}px, expected 1120px`);
     }
   }
   if (cfg.pc && !isHome) {
@@ -495,8 +519,8 @@ function inspect(cfg) {
   // before h2
   if (cfg.phone) {
     const W = document.documentElement.clientWidth;
-    const scrolls = (el) => el.closest('.expressive-code, pre, table, .sidebar-pane, dialog, header.header, [popover]');
-    for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, dt, dd, .diagram-label), .site-footer :is(p, a)')) {
+    const scrolls = (el) => el.closest('.expressive-code, pre, table, .sidebar-pane, dialog, header.header, .home-header, [popover]');
+    for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, dt, dd, .diagram-label), .site-footer :is(p, a), .home-footer :is(a, span)')) {
       if (!visible(el) || scrolls(el)) continue;
       // The boxes of the text itself (the background of inline code may
       // reach a few pixels further)
@@ -508,7 +532,10 @@ function inspect(cfg) {
         if (!n.data.trim() || scrolls(n.parentElement)) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        bad = [...range.getClientRects()].find((r) => r.width > 0 && (r.left < 19.5 || r.right > W - 19.5));
+        // The home pages take back the room that a face leaves before the
+        // first letter of a line, so that the letter itself is on the edge.
+        const line = n.parentElement.closest('.home .phrase'), taken = line ? parseFloat(getComputedStyle(line).marginLeft) : 0;
+        bad = [...range.getClientRects()].find((r) => r.width > 0 && (r.left - taken < 19.5 || r.right > W - 19.5));
       }
       if (bad) fail(el, `text ${bad.left < 19.5 ? `starts ${bad.left.toFixed(1)} px from the left edge` : `ends ${(W - bad.right).toFixed(1)} px from the right edge`}, under the 20 px gutter (site/DESIGN.md, "Layout")`);
     }
@@ -562,9 +589,9 @@ function inspect(cfg) {
   return { fails, counts: cfg.counts };
 }
 
-function shadowsOnly() {
+function shadowsOnly(painted) {
   const fails = [];
-  const els = [document.documentElement, document.body, ...document.querySelectorAll('body *')];
+  const els = [document.documentElement, document.body, ...document.querySelectorAll('body *')].filter((el) => !el.closest(painted));
   for (const el of els) {
     for (const where of ['', '::before', '::after', '::backdrop']) {
       if (where === '::backdrop' && el.tagName !== 'DIALOG') continue;
@@ -585,22 +612,24 @@ function shadowsOnly() {
 // items are on one line, inside the header's content box and apart from
 // their neighbours: at 1440 px the logo, Docs, search, the theme button, the
 // language link and GitHub, and at 402 px the logo, Docs and search, beside
-// the menu button.
+// the menu button. The home pages have the logo, Docs but on a phone, the
+// language link and the button that hands over an ask, and no menu.
 const HEADER_PAGES = ['/', '/guides/install/', '/ja/', '/ja/guides/install/'];
 function headerFit(cfg) {
   const fails = [];
-  const header = document.querySelector('header.header');
+  const isHome = !!document.querySelector('.home'), header = document.querySelector(isHome ? '.home-header' : 'header.header');
   const border = header.getBoundingClientRect();
   const hs = getComputedStyle(header);
   const hb = { left: border.left + parseFloat(hs.paddingLeft), right: border.right - parseFloat(hs.paddingRight) };
   const shown = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   // site-search has no box of its own (display: contents)
-  const items = [...document.querySelectorAll('.site-header > *')].filter(shown);
-  const want = cfg.phone ? ['.site-title', '.docs-link', '.site-search'] : ['.site-title', '.docs-link', '.site-search', 'ngx-theme-toggle', '.language-link', '.github-link'];
+  const row = isHome ? header : document.querySelector('.site-header');
+  const items = [...row.children].filter(shown);
+  const want = isHome ? ['.site-title', ...(cfg.phone ? [] : ['.docs-link']), '.language-link', '.pill'] : ['.site-title', '.docs-link', '.site-search', ...(cfg.phone ? [] : ['ngx-theme-toggle', '.language-link', '.github-link'])];
   if (items.length !== want.length || items.some((el, i) => !el.matches(want[i]))) fails.push(`the header holds ${items.map((el) => el.className || el.tagName.toLowerCase()).join(', ')} at ${cfg.width} px, expected ${want.join(', ')}`);
-  const menuButton = document.querySelector('button.site-menu-button');
-  if (shown(menuButton) !== cfg.phone) fails.push(`the menu button is ${cfg.phone ? 'missing' : 'shown'} at ${cfg.width} px`);
-  else if (cfg.phone && menuButton.getBoundingClientRect().left < items.at(-1).getBoundingClientRect().right - 0.5) fails.push('the menu button covers the last item of the header');
+  const menuButton = document.querySelector('button.site-menu-button'), hasMenu = !isHome && cfg.phone;
+  if (Boolean(menuButton && shown(menuButton)) !== hasMenu) fails.push(`the menu button is ${hasMenu ? 'missing' : 'shown'} at ${cfg.width} px`);
+  else if (hasMenu && menuButton.getBoundingClientRect().left < items.at(-1).getBoundingClientRect().right - 0.5) fails.push('the menu button covers the last item of the header');
   for (const el of items) {
     const b = el.getBoundingClientRect();
     const label = (el.textContent || el.getAttribute('aria-label') || el.className).trim().replace(/\s+/g, ' ').slice(0, 24);
@@ -615,7 +644,7 @@ function headerFit(cfg) {
       if (tops.length > 1) fails.push(`"${n.data.trim().slice(0, 24)}" takes ${tops.length} lines`);
     }
   }
-  const top = items.filter((el) => el.parentElement.classList.contains('site-header'));
+  const top = items.filter((el) => el.parentElement === row);
   for (let i = 1; i < top.length; i++) {
     const a = top[i - 1].getBoundingClientRect(), b = top[i].getBoundingClientRect();
     if (b.left < a.right - 0.5) fails.push(`items ${i - 1} and ${i} of the header overlap`);
@@ -632,6 +661,7 @@ async function main() {
   const failures = [];
   let loads = 0;
   let menus = 0;
+  let sheets = 0;
   let searches = 0;
   let diagramLoads = 0;
   let headerLoads = 0;
@@ -641,31 +671,36 @@ async function main() {
   for (const engineName of opt.engines) {
     const engine = { chromium, webkit }[engineName];
     const browser = await engine.launch();
-    const monoFace = (await (async () => {
-      const css = fs.readFileSync(path.join(SITE, 'src/styles/tokens.css'), 'utf8');
-      return css.match(/--font-mono-face:\s*"([^"]+)"/)[1];
-    })());
+    const faceOf = (file, token) => fs.readFileSync(path.join(SITE, file), 'utf8').match(new RegExp(`${token}:\\s*"([^"]+)"`))[1];
+    const monoFace = faceOf('src/styles/tokens.css', '--font-mono-face');
     for (const page of opt.pages) {
       for (const theme of ['light', 'dark']) {
-        // One palette for every page (site/DESIGN.md, "Color and typography")
-        const colors = themeColors(theme);
+        // One palette for every page, and one more for the home pages, in
+        // both themes (site/DESIGN.md, "Color and typography")
+        const isHome = ['/', '/ja/'].includes(page);
+        const colors = themeColors(isHome ? 'home' : theme);
         const tokens = Object.values(colors);
         // Only current-theme shared syntax text may use the documentation palette.
-        const syntax = Object.entries(themeColors(theme)).filter(([k]) => k.startsWith('--color-code-') || k === '--color-text-primary' || k === '--color-text-muted').map(([, v]) => v);
+        const syntax = Object.entries(colors).filter(([k]) => k.startsWith('--color-code-') || k === '--color-text-primary' || k === '--color-text-muted').map(([, v]) => v);
         for (const size of patternsFor(engineName)) {
           for (const reduced of [false, true]) {
-            if (reduced && size.width !== PC.width) continue;
+            // Under reduced motion a home page has another form, which is measured in both patterns.
+            if (reduced && size.width !== PC.width && !isHome) continue;
             const context = await browser.newContext({ viewport: size, colorScheme: theme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
             const tab = await context.newPage();
+            if (isHome) await allowFilm(tab);
             await tab.goto(server.url + page, { waitUntil: 'load' });
             if (opt.jaFace) await tab.addStyleTag({ content: `:root { --font-ja-faces: ${JA_FACES[opt.jaFace]} !important; }` });
             await tab.evaluate(() => document.fonts.ready);
             loads++;
             const tag = `${page} ${engineName} ${theme} ${size.width}x${size.height}${reduced ? ' reduced-motion' : ''}`;
-            // The pictures of the home pages move by their own rules, which
-            // check-home-interaction.mjs checks: the first one after the
-            // load, the others with the scroll position.
-            const running = await tab.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && !a.effect?.target?.closest?.('.home .art')).length);
+            // The lights of the home pages go on by their own rules, which
+            // check-home-interaction.mjs checks.
+            if (isHome) {
+              await lightsAreOn(tab);
+              if (await isFilm(tab) === reduced) failures.push(`${tag}: the page is ${reduced ? 'the film' : 'its parts below each other'}`);
+            }
+            const running = await tab.evaluate((painted) => document.getAnimations().filter((a) => a.playState === 'running' && !a.effect?.target?.closest?.(painted)).length, PAINTED);
             if (running) failures.push(`${tag}: ${running} animation(s) running after the load`);
             const lang = await tab.evaluate(() => document.documentElement.lang);
             const cfg = {
@@ -684,6 +719,11 @@ async function main() {
               reduced,
               transitions,
               mono: monoFace,
+              painted: PAINTED,
+              letters: LETTERS,
+              unlit: UNLIT,
+              moves: MOVES,
+              smallHome: SMALL_HOME,
               counts: {},
               lastLineStrict: LAST_LINE_STRICT.has(page),
               layoutOffsets: [
@@ -698,8 +738,21 @@ async function main() {
             for (const f of result.fails) (f.startsWith('note: ') ? notes : failures).push(`${tag}: ${f.slice(f.startsWith('note: ') ? 6 : 0)}`);
             if (result.counts.diagrams) diagramLoads++;
             if (result.counts.homeHeading) headings.push(`${tag.split(' ').slice(0, 2).join(' ')} ${size.width}: ${result.counts.homeHeading}`);
+            const look = async (what) => {
+              for (const f of await tab.evaluate(shadowsOnly, PAINTED)) failures.push(`${tag} ${what} open: ${f}`);
+              for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} ${what} open: ${f}`);
+            };
+            if (isHome) {
+              await tab.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+              for (const [what, press, sheet] of [['ticket', '.home-header .pill', '.ticket'], ['card', '.ticket [data-read]', '.card']]) {
+                await tab.evaluate((q) => document.querySelector(q).click(), press);
+                await tab.waitForFunction((q) => document.querySelector(`${q}:popover-open`), sheet);
+                await look(what);
+                sheets++;
+              }
+            }
             if (!reduced) {
-              // The search dialog open, and on narrow screens the menu
+              // The search dialog open, and the menu of a page that has its button
               const search = tab.locator('button[data-open-modal]');
               if (await search.isVisible()) {
                 try {
@@ -748,7 +801,7 @@ async function main() {
                 };
                 try {
                   await placeholders.first().waitFor({ timeout: 10000 });
-                  for (const f of await tab.evaluate(shadowsOnly)) failures.push(`${tag} search open, loading: ${f}`);
+                  for (const f of await tab.evaluate(shadowsOnly, PAINTED)) failures.push(`${tag} search open, loading: ${f}`);
                   for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} search open, loading: ${f}`);
                   // The loading state was checked only if the fragments were
                   // held and the placeholders were still there afterwards.
@@ -777,7 +830,7 @@ async function main() {
                       .map((el) => `${el.classList[0]}: ${el.textContent.trim().slice(0, 80)}`);
                   });
                   for (const row of clippedResults) failures.push(`${tag} search open: result extends outside the search panel: ${row}`);
-                  for (const f of await tab.evaluate(shadowsOnly)) failures.push(`${tag} search open: ${f}`);
+                  for (const f of await tab.evaluate(shadowsOnly, PAINTED)) failures.push(`${tag} search open: ${f}`);
                   for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} search open: ${f}`);
                 } catch (e) {
                   timedOut(e);
@@ -797,14 +850,14 @@ async function main() {
                 await tab.waitForTimeout(100);
                 if (!(await tab.locator('#site__sidebar:popover-open').count())) failures.push(`${tag}: the menu did not open`);
                 menus++;
-                for (const f of await tab.evaluate(shadowsOnly)) failures.push(`${tag} menu open: ${f}`);
-                for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} menu open: ${f}`);
+                await look('menu');
               }
             }
             await context.close();
           }
         }
-        // site/DESIGN.md, "Color and typography": without JavaScript the OS setting chooses the theme
+        // site/DESIGN.md, "Color and typography": without JavaScript the OS
+        // setting chooses the theme, and the home pages keep their palette
         const context = await browser.newContext({ viewport: patternsFor(engineName)[0], colorScheme: theme, javaScriptEnabled: false });
         const tab = await context.newPage();
         await tab.goto(server.url + page, { waitUntil: 'load' });
@@ -840,7 +893,7 @@ async function main() {
   // One line per distinct failure; the same element fails on many pages.
   const counted = new Map();
   for (const f of failures) {
-    const key = f.replace(/^\S+ \S+ \S+ \S+( reduced-motion)?( search open(, loading)?| menu open)?: /, '');
+    const key = f.replace(/^\S+ \S+ \S+ \S+( reduced-motion)?( search open(, loading)?| (menu|ticket|card) open)?: /, '');
     const e = counted.get(key) ?? { n: 0, first: f };
     e.n++;
     counted.set(key, e);
@@ -852,7 +905,7 @@ async function main() {
   }
   console.log(`check-styles: home page heading lines: ${headings.join(', ')}`);
   if (headerLoads) console.log(`check-styles: the items of the header on one line at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px: ${HEADER_PAGES.join(', ')}`);
-  console.log(`check-styles: ok; ${diagramLoads} page loads with a diagram; ${loads} page loads of ${opt.pages.length} pages in ${opt.engines.join(' and ')}, light and dark, ${opt.engines.flatMap(patternsFor).map((s) => `${s.width}x${s.height}`).join(' and ')}; ${searches} with the search dialog open (results loading and loaded), ${menus} with the menu open`);
+  console.log(`check-styles: ok; ${diagramLoads} page loads with a diagram; ${loads} page loads of ${opt.pages.length} pages in ${opt.engines.join(' and ')}, light and dark, ${opt.engines.flatMap(patternsFor).map((s) => `${s.width}x${s.height}`).join(' and ')}; ${searches} with the search dialog open (results loading and loaded), ${menus} with the menu open, ${sheets} with a ticket or a card of a home page open`);
 }
 
 main().catch((e) => {

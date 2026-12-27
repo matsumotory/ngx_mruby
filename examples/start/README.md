@@ -14,7 +14,9 @@ trying a basic Ruby content handler.
 You need Docker with the Compose plugin (`docker compose`), git, curl and a
 network connection. The first run builds nginx and mruby from this checkout;
 it downloads nginx from nginx.org and the gems pinned by `build_config.rb.lock`
-from GitHub. Later runs reuse the image. No verified prebuilt v3 image is supplied.
+from GitHub. Later runs reuse the image. The pre-releases of v3 have images that
+need no build ([Installing the image](../../docs/install/README.md#installing-the-image));
+this example builds the checkout, because it tries `next`.
 
 [`compose.yaml`](compose.yaml) publishes port 8080 only on `127.0.0.1`. The two
 mock APIs listen on loopback inside the same container; they are not published

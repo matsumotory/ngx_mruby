@@ -6,7 +6,9 @@
 // starts below the header, unless it is in the header or the open menu,
 // (and the site's fixed bar "On this page" below 72rem), and the
 // element at the center of its first line box is the element
-// itself or inside it.
+// itself or inside it. The home pages are walked through in both of their
+// forms, the film, which has to go to the part whose control has the focus, and
+// the parts below each other, and with a card open, which covers the page.
 //
 // WebKit's default setting moves Tab only between form controls and
 // elements with tabindex; Option-Tab (Alt) also moves to links, so WebKit
@@ -18,9 +20,11 @@ import { scopedPages } from './lib/ci-pages.mjs';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { patternsFor } from './lib/patterns.mjs';
+import { allowFilm, isFilm, lightsAreOn } from './lib/home-film.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/'];
+const HOME = ['/', '/ja/'];
 const MAX_TABS = 120;
 
 function args() {
@@ -40,17 +44,25 @@ function focused() {
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.classList[0] ? `.${el.classList[0]}` : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
-  const cs = getComputedStyle(el);
-  const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
+  // A radio button of the home pages is not drawn: the ring is around its name or its sample.
+  const isUndrawn = el.matches('input[type="radio"]') && getComputedStyle(el).opacity === '0';
+  const cs = getComputedStyle(el), drawn = isUndrawn ? [el.closest('label'), ...el.parentElement.querySelectorAll('input ~ *')].map((part) => getComputedStyle(part)) : [cs];
+  const isRing = ({ outlineStyle, outlineWidth, outlineColor }) => outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(outlineColor);
+  const ring = drawn.some(isRing);
   const r = el.getBoundingClientRect();
-  const header = document.querySelector('header.header');
+  const header = document.querySelector('header.header, .home-header');
   // The fixed header, and below 72rem the site's fixed "On this page" bar
   const toc = document.querySelector('mobile-site-toc nav');
   const fixedBottom = (e) => (e && getComputedStyle(e).position === 'fixed' && e.getClientRects().length ? e.getBoundingClientRect().bottom : 0);
-  const hb = Math.max(header ? header.getBoundingClientRect().bottom : 0, fixedBottom(toc));
-  const inChrome = !!el.closest('header.header, .sidebar-pane, dialog, .site-skip-link, .site-menu-button, mobile-site-toc');
+  const isOnCard = !!el.closest('.card');
+  const hb = isOnCard ? 0 : Math.max(header ? header.getBoundingClientRect().bottom : 0, fixedBottom(toc));
+  const inChrome = !!el.closest('header.header, .home-header, .sidebar-pane, dialog, .site-skip-link, .site-menu-button, mobile-site-toc');
   const visible = r.width > 0 && r.height > 0;
   let covered = '';
+  // The film shows a part as far as its moment has come.
+  let shown = 1;
+  for (let part = el; part && !isUndrawn; part = part.parentElement) shown *= Number(getComputedStyle(part).opacity);
+  if (shown < 0.95) covered = `it is shown to ${Math.round(shown * 100)} %`;
   if (visible && !inChrome) {
     // An element taller than the screen below the header (a table that
     // scrolls in its own box) only needs a part below the header; any
@@ -77,29 +89,63 @@ async function main() {
     const key = engineName === 'webkit' ? 'Alt+Tab' : 'Tab';
     for (const page of opt.pages) {
       for (const size of patternsFor(engineName)) {
-        const context = await browser.newContext({ viewport: size });
+        const context = await browser.newContext({ viewport: size }), isHome = HOME.includes(page);
         const tab = await context.newPage();
-        await tab.goto(server.url + page, { waitUntil: 'load' });
-        await tab.evaluate(() => document.fonts.ready);
+        if (isHome) await allowFilm(tab);
+        const load = async () => {
+          await tab.goto(server.url + page, { waitUntil: 'load' });
+          await tab.evaluate(() => document.fonts.ready);
+        };
         const tag = `${page} ${engineName} ${size.width}x${size.height}`;
-        const seen = new Set();
-        let count = 0;
-        for (let i = 0; i < MAX_TABS; i++) {
-          await tab.keyboard.press(key, { delay: 60 });
-          const f = await tab.evaluate(focused);
-          if (!f) {
-            if (i > 0) break;
-            continue;
+        const walk = async (where, least = 5) => {
+          const seen = new Set();
+          let count = 0;
+          for (let i = 0; i < MAX_TABS; i++) {
+            await tab.keyboard.press(key, { delay: 60 });
+            let f = await tab.evaluate(focused);
+            // The film goes to the part whose control has the focus, and shows it.
+            for (let wait = 0; f?.covered && wait < 20; wait++) {
+              await tab.waitForTimeout(150);
+              f = await tab.evaluate(focused);
+            }
+            if (!f) {
+              if (i > 0) break;
+              continue;
+            }
+            if (seen.has(f.key)) break;
+            seen.add(f.key);
+            if (!f.visible) continue;
+            count++;
+            if (!f.ring) failures.push(`${where}: ${f.name}: no focus ring (outline ${f.outline})`);
+            if (f.covered) failures.push(`${where}: ${f.name}: covered: ${f.covered}`);
           }
-          if (seen.has(f.key)) break;
-          seen.add(f.key);
-          if (!f.visible) continue;
-          count++;
-          if (!f.ring) failures.push(`${tag}: ${f.name}: no focus ring (outline ${f.outline})`);
-          if (f.covered) failures.push(`${tag}: ${f.name}: covered: ${f.covered}`);
+          if (count < least) failures.push(`${where}: only ${count} element(s) took the focus by ${key}`);
+          stops += count;
+        };
+        await load();
+        if (isHome) {
+          await lightsAreOn(tab);
+          if (!await isFilm(tab)) throw new Error(`${tag}: a home page without its film`);
         }
-        if (count < 5) failures.push(`${tag}: only ${count} element(s) took the focus by ${key}`);
-        stops += count;
+        await walk(tag);
+        if (isHome) {
+          await tab.emulateMedia({ reducedMotion: 'reduce' });
+          await load();
+          if (await isFilm(tab)) throw new Error(`${tag}: a home page with its film under reduced motion`);
+          await walk(`${tag} in parts`);
+          await load();
+          await tab.evaluate(() => {
+            document.querySelector('.handover [data-read]').click();
+          });
+          // ask.js has put the focus on the card when nothing behind it can be reached.
+          await tab.waitForFunction(() => document.querySelector('.card:popover-open') && document.querySelector('main').inert);
+          await tab.evaluate(() => { // From the start of the card, before its first button
+            const paper = document.querySelector('.card:popover-open .paper');
+            paper.tabIndex = -1;
+            paper.focus();
+          });
+          await walk(`${tag} card open`, 4);
+        }
         await context.close();
       }
     }

@@ -6,7 +6,7 @@
 
 ## 始める前に<wbr>用意するもの
 
-Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3系のイメージは、まだ提供していません。
+Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。v3系のプレリリースには、ビルドの要らないイメージがあります（[イメージで導入する](../install/README.md#イメージで導入する)）。この例は`next`を試すので、手元のソースからビルドします。
 
 [`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのモックAPIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
 

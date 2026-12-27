@@ -2,8 +2,8 @@
 import { getSiteRoute } from '../route.mjs';
 // The footer of every page, outside the document region (site/DESIGN.md,
 // "Components and interactions"): links without headings, then who leads the
-// project, the copyright and the license. A page made from a Markdown source
-// also has the link to its Markdown and its date.
+// project, and the license, whose file has the copyright. A page made from a
+// Markdown source also has the link to its Markdown and its date.
 import fs from 'node:fs';
 import path from 'node:path';
 import LastUpdated from './LastUpdated.astro';
@@ -34,7 +34,6 @@ const markdown = sourcePage && !sourcePage.home ? `${BASE}/markdown/${sourcePage
     <div class="footer-legal">
       <LastUpdated />
       <a href="https://github.com/matsumotory">{lang === 'ja' ? '松本亮介' : 'Ryosuke Matsumoto'}</a>
-      <span>© 2014 ngx_mruby developers</span>
       <a href={`${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE`}>MIT</a>
     </div>
   </div>

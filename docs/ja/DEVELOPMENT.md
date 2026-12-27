@@ -222,9 +222,10 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
 
 エージェントがプルリクエストを用意し、チェックを実行し、オーナーの許可の後に、リリースとそのタグを公開します。[AGENTS.md](../../AGENTS.md#branches-and-pull-requests)に書いてあります。下の手順では、昇格を始める許可と、手順2と3のリポジトリの設定も、オーナーに任せています。これは2026-12-11に決まりました。下の「昇格についての決定」を見てください。
 
-2026-12-23の時点で、リポジトリにはルールセットが6つあります。手順3は、そのうち最初の3つを変えます。
+2026-12-27の時点で、リポジトリにはルールセットが7つあります。手順3は、そのうち最初の4つを変えます。
 
-- `protected-lines`は、`master`と`next`に掛かります。変更は、プルリクエストを通してだけ入ります。作者と、最後にpushした人のほかに、1人の承認が要ります。`ci-ok`のチェックも通らなければなりません。削除とforce pushはできません。管理者は、プルリクエストに限って、このルールを越えてマージできます。セッションがそうしてよい条件は、AGENTS.mdの[「Review and merge」](../../AGENTS.md#review-and-merge)にあります。
+- `protected-lines`は、`master`と`next`に掛かります。変更は、プルリクエストを通してだけ入ります。`ci-ok`のチェックが通らなければなりません。削除とforce pushはできません。管理者は、プルリクエストに限って、このルールを越えてマージできます。アドバイザリからの修正のマージでは、この範囲を一時的に広げます([docs/releases/README.md](releases/README.md))。
+- `owner-approves`は、`master`と`next`に掛かります。プルリクエストには、コードのオーナー(`.github/CODEOWNERS`)の承認が要ります。最後のpushは、pushした人以外が承認しなければなりません。リポジトリの管理者は対象外なので、オーナー自身のプルリクエストには要りません(AGENTS.mdの[「Review and merge」](../../AGENTS.md#review-and-merge))。
 - `v2x-mirror`は、`v2.x`に掛かります。削除とforce pushはできません。
 - `v2x-update-by-admin`は、`v2.x`に掛かります。更新できるのは、リポジトリの管理者だけです。ワークフローを例外にすることはできません。個人のアカウントが持つリポジトリのルールセットでは、GitHub Actionsを例外に指定できないからです。
 - `release-tags`は、`v*`のタグに掛かります。タグを作り、動かし、消せるのは、リポジトリの管理者だけです。
@@ -244,7 +245,7 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
 
 1. **最後に`master`を`next`へマージします。エージェントの作業です**。ほかの`master`から`next`へのマージと同じく、プルリクエストで`master`を`next`へマージします。こうすると、`next`にすべてのv2系の修正が入ります。ここから手順5まで、`master`へはほかに何もマージしません。v2系の修正が待てないときは、手順2の前にその修正をマージし、この手順を繰り返します。
 2. **`v2.x`の更新を止めます。オーナーの作業です**。`v2.x`と`master`が同じコミットを指すことを確かめます。このとき、`git ls-remote origin refs/heads/master refs/heads/v2.x`は、1つのidを2回出力します。idが違うときは、`git fetch origin && git push origin origin/master:refs/heads/v2.x`で`v2.x`を更新し、もう一度確かめます。`master`に無いコミットが`v2.x`にあると、gitがこのpushを拒みます。直し方は、ワークフローのジョブのログにあります。ワークフローは、`gh workflow run mirror-v2x.yml --ref master`で実行します。idが一致したら、`gh workflow disable mirror-v2x.yml`でワークフローを無効にします。これ以降、`v2.x`はv2系の最後のコミットに留まり、だれも`master`を`v2.x`へpushしません。この手順は、手順5の前にしてください。手順5で作るマージコミットの最初の親は`v2.x`の先頭なので、そのマージの後に`v2.x`を更新すると、`v2.x`がv3系へfast-forwardされます。ワークフローがまだ動いていると、その更新を求めて失敗します。手順3の後は、GitHubがそのようなpushを拒みます。手順4は、手順5のマージコミットからワークフローのファイルを消します。
-3. **ほかの系列と同じように`v2.x`を保護します。オーナーの作業です**。`protected-lines`の対象に`refs/heads/v2.x`を加え、`v2x-mirror`と`v2x-update-by-admin`を消します。それ以降、`v2.x`は、`master`と同じルールで、プルリクエストを通してだけ変わります。CIを変える必要はありません。[test.yml](../../.github/workflows/test.yml)は、既に`v*.x`へのpushとプルリクエストで動きます。
+3. **ほかの系列と同じように`v2.x`を保護します。オーナーの作業です**。`protected-lines`と`owner-approves`の対象に`refs/heads/v2.x`を加え、`v2x-mirror`と`v2x-update-by-admin`を消します。それ以降、`v2.x`は、`master`と同じルールで、プルリクエストを通してだけ変わります。CIを変える必要はありません。[test.yml](../../.github/workflows/test.yml)は、既に`v*.x`へのpushとプルリクエストで動きます。
 4. **`next`を準備します。エージェントの作業です**。`next`への2つのプルリクエストを、次の順番にマージします。
    - 1つ目のプルリクエストは、`.github/workflows/mirror-v2x.yml`を消し、昇格の後のブランチを説明します。説明するのは、README.mdのブランチの運用、AGENTS.mdのブランチのテーブルとルール、SECURITY.mdのサポートするバージョン、`.github/PULL_REQUEST_TEMPLATE.md`の「Target branch」です。v2系の修正は`v2.x`を対象にし、v3系の修正は`master`を対象にします。README.mdのバッジは、画像の`branch=next`とリンクの`query=branch%3Anext`を、`master`へ変えます。このプルリクエストは、`.github/dependabot.yml`に、`target-branch: "v2.x"`を持つ2つ目の`github-actions`のエントリーも加えます。こうすると、手順5からは、`master`のこのファイルにそのエントリーがあります。Dependabotはこのファイルをデフォルトブランチからだけ読み、`target-branch`の無いエントリーではデフォルトブランチだけを更新します。そのため、新しいエントリーが無いと、v2系をサポートする間、`v2.x`のワークフローでSHAに固定したactionが更新されません。このプルリクエストではサイトも系列に合わせて移します。未リリースのv3.1が現行版として表示されないようにするためです。`next`の[`site/README.md`](https://github.com/matsumotory/ngx_mruby/blob/next/site/README.md#repository-layout-and-the-generator)の「Repository layout and the generator」に従い、`.github/workflows/site.yml`を`master`で実行して`master`からデプロイするようにし、`/v2/`を`v2.x`の`docs/`からビルドするようにします。`site-v2.yml`と`site-dispatch.yml`の2つのファイルは削除します。
 
@@ -255,7 +256,7 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
      - `nginx-tests-nightly.yml`は、`next`で`nginx-tests.yml`を起動します。手順5からは`master`にもそのワークフローがあるので、`master`でも起動するようにします。
      - `gem-heads.yml`は、毎週の報告で`v2.x`をチェックアウトするようにします。この報告があるのは、v2系がgemのロックをコミットしていないためです。手順5の後のデフォルトブランチには、ロックがあります。
      - `site/`では、次のものを変えます。リポジトリへのリンクが指すブランチ(`scripts/lib/site.mjs`の`GITHUB_REF`)、バッジのブランチ(`scripts/lib/project-badges.mjs`、`scripts/check-project-badges.mjs`)、デプロイ元のブランチ(`scripts/check-live.mjs`の`BRANCH`、`scripts/lib/deployment-evidence.mjs`)、`scripts/check-ci.sh`がv2系のページを作るツリー(`origin/master`の代わりに`origin/v2.x`)、これらの名前を持つテスト(`scripts/test-site-workflow.mjs`、`scripts/test-deployment-evidence.mjs`)です。変えないと、`/v2/`のページがエラーなしでv3系のファイルへリンクし、手順5のマージの後に`verify-live`のジョブが失敗します。
-     - 利用者向けのコマンドとリンクは、`master`へ向けます。対象は、トップページのコマンドとそのチェック(`site/src/home-page/text.mjs`、`site/scripts/check-home.mjs`、`site/scripts/check-home-interaction.mjs`)、`examples/`、`docs/install/README.md`、`docs/guides/agent-proxy.md`、`docs/guides/proxy-examples.md`と、それぞれの日本語のページです。次のコマンドで、バッジとあわせて一覧できます。`git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`。`docs/HANDOFF.md`と`docs/proposals/`へのリンクは、SECURITY.mdのものを含めて、`next`のままにします。
+     - 利用者向けのコマンドとリンクは、`master`へ向けます。対象は、`examples/`、`docs/install/README.md`、`docs/guides/agent-proxy.md`、`docs/guides/proxy-examples.md`と、それぞれの日本語のページです。次のコマンドで、バッジとあわせて一覧できます。`git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`。`docs/HANDOFF.md`と`docs/proposals/`へのリンクは、SECURITY.mdのものを含めて、`next`のままにします。
      - リンクでない文にも、`next`やプレリリースを書いているものがあります。CONTRIBUTING.mdのブランチのテーブル、インストールガイド、ガイド(「v3.0.0-rc.1から試せます」「`next`ブランチにあります」など)、トップページと、それぞれの日本語のページです。
      - AGENTS.mdは、`docs/HANDOFF.md`と`docs/proposals/`が`next`だけにあると書いています。手順5の後は、最後に`next`をマージした時点のものが`master`にもあります。最新のものは`next`に残します。
      - `docs/releases/README.md`と`docs/test/README.md`は、リリースをどのブランチから出すかと、ワークフローがどのブランチで動くかを書いています。

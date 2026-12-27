@@ -15,12 +15,11 @@ name: test
 #   changes against the base. A change of the code (or of a file of no
 #   category) runs the four standard cells of the build matrix (nginx
 #   1.31.11 with the static module, 1.30.9 with the dynamic module, the
-#   sanitizer cell and the cell under valgrind, which runs as three jobs), soak
-#   and perf; a change of
-#   the tests alone runs the same four cells (and soak or perf when their
-#   own files changed); any other change runs none of them. The label
-#   full-matrix (the check pull request before a tag) runs every cell and
-#   soak, whatever the files;
+#   sanitizer cell and the cell under valgrind, which runs as three jobs),
+#   soak and perf; a change of the tests alone runs the same four cells (and
+#   soak or perf when their own files changed); any other change runs none of
+#   them. The label full-matrix (the check pull request before a tag) runs
+#   every cell and soak, whatever the files;
 # - a push to a branch (master, next, v*.x): only changes, files and ci-ok.
 #   master and next take changes only through pull requests, and condition 2
 #   of "Review and merge" in AGENTS.md says when the run of a pull request
@@ -38,9 +37,10 @@ name: test
 # the build jobs, one cell of the build matrix runs nginx under valgrind and
 # the others run it directly. A cell under valgrind runs as three jobs, each
 # with a third of the suite (the matrix key TEST_SH_PART,
-# test/t/cases/_part.rb), because the whole suite under valgrind takes about an
-# hour. A manual run with the input "valgrind" runs every cell under valgrind
-# except the sanitizer cell, each as three jobs; the nightly run that
+# test/t/cases/_part.rb), because half of the suite under valgrind can take
+# longer than the timeout-minutes of the job. A manual run with the input
+# "valgrind" runs every cell under valgrind except the sanitizer cell, each as
+# three jobs; the nightly run that
 # .github/workflows/valgrind-nightly.yml starts on its schedule is such a
 # run, and pull requests do not start it. A cell under
 # valgrind fails when valgrind reports an error, or a leak that
@@ -155,15 +155,13 @@ jobs:
         run: |
           # The cells of the build job. full: every combination of the
           # versions and options below, the cell that runs nginx under
-          # valgrind on every run (VALGRIND_ON_EVERY_RUN; include adds it as
-          # combinations of their own, one for each part of the suite, so the
-          # names of its jobs have the values: "build (1.31.11, valgrind, 1/3)"
-          # and so on) and the sanitizer cell: nginx, ngx_mruby
-          # and mruby built with AddressSanitizer (LeakSanitizer included) and
-          # UndefinedBehaviorSanitizer, which runs nginx directly, because
-          # valgrind does not work with ASan), and the cell that builds the
-          # dynamic module with NDK linked into nginx (NDK_LINKED), as
-          # build.sh does; the other dynamic cells build NDK as
+          # valgrind on every run (VALGRIND_ON_EVERY_RUN; the jobs
+          # "build (1.31.11, valgrind, 1/3)", 2/3 and 3/3), the sanitizer cell
+          # (nginx, ngx_mruby and mruby built with AddressSanitizer,
+          # LeakSanitizer included, and UndefinedBehaviorSanitizer, which runs
+          # nginx directly, because valgrind does not work with ASan), and the
+          # cell that builds the dynamic module with NDK linked into nginx
+          # (NDK_LINKED), as build.sh does; the other dynamic cells build NDK as
           # ndk_http_module.so, as the images do. NDK_LINKED has the one
           # value "" in the combinations, so that the include that sets it
           # makes a cell of its own instead of changing the cell of 1.31.11
@@ -287,10 +285,11 @@ jobs:
           # already split) is listed once for each part.
           if [ "${VALGRIND_INPUT}" = true ]; then
             full_matrix=$(jq -c '
-              .TEST_SH_PART = ["1/3", "2/3", "3/3"]
+              ["1/3", "2/3", "3/3"] as $parts
+              | .TEST_SH_PART = $parts
               | .include |= map(
                   if .SANITIZER == "" and (has("TEST_SH_PART") | not)
-                  then . + {"TEST_SH_PART": "1/3"}, . + {"TEST_SH_PART": "2/3"}, . + {"TEST_SH_PART": "3/3"}
+                  then . + ($parts[] | {"TEST_SH_PART": .})
                   else . end)
             ' <<< "${full_matrix}")
           fi

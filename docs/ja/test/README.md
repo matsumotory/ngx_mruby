@@ -68,7 +68,7 @@ CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、n
 
 ## 必須のステータスチェック
 
-`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルの2つのジョブも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
+`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルの3つのジョブも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
 
 プルリクエストの実行は、作成、再オープン、headへのpush、readyへの変更で始まります。イベントは`pull_request`の`opened`、`synchronize`、`reopened`、`ready_for_review`です。Draftでは`changes`と`ci-ok`以外は動かず、ジョブ名も`ci-ok (draft)`になります。この実行ではテストしません。GitHubはDraftをマージしません。このジョブは別の名前なので、成功してもheadに`ci-ok`は付きません。そのため、readyにして始まる実行が成功するまで、headは必須チェックを満たしません。他のPR用ワークフローもDraftではスキップします。
 
@@ -86,7 +86,7 @@ CIが受け持つのは、1台のマシンでは用意しきれないものと�
 
 readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`と`python3 .github/scripts/check_public_text.py`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
 
-readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。valgrindのセルのジョブと`perf`は、これより長くなりました。2026年12月には、valgrindの2つのジョブが51分27秒と36分21秒([実行51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225))、`perf`が32分47秒([実行51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082))かかりました。その後、valgrindのセルは、送るリクエストを減らして3つのジョブになり、`perf`の2つのシナリオも、送るリクエストを減らしました。いまの時間は、valgrindの1つのジョブが24分から32分([CIのvalgrind](#ciのvalgrind))、`perf`が約25分の見込みです。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
+readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。valgrindの下のジョブは、これより長くかかります([CIのvalgrind](#ciのvalgrind))。`perf`も長く、2026年12月には32分47秒かかりました([実行51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082))。その後、2つのシナリオが送るリクエストを減らしたので、いまは約25分の見込みです。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
 
 ### 実行するジョブの選択
 
@@ -113,7 +113,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | sanitizerのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
 | valgrindのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
 
-PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/3)`から`3/3`の3つのジョブで実行します。ジョブはそれぞれビルドして、スイートの3分の1を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.10をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
+PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/3)`、`2/3`、`3/3`の3つのジョブで実行します。ジョブはそれぞれビルドして、スイートの3分の1を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.10をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
@@ -151,7 +151,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。`mruby-master`は「Run workflow」のときにだけ動きます。説明は[mrubyのmasterでテストする](#mrubyのmasterでテストする)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
+`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。`mruby-master`は「Run workflow」のときにだけ動きます。説明は[mrubyのmasterでテストする](#mrubyのmasterでテストする)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -406,7 +406,9 @@ $ TEST_SH_PART=2/3 sh test.sh
 $ TEST_SH_PART=3/3 sh test.sh
 ```
 
-`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは、平均に近い2秒として数えます。CIの組の時間の差が大きくなったら、重さを直してください。新しいケースに行を足す必要はありません。`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ることと、`K/N`でない値で止まることを確かめます。CIのジョブは、これを流しません。`_part.rb`を変えた後と、ケースのファイルの名前を変えたか消した後に、流してください。
+`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは5秒として数えます。新しいケースは、数秒で終わるなら行を足す必要はありませんが、何分もかかるなら足してください。`mcp_checks.rb`は行が無かったので、11〜21分かかるのに5秒と数えられていました。CIの組の時間の差が大きくなったら、重さを直してください。ジョブのログには、各ケースが始まった時刻が`ngx_mruby testing case: ...`の行に出ます。ケースの時間は、同じnginxで先に何を流したかでも変わります。`mcp_checks.rb`は、同じコードで、2組に分けた2番目では650秒、1番目では1249秒かかりました。そのため、表には2回の実行の長いほうを書いています。次の段落の2つのケースは、減らした後に残る割合を掛けた時間です。
+
+`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ること、`K/N`でない値で止まること、`test.yml`がvalgrindのセルのすべての組を流すこと、その組のいちばん長いものが、重さで平均の1.3倍までに収まることを確かめます。CIのジョブはこれを流しません。ケースのファイル名、表、`test.yml`の組のどれかを変えたら流してください。
 
 `event_change.rb`と`mcp_checks.rb`は、`NGINX_RUNNER`がvalgrindを指すときに、送るリクエストを減らします。`test.sh`は、mrubyを`MRB_GC_STRESS`(メモリの確保のたびにフルGC)でビルドするので、valgrindの下では、これらのケースの1つのリクエストに0.1から0.3秒かかります。何を減らすかは、`test/t/cases/_event_change_client.rb`と`test/t/cases/mcp_checks.rb`の先頭のコメントにあります。減らすのは、同じコードをもう一度通るだけのリクエストです。2つのケースが通るngx_mrubyとgemのCのコードの関数、行、分岐は、どちらの量でも同じです。`--coverage`を付けたビルド(`NGINX_EXTRA_CC_OPT`、`NGINX_EXTRA_LD_OPT`、`NGX_MRUBY_CFLAGS`、`NGX_MRUBY_LDFLAGS`)と、1つの`EVENT_CHANGE_SEED`を使い、gcovで測りました。減らすものを変えたら、測り直してください。`TEST_SH_VALGRIND_FULL=1`を指定すると、valgrindの下でも全部を送ります。
 
@@ -500,7 +502,8 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
 - `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、18288、18289、18302、18369、12357、12379、12393。12357は、`_second_instance.rb`とは別のときに使います
 - UDPのセッションのヘルパーの`_udp_wait_session.rb`が、エコーのupstreamを含めて使う、12393から12396。このヘルパーは、ワーカーのケースが始まる前に終わります
-- `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
+- `test/t/cases/_agent_proxy_client.rb`、`test/t/cases/_agent_reference.rb`、`test/t/cases/home_gateway.rb`が動かすLLMのモックのupstreamが使う、12372と12373
+- `test/t/cases/home_gateway.rb`が動かすMCPサーバーのモックが使う18248
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
 - `test/t/cases/_event_change_client.rb`が動かすSSEのupstreamが使う18296
 - `test/t/cases/_body_reader_client.rb`が動かすupstreamが使う18232
@@ -636,8 +639,8 @@ docker rm -f ngx-otelcol ngx-otel
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。
 
-- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/3)`から`build (1.31.11, valgrind, 3/3)`の3つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、3つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は3つとも必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
-- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように3つのジョブで実行します。どのセルも同じスイートを流すので、分けないセルは、PRのセルと同じようにジョブの上限に近づくからです。sanitizerのセルは1つのジョブのままです。
+- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/3)`、`build (1.31.11, valgrind, 2/3)`、`build (1.31.11, valgrind, 3/3)`の3つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、3つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は3つとも必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
+- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように3つのジョブで実行します。どのセルも同じスイートを流すので、それより少ないジョブに分けると、PRのセルがそうだったように、ジョブの上限に達するからです。sanitizerのセルは1つのジョブのままです。
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -645,11 +648,9 @@ docker rm -f ngx-otelcol ngx-otel
 
 - 夜間の実行：`.github/workflows/valgrind-nightly.yml`が毎日18:23 UTC、日本時間03:23に、上の項目の`valgrind`入力を付けた`test.yml`の実行を起動し、終了を待って、その実行が失敗したら失敗します。GitHubの定期実行はデフォルトブランチのファイルから動くため、#674で入った`master`のファイルが`master`と`next`の実行を起動します。PRでは起動しません。`test.yml`か`test/valgrind.supp`を変えるPRは、PR自身の実行で、valgrindのセルを1つ動かします。すべてのセルをvalgrindの下で動かすには、次の夜間の実行を待つか、そのブランチで`valgrind-nightly.yml`か、`valgrind`入力を付けた`test.yml`を「Run workflow」で実行します。この実行は必須チェックの`ci-ok`を出さず、ジョブの名前は`ci-ok (valgrind)`です。[実行するジョブの選択](#実行するジョブの選択)を参照してください。
 
-valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルはジョブを分けて実行します。
+valgrindの下のセルの時間は、ほとんどがスイートの時間で、スイートとともに延びます。2026年12月23日には、このセルが`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルだったので([実行51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107))、2つのジョブに分けました。12月27日には、その1つ目が60分に達し、2つ目は37分かかりました([実行52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207))。12月26日の夜間の実行でも、valgrindの下の20のジョブのうち2つが60分に達しました([実行51989598969](https://github.com/matsumotory/ngx_mruby/actions/runs/51989598969))。そのため、このセルは3つのジョブで実行します。ジョブがテストの前にすること(OpenSSL、mruby、nginxのビルド)は、後の2つの実行で3〜10分でした。`ngx_otel_module`をビルドするセルでは、どのジョブにも、そのビルドの7〜8分が加わります([OpenTelemetry](#opentelemetry))。
 
-2つのジョブに分けていた2026年12月26日の[実行51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)では、このセルの1/2が51分27秒、2/2が36分21秒かかりました。そのうち、ビルドが4分から5分です。`event_change.rb`は1058秒、`mcp_checks.rb`は500秒で、どちらも2/2にありました。runnerの速さには2倍の差があります。2026年12月25日の夜間の実行[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)にある2/2の10個のジョブで、`event_change.rb`は677秒から1422秒かかりました。
-
-その後、この2つのケースは、valgrindの下で送るリクエストを減らしました([テストを実行する](#テストを実行する))。ubuntu:22.04のコンテナ(linux/arm64)で、`event_change.rb`は1133秒から582秒に、`mcp_checks.rb`は534秒から434秒になりました。この割合と、実行51869039225のケースの時間から計算すると、3つのジョブはビルドを含めて24分から32分ずつの見込みです。2つのジョブに分けると39分になります。runnerの速さによって、1つのジョブは15分から35分になりえます。
+その後、いちばん長い2つのケースの`event_change.rb`と`mcp_checks.rb`は、valgrindの下で送るリクエストを減らしました([テストを実行する](#テストを実行する))。ubuntu:22.04のコンテナ(linux/arm64)で、`event_change.rb`は1133秒から582秒に、`mcp_checks.rb`は534秒から434秒になりました。`test/t/cases/_part.rb`の重さでは、各ジョブのテストは29分です。runnerの速さには2倍の差があります。2026年12月25日の夜間の実行[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)にある2/2の10個のジョブで、`event_change.rb`は677秒から1422秒かかりました。
 
 valgrindの下のセルは、`NGINX_HEATTIME=180`を付けて`test.sh`を流し、次のオプションでnginxを動かします。この値は[nginxがlistenするまで待つ](#nginxがlistenするまで待つ)で説明しています。
 
@@ -930,10 +931,11 @@ $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -q
 
 ## LLMのモックをテストで使う
 
-`test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の3つの場所で、エージェントプロキシのupstreamの代わりを務めます。
+`test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の場所で、エージェントプロキシのupstreamの代わりを務めます。
 
 - メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`、`json_read_*`、`peer_hook_*`、`first_byte_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
 - ケースの`test/t/cases/agent_proxy.rb`：そのヘルパーの`test/t/cases/_agent_proxy_client.rb`は、リクエストを送る間、モックを自分のプロセスの中で12372と12373で動かします。ケースは、現在のビルドで動くエージェントプロキシのレシピを、`test/conf/conf.d/60-agent-proxy.conf`のサーバで確かめます。このサーバのポートは18132です。レシピは5つあります。1つ目はserver rewriteハンドラで、既知でないクライアントのキーを401で拒否し、serverのレベルの`error_page`がJSONのボディを付けます。そのリクエストはupstreamに届きません。2つ目はaccessハンドラで、JSONのボディの`model`で2つのupstreamブロックの1つを選び、クライアントの認証情報を差し替えます。3つ目は、クライアントのキーごとの`limit_conn`です。拒否は、`limit_conn_status 460`と`error_page`を通して、`retry-after`の付いたJSONの429になります。クライアントがストリームを閉じた後は、スロットがまた空きます。4つ目は、upstreamの529を変えずにクライアントへ渡すことです。5つ目は、`$upstream_status`を読むlogハンドラです。同じレシピは、`location = /v1/responses`でも、Responses APIのリクエストで動きます。そこでは、プロキシ自身が返す401と429のボディはResponses APIのエラーの形式を使い、upstreamのエラーは503と429です。ケースは、50個のデルタのストリームが1バイトも違わずに届くことも確かめます。確かめるストリームは、Messages APIのストリーム1つと、ストリームを終えるイベントの種類ごとのResponses APIのストリーム1つずつです。
+- ケースの`test/t/cases/home_gateway.rb`：このケースは、`test/conf/conf.d/165-home-gateway.conf`のゲートウェイの後ろの2つのモデルAPIとして、モックを自分のプロセスの中で12372と12373に1つずつ動かします。このゲートウェイのポートは18247です。
 
 ```console
 $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
@@ -1340,7 +1342,7 @@ v3系のリリースは、GHCRにイメージを公開し、ソースのtarball�
 
 | ファイル | 役割 |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | `ngx_mruby-VERSION.tar.gz`を作る。中身は、コミットの`git archive`、`build_config.rb.lock`のサードパーティのgem、mruby-redisのhiredisである。gemは、ロックのコミットだけを持つgitのリポジトリとして`mruby/build/repos/<build>/`に置く。hiredisは、`mrbgem.rake`が示すタグとコミットで`mruby/build/host/mrbgems/mruby-redis/`に置く。mrubyのビルドとgemはそのチェックアウトを見つけ、何もcloneしない。最上位の`bundled_sources.json`が、同梱したソースを、リポジトリ、ライセンス、ライセンスのファイルとともに挙げる。コミットかバージョンも、分かるものには書く。`linked`は、モジュールがそのソースを含むかどうかを示す。git、ruby、GNU tar、GitHubへのアクセスが要る |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | `ngx_mruby-VERSION.tar.gz`を作る。中身は、コミットの`git archive`、`build_config.rb.lock`のサードパーティのgem、mruby-redisのhiredisである。トップページの、スクロールに合わせて進む絵は入らない(`site/src/home-page/film/.gitattributes`の`export-ignore`。GitHubのソースの書庫にも入らない)。数十MBあり、ngx_mrubyのビルドには要らないからである。gemは、ロックのコミットだけを持つgitのリポジトリとして`mruby/build/repos/<build>/`に置く。hiredisは、`mrbgem.rake`が示すタグとコミットで`mruby/build/host/mrbgems/mruby-redis/`に置く。mrubyのビルドとgemはそのチェックアウトを見つけ、何もcloneしない。最上位の`bundled_sources.json`が、同梱したソースを、リポジトリ、ライセンス、ライセンスのファイルとともに挙げる。コミットかバージョンも、分かるものには書く。`linked`は、モジュールがそのソースを含むかどうかを示す。git、ruby、GNU tar、GitHubへのアクセスが要る |
 | `dist/vendored_sources.json` | ngx_mrubyのツリーかgemの中にあるほかのプロジェクトのソースのうち、ロックに載らないもの(Prism、mruby-onig-regexp、Onigmoなど)の一覧。それぞれのライセンスと、分かるものはコミットを書く。`make_tarball.sh`が、これを`bundled_sources.json`に加える。取り込んだソースを変えるときは、この一覧の項目も変える。`mrbgems/`にあるほかの作者のgemの項目が無いときと、項目がツリーと合わないときは、`make_tarball.sh`が止まる |
 | `dist/Dockerfile` | tarballを置いたディレクトリから、公式のnginxイメージ(`NGINX_IMAGE`。DebianかAlpine)をベースにしたイメージをビルドする。builderのステージは、ビルドに要るパッケージを入れ、イメージの`NGINX_VERSION`のnginxのソースを取得する。取得は`dist/fetch_nginx.sh`が行い、nginxの開発者の鍵で署名を確かめる。その後、`RUN --network=none`で`dist/build_modules.sh`を動かすので、tarballに含まれないソースをビルドが必要とすると、ビルドが失敗する |
 | `dist/build_modules.sh` | イメージの`nginx -V`の引数に、NDKとngx_mrubyの`--add-dynamic-module`を加えてnginxをconfigureする。mrubyはリリースのビルドと同じく`-O3 -g`でビルドし、`MRB_GC_STRESS`は付けない。最後に`make modules`を流す |
@@ -1761,7 +1763,7 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 デプロイの前に、ビルドしたサイトをブラウザで検査するジョブはありません。ブラウザの検査は全部、手元の`site/`の`npm run check:ci`(`site/scripts/check-ci.sh`)で流します。`docs/`、`site/`、`examples/`を変えるプルリクエストの作者は、readyにする前にこれを流し、結果を「How was this tested」に書きます。`npm run check:ci`は次を流します。
 
 1. `build`のジョブの検査を流します。`npm run build`、v2系のページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`site/DESIGN.md`の値を`tokens.css`と比べる`check-design-md.mjs`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。`check-design-md.mjs`は、`site.yml`のステップにはありません。v2系のページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
-2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`(はじめにのページのコードブロックのコピーのボタン)、`check-home-interaction.mjs`(トップページの絵とその動き、コピーのボタン、リンク。動きの終わりを待つので約3分かかります)、v3系とv2系のページの`check-code-layout.mjs`、`check-focus.mjs`、`check-page-actions.mjs --browser`(両方の版の全部のページで、題の下のボタンが、依頼文とページのMarkdownをそのままコピーすること)、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
+2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`(はじめにのページのコードブロックのコピーのボタン)、`check-home-interaction.mjs`(トップページの最初の画面、読み込んだ後に点く灯り、場面を縦に並べた形、頼む文とそのカード、リンク)、`check-home-film.mjs`(トップページの、スクロールに合わせて進む絵。Chromiumで、GPUがあるときに流します。GPUが無いと何も検査せず、飛ばしたと最後に表示します)、`check-cta-edges.mjs`(トップページの白いボタンが平らなこと。縁が面と同じ色で、グラデーションと影が無いことを、何もしていないとき、ホバー、キーボードのフォーカス、押している間のそれぞれで確かめます)、v3系とv2系のページの`check-code-layout.mjs`、`check-focus.mjs`、`check-page-actions.mjs --browser`(両方の版の全部のページで、題の下のボタンが、依頼文とページのMarkdownをそのままコピーすること)、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
 
 `check-v2.mjs`は、ビルドしたサイトのリリースノートのページも検査します。v3系のリリースノートのページ(`/releases/vX.Y.Z/`と`/ja/releases/vX.Y.Z/`)に、その版がまだリリースされていないと伝えるバナー(`data-banner="unreleased"`)があるのは、gitのタグにその版が無いときだけです。検査は、バナーの文がページの言語の決まった文と一致すること、最新の安定版のGitHubのリリースへのリンクがあること、その版のプレリリースがあるときは最新のプレリリースのGitHubのリリースへのリンクがあることを確かめます。安定版のリンク先をサイトのノートにしないのは、そのノートがまだ`next`に無いことがあるからです。v3系とv2系のほかのページには、このバナーがあってはいけません。v3系とv2系の全部のページのサイドバーは、リリースノートを、グループのほかのページの後に、新しい版から順に並べます。リリースノートの各ページの「前へ」と「次へ」のリンクは、サイドバーで隣り合うページに進みます。
 
@@ -1775,6 +1777,6 @@ baseで`code`か`tests`が変わると、プルリクエストの手元の実行
 
 `master`を`next`へマージするプルリクエストも`docs/`を変えるので、作者は、readyにする前に、そのheadの`site/`で`npm run check:ci`を流します。`master`の`docs/test/README.md`にある「The 2.x pages of the site」の検査は、この実行の代わりになりません。その検査は、v3系のページを、マージを含まない`next`のcheckoutからビルドし、マージした後のツリーからはビルドしないからです。マージで、`docs/ja/`に日本語のページがある英語のページの変更が入るときは、同じプルリクエストで日本語のページも直します。`docs/releases/README.md`がその例です。`check-japanese.mjs`が、2つのページのコードブロックを比べるからです。こうすると、マージのpushで動く`site.yml`が、マージした後のツリーの検査で止まり、サイトをデプロイできなくなることを防げます。
 
-サイトのレイアウトと折り返しの検査(`check-styles.mjs`、`check-japanese-lines.mjs`)は、2つの組み合わせだけを測ります。PCの全画面にあたるChromiumの1440pxと、iPhoneのSafariにあたるWebKitの402pxです。`site/scripts/lib/patterns.mjs`がこの2つを持ちます。例外は、トップページの絵の中の文字だけです。`check-home-interaction.mjs`が、320、375、768、1024pxでも、ChromiumとWebKitの両方で測ります。
+サイトのレイアウトと折り返しの検査(`check-styles.mjs`、`check-japanese-lines.mjs`)は、2つの組み合わせだけを測ります。PCの全画面にあたるChromiumの1440pxと、iPhoneのSafariにあたるWebKitの402pxです。`site/scripts/lib/patterns.mjs`がこの2つを持ちます。例外は、窓いっぱいの絵の上に文字が載るトップページだけです。`check-home-interaction.mjs`が、320×640pxから1920×1080pxまでの9つの窓でも、ChromiumとWebKitの両方で測ります。`check-home-film.mjs`は、7つの窓で文字のコントラストを測ります。
 
 v2系の2つの入口のページの帯にあるバッジのうち、`test`、`valgrind-nightly`、CodeQL、zizmorのworkflowのバッジはGitHubから、OpenSSF Best Practicesのバッジはbestpractices.devから読みます。これらが、サイトで唯一の、別のoriginの画像です。ライセンスのバッジはサイトのファイルです。読み取り専用のbrowser contextは`scripts/lib/read-only-browser.mjs`にあり、同じoriginへのGETだけを許します。呼び出す側は画像のURLを正確に指定でき、そのURLへのGETには、ネットワークの代わりにローカルのfixtureで答えます。`npm run check:ci`が手元で流すブラウザの検査の`check-project-badges.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`と、`check-layout-parity.mjs`は、これらのURLに`scripts/lib/project-badges.mjs`の代わりの画像で答えます。そのため、外部のサービスが遅いか止まっていても、これらの検査は止まりません。`check-project-badges.mjs`は、外部の画像を断った状態でも各トップページを開き、帯の位置と大きさが変わらないことを確かめます。本物の画像を取るのは、デプロイの後の`check-live.mjs`だけです。`check-live.mjs`は、問題を報告する前に画像ごとに3回再試行します。

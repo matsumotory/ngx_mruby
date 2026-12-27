@@ -1,0 +1,939 @@
+// The film of the home pages, whose pictures go on with the scroll position, in
+// Chromium (site/DESIGN.md, "The way through the home page"). It needs a
+// graphics processor: without one the page shows its
+// parts below each other, which check-home-interaction.mjs checks, with what
+// else keeps a reader from the film. Then this check says that it has looked
+// at nothing and exits with 77, and check-ci.sh lists it as skipped.
+//
+// - Nothing of the film is loaded while the first screen comes, then its first
+//   three bundles, and more when the reader goes on. The pictures keep up with
+//   the reader on a slow line, and are the full ones on a fast one.
+// - The film takes the place of the photograph without a jump: their edges are
+//   at most one CSS pixel apart, and their light is about the same.
+// - A scroll position gives the same picture on the way down, on the way up and
+//   after a jump, and nothing is drawn while nothing changes.
+// - The play button goes through the film by its timetable. Whatever the reader
+//   does stops it, and the reader goes on from there, by hand or with the
+//   button. So does what takes the film away. The other button leads back to
+//   the start.
+// - The header offers the ask of the scene. At the end what one asks for stands
+//   in the middle of the ruby, which answers what is handed over, and is as
+//   before.
+// - A link to the asks leads to the end of the film.
+// - Another paint, another window and a browser without one of the codecs show the
+//   same moment. Where the film cannot go on, the page shows its parts, and the
+//   reader stays at the same scene.
+// - The words have the contrast of WCAG 2.2 AA with what is behind them, all the
+//   way and in both languages.
+//
+//   node scripts/check-home-film.mjs [--dist DIR] [--out DIR] [--only WORD]
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+import { askText } from '../src/home-page/asks.mjs';
+import { ANSWER, END, LIT, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { HOME } from '../src/home-page/text.mjs';
+import { areWhole } from './lib/home-film.mjs';
+import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
+import { serve } from './lib/serve.mjs';
+import { contrasts, linesOf } from './lib/text-contrast.mjs';
+
+const site = path.resolve(new URL('..', import.meta.url).pathname), SKIPPED = 77;
+const options = { dist: path.join(site, 'dist'), out: path.join(site, 'build-screenshots/home-film'), only: '' };
+for (let i = 2; i < process.argv.length; i += 2) {
+  const name = process.argv[i].slice(2), value = process.argv[i + 1];
+  assert.ok(value && name in options, 'usage: check-home-film.mjs [--dist DIR] [--out DIR] [--only WORD]');
+  options[name] = name === 'only' ? value : path.resolve(value);
+}
+const view = (width, height, deviceScaleFactor = 1) => ({ viewport: { width, height }, deviceScaleFactor });
+const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
+// Windows whose words are below a wide picture: half of a large screen, and a small window
+const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024) };
+const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
+// The greatest distance of the edges in CSS pixels, the least likeness of the
+// edges (1: the same) and the greatest mean difference of the light (of 255)
+const JOIN = { shift: 1, likeness: 0.5, light: 10 };
+const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
+// Letters of 24px and more need 3. Here they get less than 4.5 only while they wait for their light.
+const CONTRAST = 4.5, UNLIT = 3;
+const LANG = 'ja', words = HOME[LANG];
+const TOGETHER = 6; // pages at the same time, which wait for the film for most of it
+
+fs.mkdirSync(options.out, { recursive: true });
+const server = await serve(options.dist), home = `${server.url}/${LANG}/`;
+const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const notes = [];
+
+// ---- The page ----
+const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
+const numbers = (page) => page.evaluate(() => ({ draws: window.draws, frames: window.frames, time: Number(document.documentElement.dataset.time ?? 0), scroll: scrollY }));
+const timeOf = async (page) => (await numbers(page)).time;
+// The times of the larger pictures, which come over the film where it rests: pc-02850.avif is for 28.5
+const sharps = path.join(site, 'src/home-page/film/rests'), SHARP = (fs.existsSync(sharps) ? fs.readdirSync(sharps) : []).map((name) => { const [, form, time] = /^(\w+)-(\d+)/.exec(name); return { form, time: time / 100 }; });
+/** The middle of the widest gap between two of them in the wide film: there the reader sees the film itself, also at rest. */
+const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time).sort((a, b) => a - b).reduce(([middle, wide], time, i, all) => (i && time - all[i - 1] > wide ? [(time + all[i - 1]) / 2, time - all[i - 1]] : [middle, wide]), [28.2, 0])[0];
+let playsH265 = true; // Without it, a phone gets the small pictures only.
+/** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
+async function rests(page) {
+  const { width, height } = page.viewportSize(), form = width * 5 <= height * 4 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
+  const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : 'full';
+  let before = -1, quiet = 0, now;
+  for (let i = 0; i < 200; i++) {
+    now = await page.evaluate(([all, own]) => {
+      const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
+      const best = film && all.some((time) => Math.abs(time - film.time) < 0.02) ? 'sharp' : own;
+      return { frames: window.frames, pending: window.pending, shown: film?.shown, best, isThere: film ? Math.abs(film.time - film.goal) < 0.5 && film.shown === best : !isFilm };
+    }, [times, large]);
+    quiet = now.frames === before && !now.pending && now.isThere ? quiet + 1 : 0;
+    if (quiet === 2) return;
+    before = now.frames;
+    await page.waitForTimeout(120);
+  }
+  throw new Error(`the page does not come to rest: ${JSON.stringify(now)}`);
+}
+/** Opens the page and counts what it draws. With `waits`, the lights of the first screen have gone on. */
+async function open(context, { prepare, url = home, waits = false } = {}) {
+  const page = await context.newPage();
+  page.said = [];
+  page.asked = [];
+  page.on('console', (message) => page.said.push(message.text()));
+  page.on('pageerror', (error) => page.said.push(`error: ${error.message}`));
+  page.on('request', (request) => page.asked.push(request.url()));
+  page.got = { bytes: 0 };
+  await page.addInitScript(() => {
+    window.draws = window.frames = window.pending = window.textures = 0;
+    const { drawArrays, createTexture, deleteTexture } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;
+    WebGL2RenderingContext.prototype.drawArrays = function (...values) { window.draws++; return drawArrays.apply(this, values); };
+    WebGL2RenderingContext.prototype.createTexture = function () { window.textures++; return createTexture.call(this); };
+    WebGL2RenderingContext.prototype.deleteTexture = function (texture) { window.textures--; return deleteTexture.call(this, texture); };
+    window.requestAnimationFrame = (call) => {
+      window.frames++;
+      window.pending++;
+      return requestAnimationFrame.call(window, (now) => { window.pending--; call(now); });
+    };
+  });
+  await prepare?.(page);
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  if (waits) await page.waitForFunction(() => document.documentElement.dataset.lights === 'done' || !('film' in document.documentElement.dataset), null, { timeout: 15_000 });
+  return page;
+}
+/** Gives the page a line of so many Mbit/s, on which an answer starts after `latency` ms, and counts what comes over it. */
+async function limit(page, mbit, latency) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Network.enable');
+  client.on('Network.dataReceived', ({ dataLength }) => { page.got.bytes += dataLength; });
+  await client.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: mbit * 125_000, uploadThroughput: 125_000 });
+}
+/** The film is loaded at the first sign of the reader, here the one that a wheel begins to turn. */
+async function start(page) {
+  await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
+  await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 }).catch(() => assert.fail(`the film does not start: ${page.said.join(' / ')}`));
+}
+/** Goes to a time of the film by the scroll position. */
+async function goTo(page, time, steps = 1) {
+  const { height } = page.viewportSize(), from = await page.evaluate(() => scrollY), to = Math.round(scroll.inverse(time) * height);
+  for (let i = 1; i <= steps; i++) {
+    await page.evaluate((top) => new Promise((resolve) => {
+      scrollTo({ top, behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }), from + (to - from) * i / steps);
+  }
+  await rests(page);
+}
+const round = (page) => page.locator('.rounds [data-run]');
+const stateOf = (page) => page.evaluate(() => ({ state: document.querySelector('.rounds').dataset.state, label: document.querySelector('.rounds [data-run]').getAttribute('aria-label') }));
+const isFilm = (page) => page.evaluate(() => 'film' in document.documentElement.dataset);
+/** The part that the reader sees: in the film the one whose words are there, and on a page of parts the one in the middle of the window */
+const partOf = (page) => page.evaluate(() => {
+  const parts = [...document.querySelectorAll('.part')], isMiddle = ({ top, bottom }) => top <= innerHeight / 2 && bottom > innerHeight / 2;
+  return ('film' in document.documentElement.dataset ? parts.find((part) => 'shown' in part.dataset) : parts.find((part) => isMiddle(part.getBoundingClientRect())))?.dataset.words;
+});
+const pixels = (png) => sharp(png).removeAlpha().raw().toBuffer();
+async function differs(a, b) {
+  const [first, second] = await Promise.all([a, b].map(pixels));
+  return first.reduce((sum, value, i) => sum + Math.abs(value - second[i]), 0) / first.length;
+}
+const shoot = (page, name) => page.screenshot({ path: path.join(options.out, `${name}.png`) });
+/** What the canvas shows, without the words */
+async function pictureOf(page, name) {
+  const hidden = await page.addStyleTag({ content: '.part, .home-header, .rounds, .shade { opacity: 0 !important }' });
+  const png = await shoot(page, name);
+  await hidden.evaluate((element) => element.remove());
+  return png;
+}
+/** Nothing runs and nothing is drawn. */
+async function isQuiet(page, what, time = 700) {
+  const before = await numbers(page);
+  await page.waitForTimeout(time);
+  assert.deepEqual(await numbers(page), before, `something goes on ${what}`);
+}
+
+/**
+ * The golden ring around the ruby in a picture: its middle and the radius of its inner edge. On rays from a point inside
+ * it, the ring begins where the color is that of gold for some pixels. Then the circle that fits the points best
+ */
+async function ringOf(png, [x0, y0]) {
+  const { data, info: { width, height, channels } } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const isGold = (x, y) => { const i = (Math.round(y) * width + Math.round(x)) * channels, [r, g, b] = data.subarray(i, i + 3); return r > 60 && g > 0.6 * r && g < 0.92 * r && b < 0.62 * r; };
+  let points = [];
+  for (let k = 0; k < 180; k++) {
+    const [dx, dy] = [Math.cos(k * Math.PI / 90), Math.sin(k * Math.PI / 90)];
+    let run = 0;
+    for (let far = 0.15 * Math.min(width, height); ; far++) {
+      const [x, y] = [x0 + dx * far, y0 + dy * far];
+      if (x < 0 || y < 0 || x > width - 1 || y > height - 1) break;
+      run = isGold(x, y) ? run + 1 : 0;
+      if (run < 12) continue;
+      points.push([x - dx * run, y - dy * run]);
+      break;
+    }
+  }
+  let circle;
+  for (let round = 0; round < 4 && points.length > 20; round++) { // x² + y² = a x + b y + c, by least squares
+    const m = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    for (const [x, y] of points) for (const [i, u] of [x, y, 1].entries()) [x, y, 1, x * x + y * y].forEach((v, j) => { m[i][j] += u * v; });
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) { const by = m[j][i] / m[i][i]; m[j] = m[j].map((v, n) => v - by * m[i][n]); }
+    const [a, b, c] = m.map((row, i) => row[3] / row[i]), x = a / 2, y = b / 2;
+    circle = { x, y, radius: Math.sqrt(c + x * x + y * y), points: points.length };
+    points = points.filter((point) => Math.abs(Math.hypot(point[0] - x, point[1] - y) - circle.radius) < 0.06 * circle.radius);
+  }
+  return circle;
+}
+
+// ---- The photograph and the film ----
+/** The edges around the ruby, which the photograph and the film both show */
+async function edgesOf(png, box) {
+  const { data, info: { width, height, channels } } = await sharp(png).removeAlpha().greyscale().extract(box).blur(1.2).raw().toBuffer({ resolveWithObject: true });
+  const across = new Float32Array(width * height), down = new Float32Array(width * height), light = (i) => Math.log(4 + data[i * channels]);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      across[i] = light(i + 1) - light(i - 1);
+      down[i] = light(i + width) - light(i - width);
+    }
+  }
+  return { across, down, width, height };
+}
+/** Where the edges of `b` fit those of `a` best, in pixels, and how well (1: the same) */
+function shiftOf(a, b, reach = 5) {
+  const likeness = new Map(), at = (dx, dy) => likeness.get(`${dx} ${dy}`) ?? 0;
+  let best = [0, 0];
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      let both = 0, own = 0, other = 0;
+      for (let y = 2 * reach; y < a.height - 2 * reach; y++) {
+        for (let x = 2 * reach; x < a.width - 2 * reach; x++) {
+          const i = y * a.width + x, j = i + dy * a.width + dx;
+          both += a.across[i] * b.across[j] + a.down[i] * b.down[j];
+          own += a.across[i] ** 2 + a.down[i] ** 2;
+          other += b.across[j] ** 2 + b.down[j] ** 2;
+        }
+      }
+      likeness.set(`${dx} ${dy}`, both / Math.sqrt(own * other));
+      if (at(dx, dy) > at(...best)) best = [dx, dy];
+    }
+  }
+  // The top of a parabola through the best place and its neighbours
+  const top = (before, middle, after) => (before - after) / (2 * (before - 2 * middle + after));
+  const [dx, dy] = best, most = at(dx, dy);
+  return { x: dx + top(at(dx - 1, dy), most, at(dx + 1, dy)), y: dy + top(at(dx, dy - 1), most, at(dx, dy + 1)), likeness: most };
+}
+/** Where the film takes the place of the photograph, one lies over the other. */
+async function checkJoin(name, own) {
+  const context = await browser.newContext(own), page = await open(context, { waits: true }), { width, height } = own.viewport;
+  await start(page);
+  await goTo(page, 1.15); // The photograph has gone to its place in the film, and both are there.
+  const place = await page.evaluate((all) => {
+    const { left, top, width: wide, height: high } = document.querySelector('.photo').getBoundingClientRect(), form = 'low' in document.documentElement.dataset ? 'low' : wide > high ? 'wide' : 'tall';
+    return [left + all[form][0] * wide, top + all[form][1] * high];
+  }, Object.fromEntries(Object.entries(PHOTOGRAPHS).map(([form, { ruby }]) => [form, ruby.place])));
+  const only = async (shown, hidden, what) => {
+    const style = await page.addStyleTag({ content: `${shown} { opacity: 1 !important } ${hidden} { opacity: 0 !important }` }), png = await pictureOf(page, `join-${name}-${what}`);
+    await style.evaluate((element) => element.remove());
+    return png;
+  };
+  const photograph = await only('.photo', '.screen', 'photograph'), film = await only('.screen', '.photo', 'film');
+  const half = Math.min(width - place[0], height - place[1], place[1], width / 4, 150), box = { left: Math.round(place[0] - half), top: Math.round(place[1] - half), width: Math.round(2 * half), height: Math.round(2 * half) };
+  const shift = shiftOf(await edgesOf(photograph, box), await edgesOf(film, box)), far = Math.hypot(shift.x, shift.y);
+  // The light around the ruby, without the finest parts, which only the photograph has. Further out, a narrow window shows
+  // the end of the film's picture, which goes over into the dark.
+  const light = await differs(...await Promise.all([photograph, film].map((png) => sharp(png).extract(box).blur(8).png().toBuffer())));
+  assert.ok(far <= JOIN.shift, `${name}: the film is ${far.toFixed(2)} px beside the photograph (${shift.x.toFixed(2)} across, ${shift.y.toFixed(2)} down), over ${JOIN.shift}`);
+  assert.ok(shift.likeness >= JOIN.likeness, `${name}: the edges of the film are ${shift.likeness.toFixed(2)} like those of the photograph, under ${JOIN.likeness}`);
+  assert.ok(light <= JOIN.light, `${name}: the light differs by ${light.toFixed(1)} of 255, over ${JOIN.light}`);
+  notes.push(`${name} ${far.toFixed(2)} px from the photograph, light ${light.toFixed(1)}`);
+  await context.close();
+}
+
+// ---- The way down and up ----
+const PLACES = [6, 14.8, 28.2, 43, 57.2, 72, 90.6, 104, END];
+async function checkWay(name, own) {
+  const context = await browser.newContext(own), page = await open(context), down = [];
+  await start(page);
+  for (const time of PLACES) {
+    await goTo(page, time, 4);
+    assert.ok(Math.abs(await timeOf(page) - time) < 0.6, `${name}: the film rests at ${await timeOf(page)}, not at ${time}`);
+    await isQuiet(page, `at rest at ${time} (${name})`, 400);
+    down.push(await pictureOf(page, `${name}-${time}`));
+  }
+  let most = 0;
+  const compare = async (png, i, way) => {
+    const far = await differs(png, down[i]);
+    if (far > SAME) fs.writeFileSync(path.join(options.out, `${name}-${PLACES[i]}-${way}.png`), png);
+    assert.ok(far <= SAME, `${name}: ${PLACES[i]} is another picture on the way ${way} (${far.toFixed(2)} of 255, over ${SAME})`);
+    most = Math.max(most, far);
+  };
+  // Two places that follow each other are not the same picture, or the film would stand still.
+  for (let i = 1; i < down.length; i++) assert.ok(await differs(down[i], down[i - 1]) > 2, `${name}: the picture at ${PLACES[i]} is the one at ${PLACES[i - 1]}`);
+  for (const [i, time] of [...PLACES.entries()].reverse()) {
+    await goTo(page, time, 4);
+    await compare(await pictureOf(page, `${name}-now`), i, 'up');
+  }
+  // From the top in one jump, on a page that has loaded nothing yet
+  for (const i of [3, PLACES.length - 1]) {
+    const fresh = await open(context);
+    await goTo(fresh, PLACES[i]);
+    await compare(await pictureOf(fresh, `${name}-now`), i, 'by a jump');
+    await fresh.close();
+  }
+  notes.push(`${name} the same way down, up and by a jump (${most.toFixed(2)})`);
+  await context.close();
+}
+
+// ---- The words over what is behind them ----
+/** The second line of a heading is gray until what it says has happened: its color is mixed from that of the text and the dark. */
+const isGray = ({ color }) => Number(/^color\(srgb ([\d.]+)/.exec(color)?.[1] ?? 1) < 0.85;
+/** When a heading is looked at: as soon as it is there, all the way, on both sides of the light on its second line, and before it goes */
+function momentsOf(part) {
+  const [from, to] = LIT[part], found = [[from - 0.3], [to + 0.9]], STEP = 2.2;
+  for (let i = 0; i < WORDS[part].length; i += 4) {
+    const [first, last] = [WORDS[part][i + 1] + 0.5, WORDS[part][i + 2] - 0.2], count = Math.ceil((last - first) / STEP);
+    for (let k = 0; k <= count; k++) found.push([first + (last - first) * k / count, k === 0 || k === count]);
+  }
+  return found.sort(([a], [b]) => a - b);
+}
+/** Goes to a time, and waits until the film is about there with a picture of its own. */
+async function passBy(page, time) {
+  await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * page.viewportSize().height));
+  await page.waitForFunction((at) => {
+    const { film } = window.ngxHome;
+    return Math.abs(film.goal - at) < 0.1 && Math.abs(film.time - film.goal) < 0.45 && film.shown !== 'near';
+  }, time, { timeout: 15_000 });
+}
+async function checkWords(name, own) {
+  const context = await browser.newContext(own), weak = [], count = {};
+  let least = [Infinity];
+  const read = async (page, lang, place, { withHidden = false, withOther = false } = {}) => {
+    const lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .names), .home-header', least: 0.95, withHidden })).map((line) => ({ ...line, lang }));
+    if (withOther) {
+      await page.evaluate(() => window.speak(true));
+      lines.push(...(await page.evaluate(linesOf, { parts: '.scene[data-shown] .words', least: 0.95 })).map((line) => ({ ...line, lang: 'en' })));
+      await page.evaluate(() => window.speak(false));
+    }
+    // The words go, and what is behind them stays.
+    const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important } .icon, .ring { visibility: hidden !important }' });
+    const png = await page.screenshot();
+    await hidden.evaluate((element) => element.remove());
+    for (const line of lines) {
+      const [found] = await contrasts(png, [line]), isWaiting = line.size >= 24 && isGray(line);
+      if (!found) continue; // outside the window
+      if (found.contrast < (isWaiting ? UNLIT : CONTRAST)) weak.push(`${found.contrast.toFixed(2)} for "${line.text}" at ${place}`);
+      if (!isWaiting && found.contrast < least[0]) least = [found.contrast, line.text, place];
+      count[line.lang] = (count[line.lang] ?? 0) + 1;
+    }
+  };
+  for (const lang of ['ja', 'en']) {
+    const page = await open(context, { url: `${server.url}/${lang === 'en' ? '' : `${lang}/`}`, waits: true });
+    await start(page);
+    await page.addStyleTag({ content: '* { transition: none !important }' }); // Every color is the one of its place.
+    await read(page, lang, 'the start');
+    if (lang === LANG) {
+      // The headings of the other language stand at the same places over the same pictures.
+      await page.evaluate(async (url) => {
+        const other = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/html'), theirs = [...other.querySelectorAll('.scene h2')].map(({ innerHTML }) => innerHTML);
+        const all = [...document.querySelectorAll('.scene h2')].map((heading, i) => [heading, heading.innerHTML, theirs[i]]);
+        window.speak = (isOther) => { for (const [heading, words, others] of all) heading.innerHTML = isOther ? others : words; };
+      }, `${server.url}/`);
+      for (const part of Object.keys(LIT)) {
+        for (const [time, isEdge] of momentsOf(part)) {
+          await passBy(page, time);
+          assert.equal(await partOf(page), part, `${name}: the words at ${time}`);
+          if (isEdge) assert.ok(await areWhole(page, `.part[data-words="${part}"] h2`), `${name}: a part of the heading of ${part} is dark at ${time.toFixed(1)}`);
+          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true });
+        }
+      }
+      // Between the scenes the header alone is there.
+      for (const time of [9.6, 48, 74, 104]) {
+        await passBy(page, time);
+        await read(page, lang, `${time}, between the scenes`);
+      }
+    }
+    // At the end every ask stands at the same place, and the own words of the reader in a field of their own.
+    await goTo(page, END);
+    await read(page, lang, 'the end, all asks', { withHidden: true });
+    await page.evaluate(() => document.querySelector('.names input[value="words"]').click());
+    await read(page, lang, 'the end, the own words');
+  }
+  assert.ok(Math.min(...Object.values(count)) > 60, `${name}: ${JSON.stringify(count)} lines of words are measured`);
+  assert.deepEqual(weak, [], `${name}: the contrast of these words with what is behind them is too low`);
+  notes.push(`${name} contrast ${least[0].toFixed(1)}`);
+  await context.close();
+}
+
+// ---- The play button ----
+/** Seconds of the timetable that the film is away from its clock */
+const lagOf = (page) => page.evaluate(() => [performance.now(), Number(document.documentElement.dataset.time)]);
+async function runs(page, when, seconds = 0.9) {
+  assert.deepEqual(await stateOf(page), { state: 'play', label: words.pause }, `${when}: the film runs`);
+  const [from, a] = await lagOf(page);
+  await page.waitForTimeout(seconds * 1000);
+  const [to, b] = await lagOf(page), passed = play.inverse(b) - play.inverse(a), wanted = (to - from) / 1000;
+  // The film never runs ahead. On a processor with other work it takes a little longer, because it does not leap over pictures.
+  assert.ok(passed < wanted + 0.2 && passed > wanted * 0.6, `${when}: ${passed.toFixed(2)} seconds of the timetable in ${wanted.toFixed(2)}`);
+  const { scroll: top } = await numbers(page), { height } = page.viewportSize(), now = await timeOf(page);
+  assert.ok(Math.abs(scroll.at(top / height) - now) < 0.8, `${when}: the page is at ${scroll.at(top / height).toFixed(1)}, and the film at ${now}`);
+}
+/** The reader has taken over: the film stands where it was, but for how far the reader has gone, and the page with it. */
+async function stops(page, when, before, most = 1) {
+  await rests(page);
+  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.play }, `${when}: the film is stopped`);
+  const now = await timeOf(page), { scroll: top } = await numbers(page);
+  assert.ok(Math.abs(now - before) <= most, `${when}: the film goes from ${before} to ${now}`);
+  assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
+}
+const STOPS = {
+  'the round button': (page) => round(page).click(),
+  'the wheel': (page) => page.mouse.wheel(0, 40),
+  'a key': (page) => page.keyboard.press('ArrowDown'),
+  'a press beside everything': async (page) => { await page.mouse.move(700, 300); await page.mouse.down(); await page.mouse.up(); },
+  'a hidden tab': (page) => page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  }),
+};
+
+// ---- What a reader does, and what can fail ----
+/** The page has its parts below each other for this reason, and the reader is at the same scene. */
+async function showsParts(page, reason, part) {
+  await page.waitForFunction(() => !('film' in document.documentElement.dataset), null, { timeout: 20_000 }).catch(() => assert.fail(`the page does not show its parts: ${page.said.join(' / ')}`));
+  assert.ok(page.said.some((line) => line.includes(reason)), `the page does not say "${reason}", but: ${page.said.join(' / ')}`);
+  await rests(page);
+  if (part) assert.equal(await partOf(page), part, 'the reader stays at the same scene');
+  for (const panel of await page.locator('.panel').all()) {
+    await panel.scrollIntoViewIfNeeded();
+    await panel.locator('img').evaluate((image) => image.decode());
+  }
+  const styled = await page.evaluate(() => [...document.querySelectorAll('.photo, .part')].filter((element) => element.style.transform || element.style.opacity).map((element) => element.className));
+  assert.deepEqual(styled, [], 'the film leaves its places behind');
+  await isQuiet(page, 'on a page of parts');
+}
+const errorsOf = (page) => page.said.filter((line) => line.startsWith('error:'));
+const inFilm = async (context, time, more) => { const page = await open(context, more); await start(page); await goTo(page, time, 3); return page; };
+const CASES = {
+  async 'the first screen comes without the film, and then come three bundles'(context) {
+    const page = await open(context, { waits: false }), runs = () => [...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[4] ?? []))].map(Number).sort((a, b) => a - b);
+    await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
+    assert.deepEqual(page.asked.filter((url) => BUNDLE.test(url) || INDEX.test(url)), [], 'the first screen comes with something of the film');
+    // After some seconds they come on their own, and no more for a reader who does nothing.
+    await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    await page.waitForTimeout(3000);
+    assert.deepEqual(runs(), [0, 1, 2], 'the bundles for a reader who does not go down');
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
+    assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
+  },
+  async 'a jump to a scene loads what is there, and not what is passed'(context) {
+    const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
+    await start(page);
+    await page.waitForTimeout(1500);
+    const { height } = PC.viewport, before = page.got.bytes;
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(42) * height));
+    await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 41 && window.ngxHome.film.shown !== 'near', null, { timeout: 4000 }).catch(() => assert.fail('the picture of the scene does not come in four seconds'));
+    const bytes = page.got.bytes - before;
+    assert.ok(bytes < 1_200_000, `a jump to a scene loads ${(bytes / 1e6).toFixed(1)} MB before its picture is there`);
+    notes.push(`a jump with ${(bytes / 1e6).toFixed(1)} MB`);
+  },
+  async 'the pictures keep up with the reader on every line'(context) {
+    await Promise.all([[1.6, 150, 0.12, 0], [50, 30, 0.03, 0.9]].map(async ([mbit, latency, near, full]) => {
+      const page = await open(context, { prepare: (tab) => limit(tab, mbit, latency) });
+      await start(page);
+      await page.waitForTimeout(3000); // The reader looks at the first screen.
+      // As with a wheel, at a speed at which the whole film takes half a minute, and through a third of it
+      const got = await page.evaluate(([windows, end]) => new Promise((resolve) => {
+        const from = performance.now(), found = {};
+        const step = setInterval(() => {
+          const share = (performance.now() - from) / 30_000;
+          scrollTo({ top: share * windows * innerHeight, behavior: 'instant' });
+          const { shown } = window.ngxHome.film;
+          found[shown] = (found[shown] ?? 0) + 1;
+          if (share < end) return;
+          clearInterval(step);
+          const all = Object.values(found).reduce((a, b) => a + b);
+          resolve(Object.fromEntries(Object.entries(found).map(([name, count]) => [name, count / all])));
+        }, 40);
+      }), [WINDOWS, 1 / 3]);
+      const [missing, whole] = [got.near ?? 0, (got.full ?? 0) + (got.sharp ?? 0)].map((share) => Math.round(100 * share));
+      assert.ok(missing <= 100 * near, `at ${mbit} Mbit/s, for ${missing} % of the time the picture of the moment is not there`);
+      assert.ok(whole >= 100 * full, `at ${mbit} Mbit/s, the full pictures are there for ${whole} % of the time only`);
+      notes.push(`at ${mbit} Mbit/s ${missing} % without the picture of the moment and ${whole} % full`);
+    }));
+  },
+  async 'the line of a mobile network gets the small pictures'(context) {
+    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ type: 'cellular', effectiveType: '4g', saveData: false }) }); }) });
+    await start(page);
+    for (const time of [21, 42]) {
+      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * PC.viewport.height));
+      await page.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && window.ngxHome.film.shown !== 'near', time, { timeout: 5000 });
+      await page.waitForTimeout(1200);
+    }
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[3] ?? []))], ['small'], 'the bundles for a mobile network');
+  },
+  async 'the play button from the start, and every way to stop it'(context) {
+    const page = await open(context, { waits: true });
+    await start(page);
+    await page.locator('.watch').click();
+    await runs(page, 'from the start', 3);
+    for (const [how, stop] of Object.entries(STOPS)) {
+      const before = await timeOf(page);
+      await stop(page);
+      await stops(page, how, before, how === 'the wheel' || how === 'a key' ? 2.5 : 1);
+      // The reader goes on by hand, and then with the button from there.
+      const { scroll: top } = await numbers(page);
+      await page.mouse.wheel(0, 90);
+      await page.waitForFunction((y) => scrollY > y + 40, top);
+      await rests(page);
+      const from = await timeOf(page);
+      await round(page).click();
+      await runs(page, `on after ${how}`);
+      assert.ok(await timeOf(page) > from, `on after ${how}: the film goes back`);
+    }
+    await page.keyboard.press('Shift');
+    await runs(page, 'with a key that does nothing');
+    // The keyboard on the round button itself
+    await page.keyboard.press('Escape');
+    await rests(page);
+    await round(page).focus();
+    await page.keyboard.press('Space');
+    await runs(page, 'with the space bar on the round button');
+    const before = await timeOf(page);
+    await page.keyboard.press('Enter');
+    await stops(page, 'the Enter key on the round button', before);
+    await page.locator('.rounds [data-top]').click();
+    await rests(page);
+    assert.deepEqual([await timeOf(page), (await numbers(page)).scroll], [0, 0], 'the other button leads back to the start');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.photo')).opacity), '1', 'the photograph is there again');
+  },
+  async 'the play button, and what takes the film away meanwhile'(context) {
+    await context.close();
+    const isGone = async (page, how, part) => {
+      await page.waitForFunction(() => !('film' in document.documentElement.dataset), null, { timeout: 5000 }).catch(() => assert.fail(`${how} does not take the film away`));
+      await page.waitForTimeout(400);
+      await isQuiet(page, `after ${how}`, 1200);
+      assert.equal(await partOf(page), part, `after ${how}, the reader is at another scene`);
+    };
+    for (const [how, own, end] of [
+      ['less motion', PC, (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
+      ['a phone on its side', PHONE, (page) => page.setViewportSize({ width: PHONE.viewport.height, height: PHONE.viewport.width })],
+      ['the loss of the graphics processor', PC, (page) => page.evaluate(() => document.querySelector('.screen').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())],
+    ]) {
+      const other = await browser.newContext(own), page = await inFilm(other, 57.2);
+      await round(page).click();
+      await runs(page, how, 0.6);
+      await end(page);
+      await isGone(page, how, 'budget');
+      await other.close();
+    }
+    // The button of the first screen, where nothing comes
+    for (const [how, prepare] of [
+      ['an index that does not come', (tab) => tab.route(INDEX, (route) => route.abort())],
+      ['no graphics processor', (tab) => tab.addInitScript(() => {
+        const { getContext } = HTMLCanvasElement.prototype;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...more); };
+      })],
+    ]) {
+      const other = await browser.newContext(PC), page = await open(other, { prepare });
+      await page.evaluate(() => document.querySelector('.watch').click()); // A pointer over it would bring the film before.
+      await isGone(page, how, 'see');
+      await other.close();
+    }
+  },
+  async 'a finger on the screen stops the film'(context) {
+    await context.close();
+    const other = await browser.newContext({ ...PHONE, hasTouch: true, isMobile: true }), page = await open(other);
+    await start(page);
+    await page.locator('.watch').tap();
+    await runs(page, 'on a phone', 3);
+    const before = await timeOf(page);
+    await page.touchscreen.tap(200, 300);
+    await stops(page, 'a finger on the screen', before);
+    await round(page).tap();
+    await runs(page, 'on after a finger');
+    await other.close();
+  },
+  async 'the end of the film, and again from the start'(context) {
+    const page = await inFilm(context, 113);
+    await round(page).click();
+    await page.waitForFunction(() => document.querySelector('.rounds').dataset.state === 'end', null, { timeout: 1000 * (SECONDS - play.inverse(113) + 3) });
+    await rests(page);
+    assert.deepEqual(await stateOf(page), { state: 'end', label: words.replay });
+    const { time, scroll: top } = await numbers(page);
+    assert.deepEqual([time, Math.round(top)], [END, Math.round(WINDOWS * PC.viewport.height)], 'the film and the page are at the end');
+    await isQuiet(page, 'at the end');
+    const ring = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.ring circle')).strokeDashoffset));
+    assert.ok(Math.abs(await ring()) < 0.001, `the ring is not closed (${await ring()})`);
+    await round(page).click();
+    await page.waitForFunction(() => Number(document.documentElement.dataset.time) < 5, null, { timeout: 2000 }).catch(() => assert.fail('the film does not start again from the start'));
+    await runs(page, 'again', 2);
+    await page.keyboard.press('Escape');
+    for (const at of [28.2, 63, 95.6]) {
+      await goTo(page, at);
+      const want = 1 - play.inverse(await timeOf(page)) / SECONDS;
+      assert.ok(Math.abs(await ring() - want) < 0.004, `the ring is ${await ring()} open at ${at}, not ${want.toFixed(3)}`);
+    }
+  },
+  async 'the whole film takes the seconds of its timetable'(context) {
+    const page = await context.newPage(), { height } = PC.viewport;
+    await page.clock.install();
+    await page.goto(home);
+    await page.clock.runFor(4000); // The film comes on its own.
+    await page.waitForFunction(() => 'time' in document.documentElement.dataset, null, { polling: 100, timeout: 15_000 });
+    await page.locator('.watch').click();
+    await page.clock.runFor((SECONDS - 1) * 1000);
+    assert.equal((await stateOf(page)).state, 'play', `the film ends before ${SECONDS - 1} seconds`);
+    await page.clock.runFor(1500);
+    assert.deepEqual([(await stateOf(page)).state, await page.evaluate(() => Math.round(scrollY))], ['end', Math.round(WINDOWS * height)], `the film is not at its end after ${SECONDS} seconds`);
+  },
+  async 'the header offers the ask of the scene'(context) {
+    const page = await open(context), pill = page.locator('.home-header .pill');
+    await page.evaluate(() => { navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; });
+    await start(page);
+    for (const time of [0, 14.8, 35, 57.2, 72, 90.6, 104]) {
+      await goTo(page, time);
+      const want = askAt(await timeOf(page));
+      assert.equal(await pill.getAttribute('data-ask'), want, `the ask at ${time}`);
+      await pill.click();
+      await page.waitForFunction((text) => window.copied === text, askText(LANG, want), { timeout: 2000 }).catch(() => assert.fail(`the header does not copy the ask ${want} at ${time}`));
+      await page.keyboard.press('Escape');
+    }
+    await goTo(page, END);
+    await page.locator('.names input[value="upgrade"]').check({ force: true });
+    await pill.click();
+    await page.waitForFunction((text) => window.copied === text, askText(LANG, 'upgrade'), { timeout: 2000 }).catch(() => assert.fail('at the end, the header does not copy what the reader has chosen'));
+  },
+  async 'what one asks for stands in the middle of the ruby'(context) {
+    await context.close();
+    for (const [name, own] of Object.entries(READ)) {
+      const other = await browser.newContext(own), page = await inFilm(other, END);
+      const words = await page.locator('.handover').evaluate((element) => { const { left, right, top, bottom } = element.getBoundingClientRect(); return [(left + right) / 2, (top + bottom) / 2]; });
+      const ring = await ringOf(await pictureOf(page, `ruby-${name}`), words);
+      assert.ok(ring?.points > 60, `${name}: the ring around the last ruby is not found`);
+      const [across, down] = [words[0] - ring.x, words[1] - ring.y];
+      assert.ok(Math.hypot(across, down) <= 0.03 * ring.radius, `${name}: the words are ${across.toFixed(0)} and ${down.toFixed(0)} px beside the middle of the ring around the ruby, across and down, whose inner edge has a radius of ${ring.radius.toFixed(0)}`);
+      await other.close();
+    }
+  },
+  async 'the ruby answers, and is as before'(context) {
+    await context.close();
+    for (const [name, own] of Object.entries({ PC, PHONE })) {
+      const other = await browser.newContext(own), page = await inFilm(other, END);
+      await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+      const before = await pictureOf(page, `answer-${name}-before`), give = page.locator('.handover > .pill');
+      const lightOf = async (png) => (await sharp(png).stats()).channels.slice(0, 3).reduce((sum, { mean }) => sum + mean, 0);
+      const { scroll: top } = await numbers(page);
+      await give.click();
+      await page.waitForFunction((time) => Number(document.documentElement.dataset.time) > time, END + 0.7, { timeout: 3000 }).catch(() => assert.fail(`${name}: the ruby does not answer`));
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.says')).pointerEvents !== 'x' && 'answers' in document.documentElement.dataset), true, `${name}: what is said does not go into the ruby`);
+      const during = await pictureOf(page, `answer-${name}`);
+      assert.ok(await lightOf(during) > await lightOf(before) + 3, `${name}: the ruby does not light (${(await lightOf(before)).toFixed(1)}, then ${(await lightOf(during)).toFixed(1)})`);
+      await page.waitForFunction((time) => document.documentElement.dataset.time === time, END.toFixed(2), { timeout: (ANSWER - END) * 1000 + 3000 });
+      await rests(page);
+      await page.waitForTimeout(500);
+      assert.deepEqual(await page.evaluate(() => ['answers' in document.documentElement.dataset, getComputedStyle(document.querySelector('.says')).opacity, scrollY]), [false, '1', top], `${name}: the words are not back in their place`);
+      const far = await differs(before, await pictureOf(page, `answer-${name}-after`));
+      assert.ok(far <= SAME, `${name}: the ruby is not as before (${far.toFixed(2)} of 255, over ${SAME})`);
+      await other.close();
+    }
+  },
+  async 'another paint, and back'(context) {
+    const page = await inFilm(context, 28.2), choose = async (scheme) => { await goTo(page, 0); await page.locator(`.schemes input[value="${scheme}"]`).check({ force: true }); await goTo(page, 28.2, 2); await page.waitForTimeout(500); await rests(page); };
+    const own = await pictureOf(page, 'paint-midnight');
+    for (const scheme of ['gunmetal', 'candy']) {
+      await choose(scheme);
+      const far = await differs(own, await pictureOf(page, `paint-${scheme}`));
+      assert.ok(far > 1.5, `${scheme} is not another paint in the film (${far.toFixed(2)} of 255)`);
+    }
+    await choose('midnight');
+    const far = await differs(own, await pictureOf(page, 'now'));
+    assert.ok(far <= SAME, `the first paint is another one after the others (${far.toFixed(2)} of 255, over ${SAME})`);
+  },
+  async 'a paint that does not come'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(/\/_astro\/(gunmetal|candy)\.[^/]*\.bin$/, (route) => (route.request().url().includes('candy') ? route.abort() : route.fulfill({ status: 404, body: 'x'.repeat(40_000) }))) });
+    const own = await pictureOf(page, 'paint-own');
+    for (const scheme of ['gunmetal', 'candy']) {
+      await page.evaluate((value) => document.querySelector(`.schemes input[value="${value}"]`).click(), scheme);
+      await page.waitForTimeout(500);
+      const far = await differs(own, await pictureOf(page, 'now'));
+      assert.ok(far <= SAME, `without the paint ${scheme}, the film is another picture (${far.toFixed(2)} of 255, over ${SAME})`);
+    }
+    assert.deepEqual(errorsOf(page), []);
+  },
+  async 'a device that plays only the second codec well'(context) {
+    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { navigator.mediaCapabilities.decodingInfo = async ({ video }) => ({ supported: true, smooth: true, powerEfficient: video.contentType.includes('hvc1') }); VideoDecoder.isConfigSupported = async (config) => ({ supported: true, config }); }) });
+    await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
+    for (let i = 0; i < 100 && !page.asked.some((url) => BUNDLE.test(url)); i++) await page.waitForTimeout(100);
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['h265'], 'the codec that saves the battery');
+  },
+  async 'a browser without the first codec'(context) {
+    const page = await open(context), isThere = await page.evaluate(() => VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L93.90', codedWidth: 1152, codedHeight: 576 }).then(({ supported }) => supported, () => false));
+    if (!isThere) return notes.push('no second codec in this browser');
+    await start(page);
+    await goTo(page, BETWEEN);
+    const own = await pictureOf(page, 'codec-1'), other = await inFilm(context, BETWEEN, { prepare: (tab) => tab.addInitScript(() => {
+      const { isConfigSupported } = VideoDecoder;
+      VideoDecoder.isConfigSupported = async (config) => (config.codec.startsWith('av01') ? { supported: false, config } : isConfigSupported.call(VideoDecoder, config));
+    }) });
+    assert.deepEqual([...new Set(other.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['h265'], 'the bundles of the second codec are loaded');
+    assert.equal(await other.evaluate(() => window.ngxHome.film.shown), 'full', `the film itself is seen at ${BETWEEN}`);
+    const far = await differs(own, await pictureOf(other, 'codec-2'));
+    assert.ok(far <= 3, `the second codec shows another picture (${far.toFixed(2)} of 255)`);
+    notes.push(`the second codec ${far.toFixed(2)}`);
+  },
+  async 'a phone that does not play the codec of phones'(context) {
+    await context.close();
+    const other = await browser.newContext(PHONE), page = await open(other, { prepare: (tab) => tab.addInitScript(() => {
+      const { isConfigSupported } = VideoDecoder;
+      VideoDecoder.isConfigSupported = async (config) => (config.codec.startsWith('hvc1') ? { supported: false, config } : isConfigSupported.call(VideoDecoder, config));
+    }) });
+    page.playsH265 = false;
+    await start(page);
+    await goTo(page, BETWEEN);
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.slice(1, 4).join(' ') ?? []))], ['phone av1 small'], 'the bundles for a phone without H.265');
+    await other.close();
+  },
+  async 'another window on the way, and one that is too low'(context) {
+    const page = await inFilm(context, 57.2), textures = () => page.evaluate(() => window.textures), before = await textures();
+    for (const [width, height, form] of [[402, 874, 'phone'], [768, 1024, 'phone'], [1200, 800, 'pc'], [1440, 900, 'pc']]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      await rests(page);
+      assert.equal(await partOf(page), 'budget', `the reader does not stay at the scene at ${width}x${height}`);
+      assert.ok(Math.abs(await timeOf(page) - 57.2) < 1, `the film goes to ${await timeOf(page)} at ${width}x${height}`);
+      assert.ok(page.asked.some((url) => BUNDLE.exec(url)?.[1] === form), `the film for ${width}x${height} is loaded`);
+    }
+    // Two runs of pictures and a part of a third one, at most, and never those of the other form
+    assert.ok(await textures() <= before + 24, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForFunction(() => !('film' in document.documentElement.dataset));
+    await rests(page);
+    assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene on a page of parts');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => 'film' in document.documentElement.dataset);
+    await page.waitForTimeout(300);
+    await rests(page);
+    assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene when the film is back');
+    assert.deepEqual(errorsOf(page), []);
+  },
+  async 'a phone that was on its side'(context) {
+    await context.close();
+    const other = await browser.newContext(view(844, 390)), page = await open(other);
+    assert.ok(!await isFilm(page));
+    await page.evaluate(() => new Promise((resolve) => {
+      addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
+      document.querySelector('.scene-tools').scrollIntoView({ block: 'center', behavior: 'instant' });
+    }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    await rests(page);
+    assert.equal(await partOf(page), 'tools', 'the reader does not stay at the scene');
+    await other.close();
+  },
+  async 'a step back from another page, and the page loaded again'(context) {
+    const page = await inFilm(context, 57.2);
+    await page.locator('.home-header .docs-link').click();
+    await page.waitForURL(/\/docs\/$/);
+    await page.goBack();
+    await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    await rests(page);
+    assert.equal(await partOf(page), 'budget', 'after a step back, the reader is at another scene');
+    await page.reload();
+    await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    await rests(page);
+    assert.equal(await partOf(page), 'budget', 'when the page is loaded again, the reader is at another scene');
+  },
+  async 'a link to the asks, and the one that skips the header'(context) {
+    const page = await open(context, { url: `${home}#agent` });
+    await page.waitForFunction((end) => Number(document.documentElement.dataset.time) === end, END, { timeout: 15_000 }).catch(() => assert.fail('a link to the asks does not lead to the end of the film'));
+    await rests(page);
+    assert.equal(await partOf(page), 'hand');
+    const other = await open(context, { waits: true });
+    await start(other);
+    for (const key of ['Tab', 'Enter']) await other.keyboard.press(key);
+    await rests(other);
+    assert.deepEqual([await timeOf(other), (await numbers(other)).scroll], [0, 0], 'the link that skips the header moves the film');
+    await other.keyboard.press('Tab');
+    assert.ok(await other.evaluate(() => document.activeElement.matches('.watch')), 'the play button does not follow the link that skips the header');
+  },
+  async 'to the end of the page and back with the keyboard'(context) {
+    const page = await open(context);
+    await start(page);
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY) <= 2);
+    await rests(page);
+    assert.equal(await timeOf(page), END, 'the film is at its end above the footer');
+    assert.ok(await page.evaluate(() => document.querySelector('.home-header').getBoundingClientRect().bottom <= document.querySelector('.home-footer').getBoundingClientRect().top), 'the header does not lie over the footer');
+    await isQuiet(page, 'at the end of the page');
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => scrollY === 0);
+    await rests(page);
+    assert.equal(await timeOf(page), 0);
+  },
+  async 'a card on the way'(context) {
+    const page = await inFilm(context, 57.2), before = await numbers(page);
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+    await page.locator('.home-header .pill').click();
+    await page.locator('.ticket [data-read]').click();
+    await page.waitForFunction(() => document.querySelector('#card-budget').matches(':popover-open'));
+    await isQuiet(page, 'behind a card');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.card:popover-open') && !history.state);
+    await rests(page);
+    const after = await numbers(page);
+    assert.deepEqual([after.time, after.scroll], [before.time, before.scroll], 'the reader is at the same moment again');
+  },
+  async 'less motion from the middle on'(context) {
+    const page = await inFilm(context, 57.2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await showsParts(page, 'the reader wants less motion', 'budget');
+  },
+  async 'the index of the film does not come'(context) {
+    const page = await open(context, { prepare: (tab) => tab.route(INDEX, (route) => route.abort()) });
+    await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
+    await showsParts(page, 'The page shows its pictures');
+  },
+  async 'the server does not have the bundles any more'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(BUNDLE, (route) => (tab.isGone ? route.fulfill({ status: 404, body: '' }) : route.continue())) });
+    page.isGone = true;
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(88) * PC.viewport.height));
+    await showsParts(page, '404 for a part of the film', 'tools');
+  },
+  async 'the connection is lost, and comes back'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(BUNDLE, (route) => (tab.isCut ? route.abort() : route.continue())) });
+    await page.evaluate(() => { navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; });
+    page.isCut = true;
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(86.4) * PC.viewport.height));
+    await page.waitForTimeout(7000);
+    // The words and the asks go on without the line, and the page does not become another one.
+    assert.deepEqual([await isFilm(page), await partOf(page)], [true, 'tools'], 'without a connection, the reader sees the words of the scene');
+    await page.locator('.home-header .pill').click();
+    await page.waitForFunction((text) => window.copied === text, askText(LANG, 'tools'), { timeout: 2000 });
+    await page.keyboard.press('Escape');
+    page.isCut = false;
+    await page.waitForFunction(() => ['full', 'sharp'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));
+  },
+  async 'a bundle comes only when it is asked for again'(context) {
+    const failed = new Set(), page = await inFilm(context, 57.2, { prepare: (tab) => tab.route(BUNDLE, (route) => {
+      const url = route.request().url();
+      return failed.has(url) ? route.continue() : (failed.add(url), route.abort());
+    }) });
+    await page.waitForTimeout(1800);
+    await rests(page);
+    assert.ok(await isFilm(page), 'one failure ends the film');
+    const fresh = await inFilm(context, 57.2), far = await differs(await pictureOf(page, 'now'), await pictureOf(fresh, 'again'));
+    assert.ok(far <= SAME, `the picture is not there after the second try (${far.toFixed(2)} of 255)`);
+  },
+  async 'a bundle cannot be taken apart'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(BUNDLE, async (route) => {
+      if (!tab.isBroken) return route.continue();
+      const answer = await route.fetch(), body = await answer.body();
+      for (let i = 0; i < body.length; i++) body[i] = (i * 151 + 43) % 256;
+      return route.fulfill({ response: answer, body });
+    }) });
+    page.isBroken = true;
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(88) * PC.viewport.height));
+    await showsParts(page, 'The page shows its pictures', 'tools');
+  },
+  async 'the browser takes the decoder back'(context) {
+    // A browser may close a decoder that has had nothing to do for a while (WebCodecs, "Resource Reclamation").
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.addInitScript(() => {
+      const Own = VideoDecoder;
+      window.VideoDecoder = class extends Own {
+        constructor(init) { super(init); window.takeBack = () => { if (this.state !== 'closed') this.close(); init.error(new DOMException('Codec reclaimed due to inactivity.', 'QuotaExceededError')); }; }
+      };
+    }) });
+    await page.evaluate(() => window.takeBack());
+    await page.waitForTimeout(300);
+    assert.ok(await isFilm(page), 'the film ends when the browser takes its decoder back');
+    await goTo(page, 57.2, 3);
+    const fresh = await inFilm(context, 57.2), far = await differs(await pictureOf(page, 'now'), await pictureOf(fresh, 'again'));
+    assert.ok(far <= SAME, `the film does not go on with another decoder (${far.toFixed(2)} of 255)`);
+  },
+  async 'the browser can take none of the films apart'(context) {
+    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { VideoDecoder.isConfigSupported = async (config) => ({ supported: false, config }); }) });
+    await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
+    await showsParts(page, 'the browser cannot take the film apart');
+    assert.deepEqual(page.asked.filter((url) => BUNDLE.test(url)), [], 'no bundle is loaded that nothing can take apart');
+  },
+  async 'one mishap of the decoder'(context) {
+    const page = await inFilm(context, 28.2, { prepare: (tab) => tab.addInitScript(() => {
+      const Own = VideoDecoder;
+      window.VideoDecoder = class extends Own {
+        constructor(init) { super(init); window.trip = () => { if (this.state !== 'closed') this.close(); init.error(new DOMException('Decoding error.', 'EncodingError')); }; }
+      };
+    }) });
+    await page.evaluate(() => window.trip());
+    await goTo(page, 57.2, 3);
+    assert.ok(await isFilm(page), 'one mishap ends the film');
+  },
+  async 'the browser takes the canvas away'(context) {
+    const page = await inFilm(context, 57.2);
+    await page.evaluate(() => document.querySelector('.screen').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await showsParts(page, 'the graphics processor has gone', 'budget');
+  },
+};
+
+try {
+  // Its name stays out of what this check says: the lines are quoted in pull requests.
+  const page = await browser.newPage();
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    return gl && gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  });
+  await page.goto(home); // WebCodecs is there for pages from a server only.
+  playsH265 = await page.evaluate(() => VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L120.90', codedWidth: 720, codedHeight: 1440 }).then(({ supported }) => supported, () => false));
+  await page.close();
+  if (!renderer || /swiftshader|llvmpipe|software/i.test(renderer)) {
+    console.log(`check-home-film: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
+    process.exitCode = SKIPPED;
+  } else {
+    const failures = [], ALONE = /play button|a finger|end of the film|a jump|keep up/; // They measure time.
+    const inContext = (own, run) => async () => {
+      const context = await browser.newContext(own);
+      try {
+        await run(context);
+      } finally {
+        await context.close();
+      }
+    };
+    const looks = [
+      ...Object.entries(JOINS).map(([name, own]) => [`join ${name}`, () => checkJoin(name, own)]),
+      ...Object.entries({ PC, PHONE }).map(([name, own]) => [`way ${name}`, () => checkWay(name, own)]),
+      ...Object.entries(READ).map(([name, own]) => [`words ${name}`, () => checkWords(name, own)]),
+      ...Object.entries(CASES).map(([name, run]) => [name, inContext(PC, run)]),
+    ].filter(([name]) => name.includes(options.only)), cases = looks.length;
+    const work = async (some) => { for (let next = some.shift(); next; next = some.shift()) await next[1]().catch((error) => { failures.push(`${next[0]}: ${error.message}`); }); };
+    const [alone, others] = [true, false].map((isAlone) => looks.filter(([name]) => ALONE.test(name) === isAlone));
+    await Promise.all(Array.from({ length: TOGETHER }, () => work(others)));
+    await work(alone);
+    for (const failure of failures) console.log(failure);
+    if (failures.length) {
+      console.log(`check-home-film: ${failures.length} of ${cases} failed; pictures are in build-screenshots/home-film/`);
+      process.exitCode = 1;
+    } else console.log(`check-home-film: ok on a graphics processor; ${cases} looks at the way down and up, the words, the play button, what a reader does and what can fail${options.only ? ` (only "${options.only}")` : ''}${notes.map((note) => `; ${note}`).join('')}`);
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

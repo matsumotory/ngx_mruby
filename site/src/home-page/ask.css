@@ -1,0 +1,301 @@
+/*
+ * What goes on with the text of an ask: the links under the button in the
+ * ruby, the ticket that comes out below the button of the header, and the
+ * cards (AskCards.astro).
+ */
+
+/* ---- The ways to go on with a text ---- */
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: 0;
+  font-family: var(--font-home);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.ways :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--color-text-primary) 84%, transparent);
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
+  cursor: pointer;
+}
+/* The links open an app of a computer, and a phone sends the text to one of its apps. */
+.ways a,
+.card-actions a {
+  display: none;
+}
+@media (min-width: 641px) and (hover: hover) {
+  .ways a,
+  .card-actions a {
+    display: inline-flex;
+  }
+  :is(.ways, .card-actions) [data-share] {
+    display: none;
+  }
+}
+[data-share][hidden] {
+  display: none !important;
+}
+
+/* ---- The ticket: what has happened, for a moment, below the button of the header ---- */
+
+.ticket {
+  position: fixed;
+  inset: calc(var(--bar) + 2px) var(--edge-end) auto auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 4px 20px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--color-sheet);
+  color: var(--color-text-primary);
+  transition: opacity 180ms, transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1), display 300ms allow-discrete, overlay 300ms allow-discrete;
+}
+.ticket:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+@starting-style {
+  .ticket:popover-open {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.ticket .ways {
+  gap: 0 var(--space-5);
+}
+
+/* ---- The card with the text ---- */
+
+.card {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 24px 16px;
+  border: 0;
+  overflow: auto;
+  background-color: color-mix(in srgb, var(--color-bg-primary) 80%, transparent);
+  color: var(--color-text-primary);
+  font-family: var(--font-home);
+  transition: opacity 200ms, display 360ms allow-discrete, overlay 360ms allow-discrete;
+}
+.card:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.paper {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 30rem);
+  margin: auto;
+  padding: 32px 28px 24px;
+  border-radius: 8px;
+  background-color: var(--color-sheet);
+  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.card:not(:popover-open) {
+  opacity: 0;
+}
+.card:not(:popover-open) .paper {
+  transform: translateY(64px);
+}
+@starting-style {
+  .card:popover-open {
+    opacity: 0;
+  }
+  .card:popover-open .paper {
+    transform: translateY(64px);
+  }
+}
+.shut-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.card .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ask-text {
+  margin-inline: -12px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.7;
+  white-space: pre-wrap;  /* A line that the reader adds is one in Safari, too. */
+  overflow-wrap: anywhere;
+}
+.ask-text:lang(ja) {
+  word-break: keep-all;
+}
+.ask-text:focus {
+  outline: 0;
+}
+.ask-text .line {
+  position: relative;
+  display: block;
+}
+/* What the reader wants is the first line of the text, and the title of the card. */
+.ask-text .want {
+  margin-inline-end: 44px;
+  font-size: 1.25rem;
+  font-weight: var(--weight-title);
+  line-height: 1.5;
+}
+.ask-text .page {
+  margin-top: 20px;
+  padding-inline-start: 28px;
+  font-size: 0.9375rem;
+}
+.ask-text .page a {
+  color: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
+}
+.ask-text .icon-page {
+  position: absolute;
+  top: 0.18em;
+  left: 0;
+}
+.ask-text .goal {
+  margin-top: var(--space-3);
+}
+.ask-text .rule {
+  margin-top: 10px;
+  padding-inline-start: 28px;
+}
+.ask-text .page + .rule {
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.ask-text .page + .rule::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background-color: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+}
+.ask-text .rule::before {
+  content: "";
+  position: absolute;
+  bottom: calc(0.85em - 3px);
+  left: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-text-muted);
+}
+/* In the text and in what is copied, and not in the picture of it */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 20px;
+  margin-top: 28px;
+}
+.card .pill {
+  width: 100%;
+  padding-inline: 12px;
+  white-space: normal;
+  min-height: 52px;
+  font-size: 1rem;
+}
+.card-actions :is(a, .link) {
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-nav);
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
+  cursor: pointer;
+}
+.ask-text:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+}
+:root:not([data-home-script]) .card :is(.pill, .link, [data-app]) {
+  display: none;
+}
+.ask-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-home);
+  font-weight: var(--weight-home);
+}
+.ask-list button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ticket, .card, .paper) {
+    transition: none;
+  }
+}
+/* A browser without popovers: ask.js opens them, and without scripts the cards stand at the end of the page. */
+@supports not selector(:popover-open) {
+  .ticket:not([data-open]),
+  [data-home-script] .card:not([data-open]) {
+    display: none;
+  }
+  .ticket[data-open],
+  .card[data-open] {
+    z-index: 5;
+  }
+  .card[data-open] {
+    display: grid;
+  }
+  :root:not([data-home-script]) .card {
+    position: static;
+  }
+}
+

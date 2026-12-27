@@ -1,0 +1,106 @@
+# The pictures of the home page
+
+The programs in this folder make the pictures of the home page: one engine,
+photographed for the first screen, and a way around and through it for
+everything below ([The home page](../DESIGN.md#the-home-page)). The build and
+the checks of the site do not run them. Run them when the engine, a paint, a
+lamp or the way changes.
+
+| Folder | Makes | Where the page has it |
+|---|---|---|
+| `engine/` | the photographs of the first screen: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | `src/home-page/stills/` |
+| `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
+| `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
+
+All of them show the engine of `engine/model/`: its shapes, decals, paints
+and cameras. After a change there, `check-home.mjs` fails until the
+photographs have been made again: it compares the mark of the engine with the
+one in `source.json`.
+
+## What you need
+
+- Node.js at the version of `site/.node-version`, and in `site/`
+  `npm ci --ignore-scripts` and `npx playwright install chromium`.
+- Blender 5.3. The pictures were made with 5.3.1, whose own encoders also
+  write the files of the way.
+- A graphics processor that Cycles can use.
+
+| Variable | What it is | Default |
+|---|---|---|
+| `BLENDER` | the program file of Blender | `blender` on `PATH`, then its usual place on macOS |
+| `WORK_DIR` | what one step leaves for the next one, up to 8 GB. It can be deleted afterwards. | `site/art/work` |
+| `STILLS_DIR` | where the photographs go | `site/src/home-page/stills` |
+| `FILM_DIR` | where the pictures of the way go | `site/src/home-page/film` |
+
+Set the last two to other folders to compare new pictures with the ones that
+are there first. Cycles does not give the same bits twice on a graphics
+processor, so new files differ from the old ones by a few bytes.
+
+## The engine
+
+`node site/art/engine/make.mjs`, from the root of the repository, runs the
+first four steps, in about an hour.
+
+| Command | Time | Writes |
+|---|---|---|
+| `make.mjs export` | 3 s | shapes, paints, decals and cameras for Blender. The other folders need them, too. |
+| `make.mjs render [VIEW] [PAINT]` | 6 min each | `VIEW-PAINT.front.exr`, `.rear.exr` and `.ruby.exr`: the light of each lamp on its own |
+| `make.mjs finish [VIEW] [PAINT]` | 25 s each | `VIEW-PAINT.STATE.f32`: finished, still in the size of the render |
+| `make.mjs encode [VIEW] [PAINT]` | 1 min each | the files of the page. `source.json` only when VIEW and PAINT are left out. |
+| `make.mjs draft see-pc midnight` | 30 s | `draft/see-pc-midnight.png`, small and quick, to judge a change |
+
+VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
+
+| To change | Look in |
+|---|---|
+| shapes, decals, paints, the camera | `engine/model/` |
+| lamps, floor, ruby, blur | `engine/blender/look.py` |
+| the shape and the glass of the ruby | `engine/model/ruby.js`, and `stone_material()` in `engine/blender/scene.py` |
+| how a paint is built, and its numbers in a photograph | `lib/materials.py` |
+| which lights are on, the red light, from light to color | `engine/finish.mjs` |
+| the size of the renders | `engine/views.mjs` |
+| widths, qualities, the parts cut out of a photograph | `engine/encode.mjs` |
+
+`home.css` has the places of the parts as well (`.ruby-off`, `.ruby-glow`,
+`.beam-off`). `encode` prints the one of `.ruby-glow`.
+
+## The way around the engine
+
+The way has a time of its own, from 0 to 120, and a wide and a tall form with
+a camera of their own. `src/home-page/film/plan.js` says which time belongs
+to a scroll position, and when the words of a scene are there.
+
+`node site/art/film/make.mjs STEP [FORM]`, with `pc` or `phone` for FORM:
+
+| Step | Time for a form | Writes |
+|---|---|---|
+| `times` | 10 s | `film/times-FORM.json`: when a picture is taken. They are closer where more moves. |
+| `pictures` | 2 to 3 h | `film/FORM/`, about 1100 pictures. It goes on where it stopped. |
+| `sharp` | 20 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
+| `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
+| `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
+| `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
+| `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
+
+| To change | Look in |
+|---|---|
+| what happens when, and the two cameras | `film/timeline.py` |
+| the parts that move: the hub, the outlets, the meter, the lines of Ruby | `film/rig.py` |
+| the disc with the tools at the back, and its plugs | `film/magazine.py` |
+| shapes, paints and lights that they share | `film/kit.py` |
+| from light to color, blur, glow | `film/shoot.py` |
+| where the way rests | `RESTS` in `film/times.py` |
+| sizes, qualities, the moments of `panel-*` | `film/make.mjs` |
+
+The lines of Ruby on the machine are those of `RUBY` in
+`src/home-page/text.mjs`, and a test runs them.
+
+To judge a change, take a few small pictures: a list of times as JSON, and
+`blender -b --factory-startup -P site/art/film/pictures.py -- pc 640 320 10
+TIMES.json FOLDER`, with `WORK_DIR` set.
+
+## The samples of the paints
+
+`node site/art/samples/make.mjs` takes a minute. The picture has three pixels
+for a CSS pixel and 40 px around the samples, which stand 52 px apart
+(`.schemes i` in `home.css`).

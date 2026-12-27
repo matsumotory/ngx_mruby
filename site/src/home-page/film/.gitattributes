@@ -1,0 +1,6 @@
+# These pictures are only for the site. The archives of GitHub and the source
+# tarball of a release (dist/make_tarball.sh), from which one builds
+# ngx_mruby, do without them.
+/reel/ export-ignore
+/rests/ export-ignore
+/reel/* -diff

@@ -2,10 +2,11 @@
 // src/styles/tokens.css holds the values that the pages use. This check
 // fails when the two differ:
 //
-// - colors: every color of the light and dark groups of the front matter is
-//   the --color-<name> of the light block (:root) and of the forced dark
-//   block (:root[data-theme="dark"][data-theme-script]) of tokens.css, and
-//   every --color-* of those blocks is in the front matter;
+// - colors: every color of the light, dark and home groups of the front
+//   matter is the --color-<name> of the light block (:root), of the forced
+//   dark block (:root[data-theme="dark"][data-theme-script]) and of the
+//   block of a page with data-home (:root[data-home][data-theme]) of
+//   tokens.css, and every --color-* of those blocks is in the front matter;
 // - rounded: none, frame, control and pill are --radius-code,
 //   --radius-frame, --radius-control and --radius-pill;
 // - spacing: space-1 to space-9, gutter, gutter-narrow (the --gutter of
@@ -16,12 +17,13 @@
 //   of --font-latin, --font-ja-faces or --font-mono-face, without
 //   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
 //   400);
-// - typography.home: the title and the scenes of the home pages are
-//   --text-home, --leading-home, --text-scene and --leading-scene, in both
-//   languages;
-// - motion: state-change is --duration-short, and first-picture is the
-//   length that src/home-page/play.js gives the motion of the first picture;
-// - pictures.ring-far-side: the colors that --shade takes in both themes.
+// - typography.home: the sizes of the large words of the home pages are those
+//   that src/home-page/home.css gives them in a window of 1440 px, and their
+//   weight is --weight-title of the block of a page with data-home;
+// - motion: state-change is --duration-short, lights the time until the last
+//   light of src/home-page/home.css is at its end, paint that of the light that
+//   passes over another paint, card that of the paper of a card (ask.css), and
+//   play and answer the times of src/home-page/film/.
 //
 //   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
 //
@@ -31,6 +33,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
+import { ANSWER, END, SECONDS } from '../src/home-page/film/plan.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -92,6 +95,8 @@ const design = frontMatter(fs.readFileSync(designFile, 'utf8'));
 const blocks = tokenBlocks(tokensFile);
 const block = (selector, media = '') => blocks.get(`${media}|${selector}`) ?? {};
 const root = block(':root');
+const DARK = ':root[data-theme="dark"][data-theme-script]';
+const HOME = ':root[data-home][data-theme]';
 const ja = block(':root[lang="ja"]');
 const narrow = block(':root', '(max-width: 640px)');
 const resolve = (decls, value) => {
@@ -105,7 +110,7 @@ const same = (what, want, got) => {
 let compared = 0;
 
 // Colors
-for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
+for (const [theme, selector] of [['light', ':root'], ['dark', DARK], ['home', HOME]]) {
   const yaml = design.colors?.[theme] ?? {};
   const css = Object.fromEntries(Object.entries(block(selector)).filter(([k]) => k.startsWith('--color-')));
   for (const [name, value] of Object.entries(yaml)) { compared++; same(`colors.${theme}.${name}`, value, css[`--color-${name}`]); }
@@ -159,30 +164,41 @@ compared += 2;
 same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
 same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
 
-// The home pages
-for (const [role, name] of [['title', 'home'], ['scene', 'scene']]) {
+// The home pages, whose sizes depend on the window: home.css sets them again
+// at each width at which the layout changes, in em of 16 px.
+const PC_EM = 1440 / 16, sizes = {};
+for (const [key, decls] of tokenBlocks(path.join(SITE, 'src/home-page/home.css'))) {
+  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)(?: and \(min-aspect-ratio: 4\/5\))?$/.exec(media);
+  if (selector === ':root[data-home]' && (!media || (from && Number(from[1]) <= PC_EM))) Object.assign(sizes, decls);
+}
+const HOME_ROLES = ['title', 'heading', 'say'];
+for (const role of HOME_ROLES) {
   const t = design.typography?.home?.[role] ?? {};
-  compared += 3;
-  same(`typography.home.${role}.fontSize`, t.fontSize, root[`--text-${name}`]);
-  same(`typography.home.${role}.lineHeight`, t.lineHeight, root[`--leading-${name}`]);
-  same(`typography.home.${role}.fontWeight`, t.fontWeight, root['--weight-heading']);
-  for (const prop of [`--text-${name}`, `--leading-${name}`]) if (prop in ja) problems.push(`${prop}: one value for both languages, but the block of Japanese has ${ja[prop]}`);
+  compared += 2;
+  same(`typography.home.${role}.fontSize`, t.fontSize, sizes[`--${role}`]);
+  same(`typography.home.${role}.fontWeight`, t.fontWeight, block(HOME)['--weight-title']);
 }
-for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
-  compared++;
-  const [, group, color] = /^\{colors\.(\w+)\.([\w-]+)\}$/.exec(design.pictures?.['ring-far-side']?.[theme] ?? '') ?? [];
-  same(`pictures.ring-far-side.${theme}`, group === theme ? `var(--color-${color})` : undefined, block(selector)['--shade']);
-}
-
+for (const role of Object.keys(design.typography?.home ?? {})) if (!HOME_ROLES.includes(role)) problems.push(`typography.home.${role}: not a role that this check compares`);
 // Motion
-compared += 2;
-same('motion.state-change.duration', design.motion?.['state-change']?.duration, root['--duration-short']);
-const length = /const END = (\d+);/.exec(fs.readFileSync(path.join(SITE, 'src/home-page/play.js'), 'utf8'))?.[1];
-same('motion.first-picture.duration', design.motion?.['first-picture']?.duration, length && `${length}ms`);
+const read = (name) => fs.readFileSync(path.join(SITE, 'src/home-page', name), 'utf8');
+/** [the name, how long it takes, when it starts] of each light */
+const lights = [...read('home.css').matchAll(/animation: (light-\S+) ([\d.]+)s .*?([\d.]+)s\)? both;/g)].map(([, name, length, start]) => [name, Number(length), Number(start)]);
+const milliseconds = (seconds) => `${Math.round(seconds * 1000)}ms`, perSecond = Number(/PER_SECOND = ([\d.]+)/.exec(read('film/player.js'))[1]);
+for (const [name, got] of [
+  ['state-change', root['--duration-short']],
+  ['lights', milliseconds(Math.max(...lights.map(([, length, start]) => length + start)))],
+  ['paint', milliseconds(lights.find(([light]) => light === 'light-passes')[1])],
+  ['card', /\.paper \{[^}]*transition: transform (\d+ms)/.exec(read('ask.css'))[1]],
+  ['play', milliseconds(SECONDS)],
+  ['answer', milliseconds((ANSWER - END) / perSecond)],
+]) {
+  compared++;
+  same(`motion.${name}.duration`, design.motion?.[name]?.duration, got);
+}
 
 for (const p of problems) console.log(p);
 if (problems.length) {
   console.log(`check-design-md: ${problems.length} difference(s) between ${path.relative(SITE, designFile)} and ${path.relative(SITE, tokensFile)}`);
   process.exit(1);
 }
-console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes, radii, spacing, type sizes, line heights, weights and families, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);
+console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes and of a page with data-home, radii, spacing, type sizes, line heights, weights and families, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);

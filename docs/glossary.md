@@ -322,11 +322,12 @@ Their sources describe the same kind of traffic.
 
 ## Examples in ngx_mruby's pages
 
-- The title of the home page, "Authenticate and route AI applications with
-  Ruby.", names the software that calls a model API an AI application. The
-  example under it routes chat and summarization requests by their `model`
-  field. The text under the title names the component an AI gateway between
-  an AI application and a model API.
+- The title of the home page, "An AI gateway inside nginx, scripted in Ruby",
+  names the component that stands between AI applications or agents and the
+  model APIs and MCP servers that they call. v3 is developed specifically for
+  the authorization and the control of use at that place. Its first
+  implementation is the model API relay, and MCP tool authorization is
+  available since v3.0.0-rc.4.
 - The planned use "Select another model API endpoint after an error" writes
   model API, since it is not limited to text language models.
 - "AI crawler traffic policy" in the [AI gateway and site access control

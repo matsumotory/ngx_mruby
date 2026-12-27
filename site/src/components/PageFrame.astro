@@ -4,6 +4,7 @@ import { getSiteRoute, routeLabel } from '../route.mjs';
 // The pane holds the site links before the document sidebar. From 50em it
 // becomes the persistent sidebar on document pages; the other pages need the
 // menu only at 640 px and below, where the header leaves links out.
+// The home pages put a menu of their own into the pane (src/home-page/).
 // The popover opens without JavaScript. The script switches the wide-screen
 // sidebar out of popover mode and traps focus while the menu is open.
 import SiteMenu from './SiteMenu.astro';
@@ -25,7 +26,7 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
     </button>
     <site-sidebar-pane popover="" id="site__sidebar" class="sidebar-pane">
       <div class="sidebar-content site-flex">
-        <SiteMenu />
+        <slot name="menu"><SiteMenu /></slot>
         <slot name="sidebar" />
       </div>
     </site-sidebar-pane>
@@ -42,7 +43,8 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       const hasSidebar = document.documentElement.hasAttribute('data-has-sidebar');
       const desktop = matchMedia('(min-width: 50em)');
       const reset = () => {
-        this.popover = hasSidebar && desktop.matches ? null : 'auto';
+        // On the home pages, a ticket and a card come above the menu, and a press there does not close it.
+        this.popover = hasSidebar && desktop.matches ? null : 'home' in document.documentElement.dataset ? 'manual' : 'auto';
       };
       reset();
       desktop.addEventListener('change', reset);

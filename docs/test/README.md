@@ -277,14 +277,11 @@ change needs (the tables below) and finishes in about fifteen minutes. On
 `test.yml` with the whole matrix for #678 took 15 minutes from its start to
 its end
 ([run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)).
-The jobs of the cell under valgrind and `perf` have grown past that. In December
-2026, the two valgrind jobs took 51 min 27 s and 36 min 21 s
-([run 51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)),
-and `perf` 32 min 47 s
+The jobs under valgrind take longer ([valgrind in CI](#valgrind-in-ci)), and so
+does `perf`: 32 min 47 s in December 2026
 ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
-Since then, the cell under valgrind sends fewer requests and runs as three jobs,
-and two scenarios of `perf` send fewer requests. By estimate, a valgrind job now
-takes 24 to 32 minutes ([valgrind in CI](#valgrind-in-ci)) and `perf` about 25.
+Two of its scenarios send fewer requests since then, which by estimate leaves
+about 25 minutes.
 A proposal to add a check to CI says whether it can run locally, why CI
 needs it, and how many minutes it adds to the run.
 
@@ -339,10 +336,10 @@ The four standard cells build each link mode and each line of nginx
 | the cell under valgrind | 1.31.11 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
 Pull requests run these four cells. The cell under valgrind runs as three jobs,
-`build (..., valgrind, 1/3)` to `3/3`, each with its own build and a third of
-the suite (`TEST_SH_PART`, [Testing](#testing)), so that no job comes near its
-limit of 60 minutes and the run of a pull request, which lasts as long as its
-slowest job, stays short. Each of the cells
+`build (..., valgrind, 1/3)`, `2/3` and `3/3`, each with its own build and a
+third of the suite (`TEST_SH_PART`, [Testing](#testing)), so that no job comes
+near its limit of 60 minutes and the run of a pull request, which lasts as long
+as its slowest job, stays short. Each of the cells
 builds OpenSSL 3.5.10 and installs it before it builds nginx; the first cell builds it into nginx as well
 (`--with-openssl-src`), the path of `configure.in` and `Makefile.in` that
 the cell under valgrind, the same nginx and module against the installed
@@ -458,7 +455,7 @@ requests, and condition 2 of
 pull request only while the run of the pull request still stands for the
 merge: when the base has moved since that run, CI runs again only when both
 the pull request and the base's new commits change `code` or `tests`. The
-rulesets require `ci-ok` and one approval, but not that the
+rulesets require `ci-ok`, but not that the
 branch is up to date with its base. To build and test the tip of a branch
 by itself, use "Run workflow" (`gh workflow run test.yml --ref next`). The
 nightly run under valgrind, which the schedule of `valgrind-nightly.yml` on
@@ -1071,11 +1068,20 @@ $ TEST_SH_PART=3/3 sh test.sh
 `test/t/cases/_part.rb` splits the cases by their weight, the seconds that a
 case takes under valgrind, so that the parts take about the same time. Its
 table lists the cases that take 10 seconds or more, and any other case counts
-as 2 seconds, about what they take on average. Change the weights when the parts of CI come to differ much; a
-new case needs no line. `sh test/ci/part_test.sh` checks that every case is in
-exactly one part and that a value other than `K/N` stops. No CI job runs it:
-run it after a change of `_part.rb`, and after a case file was renamed or
-removed.
+as 5 seconds. A new case that takes seconds needs no line, and one that takes
+minutes needs one: `mcp_checks.rb` had none, and counted as 5 seconds of its 11
+to 21 minutes. Change the weights when the parts of CI come to differ much: the
+log of a job has the time at which each case starts (`ngx_mruby testing case:
+...`). The time of a case also depends on what ran before it in the same nginx:
+with the same code, `mcp_checks.rb` took 650 seconds in part 2 of 2 and 1249 in
+part 1 of 2. So the table has the longer time of two runs, and for the two cases
+of the next paragraph the share of it that is left.
+
+`sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
+value other than `K/N` stops, that `test.yml` runs every part of a cell under
+valgrind, and that the longest of these parts takes at most 1.3 times the
+average by the weights. No job of CI runs it: run it after a change of a case
+file's name, of the table or of the parts in `test.yml`.
 
 `event_change.rb` and `mcp_checks.rb` send fewer requests when `NGINX_RUNNER`
 names valgrind: `test.sh` builds mruby with `MRB_GC_STRESS`, a full GC at every
@@ -1304,8 +1310,9 @@ nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 18185, 18288, 18289, 18302, 18369, 12357, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
-mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
-`test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
+mock LLM upstream of `test/t/cases/_agent_proxy_client.rb`, of
+`test/t/cases/_agent_reference.rb` and of `test/t/cases/home_gateway.rb` (12372 and 12373), the MCP server of
+`test/t/cases/home_gateway.rb` (18248), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
 (18213), that of `test/t/cases/_event_change_client.rb` (18296), the raw
 upstream of `test/t/cases/_body_reader_client.rb` (18232),
 the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
@@ -1786,18 +1793,18 @@ cell. Which cells run nginx under valgrind depends on the run:
   one cell runs nginx under valgrind:
   nginx 1.31.11, static module, without `--with-openssl-src` (the matrix
   gives it `VALGRIND_ON_EVERY_RUN`). It runs as three jobs,
-  `build (1.31.11, valgrind, 1/3)` to `build (1.31.11, valgrind, 3/3)`:
-  the matrix gives each a `TEST_SH_PART`, and the three together run the whole
-  suite ([Testing](#testing)). Each job checks its own valgrind logs, and
-  `ci-ok` needs all of them. The other cells without a sanitizer run nginx
-  directly (`NGINX_RUNNER=exec`), and the sanitizer cell runs nginx built
-  with AddressSanitizer and UndefinedBehaviorSanitizer (see the next
-  section).
+  `build (1.31.11, valgrind, 1/3)`, `build (1.31.11, valgrind, 2/3)` and
+  `build (1.31.11, valgrind, 3/3)`: the matrix gives each a `TEST_SH_PART`,
+  and the three together run the whole suite ([Testing](#testing)). Each job
+  checks its own valgrind logs, and `ci-ok` needs all three. The other cells
+  without a sanitizer run nginx directly (`NGINX_RUNNER=exec`), and the
+  sanitizer cell runs nginx built with AddressSanitizer and
+  UndefinedBehaviorSanitizer (see the next section).
 - A manual run of `test.yml` with the input `valgrind` runs every cell
   except the sanitizer cell under valgrind, and each of those as three jobs,
-  as above (the cells run the same suite, so an unsplit cell comes as close
-  to the limit of the job as the cell of a pull request did). The sanitizer
-  cell stays one job:
+  as above (the cells run the same suite, so a cell in fewer jobs reaches the
+  limit of the job as the cell of a pull request did). The sanitizer cell
+  stays one job:
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -1815,26 +1822,29 @@ cell. Which cells run nginx under valgrind depends on the run:
   status check `ci-ok`: its job is named `ci-ok (valgrind)` ([Which jobs a
   run starts](#which-jobs-a-run-starts)).
 
-Under valgrind, the time of a cell is mostly that of the suite. In the run
-[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)
-of 2026-12-23, the cell under valgrind took 59 minutes and 51 seconds of the
-60 of `timeout-minutes`, 54 of them for the case files, so the cell runs as
-more than one job. In
-[run 51869039225](https://github.com/matsumotory/ngx_mruby/actions/runs/51869039225)
-of 2026-12-26, with two jobs, this cell took 51 min 27 s (part 1/2) and 36 min
-21 s (part 2/2). The builds took 4 to 5 minutes of that, `event_change.rb` 1058
-seconds and `mcp_checks.rb` 500, both in part 2/2. The runners differ in speed
-by a factor of two: over the ten jobs of part 2/2 of the nightly run
+Under valgrind, the time of a cell is mostly that of the suite, and grows with
+it. On 2026-12-23, the cell took 59 minutes and 51 seconds of the 60 of
+`timeout-minutes`, 54 of them for the case files (run
+[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)),
+and became two jobs. On 2026-12-27, the first of the two jobs reached the 60
+minutes and the second took 37 (run
+[52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)),
+and in the nightly run of 2026-12-26, two of the 20 jobs under valgrind reached
+them (run
+[51989598969](https://github.com/matsumotory/ngx_mruby/actions/runs/51989598969)).
+So the cell runs as three jobs. What a job does before the tests (it builds
+OpenSSL, mruby and nginx) took 3 to 10 minutes in the last two of these runs,
+and the build of `ngx_otel_module` 7 to 8 more in each job of the cell that has
+it ([OpenTelemetry](#opentelemetry)).
+
+`event_change.rb` and `mcp_checks.rb`, the two longest cases, send fewer requests
+under valgrind since then ([Testing](#testing)): in an ubuntu:22.04 container on
+linux/arm64, `event_change.rb` took 582 seconds instead of 1133, and
+`mcp_checks.rb` 434 instead of 534. By the weights of `test/t/cases/_part.rb`,
+the tests of each job take 29 minutes. The runners differ in speed by a factor of
+two: over the ten jobs of part 2/2 of the nightly run
 [51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)
 of 2026-12-25, `event_change.rb` took 677 to 1422 seconds.
-
-Since then, these two cases send fewer requests under valgrind
-([Testing](#testing)): in an ubuntu:22.04 container on linux/arm64,
-`event_change.rb` took 582 seconds instead of 1133, and `mcp_checks.rb` 434
-instead of 534. By estimate, from these shares and the times of the cases in run
-51869039225, each of the three jobs takes 24 to 32 minutes with its build, and
-two jobs would take 39. On a faster or slower runner, a job can take 15 to 35
-minutes.
 
 A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
@@ -2551,7 +2561,7 @@ cache.
 answers `POST /v1/messages` the way the Anthropic Messages API does and
 `POST /v1/responses` the way the OpenAI Responses API does. It stands for
 the upstream of an agent proxy (nginx with ngx_mruby in front of an LLM
-API) in three places:
+API) in these places:
 
 - the soak test (`agent_*` scenarios) and the performance comparison
   (`proxy_*`, `responses_stream_plain_*`, `auth`, `route_json_*`,
@@ -2576,7 +2586,10 @@ API) in three places:
   the proxy's own 401 and 429 bodies use the error format of the Responses
   API and the upstream errors are a 503 and a 429. The case also checks
   that a stream of 50 deltas arrives byte for byte: one Messages stream,
-  and one Responses stream for each terminal event.
+  and one Responses stream for each terminal event;
+- the case `test/t/cases/home_gateway.rb`, which runs one on 12372 and one on
+  12373 in its own process, as the two model APIs behind the gateway of
+  `test/conf/conf.d/165-home-gateway.conf` (port 18247).
 
 ```console
 $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
@@ -3364,7 +3377,7 @@ in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit without the pictures of the home page that go on with the scroll position (`export-ignore` in `site/src/home-page/film/.gitattributes`, which the source archives of GitHub follow as well: they are tens of megabytes that no build of ngx_mruby needs), each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
 | `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their licenses and, where they are known, their commits: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
 | `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
 | `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |
@@ -4772,12 +4785,14 @@ quotes under "How was this tested". It runs:
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
    (the copy buttons of the code blocks, on the start page),
-   `check-home-interaction.mjs` (the pictures of the home page and their
-   motion, its copy buttons and its links; it waits for the end of the
-   motion, so it takes about three minutes), `check-cta-edges.mjs` (flat primary buttons:
-   four borders in the color of the face, no gradient or shadow, at
-   rest, hover, keyboard focus and active, including native button/submit
-   probes, in both languages and themes), `check-code-layout.mjs` on the v3 and
+   `check-home-interaction.mjs` (the first screen of the home page and the
+   lights after the load, its parts below each other, its asks, their cards
+   and its links), `check-home-film.mjs` (its pictures as they go on with the
+   scroll position, in Chromium with a graphics processor; without one it
+   checks nothing, and the script lists it as skipped), `check-cta-edges.mjs`
+   (the white button of the home page is flat: its edge in the color of its
+   face, no gradient or shadow, at rest, hover, keyboard focus and active, in
+   both languages and themes), `check-code-layout.mjs` on the v3 and
    v2 pages (no horizontal scroll of code, a continued line of wrapped code
    starts right of the text of its own line (at the text size of the
    patterns also when the indent is capped), no visual line of spaces only
@@ -4863,9 +4878,11 @@ tree.
 The layout and wrapping checks of the site (`check-styles.mjs`,
 `check-japanese-lines.mjs`) measure two patterns only, PC at full screen
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
-browsers or font combinations are added to the checks. The words inside the
-pictures of the home page are the one exception: `check-home-interaction.mjs`
-also measures them at 320, 375, 768 and 1024px in both engines.
+browsers or font combinations are added to the checks. The home page,
+whose words stand over a picture that fills the window, is the one exception:
+`check-home-interaction.mjs` also measures it in nine more windows, from 320
+by 640px to 1920 by 1080px, in both engines, and `check-home-film.mjs` reads
+the contrast of its words in seven.
 `site/scripts/lib/patterns.mjs` holds them.
 
 The badges of the strip of the two v2 index pages (the workflows `test`,

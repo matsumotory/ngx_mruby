@@ -610,14 +610,18 @@ go-ahead, publish the releases with their tags, as
 also give the owner the go for the promotion and the repository settings of
 steps 2 and 3, as decided on 2026-12-11 (see "Decisions on the promotion" below).
 
-The repository has six rulesets (as of 2026-12-23). Step 3 changes the first
-three:
+The repository has seven rulesets (as of 2026-12-27). Step 3 changes the first
+four:
 
 - `protected-lines`, on `master` and `next`: changes only through pull
-  requests, one approval by someone other than the author and the last person
-  who pushed, the `ci-ok` check must pass, no deletion, no force push. Admins
-  can pass over it for a pull request ("Review and merge" in
-  [AGENTS.md](../AGENTS.md#review-and-merge) says when a session does).
+  requests, the `ci-ok` check must pass, no deletion, no force push. Admins
+  can pass over it for a pull request. The merge of a fix from an advisory
+  needs a wider exception for a moment (`docs/releases/README.md`).
+- `owner-approves`, on `master` and `next`: a pull request needs the approval
+  of the owner of the code (`.github/CODEOWNERS`), and someone other than
+  the one who pushed last has to give it. Repository admins are exempt, so
+  the owner's own pull requests need none ("Review and merge" in
+  [AGENTS.md](../AGENTS.md#review-and-merge)).
 - `v2x-mirror`, on `v2.x`: no deletion, no force push.
 - `v2x-update-by-admin`, on `v2.x`: only repository admins update it. No
   workflow can be an exception: a ruleset of a repository that a personal
@@ -667,11 +671,11 @@ The owner checks that all of these hold and gives the go before step 1:
    update. Step 3 makes GitHub refuse such a push, and step 4 removes the
    workflow file from the merge commit of step 5.
 3. **Protect `v2.x` like the other lines (owner).** Add `refs/heads/v2.x` to
-   the targets of `protected-lines`, and delete `v2x-mirror` and
-   `v2x-update-by-admin`. From then on, `v2.x` changes only through pull
-   requests, under the same rules as `master`. CI needs no change:
-   [test.yml](../.github/workflows/test.yml) already runs on pushes and pull
-   requests to `v*.x`.
+   the targets of `protected-lines` and `owner-approves`, and delete
+   `v2x-mirror` and `v2x-update-by-admin`. From then on, `v2.x` changes only
+   through pull requests, under the same rules as `master`. CI needs no
+   change: [test.yml](../.github/workflows/test.yml) already runs on pushes
+   and pull requests to `v*.x`.
 4. **Prepare `next` (agent).** Two pull requests to `next`, merged in this
    order:
    - A pull request that deletes `.github/workflows/mirror-v2x.yml` and
@@ -726,9 +730,7 @@ The owner checks that all of these hold and gives the go before step 1:
        Left as they are, the pages under `/v2/` link to the files of v3
        without an error, and the job `verify-live` fails after the merge of
        step 5.
-     - The commands and links for users: the command of the home page and
-       its checks (`site/src/home-page/text.mjs`, `site/scripts/check-home.mjs`,
-       `site/scripts/check-home-interaction.mjs`), `examples/`, `docs/install/README.md`,
+     - The commands and links for users: `examples/`, `docs/install/README.md`,
        `docs/guides/agent-proxy.md` and `docs/guides/proxy-examples.md` with
        their Japanese pages point at `master`. This command lists them, with
        the badges: `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.

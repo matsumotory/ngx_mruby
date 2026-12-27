@@ -1,0 +1,259 @@
+// The way around the engine follows the scroll position, softly but at once,
+// and rests where the reader rests. A press on the play button lets the page
+// scroll by itself, by a timetable of its own (plan.js), and a reader who
+// touches it goes on from exactly there.
+import { clamp, mix, smooth } from './curve.js';
+import { ANSWER, END, LIT, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, play, scroll } from './plan.js';
+
+const { dataset } = document.documentElement;
+const SOFT = 85;      // ms: how the playhead follows the scroll position
+const REST = 170;     // ms without a new position: the reader rests
+const REACH = 0.42;   // the furthest way to a sharp picture, in its own time
+const STILL = 2.5;    // Until then all pictures are the same, and every moment is sharp.
+const PER_SECOND = 1.7; // of its own time, while the ruby answers
+
+/** How far something is there that comes from a to b and goes from c to d, once or again */
+const there = ([a, b, c, d, ...again], time) => (again.length && time > d ? there(again, time) : smooth(a, b, time) * (1 - smooth(c, d, time)));
+
+/** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
+export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, formOf }) {
+  let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
+  let clear = 0, sharp = null, shownAsk = null, isUnderWay = false;
+  const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
+  const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
+  /** Where the stage starts to leave the window */
+  const endOfStage = () => canvas.closest('.home').offsetHeight - innerHeight;
+
+  // ---- What is on the screen ----
+
+  const words = parts.map((element) => ({ element, at: WORDS[element.dataset.words], lit: LIT[element.dataset.words], shown: -1 }));
+  function showWords() {
+    let most = 0;
+    for (const part of words) {
+      const shown = Math.round(there(part.at, time) * 200) / 200, { style } = part.element;
+      if (part.lit) {
+        most = Math.max(most, shown);
+        style.setProperty('--lit', smooth(...part.lit, time).toFixed(2));
+      }
+      if (shown === part.shown) continue;
+      part.shown = shown;
+      style.setProperty('--k', shown);
+      part.element.toggleAttribute('data-goes', part.at.findLastIndex((from) => time > from) % 4 > 0);
+      part.element.toggleAttribute('data-shown', shown > 0.5);
+    }
+    shade.style.opacity = most;
+    shade.parentElement.style.setProperty('--names', words.at(-1).shown);
+    // Whoever scrolls while the lights of the first screen go on sees its words at once.
+    if (time > 0.01 && !isUnderWay) isUnderWay = words[0].element.toggleAttribute('data-under-way', true);
+    const ask = askAt(time);
+    if (ask !== shownAsk) remote.offer(shownAsk = ask);
+    remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
+  }
+  const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, names, behind] = ['.scene .words', '.names', '.see .behind'].map((part) => stage.querySelector(part));
+  let view; // the sizes of this window (frameOf)
+  /** Measures the window. The last ruby holds what one can ask for (home.css). */
+  function measure() {
+    const { top } = stage.getBoundingClientRect(), edgeOf = (part) => part.getBoundingClientRect().top - top;
+    view = { width: stage.clientWidth, height: stage.clientHeight, header: header.offsetHeight, words: edgeOf(heading), names: edgeOf(names) };
+    const { high, above } = frameOf(film.form, view, END);
+    stage.style.setProperty('--ruby-top', `${Math.round(PICTURE[film.form].last[1] * high - above)}px`);
+    photo.measure();
+  }
+  /** Where the pictures lie in the window at a moment: their size, and what is left of the window and above it, in px */
+  function placeAt(at) {
+    const { form } = film, { high, above } = frameOf(form, view, at), wide = high * PICTURE[form].shape;
+    return { high, wide, above, left: (wide - view.width) * heldAt(at, form) };
+  }
+  function draw() {
+    if (!film) return;
+    if (!view) measure();
+    const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
+    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), between = k;
+    if (!a || !b) {
+      const near = reel.nearest(place);
+      if (near === null) return;
+      a = b = reel.get(near);
+      between = 0;
+    }
+    screen.show({
+      a, b, k: between, sharp: sharp?.texture, clear: sharp?.texture ? clear : 0,
+      turn: Math.round(place),
+      part: [view.width / wide, view.height / high, left / wide, above / high],
+    });
+    // The photograph of the first screen is the first picture of the film, but sharper. In some windows it stands elsewhere: it goes over to the film.
+    const [across, down] = PICTURE[form].first, start = placeAt(0), way = smooth(0, 1.1, time);
+    const { x, y, scale } = photo.wayTo(start.high, [across * start.wide - start.left, down * start.high - start.above]);
+    photo.element.toggleAttribute('data-moves', way > 0);
+    photo.element.style.transform = way ? `translate(${mix(0, x, way)}px, ${mix(0, y, way)}px) scale(${mix(1, scale, way)})` : '';
+    canvas.style.opacity = smooth(0.5, 1.5, time).toFixed(3);
+    photo.element.style.opacity = (1 - smooth(1.2, 1.7, time)).toFixed(3); // The film may end inside the window.
+    behind.style.opacity = (1 - smooth(1.5, 2.3, time)).toFixed(3); // It hides the lower edge of the photograph.
+  }
+
+  // ---- A sharp picture while the film rests ----
+
+  async function sharpen() {
+    const near = film?.stills.find(({ time: at }) => Math.abs(at - time) < 0.02);
+    if (!near || mode !== 'hand' || sharp?.near === near) return;
+    const own = sharp = { near, texture: null };
+    try {
+      const image = new Image();
+      image.src = near.url;
+      await image.decode();
+      if (sharp !== own) return;
+      film.screen.put(still ??= film.screen.texture(), image);
+      own.texture = still;
+      wake();
+    } catch { /* The film is still there. */ }
+  }
+
+  // ---- The playhead ----
+
+  /** Where the film rests: at the nearest sharp picture, or at one of its own */
+  function placeToRest() {
+    if (!film || goal < STILL || goal > END - 0.3) return goal < 0.3 ? 0 : goal;
+    const near = film.stills.reduce((best, { time: at }) => (Math.abs(at - goal) < Math.abs(best - goal) ? at : best), Infinity);
+    return Math.abs(near - goal) <= REACH ? near : film.reel.timeOf(film.reel.placeOf(goal));
+  }
+  function tick(now) {
+    frame = 0;
+    if (!('film' in dataset)) return; // The page shows its parts.
+    const passed = Math.min(64, now - (last || now - 16)), before = time;
+    last = now;
+    let isDone = false;
+    if (mode === 'answer') {
+      time = Math.min(ANSWER, time + (passed / 1000) * PER_SECOND);
+      if (time > ANSWER - 0.7) delete dataset.answers;
+      if (time >= ANSWER) {
+        mode = 'hand';
+        time = goal = END;
+      }
+    } else if (mode === 'play') {
+      seconds = Math.min(SECONDS, seconds + passed / 1000);
+      time = play.at(seconds);
+      scrollTo({ top: scrollOfTime(time), behavior: 'instant' });
+      if (seconds >= SECONDS) stop('end');
+    } else {
+      const rests = now - movedAt > REST, to = rests ? placeToRest() : goal;
+      time += (to - time) * (1 - Math.exp(-passed / (rests ? 240 : SOFT)));
+      if (Math.abs(to - time) < 0.004) time = to;
+      isDone = rests && time === to;
+      if (isDone) {
+        sharpen();
+        film?.reel.rest();
+      }
+    }
+    const isStill = isDone && sharp?.texture && Math.abs(sharp.near.time - time) < 0.02;
+    clear = clamp(clear + (isStill ? passed / 260 : -passed / 90));
+    if (!isStill && clear === 0 && sharp?.texture) sharp = null;
+    film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before));
+    draw();
+    showWords();
+    dataset.time = time.toFixed(2);
+    if (!isDone || (isStill ? clear < 1 : clear > 0)) wake();
+    else last = 0;
+  }
+  function wake() { frame ||= requestAnimationFrame(tick); }
+
+  addEventListener('scroll', () => {
+    // Below the end of the way, the header goes up with the stage.
+    if ('film' in dataset) header.style.setProperty('--past', Math.max(0, Math.round(scrollY - endOfStage())));
+    if (mode === 'play' || !('film' in dataset)) return;
+    const now = timeOfScroll();
+    if (Math.abs(now - goal) < 1e-4) return;
+    mode = 'hand';
+    delete dataset.answers;
+    goal = now;
+    movedAt = performance.now();
+    wake();
+  }, { passive: true });
+
+  // ---- The play button ----
+
+  /** The reader takes over: the page is where the film is. */
+  function stop(why = 'hand') {
+    if (mode !== 'play') return;
+    mode = 'hand';
+    goal = time;
+    movedAt = performance.now();
+    remote.set(why === 'end' ? 'end' : 'idle');
+    wake();
+  }
+  /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
+  function leave() {
+    stop();
+    if (mode !== 'answer') return;
+    mode = 'hand';
+    time = goal = END;
+    delete dataset.answers;
+  }
+  function run() {
+    if (time > END - 0.4) {
+      time = goal = 0;
+      scrollTo({ top: 0, behavior: 'instant' });
+    }
+    seconds = play.inverse(time);
+    mode = 'play';
+    last = 0;
+    remote.set('play');
+    wake();
+  }
+  // Whatever the reader does with the page itself ends the run. The pointer may still be on the button that a wheel turns over.
+  for (const sign of ['wheel', 'touchstart', 'pointerdown']) {
+    addEventListener(sign, ({ target }) => { if (mode === 'play' && (sign === 'wheel' || !target.closest?.('[data-run]'))) stop(); }, { passive: true, capture: true });
+  }
+  addEventListener('keydown', ({ key, target }) => {
+    if (mode === 'play' && !(target.closest?.('[data-run]') && [' ', 'Enter'].includes(key)) && !['Shift', 'Meta', 'Control', 'Alt'].includes(key)) stop();
+  }, { capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
+  // Whoever comes to a part with the keyboard sees it.
+  for (const { element, at } of words) {
+    element.addEventListener('focusin', () => { if ('film' in dataset && there(at, time) < 0.5 && mode !== 'play') goTo(at[1] < 0 ? 0 : at[1] > 100 ? END : at[1]); });
+  }
+  function goTo(at) {
+    scrollTo({ top: scrollOfTime(at), behavior: 'instant' });
+  }
+
+  // The reader has handed over an ask (ask.js): the ruby lights.
+  document.addEventListener('ngx:handed', () => {
+    if (!film || mode === 'play' || time < END - 1.2) return;
+    mode = 'answer';
+    time = END;
+    dataset.answers = '';
+    wake();
+  });
+
+  goal = time = timeOfScroll();
+  showWords();
+  return {
+    get time() { return time; },
+    /** Where the film goes: the moment of the scroll position */
+    get goal() { return mode === 'hand' ? goal : time; },
+    get isRunning() { return mode === 'play'; },
+    /** Which picture is on the screen, for the checks: a sharp one, a full or a small one of the film, or one from before or after */
+    get shown() {
+      if (clear > 0.5) return 'sharp';
+      return ['near', 'small', 'full'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
+    },
+    /** The film has been loaded: { reel, screen, stills, form } */
+    give(loaded) {
+      film = loaded;
+      sharp = view = null;
+      clear = 0;
+      film.reel.seek(film.reel.placeOf(time), 0);
+      wake();
+    },
+    wake,
+    /** The window has another size, and the same moment of the film stays. */
+    fit() {
+      if (scrollY <= scrollOfTime(END)) scrollTo({ top: scrollOfTime(Math.min(END, time)), behavior: 'instant' });
+      goal = Math.min(END, time);
+      view = null;
+      film?.screen.resize(film.most);
+      wake();
+    },
+    toggle: () => (mode === 'play' ? stop() : run()),
+    stop, leave, goTo, formOf,
+  };
+}

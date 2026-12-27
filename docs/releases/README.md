@@ -472,7 +472,7 @@ site instead (step 8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release and the
 newest pre-release of a later version, which the build reads from the git
-tags (`site/src/components/Banner.astro`), and no push starts a build
+tags (`site/src/home-page/Versions.astro`), and no push starts a build
 when the release creates its tag: the run that the push of the last
 merge started through `site-dispatch.yml` (on `master`) or the push
 itself (on `next`) built the
@@ -691,9 +691,8 @@ ruleset stands in the way of the merge:
   after the merge is then the tree of that head, which the local runs
   tested. When the fixes of two advisories are merged one after the other,
   the head of the second pull request contains the head of the first.
-- The ruleset `protected-lines` requires `ci-ok` and one approval on
-  `master` and `next`, and lets repository admins bypass it for pull
-  requests only. GitHub's page
+- The ruleset `protected-lines` requires `ci-ok` on `master` and `next`, and
+  lets repository admins bypass it for pull requests only. GitHub's page
   says that the protection rules of the branch are not enforced for a merge
   from an advisory. The rule suites of this repository show that this
   ruleset is enforced all the same: for every such merge, the rule

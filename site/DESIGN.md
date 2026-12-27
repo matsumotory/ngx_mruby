@@ -3,10 +3,11 @@ version: alpha
 name: ngx.mruby.org
 description: >-
   An open-source nginx module specializing in the application control
-  layer of AI gateways. The home page shows what it does in four pictures
-  and hands the reader's agent a prompt. A readable neutral palette, system
-  sans-serif, system Japanese fonts and system monospace carry the
-  documentation.
+  layer of AI gateways. The home page shows one painted machine with a ruby
+  at its center. Its pictures go on with the scroll position and end in the
+  ruby, where the reader says what to ask an agent for. A readable neutral
+  palette, system sans-serif, system Japanese fonts and system monospace
+  carry the documentation.
 colors:
   primary: "{colors.light.accent}"
   light:
@@ -45,16 +46,36 @@ colors:
     code-string: "#8ed4a2"
     code-number: "#e8ba78"
     code-name: "#c6a8f0"
+  # A page with data-home on its html element, in both themes
+  home:
+    bg-primary: "#050608"
+    bg-tertiary: "#14161a"
+    text-primary: "#f3f1ec"
+    text-muted: "#a6a7ab"
+    accent-text: "#f3f1ec"
+    accent: "#f3f1ec"
+    border-strong: "#858991"
+    border: "#373a40"
+    link-underline: "#70737b"
+    code-mark: "#a01228"
+    decision: "#2c2f35"
+    button-bg: "#f3f1ec"
+    button-text: "#0b0b0d"
+    sheet: "#151517"
 typography:
+  # The large words of a page with data-home on its html element, in a wide
+  # window. src/home-page/home.css has the other windows, and gives "say" of
+  # the English page, whose words are longer, min(1.95vw, 3.2svh).
   home:
     title:
-      fontSize: clamp(2.375rem, 1.6rem + 3vw, 4rem)
+      fontSize: min(3.75vw, 6.5svh)
       fontWeight: 700
-      lineHeight: 1.25
-    scene:
-      fontSize: clamp(1.5rem, 1.35rem + 0.7vw, 2rem)
+    heading:
+      fontSize: min(3.7vw, 6.4svh)
       fontWeight: 700
-      lineHeight: 1.4
+    say:
+      fontSize: min(2.5vw, 4.1svh)
+      fontWeight: 700
   en:
     h1:
       fontFamily: system-ui
@@ -149,13 +170,21 @@ motion:
     duration: 150ms
     delay: 0ms
     timingFunction: ease
-  first-picture:
-    duration: 4200ms
+  lights:
+    duration: 4000ms
     repeat: 1
-pictures:
-  ring-far-side:
-    light: "{colors.light.text-primary}"
-    dark: "{colors.dark.bg-primary}"
+  paint:
+    duration: 1300ms
+    repeat: 1
+  card:
+    duration: 360ms
+    repeat: 1
+  play:
+    duration: 58000ms
+    repeat: 1
+  answer:
+    duration: 1529ms
+    repeat: 1
 components:
   page:
     backgroundColor: "{colors.light.bg-primary}"
@@ -222,7 +251,7 @@ written, rather than being the main reason to choose the software.
 The home page shows that direction. The model API proxy is the first
 implemented configuration toward it, not the whole definition of the
 project. Readers operating AI applications should understand what the
-software does from the pictures, and hand installation, configuration and
+software does from the page, and hand installation, configuration and
 migration to their agent or find them in the documentation. Existing nginx
 uses and stable v2 documentation stay accessible.
 
@@ -240,9 +269,9 @@ the adopted v3 direction with the priorities of past deployments.
 The home page shows what ngx_mruby does, and the documentation is read by
 agents. A person looks at the pictures and sees that requests of AI
 applications and agents pass a decision in Ruby inside nginx, on their way
-to model APIs and MCP servers. What they do next is to hand the
-documentation to their agent, or to run one command. Explanations, limits
-and procedures stay in the documentation, which an agent reads in full.
+to model APIs and MCP servers. What they do next is to ask their agent.
+Explanations, limits and procedures stay in the documentation, which the
+agent reads in full.
 
 Words are the last means of the home page. When a picture is not
 understood, the picture is redrawn; a sentence, a second explanation or a
@@ -253,6 +282,49 @@ tenths of its characters were not needed to tell what the software is or
 what to do next, that drawings took 0.14% of the page, and that the page
 kept growing, because every new guide had to be linked from it.
 
+### The machine, adopted on 2026-12-26
+
+The home page is there to be looked at. It shows ngx_mruby as one machine
+that a person likes to look at and wants to come closer to: an engine,
+painted all over like a scale model, in a dark studio, with one ruby at its
+center. What it does is seen on it. What has to be read is handed to the
+reader's agent.
+
+This replaces the line drawings of 2026-12-24. They were understood, but
+nobody had a reason to look at them twice, and they could have stood on the
+page of another gateway. What stays from that direction: words are the last
+means, a picture that is not understood is made again instead of explained,
+and the page lists no documents.
+
+### Everything is asked of an agent, adopted on 2026-12-27
+
+Text is read by agents, so the home page gives a person nothing to read and
+no document to open. Its one verb is to ask: whatever can be pressed for
+what a person wants to do gives a text to hand to an agent. Trying it with
+Docker, installing it, the three uses that the scenes show, a rule of one's
+own, an upgrade and the search for a fault are all asked in the same way. A
+person who wants to read finds the documentation in the header and at the foot
+of the page. The link to the other language stays in the header at every
+width: a reader looks for it before anything else can be read.
+
+### One machine that moves with the scroll position, adopted on 2026-12-27
+
+From the first screen to the last one the page is one work: one machine, one
+light and one camera that goes around the machine and comes to its ruby. It is
+a page that one scrolls, not a video: the pictures go on with the scroll
+position, forwards and back, as fast as the reader likes. A button lets the
+page go on by itself, through all of it in a minute. Every moment has the
+quality of the first photograph, so all pictures are rendered from one model,
+and none is drawn while the page is read.
+
+The scenes show that a line of Ruby can be changed, and what follows from it:
+the same request goes elsewhere, the limit stops the next request, the same
+call passes with another key. Each is a movement of its own, to branch off, to
+pile up and to open. This replaces the three acts of 2026-12-26, whose scenes
+showed one request that passes and one that does not, in three places that
+looked alike, and whose tubes, plates and frames around words competed with
+the machine.
+
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
 The direction of the project does not change: the home page leads with the
@@ -260,170 +332,296 @@ The direction of the project does not change: the home page leads with the
 gateway for AI applications that combine models, agents and MCP
 components, with Ruby as the policy mechanism and nginx as the transport.
 The site stays the site of a middleware OSS: the name says what the
-software is, one command runs it, and nothing on the page is a
-demonstration to operate.
+software is, and nothing on the page is a demonstration to operate. The paint
+that a reader can choose changes the picture only, and nobody needs it to
+understand the page.
 
 ## The home page
 
 <a id="reading-order"></a>
 
-From the top, in this order and nothing else:
+One machine, whose pictures go on with the scroll position. From the top:
 
-1. The band of versions, one line: the newest pre-release as 開発中 (In
-   development) and the newest stable release as 安定版 (Stable), from the
-   git tags. Until v3.0.0, the stable number leads to the v2
-   documentation.
-2. The title, which says what the software is.
-3. Two buttons: 導入プロンプトをコピー (Copy setup prompt), the one red
-   control, and Dockerで試す (Try with Docker), which leads to the command
-   below.
-4. The first picture, the whole: requests come in a tangle, pass the red
-   ring in order and leave for two places, and one is refused.
-5. Three scenes, the same picture from nearer: the model decides the
-   destination, the budget of tokens stops the next request, the allowed
-   tools pass. The heading of a scene is its link to the guide, to the
-   section that has the configuration of the scene where the guide has
-   several.
-6. The prompt in a box, with the button of the first screen again. The
-   lines of the pictures end in this box.
-7. The command, and the link to the next step, sending a request.
-8. The footer of every page.
+1. The engine in its studio. With it stands the title, which says what the
+   software is, the button that lets the page go on by itself (約1分で見る,
+   Watch in a minute) and three paints to choose from.
+2. Three scenes: the name of the model decides the destination, the budget of
+   tokens stops the next request, the allowed tools pass. Each has a heading of
+   two lines. The first says what it is about, and the second is gray until it
+   has happened.
+3. The ruby, which fills the window. In it stands what a reader says to an
+   agent, large, with the button that hands it over, and below it the names of
+   the other things to ask for ([The asks of the home page](#the-asks-of-the-home-page)).
+4. The footer: the newest pre-release and the newest stable release from the
+   git tags, the links to the documentation and the project, the author and the
+   license. Until v3.0.0, the stable number leads to the v2 documentation.
 
-The title, both buttons and the first picture stand in the first screen, on
-a computer and on a phone. The page is at most 2,900px high at 1440px and
-3,300px at 402px. The links to documents, releases and the state of CI are
-on the [documentation index](../docs/README.md) and in `llms.txt`, not
-here: a pull request that adds a guide links it there
+The header stays in the window: the logo, the documentation, the other
+language, and a button that hands over the ask for what the page shows at that
+moment. Two round buttons at the lower right let the page go on by itself and
+lead back to the start.
+
+The links to documents, releases
+and the state of CI are on the [documentation index](../docs/README.md) and
+in `llms.txt`, not here: a pull request that adds a guide links it there
 (`check-home.mjs` compares the index with the pages).
 
 There is no performance figure, benchmark, list of documents, badge,
-terminal, screen of a tool, or control that changes the page.
+terminal or screen of a tool. The page has one palette, the dark studio, in
+both themes of the site, and does not change the theme that a reader has
+chosen for the documentation.
+
+### The world of the home page
+
+- **Only the machine is elaborate.** All of the work goes into its pictures:
+  the paint, the metal, the glass, the light. What a reader presses is plain
+  and always at the same place: one white button, which hands over an ask, and
+  two round ones with a thin line; on the first screen, the one that lets the
+  page go on has that line, too. A word has no frame, plate, shadow or color of
+  its own. A control that looks like a part of the machine is a mistake, and so
+  is a second white button in the same view: when the ruby offers its own, the
+  one in the header keeps only its outline.
+- **There is one ruby**, and it is where everything is decided. Nothing else on
+  the page is a red stone, a red button or a red line to decorate it. When it
+  decides or answers, it lights.
+- **A color of light means one thing.** White light passes: a request, or an
+  answer on its way. Gold is what has been used: the tokens. Red is where a rule
+  stops: a refusal, and the limit, which is red in the line of Ruby, too. Other
+  letters of that line that have just been changed are white, and brighter than
+  the rest.
+- **Words are few, and part of the composition.** They are white, stand in the
+  dark that the picture leaves for them, and have the size that their place
+  asks for. The second line of a heading waits in gray and is lit when what it
+  says has happened.
+- **One moment shows one thing.** No picture needs a legend, an arrow or a
+  number beside it. A name stands on the part that it names.
+
+The machine has no mark, name or shape of a real maker, vehicle or character,
+and no logo. Its three paints are a dark metallic blue with gold, gunmetal with
+copper, and candy red with blue.
 
 ### The words of the home page
 
-`site/src/home-page/text.mjs` holds every word. The limits count the characters
-that a reader sees, without spaces and without the version numbers, which
-come from the git tags:
+`site/src/home-page/text.mjs` holds every word. The limits count the
+characters that a reader sees, without spaces and without the version numbers,
+which come from the git tags:
 
 | | Japanese | English |
 |---|---|---|
-| First screen, computer / phone | 105 / 92 | 130 / 120 |
-| Page, computer / phone | 505 / 495 | 650 / 640 |
-| Sentences besides the prompt | 0 | 0 |
-| Links, header and footer included | 20 | 20 |
-| Names in one picture | 7 | 7 |
+| First screen, computer / phone | 65 / 60 | 85 / 80 |
+| Page, computer / phone | 255 / 235 | 375 / 355 |
+| Title / heading of a scene | 24 / 14 | 40 / 24 |
+| Sentences besides the asks | 0 | 0 |
+| Name / line of an ask | 6 / 14 | 8 / 24 |
+| Rule / text of an ask | 22 / 180 | 50 / 300 |
+| Links, header and footer included | 15 | 15 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
 other words away; it does not raise a limit. The rules behind the numbers:
 
-- One thing is said once. A heading has no text under it, and no two links
-  of the content lead to the same place. Only the button of the prompt
-  stands twice, at the start and at the end.
-- A name stands on the thing it names. No legend, caption or number stands
-  beside a picture.
+- One thing is said once. A heading has no text under it.
+- What can be pressed says in full what happens, wherever it stands: a button
+  names the agent each time. これを頼む says neither who is asked nor how.
+- The line of Ruby on the machine is the rule itself, not an example of it. It
+  stands word for word in `test/html/home_gateway.rb`, which a test runs, in
+  `RUBY` of `text.mjs`, from which a screen reader gets it, and in the program
+  that makes the pictures (`check-home.mjs` compares the three).
+- A name stands on the thing it names, as a plate or an engraving. No
+  legend, caption or number stands beside a picture.
 - What is shown is true of the newest pre-release. A planned use, or a
-  capability that is only on `next`, is not drawn.
-- What a reader copies is on the page in full, so that nobody copies text
-  unseen, and it works when it is selected and copied by hand: a line of
-  the command ends with `&&`, because a shell stops at a line that starts
-  with it.
-- The description of each picture for screen readers (`aria-label`), and
-  the description for search, say the same as the picture, and do not count.
+  capability that is only on `next`, is not shown.
+- The description of each part for screen readers, and the description for
+  search, say the same as the pictures, and do not count.
 
 The words are set without the space that the documentation gets between
-Latin and Japanese letters, because they were placed with the pictures.
+Latin and Japanese letters, because they were placed with the pictures. The
+faces of the page hold only the characters that it writes
+(`src/home-page/fonts/chars.txt`); a new character needs the faces to be cut
+again with `make.sh` there.
+
+### The asks of the home page
+
+`site/src/home-page/asks.mjs` holds the asks, the texts that a reader hands to
+an agent.
+
+- **Which asks.** A trial with Docker, the installation, each of the three
+  scenes, a rule of one's own, how it works, an upgrade, and the search for a
+  fault. A scene without its ask, or a new capability on the page without one,
+  is not finished.
+- **What an ask says.** The first line is what the reader wants, as one would
+  say it to a person, and the second one names the page to read. Three to five
+  rules follow: look first at what is there, leave the decisions to me, show me
+  what you will do and wait, tell me how to undo it. Everything in it is true of
+  the page that it names.
+- **Three places, one text.** The button of the header hands over the ask that
+  fits the scene. In the ruby at the end a reader chooses among all of them, or
+  writes their own words, which become the goal of such a text. The names below
+  the ruby choose; they open nothing.
+- **After the press.** The button says that the text is copied
+  (コピーしました). What is said goes into the ruby, which lights and is as
+  before after 1.5 seconds. Nothing else on the page moves. A small
+  sheet below the button of the header has the ways to go on: to an app of the
+  computer, with the text in its input box, as in the row of
+  [Handing a page to an agent](#handing-a-page-to-an-agent), or on a phone to
+  one of its apps, and to the text itself. It goes on its own after 7 seconds,
+  but not from under a hand or while the keyboard is on it.
+- **The card.** The text stands on a card, in full, for whoever wants to see or
+  change it. A changed text is the one that is copied and handed on from every
+  button, for as long as the page is open. The card covers the page, so it is a
+  step of the browser: its cross, the Escape key, a press beside it and the
+  step back close it, and the reader is where they were, with the focus on what
+  they had pressed.
+- **A refused clipboard** opens the card with the text selected.
+- **Without scripts** the asks are a list in the ruby, and each opens its card.
+  A browser without popovers shows the cards at the end of the page. The
+  buttons that need a script are gone. It is the same when the script of the
+  page does not come.
+
+Nothing is sent from the page.
 
 ### The pictures of the home page
 
-`site/src/home-page/art.mjs` draws them at build time as inline SVG. They have a
-world of their own with five parts, and a part has the same meaning in every
-picture:
+What a part of the machine means is the same in every scene:
 
 | Part | Meaning |
 |---|---|
-| Circle | the one who sends: an application or an agent |
-| Gray tube | nginx, which every request passes |
-| Red ring in the tube | Ruby, which decides |
-| Line with an arrowhead | a request that arrived, or came back with its status |
-| Dark plate with square corners | the destination: a model API or an MCP server |
+| Engine | nginx, which every request passes |
+| Ruby at its center, in the ring with the engraving RUBY INSIDE NGINX | Ruby, which decides about each request |
+| Bar with a line of Ruby | the rule that decides, word for word |
+| White light | a request, or an answer, on its way |
+| Outlets with the plates `api_a` and `api_b` | model APIs |
+| Gold rings that pile up | the tokens that the answers have used |
+| Red ring around them | the limit |
+| Valve at the intake | the refusal of the next request |
+| Disc with seven openings | the tools of an MCP server. The lines of Ruby name `search`, `fetch` and `write`. They do not name `list`, `archive`, `purge` and `export`, which stay shut. |
+| Plug with the name `reader` or `writer` | the client, by its key |
 
-Each picture shows what a test or an example does:
+Each scene shows what a test does with one Ruby file, `test/html/home_gateway.rb`
+(`test/t/cases/home_gateway.rb`, `test/conf/conf.d/165-home-gateway.conf`):
 
-| Picture | What happens | Source |
+| Scene | What happens | In the test |
 |---|---|---|
-| First | requests pass Ruby and reach a model API or MCP, one returns with 403 | the three below |
-| `route` | the model of the request decides the destination; a model that is not allowed gets 403 | `examples/agent-proxy/proxy.rb` (`admit`, `route`) and "Requests that the proxy answers itself" of its README |
-| `budget` | the tokens of the answers are counted, and once they pass the budget the next request gets 429; the pile passes the rim, because the last answer is counted after it was relayed | the same file (`read_usage`, `charge`) and "A key over its budget" |
-| `tools` | `search_documents` reaches the MCP server, `write_note` gets 403 | `test/t/cases/mcp_tool_authorization.rb`, `Nginx::MCP::Policy` |
+| `route` | A request for `model-a` goes to `api_a`. The line is changed to `api_b`, and the next request, which is the same, goes to `api_b`. | A changed line sends the next request to the other API, without a reload. |
+| `budget` | The limit is set to 200. Four answers pile up their tokens, 210 in all, and the next request is thrown back. | After answers with 50, 45, 55 and 60 tokens, the next request of the key gets 429 and reaches no API. |
+| `tools` | With the key of `reader`, `search` and `fetch` are open, and a call of `write` is refused. With that of `writer`, the same call passes. | The calls of `search` and `fetch` reach the server and that of `write` does not, until the client is `writer`. |
 
-A change of one of these sources redraws its picture, and a new picture
-gets its row before it is drawn.
+A change of one of these lines or of what they do changes the pictures, and a
+new scene gets its row before it is made.
 
-**The still picture is the finished one.** It is complete in the HTML and
-says everything by itself: without JavaScript, printed, and with reduced
-motion. A first reader who sees it with its words covered must be able to
-say what goes where and what came back. Motion only shows how the picture
-came to be, so it always ends in the still picture.
+**All pictures come from one model** (`site/art/`, whose `README.md` says how to
+make them). The photographs of the first screen and the before and after of
+each scene are in `src/home-page/stills/`, and the pictures of the way in
+`src/home-page/film/`. `stills/source.json` names the engine that the
+photographs show, and `check-home.mjs` fails when the model has become another
+one: they are then made again. The first picture of the way takes the place of
+the photograph without a jump, at most one pixel apart (`check-home-film.mjs`).
 
-**Motion explains.** Two kinds exist, and no other:
-
-- The first picture moves once after the load, for 4.2 seconds and never
-  for more than five, without a repeat, so that it needs no control to
-  stop it (WCAG 2.2, 2.2.2). The tangle comes into order while the ring
-  closes; then three requests run, wait at the ring for a moment, and
-  arrive or turn back.
-- The scenes, and the lines above the prompt, follow the scroll position in
-  both directions, without a clock (`animation-timeline`). A scene is
-  finished before it stands in the middle of the screen, and all of them at
-  the end of the page. A browser without scroll timelines shows the still
-  pictures, and so does a window over 1,350px high, where the page ends
-  before the last pictures come to the middle of the screen.
-
-Only lines and shapes inside the pictures move, never words of the page,
-buttons or the layout. `transform`, `opacity` and the dash of a line are
-what may change. The one exception is the first picture: its script writes
-the shape (`d`) of the gray lines while they come into order, with the
-function that drew them (`site/src/home-page/geom.js`).
+**The parts below each other say everything.** Where the pictures cannot go on
+with the scroll position, the page shows the engine, a picture before and one
+after of each scene, and the ruby, below each other, with the same words and
+asks. A first reader who sees them with the words covered must be able to say
+what goes where, who decides and what came back.
 
 **The rules of the other pages have an exception here, for the pictures
-only.** Inside `.art`, and nowhere else on the site:
+only.** An element with `data-paint` is part of a picture: it holds no word
+and no control and is hidden from screen readers, and only there gradients,
+masks and blending are allowed, and lights that go on after the load. One more
+rule is allowed by its name: the letters of the title and of the headings have
+a mask, with which a light shows them (`check-css.mjs`, `check-styles.mjs`,
+`check-home.mjs`).
 
-- gradients that give depth: the round tube, the far side of the ring, the
-  distance of the coming lines, and the lines that end above the prompt. A
-  word on the tube (nginx and Ruby) has the contrast of text against both
-  ends of its gradient (`contrast.py`), no other word stands on a gradient,
-  and there is no shadow, glow, blur or texture here either;
-- red on something that is not a control: on Ruby, and on the rim of the
-  budget that Ruby keeps. A refused request is not red. Its shape, turning
-  back, and its status say it;
-- the motion above, longer than 200ms.
+### The way through the home page
 
-The gray, the red and the text color are the tokens of both themes. Words in
-a picture are at least 14px on the screen at every width, inside the plate,
-tag or circle that they name: the drawing for phones is another drawing, not
-the wide one scaled down, and a word grows where its drawing shrinks.
+The way around the engine is a row of about 1,400 pictures in a wide and in a
+tall form, compressed in files of twelve. A script takes them apart when the
+reader comes near, and lays them on a canvas (`src/home-page/film/`; the code
+calls this way the film). Its time goes from 0 to 120, and `film/plan.js` says
+which time belongs to a scroll position, when the words are there, and which ask
+fits.
 
-The checks let this exception pass and nothing more. `check-css.mjs` allows
-scroll timelines only in the rules of the scenes, on screens without
-reduced motion, for the three properties, without a duration or a repeat,
-and an SVG gradient only in a drawing of the home page, on every page of
-the build. `check-styles.mjs` fails on a gradient, a filter or a running
-animation anywhere else on the pages that it measures. `check-home.mjs` fails on SVG animation elements, which would
-run outside these rules. `check-home-interaction.mjs` loads the page in both
-engines: what a clock moves is in the first picture, runs once and ends
-within five seconds in the picture of the HTML; every scene is finished in
-the middle of the screen, and at the end of the page also in windows up to
-3,840 by 2,000px; reduced motion, print and a page without
-JavaScript show the still pictures; and the words are 14px or more and
-inside their places, also at 320, 375, 768 and 1,024px.
+- **The scroll position is the time.** The pictures follow it softly in both
+  directions, one position always gives the same picture, and the page never
+  holds the reader back. Where the reader rests, they go on to the nearest
+  place that was made for it, at most 0.4 of the time away, and a larger picture
+  comes there.
+- **The play button** lets the page scroll by itself, through the whole way in
+  58 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  hidden tab stop it, and the reader goes on from exactly there, by hand or with
+  the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
+  how far one has come.
+- **A clock** moves four things besides, once each and never for more than
+  five seconds: the lights that go on after the load (4 seconds), the light that
+  passes over another paint (1.3 seconds), the ruby that answers (1.5 seconds),
+  and a card or its sheet (0.4 seconds at most). Nothing flashes more than once
+  a second.
+- **Nothing runs at rest.** While nothing changes, nothing is drawn and no
+  frame is asked for.
+- **A window that changes** keeps its moment: another size, a phone that is
+  turned, and the change to the parts below each other show the same scene.
+
+The page shows its parts below each other without JavaScript, in print, with
+reduced motion, for a reader who saves data, in a window lower than 35rem, and
+without WebCodecs, WebGL 2 or a graphics processor. It changes to them, at the
+same scene, when the server does not have the pictures, when they cannot be
+taken apart, and when the graphics processor goes. Then it no longer goes on by
+itself, because the button that would stop it is not there. The console says the
+reason.
+When only the connection is lost, the last picture stays, the words and the asks
+go on, and the pictures come when it is back.
+
+Every word has a contrast of 4.5:1 with what is behind it (WCAG 2.2, 1.4.3), all
+the way and in both languages. The second line of a heading, which is large, has
+3:1 while it waits for its light (`check-home-film.mjs`).
 
 ### The weight of the home page
 
-The pictures are inline and compress to about 12 kB per language, the
-script of the motion to about 2 kB. Nothing on the page loads from another
-origin. Pictures and motion stay under 40 kB compressed, and what they add
-in JavaScript under 3 kB; a canvas, a video or an animation library is not
-used.
+In bytes as they are sent, for one reader (`check-home.mjs` fails above a
+limit):
+
+| Part | At most |
+|---|---|
+| Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB |
+| All scripts for one window, with the names of the files with its pictures | 26 kB |
+| One file with pictures of the way | 260 kB |
+| All pictures of the way, for a reader on a slow line / on a fast one | 5.5 MB / 15 MB |
+| One of the larger pictures at which it rests | 160 kB |
+| One photograph, by its form and width | 22 kB (960px) to 182 kB (2880px) |
+| All photographs in the repository | 10 MB |
+
+**The first screen comes first.** Nothing of the way is asked for until the
+lights are on or the reader goes down. Then the first three files come, and no
+more for a reader who stays there.
+
+**Two sizes.** Each picture of the way is there small (896 by 448, or 480 by
+960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a wide window
+are there in AV1 and in H.265, and a browser takes the codec that costs its
+device less. Those for a phone are there in H.265, which nearly every phone
+plays, and small in AV1 for the others. Which size comes next follows from how
+fast files have come so far and how fast the reader goes, not from the kind of
+the device (`film/line.js`):
+
+- Up to 2 Mbit/s only the small files come, and a reader who rests gets eight
+  of them ahead.
+- Up to 4 Mbit/s a full file comes when there is much more time than it needs,
+  and none follows a small one.
+- On a faster line the full files come at once, or take the place of the small
+  ones.
+- Only the small ones come where the browser says that the line is one of a
+  mobile network or that the device has little memory. Chromium says so. Safari
+  and Firefox do not, and there the speed alone decides. Where the reader rests,
+  the larger picture still comes.
+- A reader who is faster than the line gets files further on, and what the
+  reader has passed is not waited for.
+
+`test-home-line.mjs` goes the whole way on lines of different speed: at
+1.6 Mbit/s the picture of the moment is missing for at most 5% of the time when
+the page goes on by itself, and for at most 10% for a reader who goes through it
+in half a minute.
+
+Nothing comes from another origin, and there is no library. The pictures of
+the way are in the repository, but not in its source archives and tarballs
+(`src/home-page/film/.gitattributes`), because nobody needs them to build
+ngx_mruby.
 
 ## Color and typography
 
@@ -432,9 +630,12 @@ because they were difficult to read. Light mode now uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text; in dark mode no color is `#000000`
 and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
-the primary action, current location and focus, and in the pictures of the
-home page the place where Ruby decides; it is not an annotation
-system for code. All colors come from `tokens.css` in both themes.
+the primary action, current location and focus; it is not an annotation
+system for code. All colors come from `tokens.css` in both themes. The home
+page has a palette of its own, the same in both themes (`data-home` in
+`tokens.css`): the black of the studio, a warm white and one gray, so that
+the only strong colors are those of the machine
+([The world of the home page](#the-world-of-the-home-page)).
 
 English uses the platform's system-ui sans-serif. Japanese prefers the
 platform faces Hiragino Kaku Gothic ProN, Hiragino Sans and Yu Gothic, then
@@ -463,13 +664,16 @@ subsections 36px, and headings 12px below. Navigation and code retain
 data cells) take the size and line height of navigation. Code keeps a 1.5 line height. The root font
 size stays at the browser default; rem text follows text enlargement.
 
-The home title says what the software is, in the largest type of the site:
-the shared `--text-home` role (38px on a phone, 64px at 1440px, line height
-1.25). The headings of its scenes take `--text-scene` (24px and 32px, line
-height 1.4). Both roles are the same in English and Japanese, and no other
-page uses them. The title takes one line on desktop and two on phones, and a
-scene heading one line and at most two. Their phrases stay together when
-they fit, and can wrap inside when enlarged.
+The words of the home page are set in Hiragino Sans on the devices of Apple,
+and elsewhere in ngx Sans: the letters of Noto Sans JP that the page writes,
+in two weights, cut out and served from the site
+(`src/home-page/fonts/`, about 95 kB). Its title, its headings and what one
+says in the ruby have the weight 700, and everything else 400 or 600. Their
+sizes depend on the window and are in `src/home-page/home.css`; the front
+matter above has those of a wide window, and no other page uses them. A line
+of these words never breaks: `text.mjs` gives each line, and its size follows
+from the longest one. Small words have 14px to 20px, with the usual size of
+text. What is written on the machine is a part of its pictures.
 No text uses `text-wrap: pretty` or `balance`, because the engines wrap
 such text differently (`check-css.mjs` fails on either in the built CSS,
 and `check-styles.mjs` on the computed style of English blocks). The h2 of
@@ -488,17 +692,16 @@ itself retains its filename title.
 
 Inline links retain a 1px underline, offset 0.25em from the text, in a subdued neutral
 color (the link-underline token); hover uses the text color. The links of
-the header, the menu and the footer have no resting underline, and neither
-have the headings of the scenes on the home page, whose arrow says that
-they lead somewhere. Hover underlines the others, and keyboard focus
-keeps its visible ring. Do not remove underlines from arbitrary prose lists.
+the header, the menu and the footer have no resting underline. Hover
+underlines them, and keyboard focus keeps its visible ring. Do not remove underlines from arbitrary prose lists.
 Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
 addition to text and comments, each at least 40 degrees of hue (OKLCH)
 from `accent-text` (`contrast.py`). No gradients, shadows, glows, blurred
 backdrops (`backdrop-filter`, which `check-styles.mjs` fails on) or textures,
-but for the gradients inside [the pictures of the home page](#the-pictures-of-the-home-page).
+but for the gradients inside [the pictures of the home page](#the-pictures-of-the-home-page)
+and the light that shows its headings.
 No box has a line on one side only, such as a bar on the start or end edge
 of a card, note, quote or marked code line; a rule above or below a block
 is a separator (`check-styles.mjs`: no border on the left or right of a
@@ -506,20 +709,27 @@ box without one on the other side).
 
 ## Layout
 
-The header logo, the home headings, the prompt and the command, the reading
-content and the footer share the left edge of the centered 1120px site
-container, with 24px desktop and 20px phone gutters. Margins, paddings and
+On the documentation pages, the header logo, the reading content and the
+footer share the left edge of the centered 1120px site container, with 24px
+desktop and 20px phone gutters. Margins, paddings and
 gaps take the `spacing` steps of the front matter, and the 20px gutter at
 640px and below (`check-styles.mjs`). Prose and code of the documentation
 remain at most 680px wide and left aligned; they do not become a separately
 centered column.
 
-On the home page the pictures use the whole width of the screen, up to
-2,000px, and everything else keeps the two edges of the container. The
-scenes stand 64px apart, a picture directly under its heading; 32px
-separate the prompt from the command. Below 761px the pictures are the
-drawings for phones. A press on a button moves nothing, at 100% and 200%
-text (`check-home-interaction.mjs`). Review whole adjacent sections, not
+On the home page the machine fills the whole window. The header, the title,
+the headings and the footer share one left edge (`--edge` in `home.css`: 5.8%
+of a wide window, 20px on a phone). In a window of 53.75em or more that is 4:3
+or wider, the words stand in the dark beside the machine, at the middle of its
+height. In every other window they stand below it, and the machine above them:
+the whole engine lies between the header and the title, and a scene between the
+header and its heading (`frameOf` in `film/plan.js`; `test-home-page.mjs` goes
+through the windows). A window that is 4:5 or taller gets the pictures for
+phones. In a window of another shape, a picture is cut at its sides, or ends in
+the dark inside the window. The whole way is as long as 10.5
+windows. The page of parts is at most 7,000px high at 1440px and 5,400px at
+402px. A press on a button moves nothing, at 100% and 200% text
+(`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
 sidebars alongside on wide screens. Its outline and matching introduction
@@ -543,13 +753,18 @@ that unit plus 1em, since a name does not break inside
 
 ## Components and interactions
 
-The header is the same on every page and holds six items: the logo and
-wordmark, Docs, search, the theme button, the language link and GitHub.
-They are plain: text links in the size of navigation without weight, border
+The header is the same on every page of the documentation and holds six
+items: the logo and wordmark, Docs, search, the theme button, the language
+link and GitHub. The home page has a header of its own, with the logo, Docs but
+on a phone, the language link and the button that hands over an ask, and no
+menu ([The home page](#the-home-page)). They are
+plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
 hover. At 640px and below the header holds the logo, Docs and search beside
 the menu button (`check-styles.mjs`), and at 359px and below Docs is in the
-menu only. The menu lists the language link first, then Docs, Releases,
+menu only. That width counts in the reader's text size, so at 402px it is so
+from about 115% text on, and at 320px with 200% text the logo stands without the
+name (`check-home-interaction.mjs`). The menu lists the language link first, then Docs, Releases,
 Security, Contributing and GitHub, and the theme button with its name; on
 the pages with a sidebar it is the head of the sidebar until 50em. Icons are
 drawn with one line of 1.75. The search button has no visible label or
@@ -558,7 +773,8 @@ the shortcut works. The language link leads
 to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`).
 
-The footer is the same on every page, one or two lines without headings:
+The footer is the same on every page of the documentation, one or two lines
+without headings:
 Releases, the documentation of the other version, Security, Contributing and
 `llms.txt`, then who leads the project, the copyright and the license. A
 page made from a Markdown source adds the link to it and its date. The
@@ -584,9 +800,9 @@ the not-found page at 1440px the notice and the 404 heading start at the
 same x, and on phones the hero centers its text in the same box. The
 notice scrolls away with the page; no alert role, close button or strong
 rule competes with the title. Keep the documentation link together on
-phones. The home pages have the band of versions in its place
-(`data-banner="versions"`): the same neutral surface over the whole width,
-14px, 40px high, with the version numbers as links in the monospace face.
+phones. 
+The home pages name both versions at their foot instead
+(`data-banner="versions"`), with the version numbers as links.
 
 An unreleased release-note page keeps its separate `data-banner="unreleased"`
 message immediately below the line notice, with 8px between them in one
@@ -623,10 +839,11 @@ the focus shows a focus ring, and the fixed header does not cover it
 JavaScript; navigation is not counted as a demo control.
 
 Only state changes transition, for 150ms. No entrance, scroll or routing
-animation, but for the motion of
-[the pictures of the home page](#the-pictures-of-the-home-page). A transition moves only color, background color, border color,
-opacity or transform, and none takes more than 200ms (`check-css.mjs`,
-`check-styles.mjs`). Reduced motion removes transitions. Tables retain readable
+animation, but for the motion of [the home page](#the-way-through-the-home-page).
+A transition moves only color, background color, border color, opacity or
+transform, and none takes more than 200ms, but for the card and the ticket of
+the home page and for what goes into its ruby (`check-css.mjs` names them and
+their times, `check-styles.mjs` measures them). Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
 ordinary code and page content do not require horizontal scrolling. Search
 result titles and excerpts wrap inside the dialog, including on mobile;
@@ -641,7 +858,7 @@ for the person who came to the page. One row directly below the title of
 every page made from a Markdown source hands the page over, in both
 versions and both languages, the release notes and the reference included:
 a reader finds the same controls in the same place on every page. The home
-pages have a prompt of their own (below), and the not-found page has no
+pages have asks of their own (below), and the not-found page has no
 Markdown and no such row.
 
 From the left, the row holds:
@@ -695,19 +912,8 @@ maker documents, and only when that documentation says that the link fills
 the input box, not that it sends the text; the comment in
 `page-actions.mjs` names the pages read.
 
-**On the home page** the prompt is the main thing to take away. It names the
-`llms.txt` of the language, asks which of the three tasks at the top of that
-file the reader wants (try it, write a configuration, move from v2), and asks
-the agent to show what it will do before it runs or changes anything. Two
-buttons with the same label copy the same text: the first one shows it over
-the page beside or below the buttons, the second one stands in the box that
-holds the text, which a click selects. A third button copies the command.
-They say what happened as the row does (コピーしました, コピー失敗), and a refused
-clipboard leaves the text selected where it stands. Without JavaScript a
-link to the box takes the place of the first button, and the other two are
-gone. The home page says エージェント (agent) and names no product, because the
-prompt works in any of them. `check-home.mjs` checks the text and its URL,
-and `check-home-interaction.mjs` the buttons.
+**The home page** has asks of its own, one for each thing that a reader may
+want to do ([The asks of the home page](#the-asks-of-the-home-page)).
 
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text
@@ -734,7 +940,7 @@ links by task. Give these shorter groups
 Japanese indexes share their heading levels and destinations. Separate
 planned work from procedures that can be tried. In the example proxy
 guide, starting the containers and sending the request have separate
-copy controls. The link after the home command goes to the request step.
+copy controls.
 
 The header uses the page background. The document sidebar covers the site
 sections, so from 50em, where it stands beside the page, it omits the
@@ -746,12 +952,15 @@ JavaScript off.
 
 Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the v2
 pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
-`ngx-mruby-share-v3-4.png` for the v3 pages and the README ("ngx_mruby
-3.x", in development, "Model API routing in nginx."). They make no
-performance claim; page titles, descriptions and canonical URLs stay
-page-specific. `site/scripts/render-brand.mjs` draws them from the flat C
-mark in the ruby accent, the light palette of `tokens.css`, Schibsted
-Grotesk and the Geist Mono wordmark, with no gradient. Run `node scripts/render-brand.mjs` and `node
+`ngx-mruby-share-v3-5.png` for the v3 pages in both languages and the README.
+They make no performance claim; page titles, descriptions and canonical URLs
+stay page-specific. The one for v3 shows the engine of the home page in its
+first paint, with the logo and the English title of `src/home-page/text.mjs` in
+the dark beside it, and "v3, in development" below them until v3.0.0. A change
+of the engine, of the title or of the state needs a new card. The one for v2 has the flat C mark in the
+ruby accent, the light palette of `tokens.css`, Schibsted Grotesk and the Geist
+Mono wordmark, with no gradient. `site/scripts/render-brand.mjs` draws both.
+Run `node scripts/render-brand.mjs` and `node
 scripts/render-brand.mjs --v3` from `site/` after `npm ci` and the
 Playwright Chromium install; the renderer uses only embedded local assets,
 and the PNGs are committed for offline builds. A new drawing gets a new file
@@ -772,9 +981,9 @@ the card, and when it refreshes its cache, is not verified.
 
 Adopted on 2026-12-07.
 
-Since the rebrand (2026-12-08), the measured table of the home pages is the
-one exception to "Stacked or scrolling tables" under "Not adopted" below:
-it becomes one row per scenario on phones.
+Between the rebrand (2026-12-08) and 2026-12-24, the home pages had a measured
+table, the one exception to "Stacked or scrolling tables" under "Not adopted"
+below. They have no table now, and no exception is left.
 
 The review of the screens of #934 found six places where a reader at 402 px
 cannot do what the page asks: read an identifier as one word, tell a
@@ -889,8 +1098,8 @@ Adopted:
   indentation should shrink when text is enlarged (WCAG 1.4.10,
   Understanding). The indent stops at 15 characters, and at 5 while the
   code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; the samples of the home page hold 33 and 35 at 402 px, and a
-  narrow cap there put lines indented by 4 left of their text). Both caps
+  phone; the samples that the home page had then held 33 and 35 at 402 px,
+  and a narrow cap there put lines indented by 4 left of their text). Both caps
   are odd, so a capped continued line does not stand where a line indented
   by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
   right of its text. Capping at half of the code area left about 8
@@ -1127,13 +1336,14 @@ these project decisions. The public work record uses repository-relative
 paths, never personal paths or unrelated product names.
 
 Render English and Japanese home pages at 1440 and 2000px in Chromium and
-402px in WebKit, light and dark. Also inspect the install/docs journey,
-a guide, a reference and a v2 page. The 2000px capture is the explicit
+402px in WebKit, on a computer with a graphics processor, and the
+parts of the home page below each other, in the three paints. Also inspect the install/docs
+journey, a guide, a reference and a v2 page, light and dark. The 2000px capture is the explicit
 2026-12-08 acceptance request; routine checks retain their two patterns.
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
-section. On the home page, look at the still picture first, then at a recording of
-the motion, and at the page while it scrolls. Check the copy success state
+section. On the home page, look at the parts below each other first, then at the lights after
+the load, at the page while it goes on by itself, and while one scrolls down and up again. Check the copy success state
 as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
@@ -1180,8 +1390,8 @@ automatically a complete user recipe or a verified external integration.
 
 **Make the current implementation intelligible.** A person should
 understand from the pictures of the home page, without a sentence, what
-comes in, who decides and what comes out, and find the prompt and the
-command. Detailed builds, code examples and limits are in the guides, which
+comes in, who decides and what comes out, and find how to ask an agent for
+it. Detailed builds, code examples and limits are in the guides, which
 an agent reads. Give v2 a clear entry and mark the v3 pre-release as such.
 Show planned MCP behavior with its development status, and check the
 bounds of any claim about API formats, provider compatibility, spending
@@ -1241,10 +1451,13 @@ separate evidence, and neither replaces the other.
 **Measure two patterns.** The layout and wrapping checks measure only PC
 at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
 No other widths, browsers or font combinations are added. The one exception
-is the words in the pictures of the home page, which have a scale of their
-own between the two patterns: `check-home-interaction.mjs` measures their
-size and place at four more widths in both engines, because WebKit once drew
-them outside their plates there. The mobile
+is the home page, whose words stand over a picture that fills the window:
+`check-home-interaction.mjs` measures it in nine more windows in both
+engines (a small phone, a phone without the bars of its browser, one on
+its side, a tablet both ways, a small window of a computer, half of a large
+screen and all of it), because a word that is in its place in one window can lie
+on the machine in another. `check-home-film.mjs` reads the contrast of its words
+in seven windows. The mobile
 pattern is 402px since the replacement of Starlight (#713). The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
@@ -1281,8 +1494,7 @@ The shared design procedure applies to human, Claude and Codex contributions.
 Relationships and reading order come first from alignment, proximity, whitespace
 and the existing heading hierarchy. Do not add a repeated caption, number or
 arrow to compensate for a layout that does not communicate them. A link does
-not need a trailing arrow, but for the headings of the scenes on the home
-page, which nothing else marks as links. Retain arrows only where their direction adds
+not need a trailing arrow. Retain arrows only where their direction adds
 necessary meaning; disclosure chevrons, state indicators and technical mappings
 are functional content. On narrow screens, stack related content closely
 instead of reserving a separate row for a downward arrow.
@@ -1291,8 +1503,7 @@ Typography uses roles from `site/src/styles/tokens.css`, applied by shared style
 
 | Role | Token / shared selector |
 |---|---|
-| Homepage title | `--text-home` / `.home h1#_top` |
-| Heading of a scene on the home page | `--text-scene` / `.scene h2` |
+| Words of the home page | `src/home-page/home.css`, which no other page loads |
 | Section heading | `--text-h2` / `h2` |
 | Item or peer diagram heading | `--text-h3` / `h3` |
 | Body and primary control | `--text-body` |
@@ -1301,13 +1512,14 @@ Typography uses roles from `site/src/styles/tokens.css`, applied by shared style
 | Navigation | `--text-nav` |
 
 The same role has the same size within each language and breakpoint. Keep
-responsive title values in the token file, not in component styles. Establish
+responsive title values in the token file, not in component styles; the home
+page, whose sizes depend on the shape of the window, has its own file. Establish
 importance through placement, spacing and restrained font weight before adding
 a size. A new role or size needs an explicit reason, a shared token and visual
 review; no one-off component size. In the documentation, removing redundant
 labels must not remove version status, unimplemented limitations, code
 provenance or useful instructions. The home page keeps the version status;
-the rest is in the documentation that its prompt names.
+the rest is in the documentation that its asks name.
 
 Apply the independent first-reading and actual-page review in
 [Site design acceptance](#site-design-acceptance). During the subsequent type
@@ -1339,8 +1551,9 @@ takes from them:
 
 - A title that names the kind of software is understood without a picture
   ([Agent Router](https://theagentrouter.ai/), [Hono](https://hono.dev/)); a
-  title that names a benefit is not, even with one. So the title stays "An AI
-  gateway built on nginx".
+  title that names a benefit is not, even with one. So the title still says
+  what the software is. Since 2026-12-26 it is "An AI gateway inside nginx,
+  scripted in Ruby".
 - A drawing with the way in, the software in the middle and the ways out is
   understood ([agentgateway](https://agentgateway.dev/),
   [NATS](https://nats.io/)). NATS draws it in SVG of a few kilobytes that
@@ -1354,6 +1567,20 @@ takes from them:
 
 Not taken: repeating motion, a recorded terminal, logos of other companies,
 and an instruction to the agent inside the documents.
+
+### One machine instead of line drawings, 2026-12-26
+
+The line drawings were compared with the first screens of the sites above.
+Every one of these sites explains itself with boxes, lines and a dark or white
+ground, so another drawing of that kind could not be told from them, however
+clear it was. A painted engine with a ruby at its center can: it carries the
+two names in one picture, engine x and Ruby, and gives a reason to go down.
+Taken from the painting of scale models: a dark metallic main color with gold
+and one candy red, panel lines, small technical markings that name real
+parts, and the light of a studio.
+
+Not taken: parts, emblems or names of existing models and makers, a video, a
+library for 3D, and a page that takes over the scrolling.
 
 ### Reading-order correction, 2026-12-08
 

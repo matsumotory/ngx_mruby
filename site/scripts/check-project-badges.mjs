@@ -1,7 +1,8 @@
 // Project information on the built site (site/DESIGN.md, "Components and interactions").
 // The two v2 entry pages have the strip of development-practice badges, and
 // no other page shows a badge. Every page has the shared header, menu and
-// footer.
+// footer, and the home pages have a header and a footer of their own and no
+// menu (site/DESIGN.md, "The home page").
 //
 //   node scripts/check-project-badges.mjs [--dist DIR] [--out DIR] [--browser]
 //
@@ -40,12 +41,12 @@ for (const [name, svg] of [[LICENSE_BADGE_SRC, license]]) {
   for (const fill of fills) assert.ok(1.05 / (luminance(fill) + 0.05) >= 4.5, `${name}: white on ${fill} is ${(1.05 / (luminance(fill) + 0.05)).toFixed(2)}:1, under 4.5:1`);
 }
 for (const file of pages) {
-  const all = elements(readHtml(path.join(dist, file)));
-  const footer = all.find(el => hasClass(el, 'site-footer'));
-  assert.ok(footer, `${file}: shared footer missing`);
+  const all = elements(readHtml(path.join(dist, file))), isHome = HOME_PAGES.includes(file);
+  const footer = all.find(el => hasClass(el, isHome ? 'home-footer' : 'site-footer'));
+  assert.ok(footer, `${file}: the footer is missing`);
   const main = all.find(el => el.tagName === 'main');
   assert.ok(main && !elements(main).includes(footer), `${file}: the footer is outside main`);
-  assert.ok(footer.children.some(el => hasClass(el, 'footer-inner')), `${file}: the shared footer has an inner container`);
+  if (!isHome) assert.ok(footer.children.some(el => hasClass(el, 'footer-inner')), `${file}: the footer has its inner container`);
   const footerLinks = elements(footer).filter(el => el.tagName === 'a');
   assert.equal(elements(footer).filter(el => el.tagName === 'img' || /^h[1-6]$/.test(el.tagName) || hasClass(el, 'project-badge')).length, 0, `${file}: the footer holds text links only, without headings`);
   const ref = file.startsWith('v2/') ? 'master' : 'next';
@@ -56,30 +57,39 @@ for (const file of pages) {
   // The links of the footer, in their order: the same on every page of a
   // version and language, and on a page made from a Markdown source the
   // link to it and the date of the source.
-  const sourcePage = path.basename(file) !== '404.html' && !HOME_PAGES.includes(file);
+  const sourcePage = path.basename(file) !== '404.html' && !isHome;
   const markdown = footerLinks.find(el => hasClass(el, 'doc-markdown'));
   assert.equal(Boolean(markdown), sourcePage, `${file}: a link to the Markdown on the pages made from one, and on no other`);
   if (markdown) assert.ok(markdown.properties.href.startsWith(`${base}/markdown/`) && markdown.properties.href.endsWith('.md'), `${file}: the footer links the document's Markdown`);
   assert.equal(elements(footer).filter(el => el.tagName === 'time' && el.properties.dateTime).length, sourcePage ? 1 : 0, `${file}: the last-updated date of the pages made from a source`);
-  assert.deepEqual(footerLinks.filter(el => el !== markdown).map(el => el.properties.href), [
-    `${base}${prefix}/releases/`, ref === 'next' ? `/v2${prefix}/` : `${prefix}/docs/`, `${base}${prefix}/security/`, `${base}${prefix}/contributing/`, `${base}${prefix}/llms.txt`,
+  const docs = ref === 'next' ? `${prefix}/docs/` : `/v2${prefix}/`, otherVersion = ref === 'next' ? `/v2${prefix}/` : `${prefix}/docs/`;
+  const [releases, security, contributing] = ['releases', 'security', 'contributing'].map(name => `${base}${prefix}/${name}/`), llms = `${base}${prefix}/llms.txt`;
+  // On a home page, the versions come from the git tags (check-home.mjs).
+  const versions = new Set(elements(footer).filter(el => el.properties?.dataBanner === 'versions').flatMap(elements));
+  assert.deepEqual(footerLinks.filter(el => el !== markdown && !versions.has(el)).map(el => el.properties.href), [
+    ...(isHome ? [docs, otherVersion, releases, security, contributing, github, llms] : [releases, otherVersion, security, contributing, llms]),
     'https://github.com/matsumotory', `${github}/blob/${ref}/LICENSE`,
   ], `${file}: the links of the footer`);
-  assert.ok(footerLinks.some(el => hasClass(el, 'version-link') && el.properties.href === (ref === 'next' ? `/v2${prefix}/` : `${prefix}/docs/`)), `${file}: the footer links the other version in the current language`);
+  if (!isHome) assert.ok(footerLinks.some(el => hasClass(el, 'version-link') && el.properties.href === otherVersion), `${file}: the footer links the other version in the current language`);
   assert.equal(textContent(footerLinks.at(-1)), 'MIT', `${file}: real MIT license link`);
-  assert.match(textContent(footer), /© 2014 ngx_mruby developers/, `${file}: the copyright`);
-  // The header holds five things, the same on every page, and the menu the
-  // section links with what a phone's header leaves out. The version link
-  // stands in the footer only (check-v2.mjs checks its target).
-  const header = all.find(el => hasClass(el, 'site-header'));
+  // The LICENSE file has the copyright and its years.
+  assert.ok(!/©|developers/.test(textContent(footer)), `${file}: a copyright beside the link to the license`);
+  // The header holds five things, and the menu the section links with what a
+  // phone's header leaves out. The version link stands in the footer only
+  // (check-v2.mjs checks its target). The header of a home page has the button
+  // that hands over an ask in place of the search and the theme, and what it
+  // leaves out is in the footer, so there is no menu.
+  const header = all.find(el => hasClass(el, isHome ? 'home-header' : 'site-header'));
   const menu = all.find(el => hasClass(el, 'site-menu'));
-  assert.ok(header && menu, `${file}: header and menu`);
-  const docs = ref === 'next' ? `${prefix}/docs/` : `/v2${prefix}/`;
-  const linksOf = part => elements(part).filter(el => el.tagName === 'a').map(el => hasClass(el, 'language-link') ? 'language' : el.properties.href);
-  assert.deepEqual(linksOf(header), [lang === 'ja' ? '/ja/' : '/', docs, 'language', github], `${file}: the links of the header`);
-  assert.deepEqual(linksOf(menu), ['language', docs, `${base}${prefix}/releases/`, `${base}${prefix}/security/`, `${base}${prefix}/contributing/`, github], `${file}: the links of the menu`);
-  assert.equal(elements(header).filter(el => el.properties.dataOpenModal !== undefined).length, 1, `${file}: search in the header`);
-  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'ngx-theme-toggle').length, 1, `${file}: the theme button in the ${name}`);
+  assert.ok(header && Boolean(menu) !== isHome, `${file}: the header, and the menu on the pages of the documentation only`);
+  const linksOf = part => elements(part).filter(el => el.tagName === 'a' && el.properties.href).map(el => hasClass(el, 'language-link') ? 'language' : el.properties.href);
+  const root = lang === 'ja' ? '/ja/' : '/';
+  assert.deepEqual(linksOf(header), [root, docs, 'language', isHome ? '#agent' : github], `${file}: the links of the header`);
+  if (menu) assert.deepEqual(linksOf(menu).filter(Boolean), ['language', docs, releases, security, contributing, github], `${file}: the links of the menu`);
+  assert.equal(elements(header).filter(el => el.properties.dataOpenModal !== undefined).length, isHome ? 0 : 1, `${file}: search in the header`);
+  // The home pages have one palette, so there is no theme to choose.
+  const themes = isHome ? 0 : 1;
+  for (const [name, part] of [['header', header], ...(menu ? [['menu', menu]] : [])]) assert.equal(elements(part).filter(el => el.tagName === 'ngx-theme-toggle').length, themes, `${file}: the theme button in the ${name}`);
   const rows = all.filter(el => hasClass(el, 'project-badges'));
   if (!INDEX_PAGES.includes(file)) {
     assert.equal(rows.length, 0, `${file}: the strip belongs to the v2 index pages only`);
