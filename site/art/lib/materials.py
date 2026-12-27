@@ -7,7 +7,7 @@
 
 From below, a paint is a silver ground with fine grains of metal, a layer of color that is deeper where one looks at it
 aslant, decals and panel lines filled with ink, and a glossy clear coat. Gold, silver and copper are metal under a
-thin clear coat. Lengths are in the unit of the engine (site/src/home-page/engine/engine.js).
+thin clear coat. Lengths are in the unit of the engine (engine/model/engine.js).
 
 Reads WORK_DIR/paint.json, the numbers of paint.js, which `make.mjs export` in site/art/engine/ writes.
 """
@@ -330,7 +330,7 @@ def image(path):
 
 
 class Decals:
-    """The two sheets of site/src/home-page/engine/decals.js. In `atlas`, red is the first ink, green the second one
+    """The two sheets of engine/model/decals.js. In `atlas`, red is the first ink, green the second one
     and blue the depth of a groove, `groove` at most; `air` is the brightness that an airbrush leaves."""
 
     def __init__(self, atlas, air=None, uv='UVMap', groove=0.0050):

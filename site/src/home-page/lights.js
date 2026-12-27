@@ -1,5 +1,5 @@
 // Directly after the frame of the photograph, so that it runs before the
-// first paint. The moving page opens in a dark studio, and its lights go on
+// first paint. The film opens in a dark studio, and its lights go on
 // once: a light passes over the paint, four requests go in, the ruby lights
 // and its red light goes down (home.css). A page of pictures shows the
 // finished photograph at once. A photograph that does not come has no lights:
@@ -13,7 +13,7 @@
     if (target.closest('.dark')) photo.dataset.came ??= 'dark';
     else if (target.closest('.lit:not(.next) > picture:not(.patch)')) photo.dataset.came = 'lit';
   }, true);
-  if (!('moving' in dataset)) {
+  if (!('film' in dataset)) {
     const lit = Object.assign(document.createElement('div'), { className: 'lit' });
     lit.append(home.picture(`see-${scheme}`));
     lit.querySelector('img').fetchPriority = 'high';

@@ -1,24 +1,24 @@
 // Check the static home pages, the documentation index and the edge-control
 // guides ("The site" in AGENTS.md). It runs no browser, so that site.yml
 // can run it before a deploy; check-home-interaction.mjs checks the same
-// pages in the browsers, and check-home-3d.mjs the drawn engine.
+// pages in the browsers, and check-home-film.mjs the film.
 //
 // - The words (site/DESIGN.md, "The words of the home page"): the number of
-//   characters of the first screen and of the page, no sentence besides the
-//   asks, and at most 20 links. The version numbers come from the git tags
-//   and are not counted, so that a release cannot fail this check. The Ruby
-//   of the scenes is counted on its own and stands in the repository word for
-//   word. All of the words are in the faces of the page.
+//   characters of the first screen and of the page, no sentence, and few
+//   links. The version numbers come from the git tags and are not counted, so
+//   that a release cannot fail this check. All of the words are in the face of
+//   the page. The Ruby of the scenes stands word for word in a script that a
+//   test runs, and on the machine of the film.
 // - The asks (site/DESIGN.md, "The asks of the home page"): the same ones in
-//   both languages, on the cover and in the menu, short enough to be read
-//   before they are copied, and every page that they name is in the build.
-//   What can be pressed leads to an ask, and a button copies the one of its
-//   own row.
-// - The pictures: one of each act in the forms for every window, where the
+//   both languages, short enough to be read at a glance, and every page that
+//   they name is in the build. Each is a line in the ruby with a name to
+//   choose it, and a card with its text. Without scripts, a list of them opens
+//   the cards.
+// - The pictures: one of each part in the forms for every window, where the
 //   scripts of the page look for them and for a page without scripts, one
 //   description each for screen readers, and the engine that they were
-//   rendered from.
-// - The weight of what the page loads, and of all pictures together
+//   rendered from. The bundles of the film fit their indexes.
+// - The weight of the first screen, of each picture and of the film
 //   (site/DESIGN.md, "The weight of the home page").
 // - The links that the home pages used to hold: every guide, reference and
 //   concept is linked from the documentation index in both languages.
@@ -27,8 +27,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { ASKS, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
-import { HOME, RUBY, plain } from '../src/home-page/text.mjs';
+import { ASKS, OWN, READ, askText, ownText } from '../src/home-page/asks.mjs';
+import { END, PICTURE, WINDOWS, askAt } from '../src/home-page/film/plan.js';
+import { SCHEMES } from '../src/home-page/film/schemes.mjs';
+import { HOME, RUBY } from '../src/home-page/text.mjs';
 import { engineMark, isSameEngine } from './lib/home-stills.mjs';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
 import { claudeLink, codexLink } from './lib/page-actions.mjs';
@@ -50,35 +52,44 @@ function args() {
   return out;
 }
 
-// The budget of site/DESIGN.md, "The words of the home page": characters
+// The limits of site/DESIGN.md, "The words of the home page": characters
 // without spaces and without version numbers, on a computer and on a phone.
-// first: the header, the title, what can be pressed, the versions and the word
-// for the paints. page: that, the headings of the scenes, the plate with the
-// titles of its asks, and the footer. The Ruby of the scenes and the text of
-// the ask that is open have limits of their own. A change that needs more
-// removes other words; it does not raise these numbers.
+// first: the header, the title and what can be pressed. page: that, the
+// headings of the scenes, what stands in the ruby at the end with the names of
+// the asks, and the footer. The texts on the cards have limits of their own. A
+// change that needs more removes other words; it does not raise these numbers.
 const BUDGET = {
-  ja: { pc: { first: 100, page: 335 }, phone: { first: 95, page: 310 }, ruby: 250 },
-  en: { pc: { first: 130, page: 550 }, phone: { first: 125, page: 515 }, ruby: 250 },
+  ja: { pc: { first: 65, page: 255 }, phone: { first: 60, page: 235 } },
+  en: { pc: { first: 85, page: 375 }, phone: { first: 80, page: 355 } },
 };
-// The title and the text of an ask, as it is copied, with its spaces
-const MAX_ASK = { ja: { title: 14, text: 300 }, en: { title: 28, text: 620 } };
-const MAX_LINKS = 20;
-const MAX_HEADING = { ja: { h1: 24, h2: 18 }, en: { h1: 40, h2: 32 } };
-// The budget of site/DESIGN.md, "The weight of the home page", in bytes as
-// GitHub Pages sends them: start is the HTML, the styles and the face of the
-// title. scripts is the JavaScript with everything that is loaded on the way
-// down, but not the search, which loads when a reader opens it; first is the
-// part of it that a reader loads who neither goes down nor presses anything.
-const WEIGHT = { start: 72_000, first: 12_000, scripts: 72_000, faces: 65_000 };
+const MAX_HEADING = { ja: { h1: 24, h2: 14 }, en: { h1: 40, h2: 24 } };
+// Of an ask: its name, a line of what one says, one of its rules, and the whole
+// text as it is copied, with its spaces
+const MAX_ASK = { ja: { name: 6, line: 14, rule: 22, text: 180 }, en: { name: 8, line: 24, rule: 50, text: 300 } };
+const RULES = [3, 5];
+const MAX_LINKS = 15;
+const MAX_RUBY = 36; // characters of a line of Ruby, which has to be read on the machine
+// The limits of site/DESIGN.md, "The weight of the home page", in bytes as
+// GitHub Pages sends them
+const WEIGHT = {
+  first: 360_000,       // until the first screen is there: HTML, styles, scripts, faces and photographs
+  scripts: 26_000,      // all JavaScript for one window, with the names of the files of the film in its form
+  bundle: 260_000,      // one bundle of the film
+  film: { small: 5_500_000, full: 15_000_000 }, // the whole film for a reader on a slow line, and on a fast one
+  sharp: 160_000,       // one of the larger pictures at which the film rests
+  pictures: 10_000_000, // src/home-page/stills/, of which a reader loads a small part
+};
 // The most kB of a picture, by its width in pixels, and of a part of the first
 // one, which has no width in its name
-const PICTURE = {
-  avif: { 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 106, 1920: 86, 2304: 131, 2880: 182, part: 8 },
+const STILL = {
+  avif: { 800: 65, 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 106, 1920: 86, 2304: 131, 2880: 182, part: 8 },
   // One width of each, for a browser without AVIF
-  webp: { 804: 82, 960: 22, 1280: 100, 1440: 122, 1536: 72, 2304: 130, part: 14 },
+  webp: { 800: 106, 804: 82, 960: 22, 1280: 100, 1440: 122, 1536: 72, 2304: 130, part: 14 },
 };
-const PICTURES = 10_000_000; // all of them, in the repository and on the site
+/** The two sizes of the film, and what a browser calls its codecs */
+const KINDS = ['small', 'full'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
+/** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
+const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 2', 'av1 1'] };
 
 // A number with a unit of throughput or latency, or a percentage of faster
 // or slower, in English or in Japanese.
@@ -99,105 +110,118 @@ const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.pr
 const allOf = (tree, name) => elements(tree).filter((e) => hasClass(e, name));
 const byClass = (tree, name) => allOf(tree, name)[0];
 const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
+const inside = (tree, test) => new Set(elements(tree).filter(test).flatMap((e) => [e, ...elements(e)]));
+const NOTHING = { type: 'element', tagName: '', properties: {}, children: [] };
 
-// What a reader of a phone does not see, by the rules of home.css and ask.css:
-// the word before the paints, and the links that open an app of a computer.
+// What a reader does not see, by the rules of home.css and ask.css: a computer
+// has links that open an app, and a phone one button that sends the text to its
+// own. The header of a phone has no room for the documentation.
 const UNSEEN = {
-  pc: () => false,
-  phone: (e) => e.properties?.id === 'schemes-name' || e.properties?.dataApp !== undefined,
+  pc: (e) => e.properties?.dataShare !== undefined,
+  phone: (e) => e.properties?.dataApp !== undefined || hasClass(e, 'docs-link'),
 };
-const never = (e) => ['script', 'style', 'template', 'defs'].includes(e.tagName)
-  || (e.properties?.hidden !== undefined && e.properties.hidden !== false)
+const isHidden = (e) => (e.properties?.hidden !== undefined && e.properties.hidden !== false)
   || ['sr-only', 'site-skip-link'].some((name) => hasClass(e, name));
-// The nodes that a reader sees, in document order. Of a row that is closed, that is its title.
+const never = (e) => ['script', 'style', 'template', 'defs', 'noscript'].includes(e.tagName) || isHidden(e);
+// The nodes that a reader sees, in document order. Of what one can say to an
+// agent, that is the line that is chosen.
 function seen(node, unseen) {
-  if (node.type === 'element' && (never(node) || unseen(node))) return [];
-  const isClosed = node.tagName === 'details' && !node.properties.open;
-  const children = (node.children ?? []).filter((child) => !isClosed || child.tagName === 'summary');
-  return [node, ...children.flatMap((child) => seen(child, unseen))];
+  if (node.type === 'element' && (never(node) || unseen(node) || (node.properties?.dataSay !== undefined && !hasClass(node, 'now')))) return [];
+  return [node, ...(node.children ?? []).flatMap((child) => seen(child, unseen))];
 }
 // Characters without spaces and without the version numbers of the tags.
 const size = (text) => [...text.replace(/v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?/g, '').replace(/\s/g, '')].length;
 const words = (nodes) => nodes.map((n) => (n.type === 'text' ? n.value : n.properties?.placeholder)).filter(Boolean).join(' ');
-const inside = (tree, test) => new Set(elements(tree).filter(test).flatMap((e) => [e, ...elements(e)]));
 
 /** The texts of the asks, before they are on a page */
 function checkAsks(dist, repo, problem) {
-  const lines = (lang) => Object.entries(ASKS[lang]).map(([id, [, text]]) => `${id} ${text.length}`);
-  if (lines('ja').join() !== lines('en').join()) problem(`the two languages have other asks, or an ask with another number of lines: ${lines('ja').join(', ')}, and ${lines('en').join(', ')}`);
-  if (OWN.ja.rest.length !== OWN.en.rest.length) problem('the text around the own words of a reader has another number of lines in the other language');
-  for (const id of SCENE_ASKS) if (!ASKS.en[id]) problem(`there is no ask ${id} for its scene`);
+  const shape = (lang) => [...Object.entries(ASKS[lang]), ['the own words', OWN[lang]]].map(([id, { lines }]) => `${id} ${lines.length}`);
+  if (shape('ja').join() !== shape('en').join()) problem(`the two languages have other asks, or an ask with another number of lines: ${shape('ja').join(', ')}, and ${shape('en').join(', ')}`);
   for (const lang of ['en', 'ja']) {
-    const texts = Object.entries(ASKS[lang]).map(([id, [title]]) => [id, title, askText(lang, id)]);
-    for (const [id, title, text] of texts) {
-      for (const [part, got] of Object.entries({ title, text })) {
-        const most = MAX_ASK[lang][part], length = [...got].length;
-        if (length > most) problem(`the ${part} of the ask ${id} (${lang}) has ${length} characters, over ${most}`);
+    const texts = Object.entries(ASKS[lang]).map(([id, { name, say }]) => ({ id, name, say, text: askText(lang, id) }));
+    texts.push({ id: 'of the reader', name: HOME[lang].own, say: [], text: ownText(lang, '') });
+    for (const { id, name, say, text } of texts) {
+      const tell = (message) => problem(`the ask ${id} (${lang}) ${message}`), [, page, ...rest] = text.split('\n'), rules = rest.filter((line) => line.startsWith('- ')), isOwn = !say.length;
+      for (const [part, got] of [['name', name], ...say.map((line) => ['line', line]), ['text', text], ...rules.map((rule) => ['rule', rule.slice(2)])]) {
+        const most = MAX_ASK[lang][part], count = [...got].length;
+        if (count > most) tell(`has ${count} characters in its ${part}, over ${most}: "${got.split('\n')[0]}"`);
       }
-      for (const [version] of text.matchAll(/\bv\d+\.\d+\.\d+(-[a-z]+\.\d+)?/g)) if (!repoTags(repo).includes(version)) problem(`the ask ${id} (${lang}) names ${version}, which is not released`);
-    }
-    // A URL ends at a space or at the end of its line, so what follows it would be a part of it here.
-    const { first, goal, open, rest } = OWN[lang];
-    for (const [id, , text] of [...texts, ['of the reader', '', [first, goal, open, ...rest].join('\n')]]) {
-      const urls = text.match(/https?:\/\/\S+/g) ?? [];
-      if (!urls.length) problem(`the ask ${id} (${lang}) names no page for the agent to read`);
-      for (const url of urls) {
-        const file = url.startsWith(`${SITE_URL}/`) && path.join(dist, decodeURI(url.slice(SITE_URL.length)));
-        if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) problem(`the ask ${id} (${lang}) names ${url}, which is not a file of the build with a space after it`);
-        else if (url.includes('/ja/') !== (lang === 'ja')) problem(`the ask ${id} (${lang}) names ${url}, a page in the other language`);
-      }
+      if (rules.length < RULES[0] || rules.length > RULES[1] || rest.length !== rules.length + isOwn) tell(`has ${rules.length} rules, not ${RULES.join(' to ')}, or a line that is not a rule`);
+      if (rules.some((rule) => /[。.]$/.test(rule))) tell('has a rule with a full stop: a rule is one short thing');
+      for (const [version] of text.matchAll(/\bv\d+\.\d+\.\d+(-[a-z]+\.\d+)?/g)) if (!repoTags(repo).includes(version)) tell(`names ${version}, which is not released`);
+      // The second line is the page to read, and its URL ends the line, so that a client that links it keeps it whole.
+      const url = page.startsWith(READ[lang]) ? page.slice(READ[lang].length) : '', file = url.startsWith(`${SITE_URL}/`) && path.join(dist, decodeURI(url.slice(SITE_URL.length)));
+      if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) tell(`names "${page}", which is not the address of a file of the build`);
+      else if (url.includes('/ja/') !== (lang === 'ja')) tell(`names ${url}, a page in the other language`);
+      if ((text.match(/https?:/g) ?? []).length !== 1) tell('names more than one page to read');
     }
   }
 }
 
-/** A plate with the asks: the one on the cover, or the one in the menu */
-function checkPlate(home, id, lang, problem) {
-  const plate = byId(home, id);
-  if (!plate) {
-    problem(`the plate #${id} is missing`);
-    return;
+/** The end of the page: every ask as a line in the ruby, with a name to choose it, and without scripts in a list */
+function checkHandover(hand, lang, problem) {
+  const t = HOME[lang], asks = Object.entries(ASKS[lang]), tell = (message) => problem(`#agent: ${message}`);
+  const lines = elements(hand).filter((e) => e.properties?.dataSay !== undefined);
+  const got = lines.map((e) => `${e.properties.dataSay}: ${allOf(e, 'phrase').map(textContent).join('|')}${hasClass(e, 'now') ? ' (now)' : ''}`);
+  const want = [...asks.map(([name, ask], i) => `${name}: ${ask.say.join('|')}${i ? '' : ' (now)'}`), 'words: '];
+  if (got.join() !== want.join()) tell(`it says "${got.join('", "')}", expected "${want.join('", "')}"`);
+  const field = elements(lines.at(-1) ?? NOTHING).find((e) => e.tagName === 'input')?.properties ?? {};
+  if (field.type !== 'text' || field.placeholder !== t.goal || field.ariaLabel !== t.goalName) tell('it needs the field for the own words of the reader, with its name');
+  const names = byClass(hand, 'names') ?? NOTHING;
+  const choices = elements(names).filter((e) => e.tagName === 'label').map((e) => {
+    const { type, name, value, checked } = elements(e).find((node) => node.tagName === 'input')?.properties ?? {};
+    return `${type} ${name} ${value} ${textContent(e).trim()}${checked ? ' (chosen)' : ''}`;
+  });
+  const wantNames = [...asks.map(([name, ask], i) => `radio ask ${name} ${ask.name}${i ? '' : ' (chosen)'}`), `radio ask words ${t.own}`];
+  if (names.properties.role !== 'radiogroup' || names.properties.ariaLabel !== t.which || choices.join() !== wantNames.join()) tell(`its names are ${choices.join(', ')}, expected ${wantNames.join(', ')}`);
+  const list = elements(byClass(hand, 'ask-list') ?? NOTHING).filter((e) => e.tagName === 'button').map((e) => `${e.properties.popoverTarget} ${textContent(e).trim()}`);
+  const wantList = asks.map(([name, ask]) => `card-${name} ${ask.say.join(lang === 'ja' ? '' : ' ')}`);
+  if (list.join() !== wantList.join()) tell(`without scripts it lists ${list.join(', ')}, expected ${wantList.join(', ')}`);
+}
+
+/** The cards with the texts, one for each ask and one for the own words of the reader, and the ticket that leads to them */
+function checkCards(tree, lang, problem) {
+  const t = HOME[lang], cards = allOf(tree, 'card'), between = lang === 'ja' ? '' : ' ';
+  const want = [...Object.entries(ASKS[lang]).map(([name, { say }]) => ({ name, title: say.join(between), text: askText(lang, name) })), { name: 'words', title: t.own, text: ownText(lang, '') }];
+  if (cards.map((card) => card.properties.id).join() !== want.map(({ name }) => `card-${name}`).join()) problem(`the cards are ${cards.map((card) => card.properties.id).join(', ')}, expected one for each ask, and #card-words`);
+  // ask.js writes the text into these links (check-home-interaction.mjs).
+  const APPS = [claudeLink(''), codexLink('')].join(' '), appsIn = (part) => elements(part).filter((e) => e.tagName === 'a' && !e.properties.href).map((a) => a.properties.dataApp).join(' ');
+  for (const { name, title, text } of want) {
+    const card = byId(tree, `card-${name}`), tell = (message) => problem(`#card-${name}: ${message}`);
+    if (!card) continue;
+    const { popover, role, ariaModal, ariaLabelledBy } = card.properties;
+    if (popover !== 'manual' || role !== 'dialog' || String(ariaModal) !== 'true' || textContent(byId(card, String(ariaLabelledBy)) ?? card) !== title) tell(`it needs to be a dialog with the name "${title}"`);
+    const field = byId(card, `text-${name}`), own = field?.properties ?? {};
+    if (!field || textContent(field) !== text) tell('it does not show the text of asks.mjs');
+    if (own.role !== 'textbox' || own.contentEditable !== 'plaintext-only' || String(own.ariaLabelledBy) !== `card-${name}-title`) tell('its text is not a field with a name, in which a reader can change it');
+    const buttons = elements(card).filter((e) => e.tagName === 'button').map((e) => {
+      const p = e.properties;
+      return p.popoverTargetAction === 'hide' && p.ariaLabel === t.close ? `closes ${p.popoverTarget}` : p.dataShare !== undefined ? `sends as "${textContent(e).trim()}"` : `copies ${p.dataCopy} as "${textContent(e).trim()}"`;
+    });
+    const wantButtons = [`closes card-${name}`, `copies ${name} as "${t.copy}"`, `sends as "${t.share}"`];
+    if (buttons.join() !== wantButtons.join()) tell(`its buttons are: ${buttons.join(', ')}; expected ${wantButtons.join(', ')}`);
+    if (appsIn(card) !== APPS) tell(`its links open ${appsIn(card)}, not the two apps of page-actions.mjs`);
+    const pages = linksIn(card).map((a) => `${a.properties.href} ${textContent(a)}`), url = /https:\S+/.exec(text)[0];
+    if (pages.join() !== `${url} ${url}`) tell(`its page to read is ${pages.join(', ')}, not a link to ${url}`);
   }
-  const say = (message) => problem(`#${id}: ${message}`), t = HOME[lang];
-  const [own, ...rows] = elements(plate).filter((e) => e.tagName === 'details');
-  if (!own || !hasClass(own, 'own') || own.properties.hidden === undefined) say('the row for the own words of the reader comes first and is hidden until there are some');
-  const names = new Set([own, ...rows].map((row) => String(row?.properties.name)));
-  if (names.size !== 1) say(`its rows have the names ${[...names].join(', ')}: with one name, one row closes the other`);
-  const opened = rows.filter((row) => row.properties.open).length, isFirstOpen = !!rows[0]?.properties.open;
-  if (id === 'agent' ? opened !== 1 || !isFirstOpen : opened) say(id === 'agent' ? 'its first row alone is open' : 'its rows are closed until the menu opens');
-  const asks = Object.entries(ASKS[lang]);
-  if (rows.length !== asks.length) say(`it has ${rows.length} rows for ${asks.length} asks`);
-  for (const [i, row] of rows.entries()) {
-    const [ask, [title]] = asks[i] ?? ['', ['']], summary = elements(row).find((e) => e.tagName === 'summary');
-    if (!ask) continue;
-    if (!summary || textContent(summary).trim() !== title) say(`the row ${i + 1} is "${summary ? textContent(summary).trim() : ''}", not "${title}"`);
-    const text = byClass(row, 'ask-text');
-    if (!text || textContent(text) !== askText(lang, ask)) say(`the row "${title}" does not show the text of asks.mjs`);
-    // ask.js writes the text into these links (check-home-interaction.mjs).
-    const apps = elements(row).filter((e) => e.tagName === 'a').map((a) => a.properties.dataApp);
-    if (apps.join(' ') !== [claudeLink(''), codexLink('')].join(' ')) say(`the links of "${title}" open ${apps.join(' ')}, not the two apps of page-actions.mjs`);
-  }
-  for (const row of [own, ...rows].filter(Boolean)) {
-    const buttons = elements(row).filter((e) => e.tagName === 'button'), text = byClass(row, 'ask-text');
-    if (buttons.length !== 1 || !text?.properties.id || buttons[0].properties.dataCopy !== text.properties.id) say(`the button of a row copies ${buttons.map((e) => e.properties.dataCopy).join(', ')}, not the text of its own row, ${text?.properties.id}`);
-    else if (textContent(buttons[0]).trim() !== t.copy) say(`a button says "${textContent(buttons[0]).trim()}", not "${t.copy}"`);
-  }
-  const form = byClass(plate, 'intake'), field = form && elements(form).find((e) => e.tagName === 'input'), send = form && elements(form).find((e) => e.tagName === 'button');
-  if (!field || field.properties.placeholder !== t.goal || !field.properties.ariaLabel || send?.properties.type !== 'submit' || !send.properties.ariaLabel) say('it needs the field for the own words of the reader and the button that takes them, both with names');
-  if (form?.properties.dataOwn !== JSON.stringify(OWN[lang])) say('the text around the own words of the reader is not the one of asks.mjs');
+  const around = Object.values(byId(tree, 'card-words')?.properties ?? {});
+  if (![OWN[lang].goal, OWN[lang].open].every((words) => around.includes(words))) problem('#card-words: it does not have the words around the goal of the reader');
+  const ticket = byClass(tree, 'ticket') ?? NOTHING, status = byId(tree, 'ask-status')?.properties ?? {};
+  if (ticket.properties.popover !== 'manual' || appsIn(ticket) !== APPS) problem('the ticket with the ways to go on with a copied text is missing');
+  if (status.role !== 'status' || status.dataCopied !== t.copied || status.dataSelect !== t.select) problem('#ask-status, which tells a screen reader what has happened, does not have its words');
 }
 
 function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, problem) {
   const home = byClass(tree, 'home');
   const main = elements(tree).find((e) => e.tagName === 'main');
-  const header = byClass(tree, 'site-header');
-  const footer = byClass(tree, 'site-footer');
-  const menu = byClass(tree, 'ask-menu');
-  const versions = home && elements(home).find((e) => e.properties?.dataBanner === 'versions');
-  if (!home || !main || !header || !footer || !menu || !versions) {
-    problem('the header, the menu, the home content, its versions or the footer is missing');
+  const header = byClass(tree, 'home-header');
+  const footer = byClass(tree, 'home-footer');
+  const versions = footer && elements(footer).find((e) => e.properties?.dataBanner === 'versions');
+  if (!home || !main || !header || !footer || !versions) {
+    problem('the header, the home content, or the footer with the versions is missing');
     return null;
   }
-  // What is in a template is not on the page until a reader asks for it.
+  // What is in a template is not on the page until a script takes it.
   const kept = inside(home, (e) => e.tagName === 'template');
   const nodes = elements(home).filter((e) => !kept.has(e));
   const t = HOME[lang];
@@ -205,87 +229,87 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
 
   // The parts in their order, each named by a heading of its own
   const scenes = Object.keys(t.scenes);
-  const parts = ['_top', ...scenes.map((name) => `scene-${name}`), 'ask-title'];
+  const parts = ['_top', ...scenes.map((name) => `scene-${name}`), 'agent-title'];
   const sections = nodes.filter((e) => e.tagName === 'section');
   const order = sections.map((e) => String(e.properties.ariaLabelledBy));
   if (order.join() !== parts.join()) problem(`the sections are ${order.join(', ')}, expected ${parts.join(', ')}`);
+  if (sections.map((e) => e.properties.dataWords).join() !== ['see', ...scenes, 'hand'].join()) problem('the sections do not carry the names of the parts of the film (WORDS in film/plan.js)');
   for (const [i, section] of sections.entries()) {
     const heading = byId(section, order[i]);
     const tag = i ? 'h2' : 'h1', most = MAX_HEADING[lang][tag];
     if (heading?.tagName !== tag) problem(`#${order[i]} must name its section as its heading`);
     else if (!hasClass(heading, 'sr-only') && size(textContent(heading)) > most) problem(`the heading "${textContent(heading)}" has more than ${most} characters`);
   }
-  if (!sections[0] || !elements(sections[0]).includes(versions)) problem('the versions must stand in the first act, with the title and what can be pressed');
+  if (!String(home.properties.style).includes(`--windows: ${WINDOWS}`)) problem(`the page is as long as "${home.properties.style}", not the ${WINDOWS} windows of film/plan.js`);
 
   // The words
   const counts = {};
-  const counted = inside(home, (e) => hasClass(e, 'ruby') || hasClass(e, 'ask-text')); // on their own
-  const isWord = (e) => !counted.has(e);
-  const count = (trees, layout) => trees.filter(Boolean).flatMap((e) => seen(e, (node) => UNSEEN[layout](node) || !isWord(node)));
+  const count = (trees, layout) => trees.filter(Boolean).flatMap((e) => seen(e, UNSEEN[layout]));
+  const page = elements(main).includes(footer) ? [header, main] : [header, main, footer];
   for (const layout of ['pc', 'phone']) {
-    const limit = BUDGET[lang][layout];
-    const first = count([header, sections[0]], layout), page = count([header, main, footer], layout);
-    const got = { first: size(words(first)), page: size(words(page)), links: page.filter((n) => n.tagName === 'a' && n.properties?.href).length };
+    const limit = BUDGET[lang][layout], first = count([header, sections[0]], layout), all = count(page, layout);
+    const got = { first: size(words(first)), page: size(words(all)), links: all.filter((n) => n.tagName === 'a' && n.properties?.href).length };
     counts[layout] = got;
     if (got.first > limit.first) problem(`the first screen has ${got.first} characters (${layout}), over ${limit.first} (site/DESIGN.md, "The words of the home page")`);
     if (got.page > limit.page) problem(`the page has ${got.page} characters (${layout}), over ${limit.page} (site/DESIGN.md, "The words of the home page")`);
     if (got.links > MAX_LINKS) problem(`the page has ${got.links} links (${layout}), over ${MAX_LINKS} (site/DESIGN.md, "The words of the home page")`);
   }
-  // Besides the asks no sentence, list or image: a painted layer holds the
-  // pictures, and a description of each act is for screen readers only.
+  // No sentence, list or image: a painted layer holds the pictures, a
+  // description of each part is for screen readers only, and what one says to
+  // an agent stands in the ruby. The list is for a page without scripts.
   const painted = inside(home, (e) => e.properties?.dataPaint !== undefined);
-  const rows = inside(home, (e) => hasClass(e, 'ask'));
   const descriptions = nodes.filter((e) => e.tagName === 'p' && hasClass(e, 'sr-only'));
-  const allowed = (e) => (rows.has(e) && ['ask', 'ask-text'].some((name) => hasClass(e, name))) || descriptions.includes(e) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
+  const listed = inside(home, (e) => hasClass(e, 'ask-list'));
+  const allowed = (e) => descriptions.includes(e) || listed.has(e) || e.properties.dataSay !== undefined || hasClass(e, 'ways') || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
   const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && !allowed(e));
-  if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image besides the asks (site/DESIGN.md, "The words of the home page")`);
-  for (const e of [...nodes, ...elements(menu), ...elements(footer)].filter((node) => node.properties?.dataPaint !== undefined)) {
+  if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image (site/DESIGN.md, "The words of the home page")`);
+  for (const e of nodes.filter((node) => node.properties?.dataPaint !== undefined)) {
     if (String(e.properties.ariaHidden) !== 'true') problem(`a painted layer (${e.properties.className}) is not hidden from screen readers`);
     if (textContent(e).trim() || elements(e).some((node) => ['a', 'button', 'input'].includes(node.tagName))) problem(`a painted layer (${e.properties.className}) holds a word or a control`);
   }
 
-  // The Ruby of the scenes, the decision itself: it stands in its source
-  for (const name of scenes) {
-    const code = elements(byClass(home, `scene-${name}`) ?? {}).find((e) => hasClass(e, 'ruby'));
-    const { file, lines } = RUBY[name];
-    if (!code || textContent(code) !== lines.map(plain).join(' ')) problem(`the scene ${name} does not show its Ruby (RUBY in src/home-page/text.mjs)`);
-    const source = fs.readFileSync(path.join(repo, file), 'utf8');
-    for (const line of lines.map(plain)) if (!source.includes(line)) problem(`"${line}" is not in ${file}`);
+  // The Ruby of the scenes, the decision itself: a test runs it, the machine
+  // of the film shows it (art/film/rig.py), and a screen reader gets it here.
+  const { file, ...ruby } = RUBY, codeOf = (section) => elements(section).filter((e) => e.tagName === 'code').map(textContent);
+  if (Object.keys(ruby).join() !== scenes.join()) problem(`RUBY in src/home-page/text.mjs has the scenes ${Object.keys(ruby).join(', ')}, expected ${scenes.join(', ')}`);
+  for (const from of [file, 'site/art/film/rig.py']) {
+    const at = path.join(repo, from), source = fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : '';
+    for (const line of Object.values(ruby).flat()) if (!source.includes(line)) problem(`"${line}" is not in ${from}`);
   }
-  const rubySize = size(Object.values(RUBY).flatMap(({ lines }) => lines.map(plain)).join(''));
-  if (rubySize > BUDGET[lang].ruby) problem(`the Ruby of the scenes has ${rubySize} characters, over ${BUDGET[lang].ruby}`);
+  for (const [i, name] of scenes.entries()) if (codeOf(sections[i + 1] ?? NOTHING).join('\n') !== ruby[name]?.join('\n')) problem(`the scene ${name} does not have its lines of Ruby for a screen reader`);
+  for (const line of Object.values(ruby).flat()) if (line.length > MAX_RUBY) problem(`"${line}" has ${line.length} characters, over the ${MAX_RUBY} that can be read on the machine`);
 
-  // The faces of the page hold its words, those of a pressed button included.
-  // A character outside them would come from another face. The text of an ask
-  // is in the face of the documentation.
+  // The face of the page holds its words, those of the cards and of the ticket
+  // included. A character outside it would come from another face.
   const chars = new Set(fs.readFileSync(path.join(SITE, 'src/home-page/fonts/chars.txt'), 'utf8'));
-  const inFace = [home, menu, footer].flatMap((part) => seen(part, (e) => hasClass(e, 'ask-text')));
-  const missing = new Set([...words(inFace), ...t.copy, ...t.copied, ...t.failed].filter((c) => c.trim() && !chars.has(c)));
-  if (missing.size) problem(`src/home-page/fonts/chars.txt lacks ${[...missing].join(' ')}: add them and run subset.sh there`);
+  const shown = (node) => (node.type === 'text' ? node.value : ['script', 'style', 'template'].includes(node.tagName) || isHidden(node) ? '' : (node.properties?.placeholder ?? '') + (node.children ?? []).map(shown).join(''));
+  const said = [...page, ...allOf(tree, 'card'), byClass(tree, 'ticket') ?? NOTHING].map(shown).join('') + t.copied;
+  const missing = new Set([...said].filter((c) => c.trim() && !chars.has(c)));
+  if (missing.size) problem(`src/home-page/fonts/chars.txt lacks ${[...missing].join(' ')}: add them and run make.sh there`);
 
-  // The asks, on the cover and in the menu, and what leads to them
-  checkPlate(home, 'agent', lang, problem);
-  checkPlate(menu, 'menu', lang, problem);
+  // What one can press, and nothing else: the button that lets the page run,
+  // the one that hands over an ask, the ways to go on with its text, and the
+  // two round ones
+  checkHandover(sections.at(-1) ?? NOTHING, lang, problem);
+  checkCards(tree, lang, problem);
   const ids = elements(tree).map((e) => e.properties?.id).filter(Boolean), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
   if (twice.length) problem(`two elements have the id ${twice.join(', ')}`);
-  const others = nodes.filter((e) => e.tagName === 'button' && !e.properties.dataCopy && e.properties.type !== 'submit' && !hasClass(e, 'halt'));
-  if (others.length) problem('a button that neither copies an ask nor stops the motion');
-  const presses = nodes.filter((e) => e.properties?.dataAsk !== undefined);
-  for (const e of presses) {
-    const ask = String(e.properties.dataAsk), href = ask ? `#ask-${ask}` : '#agent', label = textContent(e).trim();
-    if (e.tagName !== 'a' || e.properties.href !== href || !byId(byId(home, 'agent') ?? {}, `ask-${ask || 'title'}`)) problem(`"${label}" must lead to ${href} on the plate also without scripts, not to ${e.properties.href}`);
-  }
-  const pressesIn = (part) => presses.filter((e) => elements(part ?? {}).includes(e)).map((e) => e.properties.dataAsk);
-  for (const name of scenes) {
-    const own = pressesIn(byClass(home, `scene-${name}`));
-    if (own.join() !== name || !SCENE_ASKS.includes(name)) problem(`the scene ${name} leads to the asks ${own.join(', ')}, not to its own`);
-  }
+  const DOES = { dataRun: 'runs', dataTop: 'goes back', dataShare: 'sends', dataRead: 'opens', dataAsk: 'hands over' };
+  const pressed = nodes.filter((e) => e.tagName === 'button' && !listed.has(e)).map((e) => {
+    const does = Object.keys(DOES).find((key) => e.properties[key] !== undefined);
+    return `${DOES[does] ?? 'does something'} "${textContent(e).trim() || e.properties.ariaLabel}"`;
+  });
+  const wantPressed = [`runs "${t.watch}"`, `hands over "${t.ask}"`, `sends "${t.share}"`, `opens "${t.read}"`, `runs "${t.play}"`, `goes back "${t.top}"`];
+  if (pressed.join() !== wantPressed.join()) problem(`the buttons are: ${pressed.join(', ')}; expected ${wantPressed.join(', ')}`);
+  const round = nodes.find((e) => hasClass(e, 'round') && e.properties.dataRun !== undefined)?.properties ?? {};
+  if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.play, t.pause, t.replay].join()) problem('the round button does not know its three names');
+  const offer = byClass(header, 'pill') ?? NOTHING;
+  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataAsk !== askAt(0) || textContent(offer).trim() !== t.ask) problem(`the button of the header needs to offer the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
 
-  // The links. check-built-links.mjs checks that they lead somewhere.
-  const inVersions = new Set(linksIn(versions));
-  const want = ['#agent', ...Object.keys(t.first).map((name) => `#ask-${name}`), '#agent', ...scenes.map((name) => `#ask-${name}`)];
-  const hrefs = linksIn(home).filter((a) => !inVersions.has(a)).map((a) => String(a.properties.href));
-  if (hrefs.join(' ') !== want.join(' ')) problem(`the links are ${hrefs.join(' ')}, expected ${want.join(' ')}`);
+  // The links. check-built-links.mjs checks that they lead somewhere, and
+  // check-project-badges.mjs those of the footer.
+  const hrefs = linksIn(home).map((a) => String(a.properties.href));
+  if (hrefs.length) problem(`the page has links to ${hrefs.join(', ')}: the ways out are in the header and at the foot`);
   const named = linksIn(versions).map((a) => `${textContent(a)} ${a.properties.href}`);
   const wantVersions = [
     ...(developing && prerelease ? [`${prerelease} ${GITHUB_URL}/releases/tag/${prerelease}`] : []),
@@ -296,18 +320,17 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   if (attributes.join() !== [developing && prerelease, release].filter(Boolean).join()) problem(`the versions have data-prerelease and data-release ${attributes.join(', ')}`);
   if (named.join() !== wantVersions.join()) problem(`the page names ${named.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
 
-  // The pictures: for each act and scene one with a tall and a wide form,
-  // whose files have the same name but for the form. head.js takes the ones
-  // whose template ends with -low for a low window: they have one form. The
-  // cover has its picture twice: in a tall window the second one is its lower end.
+  // The pictures: for each part one with a tall and a wide form, whose files
+  // have the same name but for the form. head.js takes the ones whose template
+  // ends with -low for a low window: they have one form.
   const pictureOf = (picture, isLow) => {
     const names = new Set(), forms = new Set(), sources = elements(picture).filter((e) => e.properties?.srcSet || e.properties?.src);
     for (const item of sources.flatMap((e) => String(e.properties.srcSet ?? e.properties.src).split(','))) {
       const href = item.trim().split(' ')[0], at = path.join(dist, href);
-      const [, kind, form, name, width = 'part', type] = /\/([a-z]+\d?)-(phone|short|bare|pc)(?:-([a-z]+|\d))?(?:-(\d{3,}))?\.[^/]*\.(avif|webp)$/.exec(href) ?? [];
+      const [, kind, form, name, width = 'part', type] = /\/([a-z]+\d?)-(phone|short|pc)(?:-([a-z]+(?:-[ab])?))?(?:-(\d{3,}))?\.[^/]*\.(avif|webp)$/.exec(href) ?? [];
       names.add(name ? `${kind} ${name}` : kind);
       forms.add(form);
-      const kilobytes = fs.existsSync(at) ? fs.statSync(at).size / 1000 : Infinity, most = PICTURE[type]?.[width];
+      const kilobytes = fs.existsSync(at) ? length(at) / 1000 : Infinity, most = STILL[type]?.[width];
       if (!(kilobytes <= most)) problem(`${href} has ${kilobytes.toFixed(1)} kB, over ${most ?? 'an unknown limit'} (site/DESIGN.md, "The weight of the home page")`);
     }
     if (names.size !== 1 || (isLow ? forms.size !== 1 : !forms.has('phone') || !forms.has('pc'))) problem(`a picture has the forms ${[...forms].join(', ')} of ${[...names].join(', ')}: it needs ${isLow ? 'one' : 'a tall and a wide one'} of the same`);
@@ -318,12 +341,10 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const expect = (what, got, want) => {
     if (got.join() !== want.join()) problem(`${what} has the pictures ${got.join(', ')}, expected ${want.join(', ')}`);
   };
-  const [firstScheme, ...schemes] = Object.keys(t.schemes), still = scenes.map((_, i) => `decide ${i + 1}`);
-  const templates = elements(home).filter((e) => e.tagName === 'template');
-  expect('the page without scripts', nodes.filter((e) => e.tagName === 'picture').map((e) => pictureOf(e)), [`see ${firstScheme}`, ...still, 'hand full']);
-  expect('the menu, with its upper edge,', picturesIn(menu), ['hand full', 'hand full']);
-  expect('the page of pictures', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), [...still, 'hand full', 'hand full']);
-  expect('the cover', templates.filter((e) => e.properties.dataLayers !== undefined).flatMap((e) => picturesIn(e)), ['base', 'face', 'strip', 'beam', 'full'].map((layer) => `hand ${layer}`));
+  const [firstScheme, ...schemes] = SCHEMES, panels = [...scenes.flatMap((name) => [`panel ${name}-a`, `panel ${name}-b`]), 'panel hand'];
+  const templates = elements(main).filter((e) => e.tagName === 'template');
+  expect('the page without scripts', nodes.filter((e) => e.tagName === 'picture').map((e) => pictureOf(e)), [`see ${firstScheme}`, ...panels]);
+  expect('the page of parts', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), panels);
   const waiting = new Map(templates.filter((e) => e.properties.dataPicture).map((e) => [String(e.properties.dataPicture), e]));
   for (const [name, want] of [
     ['dark', ['dark']], ['lights', [`see ${firstScheme}`, 'gem0', 'beam0', 'gem1']],
@@ -344,19 +365,19 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   // SMIL would run outside the rules of motion, and an image would load.
   for (const e of nodes.filter((node) => node.tagName === 'svg').flatMap((svg) => elements(svg))) if (/^(animate|animatemotion|animatetransform|set|image|foreignobject|filter)$/i.test(e.tagName)) problem(`a drawing holds <${e.tagName}> (site/DESIGN.md, "The pictures of the home page")`);
 
-  const said = [words(seen(home, () => false)), ...Object.keys(ASKS[lang]).map((id) => askText(lang, id))].join(' ');
-  const figure = PERFORMANCE.exec(said);
-  if (figure) problem(`a performance figure: "${said.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/DESIGN.md, "The words of the home page")`);
-  return counts;
+  const everything = [said, t.engine, t.description, ...Object.values(t.shows)].join(' ');
+  const figure = PERFORMANCE.exec(everything);
+  if (figure) problem(`a performance figure: "${everything.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/DESIGN.md, "The words of the home page")`);
+  return { ...counts, said };
 }
 
 // ---- What the page loads ----
-const zipped = (file) => zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length;
-/** The bytes of a page, for the limits of WEIGHT */
+const zipped = (file) => zlib.gzipSync(fs.readFileSync(file), { level: 9 }).length, length = (file) => fs.statSync(file).size;
+/** The bytes of a page, for the limits of WEIGHT, for the reader who loads the most */
 function weigh(html, dist) {
   const source = fs.readFileSync(html, 'utf8'), file = (href) => path.join(dist, href.split(/[?#]/)[0]);
   const sheets = [...source.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].filter(([tag]) => !/media="print"/.test(tag)).map(([tag]) => file(/href="([^"]+)"/.exec(tag)[1]));
-  const scripts = new Set(), later = new Set();
+  const scripts = new Set(), later = new Set(), waiting = [];
   const follow = (at, into) => {
     if (scripts.has(at) || later.has(at)) return;
     into.add(at);
@@ -364,21 +385,92 @@ function weigh(html, dist) {
     for (const [, next] of code.matchAll(/(?:from|import)\s*["'](\.[^"']+\.js)["']/g)) follow(path.join(path.dirname(at), next), into);
     for (const [, next] of code.matchAll(/import\([`"'](\.[^`"']+\.js)[`"']/g)) waiting.push(path.join(path.dirname(at), next));
   };
-  const waiting = [];
   for (const [, href] of source.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/g)) follow(file(href), scripts);
-  // What is loaded on the way down, but not the dialog of the search
-  while (waiting.length) {
-    const next = waiting.shift();
-    if (!/^ui-core\b/.test(path.basename(next))) follow(next, later);
-  }
+  while (waiting.length) follow(waiting.shift(), later); // the film
+  // What the styles take from the folder of the page: the two weights of the
+  // face, for a system without Hiragino Sans, and the samples of the paints
   const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');
-  const own = [...new Set([...css.matchAll(/url\(["']?([^"')]*(?:zen-kaku|ngx-mono|barlow)[^"')]*\.woff2)/g)].map((m) => path.basename(m[1])))].map((name) => path.join(dist, '_astro', name));
-  const title = own.filter((face) => /zen-kaku/.test(face));
-  const bytes = (files, measure) => files.reduce((sum, at) => sum + measure(at), 0), length = (at) => fs.statSync(at).size;
+  const own = new Set([...css.matchAll(/url\(["']?([^"')]*\/(?:ngx-sans-\d+\.[^"')]*\.woff2|samples\.[^"')]*\.avif))/g)].map((m) => path.join(dist, '_astro', path.basename(m[1]))));
+  // The photograph, dark and lit with its parts, in the form and the width that weigh the most
+  const photographs = { wide: 0, tall: 0, low: 0 };
+  for (const template of elements(readHtml(html)).filter((e) => /^(dark|lights)(-low)?$/.test(e.properties?.dataPicture))) {
+    const isLow = String(template.properties.dataPicture).endsWith('-low');
+    for (const { properties } of elements(template).filter((e) => e.tagName === 'source' && e.properties.type === 'image/avif')) {
+      photographs[isLow ? 'low' : properties.media ? 'tall' : 'wide'] += Math.max(...String(properties.srcSet).split(',').map((item) => length(path.join(dist, item.trim().split(' ')[0]))));
+    }
+  }
+  const bytes = (files, measure) => [...files].reduce((sum, at) => sum + measure(at), 0);
+  // The names of the files of the film are there for each form, and a window loads those of its own.
+  const names = [...later].filter((at) => /\/files-(pc|phone)\.[^/]*$/.test(at)), others = [...later].filter((at) => !names.includes(at));
   return {
-    start: zipped(html) + bytes(sheets, zipped) + bytes(title, length), first: bytes([...scripts], zipped),
-    scripts: bytes([...scripts, ...later], zipped), faces: bytes(own, length),
+    first: zipped(html) + bytes(sheets, zipped) + bytes(scripts, zipped) + bytes(own, length) + Math.max(...Object.values(photographs)),
+    scripts: bytes([...scripts, ...others], zipped) + Math.max(0, ...names.map(zipped)),
+    isComplete: own.size === 3 && Object.values(photographs).every(Boolean) && others.length > 0 && names.length === 2,
   };
+}
+
+/** The types of the parts of an H.265 description (hvcC, ISO/IEC 14496-15): the notes of the program that made it have the types 39 and 40. */
+function typesIn(description) {
+  const config = Buffer.from(description, 'base64'), types = [];
+  let at = 23;
+  for (let arrays = config[22]; arrays > 0; arrays--) {
+    types.push(config[at] & 63);
+    let units = config.readUInt16BE(at + 1);
+    for (at += 3; units > 0; units--) at += 2 + config.readUInt16BE(at);
+  }
+  return types;
+}
+/** The bundles of the film, small and full, and what the index of each form says of them. Gives what a reader loads. */
+function checkFilm(dist, problem) {
+  const folder = path.join(SITE, 'src/home-page/film'), files = (name) => (fs.existsSync(path.join(folder, name)) ? fs.readdirSync(path.join(folder, name)) : []);
+  const reel = files('reel'), sharp = files('rests'), wanted = new Set(), rests = new Set(), weights = [];
+  const restsAt = /^RESTS = \[([^\]]*)\]/m.exec(fs.readFileSync(path.join(SITE, 'art/film/times.py'), 'utf8'))[1].split(',').filter((time) => time.trim()).map(Number);
+  for (const [form, { shape }] of Object.entries(PICTURE)) {
+    const tell = (message) => problem(`reel/${form}: ${message}`);
+    // The places at which the film rests, with a larger picture each
+    const own = restsAt.map((time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}.avif`), missing = own.filter((name) => !sharp.includes(name));
+    for (const name of own) rests.add(name);
+    if (missing.length) problem(`rests/ lacks ${missing.length} of the ${own.length} pictures of ${form} at which the film rests: ${missing.slice(0, 3).join(', ')}`);
+    const still = own.filter((name) => sharp.includes(name)).map((name) => length(path.join(folder, 'rests', name)));
+    if (Math.max(0, ...still) > WEIGHT.sharp) problem(`rests/ has a picture of ${Math.max(...still)} bytes for ${form}, over ${WEIGHT.sharp} (site/DESIGN.md, "The weight of the home page")`);
+
+    if (!reel.includes(`${form}.json`)) {
+      tell('the film is missing in this form');
+      continue;
+    }
+    wanted.add(`${form}.json`);
+    const { times, runs, codecs } = JSON.parse(fs.readFileSync(path.join(folder, 'reel', `${form}.json`), 'utf8'));
+    const rises = (list) => list[0] === 0 && list.every((value, i) => !i || value > list[i - 1]);
+    if (!rises(times) || !(times.at(-1) > END)) tell(`its times go to ${times.at(-1)}: they do not rise from 0 to the end of the way, ${END}, and on to the answer of the ruby`);
+    if (!rises(runs) || runs.at(-1) >= times.length) tell('its runs do not follow each other');
+    const there = Object.entries(codecs).map(([codec, kinds]) => `${codec} ${kinds.length}`);
+    if (there.join() !== FILMS[form].join()) tell(`its codecs and their sizes are ${there.join(' and ')}, expected ${FILMS[form].join(' and ')}: a browser that cannot play the first one takes the second`);
+    for (const [codec, kinds] of Object.entries(codecs)) {
+      const totals = KINDS.slice(0, kinds.length).map((kind, k) => {
+        const name = `${form}-${codec}-${kind}`, { width, height, sizes, description, ...about } = kinds[k], say = (message) => problem(`reel/${name}: ${message}`);
+        if (!CODECS[codec]?.test(about.codec) || width / height !== shape) say(`it is ${about.codec} in ${width}x${height}`);
+        if (sizes.length !== times.length || sizes.some((one) => !(one > 0))) say(`it has ${sizes.length} pictures for ${times.length} times, or an empty one`);
+        if (description && typesIn(description).some((type) => type === 39 || type === 40)) say('its description has the notes of the program that made it, which no browser needs (art/film/pack.mjs)');
+        return runs.reduce((total, first, i) => {
+          const bundle = `${name}-${String(i).padStart(2, '0')}.bin`, bytes = reel.includes(bundle) ? length(path.join(folder, 'reel', bundle)) : 0;
+          wanted.add(bundle);
+          if (sizes.slice(first, runs[i + 1]).reduce((sum, one) => sum + one, 0) !== bytes) say(`${bundle} has ${bytes} bytes, not those of its pictures`);
+          if (bytes > WEIGHT.bundle) say(`${bundle} weighs ${bytes} bytes, over ${WEIGHT.bundle} (site/DESIGN.md, "The weight of the home page")`);
+          return total + bytes;
+        }, 0);
+      });
+      const [small, full] = totals;
+      if (kinds.length > 1 && (!(kinds[0].width < kinds[1].width) || small > full / 2)) tell(`the small pictures in ${codec} weigh ${small} bytes, more than half of the ${full} of the full ones`);
+      for (const [k, total] of totals.entries()) if (total > WEIGHT.film[KINDS[k]]) tell(`the whole film in ${codec} weighs ${total} bytes, ${KINDS[k]}, over ${WEIGHT.film[KINDS[k]]} (site/DESIGN.md, "The weight of the home page")`);
+      weights.push(`${form} in ${codec} ${totals.map((total) => (total / 1e6).toFixed(1)).join(' or ')} MB`);
+    }
+    if (still.length) weights.push(`and up to ${(still.reduce((sum, one) => sum + one, 0) / 1e6).toFixed(1)} MB where it rests`);
+  }
+  const left = [...reel.filter((name) => !wanted.has(name)).map((name) => `reel/${name}`), ...sharp.filter((name) => !rests.has(name)).map((name) => `rests/${name}`)];
+  if (left.length) problem(`nothing shows ${left.slice(0, 5).join(', ')}${left.length > 5 ? ` and ${left.length - 5} more` : ''}`);
+  const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-(av1|h265)-(small|full)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
+  if (built.length !== wanted.size) problem(`reel/: the build has ${built.length} files of the film, not ${wanted.size}`);
+  return weights;
 }
 
 function checkExamples(tree, problem) {
@@ -411,8 +503,9 @@ async function main() {
   const prerelease = latestPrereleaseTag(opt.repo);
   const developing = !repoTags(opt.repo).includes('v3.0.0');
   const stills = path.join(SITE, 'src/home-page/stills');
-  const pictures = fs.readdirSync(stills).reduce((sum, name) => sum + fs.statSync(path.join(stills, name)).size, 0);
-  if (pictures > PICTURES) problems.push(`the pictures of src/home-page/stills/ weigh ${pictures} bytes, over ${PICTURES} (site/DESIGN.md, "The weight of the home page")`);
+  const pictures = fs.readdirSync(stills).reduce((sum, name) => sum + length(path.join(stills, name)), 0);
+  if (pictures > WEIGHT.pictures) problems.push(`the pictures of src/home-page/stills/ weigh ${pictures} bytes, over ${WEIGHT.pictures} (site/DESIGN.md, "The weight of the home page")`);
+  const film = checkFilm(opt.dist, (message) => problems.push(`src/home-page/film/${message}`));
   // The pages that the documentation index has to link: every guide,
   // reference and concept.
   const indexed = JSON.parse(fs.readFileSync(path.join(SITE, 'generated/pages.json'), 'utf8'))
@@ -431,11 +524,9 @@ async function main() {
     }
     const count = checkHome(readHtml(html), lang, { release, prerelease, developing, ...opt }, (message) => problems.push(`${where}: ${message}`));
     if (count) counts.push(`${where} ${count.pc.first} and ${count.pc.page} characters with ${count.pc.links} links (phone ${count.phone.first}, ${count.phone.page}, ${count.phone.links})`);
-    const weight = weigh(html, opt.dist);
-    for (const [part, bytes] of Object.entries(weight)) {
-      if (!bytes) problems.push(`${where}: nothing was weighed as ${part}`);
-      else if (bytes > WEIGHT[part]) problems.push(`${where}: ${part} weighs ${bytes} bytes, over ${WEIGHT[part]} (site/DESIGN.md, "The weight of the home page")`);
-    }
+    const { isComplete, ...weight } = weigh(html, opt.dist);
+    if (!isComplete) problems.push(`${where}: a part of the first screen, or the scripts of the film, was not weighed`);
+    for (const [part, bytes] of Object.entries(weight)) if (bytes > WEIGHT[part]) problems.push(`${where}: ${part} weighs ${bytes} bytes, over ${WEIGHT[part]} (site/DESIGN.md, "The weight of the home page")`);
     weights.push(`${where} ${Object.entries(weight).map(([part, bytes]) => `${part} ${(bytes / 1000).toFixed(1)}`).join(', ')}`);
     // Keep the same tasks in the same heading groups in both indexes, with
     // a link to every guide, reference and concept.
@@ -482,16 +573,16 @@ async function main() {
     }
     for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }
-  // The rendered pictures and the drawn engine take each other's place.
+  // The pictures show the engine of its model.
   const { engine: rendered } = JSON.parse(fs.readFileSync(path.join(SITE, 'src/home-page/stills/source.json'), 'utf8')), engine = await engineMark();
-  if (!isSameEngine(rendered, engine)) problems.push(`the pictures of src/home-page/stills/ show another engine (source.json: ${JSON.stringify(rendered)}, src/home-page/engine/: ${JSON.stringify(engine)}): render them again`);
+  if (!isSameEngine(rendered, engine)) problems.push(`the pictures of src/home-page/stills/ show another engine (source.json: ${JSON.stringify(rendered)}, art/engine/model/: ${JSON.stringify(engine)}): render them again`);
 
   for (const p of problems) console.log(p);
   if (problems.length) {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; ${Object.keys(ASKS.en).length} asks in both languages, the same on the cover and in the menu; kB of ${weights.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
+  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; ${Object.keys(ASKS.en).length} asks in both languages, each in the ruby and on a card; kB of ${weights.join('; ')}; the film as ${film.join(', ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
 await main();

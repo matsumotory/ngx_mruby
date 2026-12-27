@@ -11,8 +11,8 @@
 //   included) has one localized development banner linking to v2 docs,
 //   before its title and before any separate unreleased-note banner;
 //   v2 pages never carry it, and it disappears after the stable tag. The
-//   home pages have the band of versions in its place, and no other page
-//   has that band;
+//   home pages have the versions at their foot in its place, and no other
+//   page has them;
 // - the banner of a release that is not out yet (site/README.md, "Versions and languages",
 //   data-banner="unreleased"): a v3 page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
@@ -213,11 +213,11 @@ function checkUnreleased(all, where, ja) {
 let developmentBanners = 0;
 function checkDevelopment(all, where, ja) {
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v3');
-  // The band of versions of the home pages says it in their place
-  // (check-home.mjs checks its versions and links).
+  // The versions at the foot of the home pages say it in their place
+  // (check-home.mjs checks them and their links).
   const home = where === '/' || where === '/ja/';
   const bands = all.filter((e) => attr(e, 'dataBanner') === 'versions');
-  if (bands.length !== (home ? 1 : 0)) problems.push(`${where}: ${bands.length} bands of versions, expected ${home ? 1 : 0}`);
+  if (bands.length !== (home ? 1 : 0)) problems.push(`${where}: ${bands.length} groups of versions, expected ${home ? 1 : 0}`);
   const expected = !home && !where.startsWith(`/${V2_DIR}/`) && !tags.includes('v3.0.0');
   if (found.length !== (expected ? 1 : 0)) {
     problems.push(`${where}: ${found.length} v3 development banners, expected ${expected ? 1 : 0}`);
@@ -293,9 +293,9 @@ for (const file of files3) {
   checkReleaseOrder(all, where, ja);
   checkGuideOrder(all, where, ja);
   const want = ja ? '/v2/ja/' : '/v2/';
-  // The plate at the foot of a home page says which documents it links, so its links have no classes.
-  const plate = all.find((e) => hasClass(e, 'data-plate'));
-  const version = plate ? elements(plate).filter((e) => attr(e, 'href')?.startsWith(`/${V2_DIR}/`)) : all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
+  // The links in the footer of a home page have no classes.
+  const foot = all.find((e) => hasClass(e, 'home-footer'));
+  const version = foot ? elements(foot).filter((e) => attr(e, 'href')?.startsWith(`/${V2_DIR}/`)) : all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
   if (version.length === 0 || version.some((e) => attr(e, 'href') !== want)) {
     problems.push(`${where}: the version link of the footer does not lead to ${want} (${version.map((e) => attr(e, 'href')).join(', ') || 'none'})`);
   }

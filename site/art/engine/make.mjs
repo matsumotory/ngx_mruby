@@ -1,5 +1,5 @@
-// Makes the pictures of the engine for the first act of the home page: photographs that Blender renders from the
-// shapes, the paints and the camera of the engine that the page draws (site/src/home-page/engine/).
+// Makes the photographs of the engine for the first screen of the home page: Blender renders them from the shapes, the
+// paints and the camera of its model (model/).
 //
 //   node site/art/engine/make.mjs [STEP] [VIEW] [PAINT]
 //
@@ -14,7 +14,7 @@
 // out. After a change of the engine, every photograph has to be made again. lib/paths.mjs has the folders.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { RUBY } from '../../src/home-page/engine/engine.js';
+import { RUBY } from './model/engine.js';
 import { imageOf } from '../lib/encode.mjs';
 import { blender, work } from '../lib/paths.mjs';
 import { toBytes } from '../lib/pixels.mjs';

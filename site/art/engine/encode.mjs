@@ -8,8 +8,8 @@
 //   source.json               the mark of the engine that they show (scripts/lib/home-stills.mjs)
 // The widths are those that site/src/home-page/stills.mjs asks for. As WebP there is one width only.
 import fs from 'node:fs';
-import { RUBY } from '../../src/home-page/engine/engine.js';
-import { clamp } from '../../src/home-page/engine/mesh.js';
+import { RUBY } from './model/engine.js';
+import { clamp } from './model/mesh.js';
 import { imageOf, save, saveSeed, saveWithin } from '../lib/encode.mjs';
 import { still, work } from '../lib/paths.mjs';
 import { grain, shrink, toBytes, toWords } from '../lib/pixels.mjs';
@@ -25,14 +25,14 @@ const QUALITY = {
   short: [60, 80], darkShort: [40, 58],
   dark: { 'see-pc': [48, 66], 'see-phone': [38, 56] }, part: { 'see-pc': [52, 76], 'see-phone': [48, 72] },
 };
-/** What a low window shows of the wide photograph, in CSS pixels of its window (PHOTOGRAPHS.low in descent/path.js) */
-const LOW = { left: 446, width: 1200 };
+/** What a low window shows of the wide photograph, in CSS pixels of its window ([data-low] in home.css) */
+const LOW = { left: 600, width: 1200 };
 /**
  * The parts, [left, top, width, height] in CSS pixels of the window of the view, and the pixels of the file for one of
  * them. home.css has the same places as shares of the photograph: .ruby-off and .beam-off.
  */
 const PARTS = {
-  'see-pc': { ruby: [1158, 344, 130, 130], beam: [1040, 576, 300, 324], scale: 1.2 },
+  'see-pc': { ruby: [1312, 344, 130, 130], beam: [1194, 576, 300, 324], scale: 1.2 },
   'see-phone': { ruby: [228, 305, 80, 80], beam: [154, 448, 190, 492], scale: 2.2 },
 };
 const MOST_FOR_GLOW = 14; // kilobytes

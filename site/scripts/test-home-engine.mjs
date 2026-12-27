@@ -1,34 +1,28 @@
-// The engine of the home page (src/home-page/engine/), as far as it can be
-// tested without a graphics processor: the camera, the solid shape, the
-// decals, what the shaders get, and the motion.
+// The model of the engine from which the pictures of the home page are made
+// (art/engine/model/): the camera, the solid shape, the decals, the paints,
+// and the mark by which the pictures are known to show this engine.
 //
 //   node scripts/test-home-engine.mjs
 import assert from 'node:assert/strict';
-import {
-  anything, at3, canvasOf, isClosed, looksOutwards, near, seen, solid, standIn,
-} from './lib/home-machine.mjs';
+import { at3, isClosed, looksOutwards, near, seen, solid } from './lib/home-machine.mjs';
 import { engineMark, isSameEngine } from './lib/home-stills.mjs';
 
-const folder = new URL('../src/home-page/engine/', import.meta.url);
+const folder = new URL('../art/engine/model/', import.meta.url);
 const read = (name) => import(new URL(name, folder));
 const { aim, compose, engineAt, viewMatrix } = await read('camera.js');
-const { CELLS, OUTLINES, SHEET, drawDecals } = await read('decals.js');
+const { CELLS, OUTLINES, SHEET } = await read('decals.js');
 const { OUTLET, PART, PIECE, RUBY, buildEngine, partMatrices, piecesApart } = await read('engine.js');
 const { M4, VERTEX, dot, plate, polygon, roundPlate } = await read('mesh.js');
-const { MATERIAL, SCHEMES, enginePalette, palette } = await read('paint.js');
-const { addRuby, facets } = await read('ruby.js');
-const { SHADERS } = await read('shaders.js');
-const { REPAINT, REST, createDirector } = await read('director.js');
-const { loadStage } = await read('stage.js');
+const { MATERIAL, SCHEMES, palette } = await read('paint.js');
+const { SHINE, addRuby, facets } = await read('ruby.js');
 
 const DEGREE = Math.PI / 180;
 const SIZES = [[1440, 900], [1920, 1080], [820, 1180], [402, 874]];
-// The end of the way in, where the mechanism takes over: its direction and
-// a size of the ruby
+// The end of the way in: a direction and a size of the ruby
 const END = { yaw: -9 * DEGREE, pitch: -8 * DEGREE, radius: 0.09 };
 
-// ---- The camera. The page lays the picture, the engine and the mechanism
-// over each other with engineAt, and the engine is drawn with viewMatrix. ----
+// ---- The camera. The renders are made with viewMatrix, and what lies over
+// them on the page has its place from engineAt. ----
 const project = (matrix, p, width, height) => {
   const [x, y] = M4.point(matrix, p), w = matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15];
   return [(x / w + 1) / 2 * width, (1 - y / w) / 2 * height];
@@ -51,7 +45,7 @@ for (const [width, height] of SIZES) {
     assert.ok(camera.distance < before, `${width}x${height}: the camera goes back at ${approach}`);
     before = camera.distance;
   }
-  // At the end the ruby has the place and the size that the page asks for.
+  // At the end the ruby has the place and the size that the view asks for.
   const at = engineAt(view, 1, width, height, 0.34);
   near(at.x, 0.6 * width, 1e-6, 'x of the ruby at the end of the way in');
   near(at.y, 0.5 * height, 1e-6, 'y of the ruby at the end of the way in');
@@ -91,8 +85,7 @@ assert.throws(() => looksOutwards({ ...cube, indices: cube.indices.toReversed() 
     for (const plane of planes) assert.ok(dot(plane, p) < plane[3] + 1e-5, 'a corner of the ruby is outside a facet');
   }
   assert.deepEqual([...faces].sort((a, b) => a - b), planes.map((_, i) => i), 'the facets that show');
-  const count = /const int FACETS = (\d+);/.exec(SHADERS.ruby[1])[1];
-  assert.equal(planes.length, +count, 'the facets of the shader');
+  for (const facet of Object.keys(SHINE)) assert.ok(planes[facet][2] < 0, `the facet ${facet}, which shines, is not one of the point`);
 }
 
 // The engine itself. Its parts are open where another part hides it, so the
@@ -119,7 +112,7 @@ for (const [what, data, parts] of [
 }
 let worst = 0;
 const stone = solid((m) => addRuby(m, facets(), RUBY.radius));
-// Where a vertex of cylinder k goes when the engine comes apart, as the shader does it
+// Where a vertex of cylinder k goes when the engine comes apart
 const movedApart = (apart, k) => {
   const [barrel, head, gasket] = piecesApart(apart).subarray(k * 4);
   const isPipe = (i) => bank.vertices[i * VERTEX + 8] === MATERIAL.pipe;
@@ -185,139 +178,13 @@ for (const [i, [name, a]] of cells.entries()) {
 
 // ---- Paints ----
 for (const name of Object.keys(SCHEMES)) {
-  for (const { color, coat, inks } of [palette(name), enginePalette(name)]) {
-    for (const [material, id] of Object.entries(MATERIAL)) {
-      const paint = [...color.subarray(id * 4, id * 4 + 4), ...coat.subarray(id * 4, id * 4 + 4)];
-      assert.ok(paint.slice(0, 7).every((x) => x >= 0 && x <= 1) && paint[3] > 0, `${name}, ${material}: ${paint}`);
-    }
-    assert.ok(inks.length === 6 && inks.every((x) => x > 0 && x <= 1), `${name}: the inks`);
+  const { color, coat, inks } = palette(name);
+  for (const [material, id] of Object.entries(MATERIAL)) {
+    const paint = [...color.subarray(id * 4, id * 4 + 4), ...coat.subarray(id * 4, id * 4 + 4)];
+    assert.ok(paint.slice(0, 7).every((x) => x >= 0 && x <= 1) && paint[3] > 0, `${name}, ${material}: ${paint}`);
   }
+  assert.ok(inks.length === 6 && inks.every((x) => x > 0 && x <= 1), `${name}: the inks`);
 }
-
-// ---- What the shaders get. A stand-in for the browser draws nothing, but
-// knows the uniforms of each shader and which of them were set. ----
-const browser = standIn();
-globalThis.document = {
-  hidden: false,
-  createElement: () => canvasOf(anything()),
-  addEventListener() {},
-  removeEventListener() {},
-};
-const stage = await loadStage(canvasOf(browser.gl));
-stage.resize(1440, 900, 1);
-const picture = { ...compose(1440, 900), ...REST };
-stage.render(picture);
-stage.render({ ...picture, second: 1, requests: 0.5, approach: 0.5, open: 0.5, nextPaint: 'candy', repaint: 0.5 });
-stage.render({ ...picture, approach: 0.06, apart: 0.5 });
-assert.equal(browser.programs.length, Object.keys(SHADERS).length);
-assert.ok(browser.programs.every((program) => program.draws > 0), 'a shader is not used');
-// A missing uniform is found.
-{
-  const get = (own, name) => (name === 'uniform3fv' ? () => {} : own[name]), deaf = new Proxy(standIn().gl, { get });
-  await assert.rejects(loadStage(canvasOf(deaf)), /is not set when its shader draws/);
-}
-assert.ok(drawDecals().sheet, 'the sheets of decals');
-
-// ---- The motion, on a clock of the test ----
-let clock = 0;
-let frame = null;
-performance.now = () => clock * 1000;
-globalThis.requestAnimationFrame = (f) => { frame = f; return 1; };
-globalThis.cancelAnimationFrame = () => { frame = null; };
-const film = [];
-const director = createDirector({ resize() {}, render: (state) => film.push({ clock, ...state }) });
-/** Goes on for some seconds at 60 frames a second, and gives the states that were drawn. */
-const play = (seconds) => {
-  const from = film.length;
-  for (const end = clock + seconds; clock < end;) {
-    clock += 1 / 60;
-    const now = frame;
-    frame = null;
-    now?.();
-  }
-  return film.slice(from);
-};
-const last = () => film.at(-1);
-director.resize(1440, 900);
-assert.equal(play(1).length, 1, 'an engine at rest is drawn once');
-assert.ok(director.idle);
-for (const [name, value] of Object.entries(REST)) assert.equal(last()[name], value, `${name} at rest`);
-const atRest = last();
-
-// A press runs the engine once.
-assert.equal(director.rev(), true);
-const run = [...play(0.5)];
-assert.equal(director.rev(), false, 'a press during a run starts a second one');
-run.push(...play(4));
-assert.ok(director.idle, 'the engine does not come to rest');
-assert.ok(run.at(-1).clock - run[0].clock < 3, 'a run takes three seconds or more');
-assert.ok(run.some((state) => state.run === 1) && run.some((state) => state.fire > 1.3), 'the engine does not run');
-// No light goes on and off more than once (WCAG 2.3.1 allows three in a second).
-for (const light of ['fire', 'pulse', 'requests']) {
-  const values = run.map((state) => state[light]);
-  let turns = 0;
-  for (let i = 2; i < values.length; i++) if (values[i - 1] > values[i - 2] && values[i] < values[i - 1]) turns++;
-  assert.ok(turns <= 1, `${light} goes up and down ${turns} times in a run`);
-}
-// The last picture is the first one: the teeth and the holes are where they were.
-const { crank, ...rest } = run.at(-1), { crank: crankBefore, ...before } = atRest;
-assert.deepEqual({ ...rest, clock: 0 }, { ...before, clock: 0 });
-const turned = (crank - crankBefore) / (2 * Math.PI);
-for (const [what, steps] of [['the wheel', turned * 104], ['its holes', turned * 12], ['the gear', turned / 2 * 48]]) {
-  near(steps, Math.round(steps), 1e-6, `${what} after a run, in steps`);
-}
-
-// A new paint, and one more that waits for it
-director.paint('candy');
-play(REPAINT / 2);
-assert.deepEqual([last().paint, last().nextPaint], ['midnight', 'candy']);
-near(last().repaint, 0.5, 0.02, 'half of a repaint');
-director.paint('gunmetal');
-assert.equal(director.name, 'gunmetal');
-play(REPAINT * 2.5);
-assert.deepEqual([last().paint, last().nextPaint, last().repaint], ['gunmetal', null, 0]);
-assert.ok(director.idle);
-
-// The pointer turns the camera by three degrees at most, without a swing.
-director.pointer(1, -1);
-const angles = play(3).map((state) => (state.view.yaw - atRest.view.yaw) / DEGREE);
-assert.ok(Math.max(...angles) <= 3 && angles.at(-1) > 2.5, `the camera turns by ${angles.at(-1)} degrees`);
-assert.ok(angles.every((angle, i) => !i || angle >= angles[i - 1] - 1e-4), 'the camera swings over');
-assert.ok(director.idle);
-
-// The page sets what follows the scroll position, and gives it back.
-director.set({ approach: 0.5, second: 1 });
-play(0.1);
-assert.deepEqual([last().approach, last().second], [0.5, 1]);
-assert.equal(last().shade, 0, 'the dark behind the title is still there on the way in');
-director.set({ approach: null, second: null });
-play(0.1);
-assert.ok(!('approach' in last()) && !('second' in last()));
-
-// Without motion, everything is at once in its last picture.
-director.rev();
-director.paint('candy');
-play(0.3);
-director.paint('midnight');
-director.still(true);
-play(0.1);
-for (const [name, value] of Object.entries({ ...REST, paint: 'midnight', nextPaint: null })) {
-  assert.equal(last()[name], value, `${name} without motion`);
-}
-assert.equal(director.rev(), false);
-director.pointer(1, 1);
-assert.equal(play(1).length, 0, 'something moves without motion');
-
-// Nothing is drawn while the engine is not visible or the tab is hidden.
-director.still(false);
-play(0.1);
-director.visible(false);
-director.rev();
-assert.equal(play(1).length, 0, 'an engine that nobody sees is drawn');
-director.visible(true);
-globalThis.document.hidden = true;
-assert.equal(play(1).length, 0, 'an engine in a hidden tab is drawn');
-director.dispose();
 
 // ---- The mark by which the rendered pictures are known to show this engine.
 // The last digit of a number depends on the processor. ----
@@ -339,5 +206,4 @@ assert.ok(!isSameEngine({ ...mark, kind: mark.kind.replace(/^./, 'x') }, mark), 
 assert.ok(!isSameEngine(undefined, mark), 'pictures without a mark show the engine');
 
 const count = body.triangles + 4 * bank.triangles + stone.triangles;
-const slits = (worst * 100).toFixed(2), shaders = browser.programs.length;
-console.log(`test-home-engine: ok; ${count} triangles, ${slits}% slits, ${cells.length} drawings, ${shaders} shaders`);
+console.log(`test-home-engine: ok; ${count} triangles, ${(worst * 100).toFixed(2)}% slits, ${cells.length} drawings, ${Object.keys(SCHEMES).length} paints`);

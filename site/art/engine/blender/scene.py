@@ -19,8 +19,7 @@ import materials as mt
 
 UPRIGHT = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 RAYS = ('camera', 'diffuse', 'glossy', 'transmission', 'volume_scatter', 'shadow')
-# RUBY_LIGHT and ROOM of site/src/home-page/engine/paint.js, and where ROOM_FRAGMENT of shaders.js has the wall behind
-# the engine and the far edge of the floor
+# The light of the ruby and that of the room, and where the wall is behind the engine and the far edge of the floor
 RED, ROOM = (1.0, 0.045, 0.085), (0.985, 1.0, 1.03)
 WALL_YAW, WALL_DISTANCE, FLOOR_EDGE = -0.35, 7, -4.4
 
@@ -166,7 +165,7 @@ def place(g):
 
 
 def darkness(shade):
-    """The cylinder at the lower left goes dark towards the title (darkness() in shaders.js)."""
+    """The cylinder at the lower left goes dark towards the title."""
     def brightness(g):
         x, y, _ = place(g)
         return 1.0 - shade * 0.95 * g.smooth(0.10, 1.02, x * -0.72 + y * -0.69)
@@ -219,7 +218,7 @@ def sky():
 
 
 def wall(band):
-    """The wall behind with a soft band of light, whose place, width and strength are `band` (wall() in shaders.js)"""
+    """The wall behind with a soft band of light, whose place, width and strength are `band`"""
     s, c = math.sin(WALL_YAW), math.cos(WALL_YAW)
 
     def shader(g):
@@ -336,7 +335,7 @@ def stone_material(radius):
 
 def ruby(stone, center, radius, camera, engine):
     """The stone bends the light and takes green and blue away from it. What has left it meets a room and a gold seat
-    that only such light sees, as in surroundings() of site/src/home-page/engine/ruby.js."""
+    that only such light sees."""
     stone.lightgroup = 'lamp'
     stone.data.materials.clear()
     stone.data.materials.append(stone_material(radius))

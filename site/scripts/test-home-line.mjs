@@ -1,0 +1,172 @@
+// Which files of the film the home page brings, on which line
+// (src/home-page/film/line.js): the rate that it measures, the runs that it
+// brings before the reader comes to them, and the size of the next one. Then a
+// reader goes through the film on lines of different speed, with a clock and a
+// line of this program.
+//
+//   node scripts/test-home-line.mjs [--reel DIR]
+//
+// DIR has the film, and is src/home-page/film/reel/ without the option.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FULL, SMALL, createLine, nextFile, runsAhead } from '../src/home-page/film/line.js';
+import { END, SECONDS, WINDOWS, play, scroll } from '../src/home-page/film/plan.js';
+
+const [option, folder = fileURLToPath(new URL('../src/home-page/film/reel', import.meta.url))] = process.argv.slice(2);
+assert.ok(!option || option === '--reel', 'usage: test-home-line.mjs [--reel DIR]');
+const near = (got, want, most, what) => assert.ok(Math.abs(got - want) <= most, `${what}: ${got}, not ${want}`);
+/** Bytes per ms of a line, from Mbit/s */
+const mbit = (rate) => rate * 125;
+
+// ---- The rate of the line ----
+{
+  const line = createLine(70);
+  assert.equal(line.rate, 70, 'before the first file, the rate is the guess');
+  line.begin(0);
+  line.end(100, 5000);
+  assert.equal(line.rate, 70, 'a small file says little about the line');
+  line.begin(100);
+  line.end(300, 55_000);
+  near(line.rate, 200, 1e-9, 'the rate over the time in which files came');
+  // Two files that come at the same time share the line, and a pause is not the line's.
+  line.begin(5000);
+  line.begin(5000);
+  line.end(5200, 40_000);
+  line.end(5200, 40_000);
+  near(line.rate, 140_000 / 500, 1e-9, 'the rate with two files at the same time');
+  // What was long ago counts less: after a slow start, the line is known as fast.
+  const other = createLine();
+  assert.equal(other.rate, 0, 'nothing is known of the line');
+  other.begin(0);
+  other.end(4000, 200_000);
+  for (let at = 4000; at < 14_000; at += 1000) {
+    other.begin(at);
+    other.end(at + 1000, 1_000_000);
+  }
+  assert.ok(other.rate > 850, `a line that is fast now is still taken for a slow one (${other.rate.toFixed(0)})`);
+}
+
+// ---- The runs that are brought before the reader comes to them ----
+const REST = 0, count = 90, here = 20;
+const ahead = (state) => runsAhead({ here, way: 1, pace: REST, count, hasMoved: true, rate: mbit(50), ...state });
+assert.deepEqual(ahead({ here: 0, hasMoved: false }), [0, 1, 2], 'before the reader goes down, the first three runs are enough');
+assert.deepEqual(ahead({}), [20, 21, 22, 19, 23, 24], 'the next run first, and the one before for the way back');
+assert.equal(ahead({ rate: mbit(1.6) }).length, 10, 'a slow line uses the time of a rest for eight runs');
+assert.deepEqual(ahead({ way: -1 }), [20, 19, 18, 21, 17, 16], 'on the way up the runs before come first');
+assert.deepEqual([ahead({ here: 0, way: -1 }), ahead({ here: count - 1 })], [[0, 1], [89, 88]], 'there is no run before the first one or after the last one');
+{
+  const fast = ahead({ pace: 1 / 200 }), slow = ahead({ pace: 1 / 4000 });
+  assert.ok(fast.length > slow.length && fast.length <= 12, `a fast reader gets ${fast.length} runs, and a slow one ${slow.length}`);
+}
+
+// ---- The next file ----
+const SIZES = { [SMALL]: 40_000, [FULL]: 150_000 }, bytesOf = (run, size) => SIZES[size];
+/** Every file that is asked for until there is nothing more to bring, as `20s` for the small file of the run 20 */
+function filesFor(state, there = new Map()) {
+  const own = new Map(there), asked = [];
+  for (let next; asked.length < 100;) {
+    next = nextFile({ here, way: 1, pace: REST, count, hasMoved: true, rate: mbit(50), ...state, sizeOf: (run) => own.get(run) ?? 0, bytesOf });
+    if (!next) return asked;
+    assert.ok(next.run >= 0 && next.run < count && next.size > (own.get(next.run) ?? 0), `the run ${next.run} is asked for again`);
+    own.set(next.run, next.size);
+    asked.push(`${next.run}${next.size === FULL ? 'f' : 's'}`);
+  }
+  assert.fail(`there is no end to the files: ${asked.join(' ')}`);
+}
+assert.deepEqual(filesFor({ rate: 0, here: 0, hasMoved: false }), ['0s', '1s', '2s'], 'on a line of which nothing is known, the small files come, and two runs ahead of the first one');
+assert.deepEqual(filesFor({}), ['20f', '21f', '22f', '19f', '23f', '24f'], 'on a fast line the full files come at once');
+{
+  // On a slow line there is first something for everything around the reader. A full file would take 0.75 seconds.
+  const slow = filesFor({ rate: mbit(1.6) });
+  assert.deepEqual(slow, ['20s', '21s', '22s', '19s', '23s', '24s', '25s', '26s', '27s', '28s'], 'on a slow line a reader who rests gets eight runs ahead in the small size');
+  // Up to 4 Mbit/s nothing comes twice: many pay for what comes over a slow line.
+  for (const rate of [mbit(1.6), mbit(3), mbit(3.9)]) for (const pace of [REST, 1 / 6000, 1 / 1500, 1 / 300]) {
+    const runs = filesFor({ rate, pace }).map((file) => parseInt(file, 10));
+    assert.equal(new Set(runs).size, runs.length, `on a line of ${rate / 125} Mbit/s a full file follows a small one`);
+  }
+}
+for (const rate of [0, mbit(1.6), mbit(50), mbit(1000)]) for (const pace of [REST, 1 / 3000, 1 / 300]) {
+  assert.ok(filesFor({ rate, pace, isThrifty: true }).every((file) => file.endsWith('s')), 'a reader on the line of a mobile network gets the small files only');
+}
+{
+  // The reader goes through a run in 100 ms, and a small file takes 200: what is over before it comes is left out.
+  const { run, size } = nextFile({ here, way: 1, pace: 1 / 100, count, hasMoved: true, rate: mbit(1.6), sizeOf: () => 0, bytesOf });
+  assert.ok(run >= here + 2 && size === SMALL, `a reader who is faster than the line gets the run ${run}, which is over when it comes`);
+  const slower = nextFile({ here, way: 1, pace: 1 / 3000, count, hasMoved: true, rate: mbit(1.6), sizeOf: () => 0, bytesOf });
+  assert.equal(slower.run, here, 'a reader who is slower than the line gets the run at which the film is');
+}
+assert.equal(nextFile({ here, way: 1, pace: REST, count, hasMoved: true, rate: mbit(50), sizeOf: () => FULL, bytesOf }), null, 'nothing is brought twice');
+
+// ---- A reader on a line ----
+const TOGETHER = Number(/\bTOGETHER = (\d+);/.exec(fs.readFileSync(new URL('../src/home-page/film/reel.js', import.meta.url), 'utf8'))[1]);
+/**
+ * A reader goes through the film. `timeAt(ms)` is where the film is, `rate` the line in bytes per ms, and `wait` the
+ * time until an answer starts. The files on their way share the line. Gives for how much of the time the pictures of the
+ * moment were there, small or full, and what has been loaded.
+ */
+function read({ times, runs, kinds }, { timeAt, length, rate, wait, isThrifty = false }) {
+  const sizeIn = (run, size) => kinds[size - 1].sizes.slice(runs[run], runs[run + 1]).reduce((a, b) => a + b), all = runs.map((_, run) => [0, sizeIn(run, SMALL), sizeIn(run, FULL)]);
+  const line = createLine(), there = new Map(), coming = new Map(), STEP = 20, got = { small: 0, full: 0, near: 0, bytes: 0 };
+  /** The picture of a time, with a fraction */
+  const pictureAt = (time) => { const i = Math.max(0, times.findLastIndex((at) => at <= time)); return i + (i + 1 < times.length ? (time - times[i]) / (times[i + 1] - times[i]) : 0); };
+  let pace = 0, seen = 0, seenAt = 0;
+  for (let now = 0; now < length; now += STEP) {
+    const time = timeAt(now), picture = pictureAt(time), own = runs.findLastIndex((first) => first <= Math.round(picture)), place = picture / (runs[1] - runs[0]);
+    if (now - seenAt > 120) {
+      pace += (Math.abs(place - seen) / (now - seenAt) - pace) * 0.4;
+      [seen, seenAt] = [place, now];
+    }
+    // The files on their way
+    const moving = [...coming].filter(([, file]) => now >= file.from + wait);
+    for (const [run, file] of moving) {
+      file.left -= rate * STEP / moving.length;
+      if (file.left > 0) continue;
+      coming.delete(run);
+      there.set(run, Math.max(there.get(run) ?? 0, file.size));
+      line.end(now, all[run][file.size]);
+      got.bytes += all[run][file.size];
+    }
+    // What the page asks for (reel.js)
+    const state = { here: own, way: 1, pace, count: runs.length, hasMoved: time > 0, rate: line.rate }, wanted = new Set(runsAhead(state));
+    for (const [run, file] of coming) if (!wanted.has(run)) { coming.delete(run); line.end(now, 0); got.bytes += all[run][file.size] - file.left; }
+    while (coming.size < TOGETHER) {
+      const next = nextFile({
+        ...state, isThrifty, waiting: [...coming].reduce((sum, [run, { size }]) => sum + all[run][size], 0),
+        sizeOf: (run) => Math.max(there.get(run) ?? 0, coming.get(run)?.size ?? 0), bytesOf: (run, size) => all[run][size],
+      });
+      if (!next) break;
+      coming.set(next.run, { size: next.size, left: all[next.run][next.size], from: now });
+      line.begin(now);
+    }
+    got[['near', 'small', 'full'][there.get(own) ?? 0]] += STEP / length;
+  }
+  return got;
+}
+const notes = [];
+for (const form of ['pc', 'phone']) {
+  const file = path.join(folder, `${form}.json`);
+  if (!fs.existsSync(file)) {
+    notes.push(`no film for ${form}`);
+    continue;
+  }
+  const { times, runs, codecs } = JSON.parse(fs.readFileSync(file, 'utf8')), last = Math.min(END, times.at(-1));
+  const index = { times, runs, kinds: Object.values(codecs)[0] }; // the codec that a browser tries first
+  assert.equal(index.kinds.length, 2, `${form}: the first codec has both sizes`);
+  // The first screen stays for 3 seconds. Then the film runs by itself, or the reader goes through it in half a minute.
+  const byItself = { timeAt: (ms) => Math.min(last, play.at(Math.max(0, ms - 3000) / 1000)), length: 3000 + play.inverse(last) * 1000 };
+  const byHand = { timeAt: (ms) => Math.min(last, scroll.at(Math.max(0, ms - 3000) / 30_000 * WINDOWS)), length: 3000 + scroll.inverse(last) / WINDOWS * 30_000 };
+  for (const [who, reader, most] of [['the film by itself', byItself, 0.05], ['a reader in half a minute', byHand, 0.1]]) {
+    const slow = read(index, { ...reader, rate: mbit(1.6), wait: 150 }), slower = read(index, { ...reader, rate: mbit(3), wait: 100 });
+    const all = index.kinds[1].sizes.reduce((a, b) => a + b);
+    for (const own of [slow, slower]) assert.ok(own.bytes <= all, `${form}, ${who}: a slow line brings ${(own.bytes / 1e6).toFixed(1)} MB, more than the ${(all / 1e6).toFixed(1)} of the full film`);
+    assert.ok(slow.near <= most, `${form}, ${who} at 1.6 Mbit/s: for ${(100 * slow.near).toFixed(1)} % of the time the picture of the moment is not there`);
+    const fast = read(index, { ...reader, rate: mbit(50), wait: 30 });
+    assert.ok(fast.near <= 0.01 && fast.full >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${(100 * fast.full).toFixed(1)} % of the time a full picture is there, and for ${(100 * fast.near).toFixed(1)} % none`);
+    const thrifty = read(index, { ...reader, rate: mbit(50), wait: 30, isThrifty: true });
+    assert.ok(thrifty.full === 0 && thrifty.bytes < fast.bytes, `${form}, ${who}: the line of a mobile network brings ${(thrifty.bytes / 1e6).toFixed(1)} MB, and a fast one ${(fast.bytes / 1e6).toFixed(1)}`);
+    notes.push(`${form}, ${who}: without its picture ${(100 * slow.near).toFixed(1)} % at 1.6 Mbit/s and ${(100 * fast.near).toFixed(1)} % at 50, full for ${(100 * fast.full).toFixed(0)} %, ${(slow.bytes / 1e6).toFixed(1)}, ${(fast.bytes / 1e6).toFixed(1)} and in small ${(thrifty.bytes / 1e6).toFixed(1)} MB`);
+  }
+}
+console.log(`test-home-line: ok; ${SECONDS} seconds by itself; ${notes.join('; ')}`);

@@ -4,16 +4,13 @@
 // - no hex color in the built CSS outside the declarations of tokens.css
 //   and Expressive Code's stylesheet (_astro/ec.*.css) (site/DESIGN.md, "Color and typography"); a hex with
 //   alpha 0 is the minified `transparent`;
-// - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography"),
-//   but for the paints of the machine on the home pages, which are in
-//   src/home-page/engine/paint.js and in no other file of the machine;
+// - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography");
 // - no gradient, as a color or as a mask, and no SVG gradient on any page
 //   (site/DESIGN.md, "Color and typography");
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
-//   the labels of diagrams, the texts that a page hands to an agent, and the
-//   title and the versions of the home page (site/DESIGN.md, "Color and
-//   typography");
+//   the labels of diagrams and the texts that a page hands to an agent
+//   (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
 //   (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone");
@@ -25,13 +22,17 @@
 //   selector: gradients and masks, one picture that takes the place of
 //   another within 750 ms, and the lights after the load, which are
 //   animations of transform, opacity, clip-path and mask-position that run
-//   once and end within five seconds, on screens without reduced motion. No
-//   animation follows the scroll position. check-home.mjs checks that such a
-//   layer holds no word and no control, and check-home-interaction.mjs the
-//   lights in the browsers;
-// - and the cover that closes over the home pages as their menu (site/DESIGN.md,
-//   "The asks of the home page"): its pane moves by transform alone, for
-//   360 ms at most, and not at all under reduced motion;
+//   once and end within five seconds, on screens without reduced motion.
+//   check-home.mjs checks that such a layer holds no word and no control, and
+//   check-home-interaction.mjs the lights in the browsers;
+// - what the same light does to words, by name: it shows the title and what one
+//   can press below it, and the headings of the scenes, whose letters have a
+//   mask that follows the scroll position;
+// - and what moves on the home pages when a reader presses something, by name
+//   (MOVES; site/DESIGN.md, "The asks of the home page"): the card and the
+//   ticket come and go, and what has been handed over goes into the ruby. Each
+//   has a longest time, moves by transform and opacity alone, and not at all
+//   under reduced motion;
 // - the order of the cascade in every page: the order of the layers stands
 //   before the first stylesheet and names every layer (src/own/Head.astro),
 //   and all pages of a version start with the same stylesheet, that of
@@ -81,12 +82,25 @@ const EXEMPT = [
 
 // The painted layers of the home pages (src/home-page/home.css): every
 // selector of a rule names the mark, so that this check needs no browser.
-const selectorsOf = (d) => (d.parent.type === 'rule' ? d.parent.selector : '').split(/,(?![^(]*\))/);
+const selectorsOf = (d) => (d.parent.type === 'rule' ? d.parent.selector : '').split(/,(?![^(]*\))/).map((selector) => selector.trim());
 const isPainted = (d) => selectorsOf(d).every((selector) => /\[data-paint\]/.test(selector));
 const LIGHTS = /^light-/, LIGHTS_END = 5000, DISSOLVE = 750;
 const LIGHTS_MOVE = new Set(['transform', 'opacity', 'clip-path', 'mask-position', '-webkit-mask-position']);
-// The menu of the home pages (src/home-page/ask.css)
-const COVER = ':root[data-home] .sidebar-pane', COVER_CLOSES = 360;
+// The words that a light shows: those of the first screen, and the letters of
+// the title and of the headings, which have a mask
+const LIT_WORDS = /^\[data-lights="?on"?\] \.see\S* \.words (h1 \.phrase|:is\(\.watch, ?\.schemes\))$/;
+const LETTERS = /\s(h1|:is\(h1, ?h2\)) \.phrase$/;
+const isLitWord = (d) => selectorsOf(d).every((selector) => LIT_WORDS.test(selector));
+const isLetterMask = (d) => /^(-webkit-)?mask(-image)?$/.test(d.prop) && selectorsOf(d).every((selector) => LETTERS.test(selector));
+/**
+ * What moves when a reader presses something (src/home-page/home.css and
+ * ask.css), and for how many milliseconds at most. A sheet that also moves when
+ * it closes stays there and on top until then.
+ */
+const MOVES = { '.ticket': 300, '.card': 360, '.paper': 360, '.says': 420, '.handover .ways': 420, '.names': 420 };
+const STAYS = /^(display|overlay) [\d.]+m?s allow-discrete$/;
+/** The selectors of a declaration, with those in an :is() that is the whole selector */
+const eachOf = (d) => selectorsOf(d).flatMap((selector) => /^:is\((.*)\)$/.exec(selector)?.[1].split(',').map((one) => one.trim()) ?? [selector]);
 // The @media conditions around a node, joined
 function mediaOf(node) {
   const found = [];
@@ -162,7 +176,8 @@ function main() {
   for (const [version, first] of firstSheets) if (first.size > 1) problems.push(`the ${version} pages start with different stylesheets, so their rules have different places: ${[...first].map(([href, file]) => `${href} (${file})`).join(', ')}; import src/own/styles.mjs first in the document of each kind of page`);
   const layers = new Set([...layerOrders.keys()].flatMap((order) => order.split(',').map((name) => name.trim())));
 
-  let lights = 0, covers = 0, stillCovers = 0;
+  let lights = 0;
+  const moves = new Map(Object.keys(MOVES).map((selector) => [selector, { moving: 0, still: 0 }]));
   for (const { name, css } of sheets) {
     const ec = /^_astro\/ec\.[^/]+\.css$/.test(name);
     const root = postcss.parse(css);
@@ -199,12 +214,13 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.home h1 \.phrase|\.home-versions span|\.action-text|\.ask-text)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels, the texts for an agent, and the title and the versions of the home page (site/DESIGN.md, "Color and typography")`);
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.action-text|\.ask-text)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the texts for an agent (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
         for (const item of d.value.split(/,(?![^(]*\))/)) {
+          if (moves.has(sel) && STAYS.test(item.trim())) continue;
           const words = item.trim().split(/\s+/);
           const prop = d.prop === 'transition-property' ? words[0] : words.find((w) => !/^(-?[0-9.]+m?s|ease.*|linear|step.*|cubic-bezier\(.*|allow-discrete|normal)$/.test(w));
           if (!prop || /^(none|inherit|initial|unset|var\()/.test(prop)) continue;
@@ -212,7 +228,7 @@ function main() {
           else if (!MOVING.has(prop)) report(`transition of ${prop}, not one of color, background color, border color, opacity and transform (site/DESIGN.md, "Components and interactions")`);
         }
       }
-      const isLight = isPainted(d) && /^animation(-name)?$/.test(d.prop) && /\blight-/.test(d.value);
+      const isLight = (isPainted(d) || isLitWord(d)) && /^animation(-name)?$/.test(d.prop) && /\blight-/.test(d.value);
       if (isLight) {
         // The time of an animation comes first and its delay second.
         lights++;
@@ -223,36 +239,32 @@ function main() {
       } else if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
         // A painted layer may dissolve: its duration and its delay count together.
         const isDissolving = isPainted(d) && /^transition(-duration)?$/.test(d.prop), all = times(d.value);
-        const isCover = sel === COVER && d.prop === 'transition' && /^transform\s/.test(d.value) && !/,(?![^(]*\))/.test(d.value);
-        if (isCover) covers++;
-        if (sel === COVER && d.value === 'none' && /prefers-reduced-motion: ?reduce/.test(mediaOf(d.parent))) stillCovers++;
-        const longest = isDissolving ? all.reduce((sum, t) => sum + t, 0) : Math.max(0, ...all), most = isDissolving ? DISSOLVE : isCover ? COVER_CLOSES : 200;
+        const named = d.prop === 'transition' ? eachOf(d).filter((selector) => moves.has(selector)) : [];
+        const isStill = d.value === 'none' && /prefers-reduced-motion: ?reduce/.test(mediaOf(d.parent));
+        for (const selector of named) moves.get(selector)[isStill ? 'still' : 'moving']++;
+        const isNamed = named.length > 0 && named.length === eachOf(d).length;
+        const longest = isDissolving ? all.reduce((sum, t) => sum + t, 0) : Math.max(0, ...all), most = isDissolving ? DISSOLVE : isNamed ? Math.min(...named.map((selector) => MOVES[selector])) : 200;
         if (longest > most) report(`${longest} ms, over ${most} ms (site/DESIGN.md, "Components and interactions")`);
       }
       if (/^(animation|scroll|view)-timeline/.test(d.prop) || (/^animation-(duration|delay|iteration-count)$/.test(d.prop) && isPainted(d))) report('an animation that follows the scroll position, or a light whose times are not in one `animation` (site/DESIGN.md, "The pictures of the home page")');
-      if (/\bgradient\(/.test(d.value) && !ec && !isPainted(d)) report('a gradient outside the painted layers of the home pages (site/DESIGN.md, "The pictures of the home page")');
+      if (/\bgradient\(/.test(d.value) && !ec && !isPainted(d) && !isLetterMask(d)) report('a gradient outside the painted layers of the home pages (site/DESIGN.md, "The pictures of the home page")');
     });
   }
 
   // A minifier once dropped declarations of a motion that it did not know.
-  if (lights < 10) problems.push(`the built CSS has ${lights} lights of the first act of the home pages, not the 10 of src/home-page/home.css`);
-  if (covers !== 1 || stillCovers !== 1) problems.push(`${COVER} needs one transition of transform, and none under prefers-reduced-motion: reduce (site/DESIGN.md, "The asks of the home page"); the built CSS has ${covers} and ${stillCovers}`);
+  if (lights < 12) problems.push(`the built CSS has ${lights} lights of the first screen of the home pages, not the 12 of src/home-page/home.css`);
+  for (const [selector, { moving, still }] of moves) if (moving !== 1 || still !== 1) problems.push(`${selector} needs one transition, and none under prefers-reduced-motion: reduce (site/DESIGN.md, "The asks of the home page"); the built CSS has ${moving} and ${still}`);
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
-  // The machine on the home pages has its colors in one file.
-  const paints = path.join(SITE_ROOT, 'src/home-page/engine/paint.js');
-  const machine = ['engine', 'inside'].map((folder) => path.join(SITE_ROOT, 'src/home-page', folder) + path.sep);
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {
-    if ([path.resolve(TOKENS_CSS), paints].includes(path.resolve(f))) continue;
-    const isMachine = machine.some((folder) => path.resolve(f).startsWith(folder));
+    if (path.resolve(f) === path.resolve(TOKENS_CSS)) continue;
     const text = fs.readFileSync(f, 'utf8');
     for (const m of text.matchAll(/(?<![&\w])#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?\b(?![-\w])/g)) {
       const line = text.slice(0, m.index).split('\n').length;
       const lineText = text.split('\n')[line - 1];
       // ids in links and selectors (href="#x", .a#b) are not colors
       if (/href=|id=|slug:|#_top|#[a-z]/i.test(m[0].slice(1)) && !/^#[0-9a-f]+$/i.test(m[0])) continue;
-      if (isMachine) problems.push(`${path.relative(SITE_ROOT, f)}:${line}: hex color ${m[0]} outside src/home-page/engine/paint.js`);
-      else if (/(color|background|border|fill|stroke|outline|shadow|:\s*#)/i.test(lineText)) problems.push(`${path.relative(SITE_ROOT, f)}:${line}: hex color ${m[0]} outside tokens.css (site/DESIGN.md, "Color and typography")`);
+      if (/(color|background|border|fill|stroke|outline|shadow|:\s*#)/i.test(lineText)) problems.push(`${path.relative(SITE_ROOT, f)}:${line}: hex color ${m[0]} outside tokens.css (site/DESIGN.md, "Color and typography")`);
     }
   }
 

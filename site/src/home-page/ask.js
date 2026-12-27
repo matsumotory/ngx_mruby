@@ -1,61 +1,153 @@
-// What a reader asks an agent for. Everything that can be pressed for it,
-// also in the first two acts, leads to one plate (AskPlate.astro): in the
-// menu, which closes over the page like the cover of the engine, or at the
-// end of the page. Nothing is sent from here: the reader copies a text, or
-// opens it in an app.
-const menu = document.getElementById('site__sidebar'), header = document.querySelector('header.header');
-const menuButton = document.querySelector('button.site-menu-button');
-const isWide = matchMedia('(min-width: 80em)');
-const rowsOf = (plate) => [...plate.querySelectorAll('.ask')];
+// What a reader asks an agent for. The button of the header copies the text of
+// the ask that fits what the page shows (film/remote.js), and a ticket comes
+// out below it with the ways to go on. In the ruby at the end of the page, the
+// reader chooses among all of them. The text itself is on a card, where the
+// reader can change it. Nothing is sent from here.
+const cards = [...document.querySelectorAll('.card')], ticket = document.querySelector('.ticket'), status = document.getElementById('ask-status');
+const hand = document.querySelector('.handover'), choices = [...document.querySelectorAll('.names input')], says = [...hand.querySelectorAll('[data-say]')];
+const chosen = () => choices.find(({ checked }) => checked).value;
+const canPop = 'popover' in HTMLElement.prototype;
+const isOpen = (sheet) => (canPop ? sheet.matches(':popover-open') : 'open' in sheet.dataset);
+/** Opens or shuts a card or the ticket. A browser without popovers does the same with an attribute (ask.css). */
+function turn(sheet, isOn, source) {
+  if (isOpen(sheet) === isOn) return;
+  if (canPop) return isOn ? sheet.showPopover({ source }) : sheet.hidePopover();
+  const tell = (type) => sheet.dispatchEvent(Object.assign(new Event(type), { newState: isOn ? 'open' : 'closed' }));
+  tell('beforetoggle');
+  sheet.toggleAttribute('data-open', isOn);
+  tell('toggle');
+}
+const fieldOf = (name) => document.getElementById(`text-${name}`);
 
-let opener; // what the reader pressed to open the menu, and comes back to
-/** Where an element stands in the menu */
-function topOf(element) {
-  let top = 0;
-  for (let at = element; at && at !== menu; at = at.offsetParent) top += at.offsetTop;
-  return top;
+/** The text of an ask, as it stands on its card. A reader's change can bring lines of its own. */
+function textOf(name) {
+  const field = fieldOf(name);
+  if (!field.dataset.changed) return field.textContent;
+  return field.innerText.replaceAll('\u00a0', ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
-/**
- * Opens the menu, at an ask, or for the reader to write or to choose one. A
- * reader who uses the keyboard gets the focus on a row, which shows it.
- */
-function openMenu(name, { isWriting, isByKey }) {
-  const plate = menu.querySelector('.ask-plate');
-  for (const row of rowsOf(plate)) row.open = false;
-  menu.showPopover();
-  const row = name && document.getElementById(`menu-${name}`).closest('.ask');
-  if (row) {
-    row.open = true;
-    row.querySelector(isByKey ? 'summary' : '.ask-text').focus({ preventScroll: true });
-    if (!isWide.matches) menu.scrollTop = topOf(row) - 76; // below the edge of the cover (ask.css)
-  } else (isWriting ? plate.querySelector('input') : isByKey ? plate.querySelector('.ask:not(.own) summary') : plate).focus({ preventScroll: true });
+for (const card of cards) {
+  const field = fieldOf(card.id.slice(5));
+  field.addEventListener('input', () => { field.dataset.changed = ''; });
 }
-for (const link of document.querySelectorAll('a[data-ask]')) {
-  link.setAttribute('role', 'button');
-  link.addEventListener('click', (event) => {
-    if (!menu.showPopover) return; // The link leads to the plate at the end of the page.
-    event.preventDefault();
-    opener = link;
-    openMenu(link.dataset.ask, {
-      // On a phone the keyboard would cover the rows. It comes when the reader presses the field.
-      isWriting: link.classList.contains('tube') && matchMedia('(hover: hover)').matches,
-      isByKey: event.detail === 0,
-    });
+
+// ---- Handing over ----
+
+/** Copies a text, and tells whether that was possible. */
+async function copy(name) {
+  try {
+    await navigator.clipboard.writeText(textOf(name));
+    status.textContent = '';
+    setTimeout(() => { status.textContent = status.dataset.copied; }, 60);
+    return true;
+  } catch {
+    // A browser that refuses the clipboard: the card, with its text selected
+    const top = scrollY;
+    turn(document.getElementById(`card-${name}`), true);
+    fieldOf(name).focus({ preventScroll: true });
+    getSelection()?.selectAllChildren(fieldOf(name));
+    scrollTo({ top, behavior: 'instant' }); // Safari goes to a selection that was there before.
+    status.textContent = status.dataset.select;
+    return false;
+  }
+}
+/** The links and buttons that go on with a text */
+function lead(ways, name) {
+  for (const link of ways.querySelectorAll('a[data-app]')) link.href = link.dataset.app + encodeURIComponent(textOf(name));
+}
+for (const button of document.querySelectorAll('[data-share]')) {
+  if (!navigator.share) { button.hidden = true; continue; }
+  button.addEventListener('click', () => {
+    navigator.share({ text: textOf(button.closest('.card')?.id.slice(5) ?? (button.closest('.ticket') ? ticket.dataset.ask : chosen())) }).catch(() => {});
   });
-  link.addEventListener('keydown', (event) => {
-    if (event.key !== ' ') return;
-    event.preventDefault();
-    link.click();
+}
+
+/** A button says for a moment what has happened. */
+function say(button) {
+  const label = button.dataset.label ??= button.textContent;
+  clearTimeout(button.timer);
+  button.style.minWidth = `${button.getBoundingClientRect().width}px`;
+  button.textContent = status.dataset.copied;
+  button.timer = setTimeout(() => { button.textContent = label; }, 2400);
+}
+
+// ---- The button of the header, and the ticket ----
+
+const pill = document.querySelector('.home-header .pill');
+// The reader comes back to what was pressed. Safari does not give it the focus on its own.
+for (const button of document.querySelectorAll('.home-header .pill, .handover .pill')) {
+  button.addEventListener('click', () => button.focus({ preventScroll: true }));
+}
+let away;
+function shutTicket() {
+  clearTimeout(away);
+  if (ticket.contains(document.activeElement)) pill.focus({ preventScroll: true });
+  turn(ticket, false);
+}
+pill.setAttribute('role', 'button');
+pill.addEventListener('click', async (event) => {
+  event.preventDefault();
+  const name = pill.dataset.ask === 'chosen' ? chosen() : pill.dataset.ask;
+  if (!(await copy(name))) return;
+  say(pill);
+  shutTicket();
+  ticket.dataset.ask = name;
+  lead(ticket, name);
+  turn(ticket, true, pill); // For the keyboard it is the next thing after the button.
+  // A focus or a pointer on it keeps it there.
+  const wait = () => { away = setTimeout(() => (ticket.matches(':hover, :focus-within') ? wait() : shutTicket()), 7000); };
+  wait();
+});
+pill.addEventListener('keydown', (event) => {
+  if (event.key !== ' ') return;
+  event.preventDefault();
+  pill.click();
+});
+for (const button of document.querySelectorAll('[data-read]')) {
+  button.addEventListener('click', () => {
+    const isOnTicket = ticket.contains(button), name = isOnTicket ? ticket.dataset.ask : chosen();
+    shutTicket();
+    (isOnTicket ? pill : button).focus({ preventScroll: true });
+    turn(document.getElementById(`card-${name}`), true);
   });
 }
-// The menu covers the whole page. So it is a step of its own in the browser's
-// history: the step back closes it, and does not leave the page. The menu is
-// open whenever the browser is at that step, also after a step forward, or when
-// the page is loaded there again.
-let isStepping; // back, after the menu has closed in another way
-let place; // where the reader is on the page
-const isAtStep = () => Boolean(history.state?.menu);
-const keepStep = () => { if (!isAtStep()) history.pushState({ menu: true, place: scrollY }, ''); };
+
+// ---- In the ruby ----
+
+const give = hand.querySelector('.pill'), words = hand.querySelector('[name="goal"]');
+function choose() {
+  for (const line of says) line.classList.toggle('now', line.dataset.say === chosen());
+  lead(hand, chosen());
+}
+// A press leads into the field for the reader's own words. The arrow keys go on among the names.
+let isPress = false;
+for (const [type, isPointer] of [['pointerdown', true], ['keydown', false]]) {
+  document.querySelector('.names').addEventListener(type, () => { isPress = isPointer; });
+}
+for (const choice of choices) choice.addEventListener('change', () => { choose(); if (chosen() === 'words' && isPress) words.focus({ preventScroll: true }); });
+give.addEventListener('click', async () => {
+  if (!(await copy(chosen()))) return;
+  say(give);
+  document.dispatchEvent(new Event('ngx:handed')); // The ruby answers (film/player.js).
+});
+// The reader's own words become the goal in the text for the agent.
+const own = document.getElementById('card-words');
+words.addEventListener('input', () => {
+  const goal = words.value.trim();
+  own.querySelector('.goal').textContent = `${goal ? own.dataset.goal + goal : own.dataset.noGoal}\n`;
+  lead(hand, 'words');
+});
+words.addEventListener('keydown', ({ key }) => { if (key === 'Enter') give.click(); });
+choose();
+
+// ---- The cards, and the browser's history ----
+
+// A card covers the page. So it is a step of its own in the browser's history:
+// the step back closes it, and does not leave the page. It is open whenever
+// the browser is at its step, also after a step forward.
+let steps = 0; // back, that are on their way after a card has closed in another way
+let place;     // where the reader is on the page
+const here = () => cards.find(isOpen)?.id;
+const isAt = (card) => history.state?.card === card;
 /** With a step back, a browser can go to where the page was before that step, also in the next frame. */
 function stay() {
   const top = place;
@@ -65,132 +157,61 @@ function stay() {
   requestAnimationFrame(go);
   place = undefined;
 }
+function follow() {
+  for (const other of cards) if (!isAt(other.id)) turn(other, false);
+  const wanted = history.state?.card && document.getElementById(history.state.card);
+  if (wanted) turn(wanted, true);
+}
 addEventListener('popstate', () => {
-  if (menu.matches(':popover-open') === isAtStep()) isStepping && stay();
-  else if (isAtStep()) menu.showPopover();
-  else if (isStepping) keepStep();
-  else menu.hidePopover();
-  isStepping = false;
+  if (!steps) return follow();
+  steps--;
+  if (!steps && !isAt(here())) history.pushState({ card: here() }, ''); // opened again in the meantime
+  else if (!steps) stay();
 });
-menu.addEventListener('toggle', ({ newState }) => {
-  header.inert = menuButton.inert = newState === 'open'; // They are under the cover.
-  if (newState === 'open') {
-    keepStep();
-    place = scrollY;
-    const plate = menu.querySelector('.ask-plate');
-    if (!opener) plate.focus({ preventScroll: true });
-    return showOne(plate);
-  }
-  if (isAtStep()) {
-    isStepping = true;
-    history.back();
-  } else stay();
-  menu.scrollTop = 0;
-  const back = opener ?? menuButton;
-  opener = null;
-  setTimeout(() => back.focus({ preventScroll: true })); // The page can take the focus again after this event.
-});
-// In a window that changes, page.js takes the page to the same part again.
-addEventListener('resize', () => setTimeout(() => { if (place !== undefined) place = scrollY; }, 500));
-// Safari does not go back to a place that was under an open menu.
-addEventListener('load', () => setTimeout(() => {
-  if (!isAtStep()) return;
-  scrollTo({ top: history.state.place, behavior: 'instant' });
-  menu.showPopover();
-}));
-
-/** In a wide window the text of one ask always stands beside the rows. */
-function showOne(plate) {
-  const rows = rowsOf(plate).filter((row) => !row.hidden);
-  if (isWide.matches && !rows.some((row) => row.open)) rows.find((row) => !row.matches('.own')).open = true;
-}
-
-for (const plate of document.querySelectorAll('.ask-plate')) {
-  const status = plate.querySelector('[role="status"]'), form = plate.querySelector('form'), own = plate.querySelector('.own');
-  const scroller = menu.contains(plate) ? menu : document.documentElement;
-
-  // When a row opens, the open one above it closes. The pressed row stays where it is.
-  for (const summary of plate.querySelectorAll('summary')) {
-    summary.addEventListener('click', (event) => {
-      const row = summary.parentElement;
-      if (isWide.matches && row.open) return event.preventDefault();
-      const { top } = summary.getBoundingClientRect();
-      requestAnimationFrame(() => { scroller.scrollTop += Math.round(summary.getBoundingClientRect().top - top); });
-    });
-  }
-
-  // The two apps take a text in this form (scripts/lib/page-actions.mjs).
-  for (const link of plate.querySelectorAll('a[data-app]')) {
-    link.href = link.dataset.app + encodeURIComponent(link.closest('.ask-body').querySelector('.ask-text').textContent);
-  }
-
-  // In a wide window the open text stands beside the rows. With a larger text it can be higher than they are.
-  const list = plate.querySelector('.asks');
-  const fit = new ResizeObserver(([{ target }]) => {
-    if (target.offsetHeight) list.style.minHeight = isWide.matches ? `${target.offsetHeight}px` : '';
+const behind = document.querySelectorAll('.site-skip-link, .home-header, main, .home-footer');
+for (const card of cards) {
+  const name = card.id.slice(5), button = card.querySelector('[data-copy]');
+  let from; // what had the focus before
+  const update = () => {
+    lead(card, name);
+    if (chosen() === name) lead(hand, name);
+  };
+  fieldOf(name).addEventListener('input', update);
+  card.addEventListener('beforetoggle', ({ newState }) => {
+    if (newState !== 'open') return;
+    from = document.activeElement;
+    update();
   });
-  for (const row of rowsOf(plate)) {
-    row.addEventListener('toggle', () => {
-      if (!row.open) return;
-      // For a browser that does not know that the rows of one name exclude each other
-      for (const other of rowsOf(plate)) if (other !== row) other.open = false;
-      fit.disconnect();
-      fit.observe(row.querySelector('.ask-body'));
-    });
-    if (row.open) fit.observe(row.querySelector('.ask-body'));
-  }
-
-  let end = () => {};
-  /** Copies a text, and says in the label of its button what happened. */
-  async function copy(button) {
-    end();
-    const text = document.getElementById(button.dataset.copy), label = button.querySelector('span'), idle = label.textContent;
-    const say = (state, word, message = word) => {
-      const { width, height } = button.getBoundingClientRect();
-      Object.assign(button.style, { minWidth: `${width}px`, minHeight: `${height}px` });
-      button.dataset.state = state;
-      label.textContent = word;
-      status.textContent = message;
-    };
-    let timer;
-    end = () => {
-      clearTimeout(timer);
-      end = () => {};
-      delete button.dataset.state;
-      button.removeAttribute('style');
-      label.textContent = idle;
-      status.textContent = '';
-    };
-    const mine = end;
-    try {
-      await navigator.clipboard.writeText(text.textContent);
-      if (end !== mine) return;
-      say('done', status.dataset.copied);
-      timer = setTimeout(mine, 2000);
-    } catch {
-      // Select the text for the reader to copy.
-      say('failed', status.dataset.failed, status.dataset.select);
-      text.focus();
-      getSelection()?.selectAllChildren(text);
+  card.addEventListener('toggle', ({ newState }) => {
+    const isNowOpen = newState === 'open';
+    for (const part of behind) part.inert = isNowOpen;
+    if (isNowOpen) {
+      card.querySelector('.shut-card').focus({ preventScroll: true });
+      if (!isAt(card.id)) history.pushState({ card: card.id, place: scrollY }, '');
+      place = scrollY;
+      return;
     }
-  }
-  for (const button of plate.querySelectorAll('button[data-copy]')) button.addEventListener('click', () => copy(button));
-  document.addEventListener('pointerdown', ({ target }) => { if (!plate.contains(target)) end(); });
-
-  // The reader's own words become the goal in the text for the agent.
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const { first, goal, open, rest } = JSON.parse(form.dataset.own), words = form.elements.goal.value.trim();
-    const lines = [first, words ? goal + words : open, ...rest];
-    own.querySelector('.ask-text').replaceChildren(...lines.flatMap((line, i) => {
-      const span = document.createElement('span');
-      span.className = line.startsWith('- ') ? 'line item' : 'line';
-      span.textContent = line;
-      return i ? ['\n', span] : [span];
-    }));
-    own.hidden = false;
-    own.open = true;
-    copy(own.querySelector('button'));
+    if (isAt(card.id)) {
+      steps++;
+      place = scrollY; // The window can have changed below it.
+      history.back();
+    } else stay();
+    from?.focus({ preventScroll: true });
   });
-  isWide.addEventListener('change', () => showOne(plate));
+  card.addEventListener('click', ({ target }) => { if (target === card || (!canPop && target.closest('.shut-card'))) turn(card, false); });
+  button.addEventListener('click', async () => { if (await copy(name)) say(button); });
 }
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const last = cards.find(isOpen) ?? (isOpen(ticket) && ticket);
+  if (!last) return;
+  event.preventDefault();
+  if (last === ticket) shutTicket();
+  else turn(last, false);
+});
+// A page that is loaded at the step of a card opens it.
+addEventListener('load', () => setTimeout(() => {
+  if (!history.state?.card || isAt(here())) return;
+  scrollTo({ top: history.state?.place, behavior: 'instant' }); // Safari does not go back to a place that was under something open.
+  follow();
+}));

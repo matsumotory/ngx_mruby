@@ -1,2 +1,3 @@
 # What the steps leave for each other, up to 3 GB
 /work/
+__pycache__/

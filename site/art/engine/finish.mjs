@@ -1,18 +1,16 @@
 // From the renders of Blender to pictures as the page shows them: switches the lights of a render on or off, lays the
 // front layer over the rear one, turns light into the numbers of the screen, and draws the red light over everything.
-// All of it is as in the drawn engine (site/src/home-page/engine/), which takes the place of the photograph.
 //
 // Reads WORK_DIR/studio.json and NAME.front.exr, NAME.rear.exr, NAME.ruby.exr and NAME.ruby.json beside each other.
-import { REST } from '../../src/home-page/engine/director.js';
-import { clamp, dot, mix, smooth } from '../../src/home-page/engine/mesh.js';
-import { BEAM, RUBY_GLOW } from '../../src/home-page/engine/paint.js';
+import { clamp, dot, mix, smooth } from './model/mesh.js';
+import { BEAM, RUBY_GLOW } from './model/paint.js';
 import { openExr } from '../lib/exr.mjs';
 import { readJson, work } from '../lib/paths.mjs';
 import { VIEWS } from './views.mjs';
 
-/** What is on in each picture, with the names of STATE in stage.js */
+/** What is on in each picture: the lamps, the light in the ruby, its red light, and how far a request lights it up */
 const STATES = {
-  lit: REST,
+  lit: { load: 1, fire: 0.3, beam: 1 },
   dark: { load: 0, fire: 0, beam: 0 },                    // before the lights go on
   bare: { load: 1, fire: 0, beam: 0 },                    // the lamps alone
   bright: { load: 1, fire: 1.25, beam: 1, pulse: 0.5 },   // the ruby at its brightest
@@ -70,7 +68,7 @@ function fadeFloor({ width, height, pictures }, { from, to, left }) {
   }
 }
 
-/** tone() of studio.js: from light to a number of the screen, 0 to 1 */
+/** From light to a number of the screen, 0 to 1 */
 const tone = (x) => (x > 0 ? clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) ** (1 / 2.2) : 0);
 
 /**
@@ -90,7 +88,7 @@ function develop(front, rear, covered, width, height) {
 }
 
 /**
- * Draws the lines of light into a picture: the part 4 of render() in stage.js, and its LINE_FRAGMENT. `depth` is how
+ * Draws the lines of light into a picture: a bright middle and a glow. `depth` is how
  * far away the engine is at each pixel.
  */
 function drawLights(picture, width, height, { camera, floor, outlet, ruby }, { fire, beam, pulse = 0 }, depth) {

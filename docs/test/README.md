@@ -3272,7 +3272,7 @@ in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit without the pictures of the home page that go on with the scroll position (`export-ignore` in `site/src/home-page/film/.gitattributes`, which the source archives of GitHub follow as well: they are tens of megabytes that no build of ngx_mruby needs), each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
 | `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their licenses and, where they are known, their commits: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
 | `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
 | `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |
@@ -4666,14 +4666,14 @@ quotes under "How was this tested". It runs:
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
    (the copy buttons of the code blocks, on the start page),
-   `check-home-interaction.mjs` (the first screen of the home page, the
-   lights after the load, its page of pictures, its copy buttons and its
-   links), `check-home-3d.mjs` (the way down through the home page in
-   Chromium, with a graphics processor; without one it checks nothing, and
-   the script lists it as skipped), `check-cta-edges.mjs` (flat primary buttons:
-   four borders in the color of the face, no gradient or shadow, at
-   rest, hover, keyboard focus and active, including native button/submit
-   probes, in both languages and themes), `check-code-layout.mjs` on the v3 and
+   `check-home-interaction.mjs` (the first screen of the home page and the
+   lights after the load, its parts below each other, its asks, their cards
+   and its links), `check-home-film.mjs` (its pictures as they go on with the
+   scroll position, in Chromium with a graphics processor; without one it
+   checks nothing, and the script lists it as skipped), `check-cta-edges.mjs`
+   (the white button of the home page is flat: its edge in the color of its
+   face, no gradient or shadow, at rest, hover, keyboard focus and active, in
+   both languages and themes), `check-code-layout.mjs` on the v3 and
    v2 pages (no horizontal scroll of code, a continued line of wrapped code
    starts right of the text of its own line (at the text size of the
    patterns also when the indent is capped), no visual line of spaces only
@@ -4761,8 +4761,9 @@ The layout and wrapping checks of the site (`check-styles.mjs`,
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
 browsers or font combinations are added to the checks. The home page,
 whose words stand over a picture that fills the window, is the one exception:
-`check-home-interaction.mjs` also measures it in seven more windows, from 320
-by 640px to 1920 by 1080px, in both engines.
+`check-home-interaction.mjs` also measures it in nine more windows, from 320
+by 640px to 1920 by 1080px, in both engines, and `check-home-film.mjs` reads
+the contrast of its words in seven.
 `site/scripts/lib/patterns.mjs` holds them.
 
 The badges of the strip of the two v2 index pages (the workflows `test`,

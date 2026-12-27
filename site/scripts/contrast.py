@@ -75,7 +75,7 @@ ROLES = {
 }
 # Only on a page with data-home
 HOME_ROLES = {
-    'plate': ('--color-bg-plate', 'the plate with the asks'),
+    'sheet': ('--color-sheet', 'a card with the text of an ask, and the ticket'),
 }
 CODE_PREFIX = '--color-code-'
 NOT_SYNTAX = ('--color-code-mark',)  # a surface, not a syntax color
@@ -109,10 +109,9 @@ PAIRS = [
 ]
 
 HOME_PAIRS = [
-    ('text', 'plate', 4.5, 'the titles and the texts of the asks'),
-    ('text-muted', 'plate', 4.5, 'the empty field, the rows that are closed'),
-    ('accent', 'plate', 3.0, 'focus ring on a plate'),
-    ('link-underline', 'plate', 3.0, 'inline link underline on a plate'),
+    ('text', 'sheet', 4.5, 'the text of an ask, and the ways to go on with it'),
+    ('text-muted', 'sheet', 3.0, 'the marks before the lines of an ask'),
+    ('accent', 'sheet', 3.0, 'focus ring on a card'),
 ]
 
 MIN_HUE_APART = 40

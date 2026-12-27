@@ -4,7 +4,7 @@
 // stills/see-pc-midnight-1536.avif, and the large ones in some widths. As
 // WebP, for a browser without AVIF, there is one width of each.
 //
-// The first act has a third form for a tall window that is not high enough
+// The first screen has a third form for a tall window that is not high enough
 // for the tall photograph and the title: the wide one without its sides
 // (`short`). No media query knows such a window, because a phone's browser
 // changes the height of the window with its bars. head.js finds it, and takes
@@ -32,17 +32,10 @@ const FORMS = {
   // Parts of the first picture: the ruby without its light, the ruby at its
   // brightest, and the way of the red light without the light
   gem0: PATCH, gem1: PATCH, beam0: PATCH, 'gem0-low': LOW_PATCH, 'gem1-low': LOW_PATCH, 'beam0-low': LOW_PATCH,
-  // `short` is as high as the window of a phone with the bars of its browser.
-  decide: [
-    ['phone', '(max-aspect-ratio: 1/2)', [804, 1206], 804, 'max(100vw, 46vh)'],
-    ['short', TALL, [804, 1206], 804, 'max(100vw, 58.7vh)'],
-    ['pc', null, [1280, 1920], 1280, 'max(100vw, 160vh)'],
-  ],
-  // `bare` has no large words on the cover, for the windows that would cut them.
-  hand: [
-    ['phone', TALL, [804, 1206], 804, 'max(100vw, 46.3vh)'],
-    ['bare', '(max-aspect-ratio: 13/10), (min-aspect-ratio: 41/20)', [1536, 2304], 1536, 'max(100vw, 161.5vh)'],
-    ['pc', null, [1536, 2304, 2880], 2304, 'max(100vw, 161.5vh)'],
+  // Before and after of each scene, and the ruby at the end, for the page without the way around the engine
+  panel: [
+    ['phone', TALL, [800], 800, 'max(100vw, 46svh)'],
+    ['pc', null, [1280, 1920], 1280, 'max(100vw, 184svh)'],
   ],
 };
 

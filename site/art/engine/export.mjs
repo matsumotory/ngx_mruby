@@ -1,21 +1,19 @@
-// Writes what Blender needs to photograph the engine of the home page, from the modules that also draw it there
-// (site/src/home-page/engine/). Into WORK_DIR:
+// Writes what Blender needs of the engine of the home page, from the modules of its model (model/). Into WORK_DIR:
 //   engine.glb            the parts in their places. A mesh has a primitive for each paint, and faces with decals have
 //                         the paint `name.decal`. _EDGE is how far a vertex is from the edges, 0 to 1, and _LAMP how
 //                         strongly a facet of the ruby shines.
 //   paint.json            the numbers of the paints in every scheme, for materials.py
 //   studio.json           the cameras, the floor, and the places of the ruby and of its red light
-//   atlas.png, air.png    the two sheets of decals (decals.js), larger than on the page
+//   atlas.png, air.png    the two sheets of decals (decals.js)
 //   source.json           the mark of this engine, which encode.mjs puts beside the finished pictures
 import fs from 'node:fs';
 import { engineMark } from '../../scripts/lib/home-stills.mjs';
-import { aim, compose } from '../../src/home-page/engine/camera.js';
-import { CELLS, SHEET, wayTo } from '../../src/home-page/engine/decals.js';
-import { FLOOR, OUTLET, PART, RUBY, buildEngine, partMatrices } from '../../src/home-page/engine/engine.js';
-import { Mesh, VERTEX, cross, dot } from '../../src/home-page/engine/mesh.js';
-import { MATERIAL, SCHEMES, palette } from '../../src/home-page/engine/paint.js';
-import { RUBY as RUBY_SHADER, addRuby, facets } from '../../src/home-page/engine/ruby.js';
-import { SHADERS } from '../../src/home-page/engine/shaders.js';
+import { aim, compose } from './model/camera.js';
+import { CELLS, SHEET, wayTo } from './model/decals.js';
+import { FLOOR, OUTLET, PART, RUBY, buildEngine, partMatrices } from './model/engine.js';
+import { Mesh, VERTEX, cross, dot } from './model/mesh.js';
+import { MATERIAL, SCHEMES, palette } from './model/paint.js';
+import { SHINE, addRuby, facets } from './model/ruby.js';
 import { bytesOf, withPage } from '../lib/browser.mjs';
 import { Glb } from '../lib/glb.mjs';
 import { work, writeJson } from '../lib/paths.mjs';
@@ -67,7 +65,7 @@ function groupsOf(file, mesh) {
   });
 }
 
-/** All heads have the words of the first one. This moves them to the drawing of the head k, as stage.js does. */
+/** All heads have the words of the first one. This moves them to the drawing of the head k. */
 function withWordsOf(k, places) {
   const { x, y, width, height } = CELLS.face0, [right, down] = wayTo('face0', `face${k}`), moved = places.slice();
   const end = [(x + width + 2) / SHEET, (y + height + 2) / SHEET];
@@ -84,16 +82,13 @@ function stoneOf() {
   const mesh = new Mesh(), planes = facets(), corners = [], cornerOf = [], normals = [], lamps = [], indices = [];
   addRuby(mesh, planes, RUBY.radius);
   const data = mesh.data();
-  // The facets that shine are in the shader only: shine() of ruby.js.
-  const shine = /float shine\(int facet\) \{([^}]*)\}/.exec(RUBY_SHADER)[1];
-  const strengths = Object.fromEntries([...shine.matchAll(/facet == (\d+) \? ([\d.]+)/g)].map(([, i, x]) => [i, +x]));
   for (let i = 0; i < data.count; i++) {
     const vertex = vertexOf(data, i), place = [...vertex.subarray(0, 3)], normal = [...vertex.subarray(3, 6)];
     let corner = corners.findIndex((other) => Math.hypot(...subtract(other, place)) < RUBY.radius * 2e-4);
     if (corner < 0) corner = corners.push(place) - 1;
     cornerOf.push(corner);
     normals.push(...normal);
-    lamps.push(strengths[planes.findIndex((plane) => dot(plane, normal) > 1 - 1e-6)] ?? 0);
+    lamps.push(SHINE[planes.findIndex((plane) => dot(plane, normal) > 1 - 1e-6)] ?? 0);
   }
   for (let t = 0; t < data.indices.length; t += 3) {
     const triangle = [...data.indices.subarray(t, t + 3)];
@@ -168,20 +163,7 @@ function exportShapes(paints) {
 
 // ---- The studio ----
 
-// The wall behind the engine. wall() of blender/scene.py is the same formula, so when this one is no longer in the
-// shader, change that one as well.
-const WALL = /* glsl */`
-float wall(vec2 p) {
-  float y = p.y + 1.28, up = max(y, 0.0);
-  float b = uBand.z * exp(-y * y / (y > 0.0 ? 0.44 : 0.24)) + 0.020 * exp(-up / 1.5) + 0.0035;
-  float x = (p.x - uBand.x) / uBand.y;
-  return b * mix(0.15, 1.0, exp(-x * x)) + 0.0012;
-}`;
-
 function exportStudio() {
-  if (!SHADERS.room[1].includes(WALL)) {
-    throw new Error('the wall of engine/shaders.js has changed: change wall() of blender/scene.py and WALL here');
-  }
   const table = facets()[0][3], front = [0, 0, RUBY.z + table * RUBY.radius]; // of the ruby, where the lens is sharp
   const views = Object.entries(VIEWS).map(([name, { window: [width, height] }]) => {
     const { view, shade, band } = compose(width, height);
@@ -194,7 +176,7 @@ function exportStudio() {
 
 // ---- Decals ----
 
-/** The photograph shows the decals from nearer than the page does, so each sheet is drawn `scale` times as large. */
+/** decals.js draws the sheets for a small picture of the engine. Here each is `scale` times as large. */
 async function exportDecals(scale) {
   const sheets = await withPage((page) => page.evaluate(async (times) => {
     // decals.js knows nothing of this: every canvas is larger than it asks for and scales what it draws.
@@ -210,7 +192,7 @@ async function exportDecals(scale) {
     const scaleAgain = (canvas) => canvas.getContext('2d').setTransform(times, 0, 0, times, 0, 0); // after a new size
     for (const name of ['width', 'height']) enlarge(HTMLCanvasElement, name, scaleAgain);
     for (const name of ['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) enlarge(CanvasRenderingContext2D, name);
-    const { drawDecals } = await import('/engine/decals.js'), { sheet, air } = drawDecals();
+    const { drawDecals } = await import('/model/decals.js'), { sheet, air } = drawDecals();
     return [sheet, air].map((canvas) => canvas.toDataURL('image/png'));
   }, scale));
   ['atlas.png', 'air.png'].forEach((name, i) => fs.writeFileSync(work(name), bytesOf(sheets[i])));

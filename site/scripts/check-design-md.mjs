@@ -17,14 +17,13 @@
 //   of --font-latin, --font-ja-faces or --font-mono-face, without
 //   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
 //   400);
-// - typography.home: the sizes of the words of the home pages are those that
-//   src/home-page/home.css gives them in a window of 1440 px, and their
-//   weight is --weight-home of the block of a page with data-home;
-// - motion: state-change is --duration-short, first-act the time until the
-//   last light of src/home-page/home.css is at its end, and rev and repaint
-//   the times of src/home-page/engine/director.js;
-// - pictures.paint: the two colors of each sample of paint are those of
-//   src/home-page/engine/paint.js.
+// - typography.home: the sizes of the large words of the home pages are those
+//   that src/home-page/home.css gives them in a window of 1440 px, and their
+//   weight is --weight-title of the block of a page with data-home;
+// - motion: state-change is --duration-short, lights the time until the last
+//   light of src/home-page/home.css is at its end, paint that of the light that
+//   passes over another paint, card that of the paper of a card (ask.css), and
+//   play and answer the times of src/home-page/film/.
 //
 //   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
 //
@@ -34,8 +33,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
-import { CALM, REPAINT } from '../src/home-page/engine/director.js';
-import { SAMPLES } from '../src/home-page/engine/paint.js';
+import { ANSWER, END, SECONDS } from '../src/home-page/film/plan.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const args = process.argv.slice(2);
@@ -170,29 +168,30 @@ same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(
 // at each width at which the layout changes, in em of 16 px.
 const PC_EM = 1440 / 16, sizes = {};
 for (const [key, decls] of tokenBlocks(path.join(SITE, 'src/home-page/home.css'))) {
-  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)$/.exec(media);
+  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)(?: and \(min-aspect-ratio: 4\/5\))?$/.exec(media);
   if (selector === ':root[data-home]' && (!media || (from && Number(from[1]) <= PC_EM))) Object.assign(sizes, decls);
 }
-const HOME_ROLES = ['title', 'heading', 'ruby', 'button', 'small'];
+const HOME_ROLES = ['title', 'heading', 'say'];
 for (const role of HOME_ROLES) {
   const t = design.typography?.home?.[role] ?? {};
   compared += 2;
   same(`typography.home.${role}.fontSize`, t.fontSize, sizes[`--${role}`]);
-  same(`typography.home.${role}.fontWeight`, t.fontWeight, block(HOME)['--weight-home']);
+  same(`typography.home.${role}.fontWeight`, t.fontWeight, block(HOME)['--weight-title']);
 }
 for (const role of Object.keys(design.typography?.home ?? {})) if (!HOME_ROLES.includes(role)) problems.push(`typography.home.${role}: not a role that this check compares`);
-// The samples of paint, and the paints that they stand for
-for (const [scheme, colors] of Object.entries(SAMPLES)) {
-  compared++;
-  const got = Object.values(design.pictures?.paint?.[scheme] ?? {}).join(' ');
-  if (got !== colors.join(' ')) problems.push(`pictures.paint.${scheme}: DESIGN.md says ${got || '(nothing)'}, src/home-page/engine/paint.js has ${colors.join(' ')}`);
-}
-
-// Motion: a change of state, the lights of the first act, from the last of
-// their animations to end, a run of the engine and a new paint
-const lights = [...fs.readFileSync(path.join(SITE, 'src/home-page/home.css'), 'utf8').matchAll(/animation: light-\S+ ([\d.]+)s .*?([\d.]+)s both;/g)].map((m) => Number(m[1]) + Number(m[2]));
-const milliseconds = (seconds) => `${Math.round(seconds * 1000)}ms`;
-for (const [name, got] of [['state-change', root['--duration-short']], ['first-act', milliseconds(Math.max(...lights))], ['rev', milliseconds(CALM)], ['repaint', milliseconds(REPAINT)]]) {
+// Motion
+const read = (name) => fs.readFileSync(path.join(SITE, 'src/home-page', name), 'utf8');
+/** [the name, how long it takes, when it starts] of each light */
+const lights = [...read('home.css').matchAll(/animation: (light-\S+) ([\d.]+)s .*?([\d.]+)s\)? both;/g)].map(([, name, length, start]) => [name, Number(length), Number(start)]);
+const milliseconds = (seconds) => `${Math.round(seconds * 1000)}ms`, perSecond = Number(/PER_SECOND = ([\d.]+)/.exec(read('film/player.js'))[1]);
+for (const [name, got] of [
+  ['state-change', root['--duration-short']],
+  ['lights', milliseconds(Math.max(...lights.map(([, length, start]) => length + start)))],
+  ['paint', milliseconds(lights.find(([light]) => light === 'light-passes')[1])],
+  ['card', /\.paper \{[^}]*transition: transform (\d+ms)/.exec(read('ask.css'))[1]],
+  ['play', milliseconds(SECONDS)],
+  ['answer', milliseconds((ANSWER - END) / perSecond)],
+]) {
   compared++;
   same(`motion.${name}.duration`, design.motion?.[name]?.duration, got);
 }

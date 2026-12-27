@@ -333,9 +333,10 @@ shows of a response is what CI compares, with the date of the last change
 to those files. Performance appears only as measurements of the perf lane
 with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
-no sample. It shows in pictures what `examples/agent-proxy` and
-`test/t/cases/mcp_tool_profiles.rb` do, and hands over a text for an agent for
-each of them ([The asks of the home
+no sample. It shows in pictures what one Ruby file of the test suite does,
+`test/html/home_gateway.rb` ([The pictures of the home
+page](DESIGN.md#the-pictures-of-the-home-page)), and hands over a text for an
+agent for each of its three uses ([The asks of the home
 page](DESIGN.md#the-asks-of-the-home-page)); the
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
@@ -386,8 +387,11 @@ push to `next`.
   (logo, favicon, the verification file that
   [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
   (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
-  render the photographs of the home pages; the build does not run them,
-  because the pictures are committed.
+  make all pictures of the home pages; the build does not run them,
+  because the pictures are committed. Those that go on with the scroll position
+  (`src/home-page/film/reel/` and `rests/`) are tens of megabytes, so the
+  source archives and tarballs, from which one builds ngx_mruby, do without
+  them (`src/home-page/film/.gitattributes`).
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`

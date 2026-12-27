@@ -38,19 +38,19 @@ since v3.0.0-rc.4; the wider gateway uses are still planned.
 [The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
 and the existing order of work, with stability before new capabilities.
 
-The bilingual home page shows that direction as one machine: an engine with
-a ruby at its center, in which requests of AI applications and agents pass a
-decision in Ruby on their way to model APIs and MCP servers. It holds the
-title, the pictures with the line of Ruby that decides, the versions, and the
-asks: texts that a reader hands to an agent, one for each thing to do.
-It explains nothing in sentences and leads to no document: capabilities,
-builds, configuration examples, limits and the planned uses are in the
-documentation, whose entry is the documentation index (`docs/README.md` and
-`docs/ja/README.md`, `/docs/` and `/ja/docs/` on the site), and which agents
-read through `llms.txt`.
-[The home page](site/DESIGN.md#the-home-page) has its rules: the number of
-words, the asks, what each part of the machine means, the motion and the
-weight.
+The bilingual home page shows that direction on one machine, whose pictures go
+on with the scroll position: an engine with a ruby at its center, in which
+requests of AI applications and agents pass a decision in Ruby on their way to
+model APIs and MCP servers. It holds the title, three scenes in which a changed
+line of Ruby changes what the next request gets, the versions, and the asks:
+texts that a reader hands to an agent, one for each thing to do. It explains
+nothing in sentences: capabilities, builds, configuration examples, limits and
+the planned uses are in the documentation, whose entry is the documentation
+index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/` on the
+site), and which agents read through `llms.txt`.
+[The home page](site/DESIGN.md#the-home-page) has its rules: its world, the
+number of words, the asks, what each part of the machine means, the way through
+the page and the weight.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
@@ -557,8 +557,8 @@ repositories"); nothing in the diff, the
 commit messages or the PR text discloses an unpublished vulnerability or a
 secret; and `docs/` is updated when a directive, Ruby method, build option or
 the test harness changes; a PR to `next` that adds a capability that v2
-does not have has the explanation of four parts and the link from the home
-page that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
+does not have has the explanation of four parts and the link from the
+documentation index that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
 split into "must fix" (blocks the merge) and "should fix". A behavior change
 of the PR without that entry, an entry of the PR that lacks a line of the
 template, and an entry of the PR whose Japanese version is missing or says
@@ -1189,7 +1189,7 @@ evidence for a change of a shared layout, style or generator.
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks,
   but for the home page, which `check-home-interaction.mjs` measures in
-  seven more windows ("Measure two patterns" in `site/DESIGN.md`).
+  nine more windows ("Measure two patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1336,45 +1336,47 @@ npm run preview           # serves dist/ at http://localhost:4321/
 - The home pages. `/` and `/ja/` of 3.x have routes of their own
   (`src/pages/index.astro`, `src/pages/ja/index.astro`), and everything
   that only they use is in `src/home-page/`; `build-v2.mjs` leaves both
-  out. `HomePage.astro` puts a header, a menu and a footer of their own
-  (`HomeHeader.astro`, `HomeMenu.astro`, `HomeFooter.astro`) around
-  `Home.astro`, which is built from the words
-  (`text.mjs`, set into lines by `typeset.mjs`), the asks for an agent
-  (`asks.mjs`, shown by `AskPlate.astro`, with `ask.js` and `ask.css`), the
-  versions of the git tags
-  (`Versions.astro`) and the rendered photographs (`stills/`, `stills.mjs`).
-  The programs that make the photographs are in `site/art/`, whose
-  `README.md` says when and how to run them; the build and the checks use
-  the committed pictures only.
+  out. `HomePage.astro` puts a header, a footer and the cards with the texts of
+  the asks (`HomeHeader.astro`, `HomeFooter.astro`, `AskCards.astro`) around
+  `Home.astro`, which is built from the words (`text.mjs`, set into lines by
+  `typeset.mjs`), the asks for an agent (`asks.mjs`, chosen in
+  `Handover.astro`, with `ask.js` and `ask.css`), the versions of the git tags
+  (`Versions.astro`) and the pictures (`stills/`, `stills.mjs`).
   The rules are in [The home page](site/DESIGN.md#the-home-page).
-  `head.js`, which stands inline in the head, decides before the first paint
-  whether the page moves or shows its pictures below each other; `lights.js`
-  puts the first photograph on the screen; `page.js` has what can be pressed,
-  and loads `descent/`, what moves with the scroll position, when the reader
-  goes down or presses the engine. `descent/index.js` sets everything of one
-  frame in one place, and loads the drawn parts.
-  `engine/` draws the engine with WebGL 2 and no library: `engine.js` has its
-  solid shape, `decals.js` the words and the panel lines on it, `paint.js`
-  every color, `stage.js` draws one picture from one state, and `director.js`
-  is the only file that knows the time. `inside/` draws the inside of that
-  engine, with its light, its paints and some of its parts. Everything there
-  follows from one number, how far the reader has come: `cues.js` is the
-  timetable, `scenes.js` says what happens at one moment, `places.js` where
-  everything is in a wide and in a tall picture, `set.js` builds the solid
-  shape, and `stage.js` draws one picture. A shader in this folder is a
-  template string marked `/* glsl */` in a `.js` file: the build takes its
-  comments and whitespace away (`scripts/lib/glsl.mjs`), and `npm test` fails
-  on a shader without the mark. The photographs show the engine of
-  `engine/`: after a change there, `check-home.mjs` fails until they are
-  rendered again and `stills/source.json` names the new engine.
-  The faces in `fonts/` are subsets: the one for the words has the characters
-  of `chars.txt` there. After a change of that file, `npm test` fails until
-  `sh src/home-page/fonts/subset.sh` has made the faces again. The script
+  The page has two arrangements of the same HTML. `head.js`, which stands
+  inline in the head, decides before the first paint whether its pictures go on
+  with the scroll position (`data-film` on the html element: the code calls this
+  the film) or its parts stand below each other; `lights.js`
+  puts the first photograph on the screen; `page.js` changes between the two,
+  has the paints, and loads `film/` when the first screen has its lights or the
+  reader goes down.
+  `film/` shows pictures that were made before, and draws nothing itself.
+  `plan.js` is the timetable: which time belongs to a scroll position, when the
+  words are there, which ask fits, and where a picture lies in the window.
+  `player.js` is the only file that knows the time, and moves the words with
+  the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
+  pictures, of which a window loads its own. `reel.js` takes the files of
+  `reel/` apart with WebCodecs, and `line.js` decides which one comes next and
+  in which size; `screen.js` lays a picture on the canvas with WebGL 2;
+  `remote.js` has the round buttons. A shader in `src/home-page/` is a template
+  string marked `/* glsl */` in a `.js` file: the build takes its comments and
+  whitespace away (`scripts/lib/glsl.mjs`), and `npm test` fails on a shader
+  without the mark.
+  The programs that make all pictures from one model are in `site/art/`, whose
+  `README.md` says when and how to run them. The build and the checks use the
+  committed pictures only, and the source archives and tarballs do without
+  those of the film (`film/.gitattributes`). The photographs show the engine of
+  `art/engine/model/`: after a change there, `check-home.mjs` fails until they
+  are made again and `stills/source.json` names the new engine.
+  The faces in `fonts/` hold the characters of `chars.txt` there. After a
+  change of that file, `npm test` fails until
+  `sh src/home-page/fonts/make.sh` has made the faces again. The script
   needs fonttools with brotli; the build of the site does not.
   `npm test` checks without a graphics processor and without a browser the
-  shape, the places, the colors and the timetable of both drawn parts
-  (`scripts/test-home-engine.mjs`, `test-home-inside.mjs`), and the
-  arithmetic of the page (`test-home-page.mjs`).
+  shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
+  faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
+  every window and the words (`test-home-page.mjs`), and which files of
+  the film come on which line (`test-home-line.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
@@ -1420,9 +1422,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   that git does not track.
 - The design comes from `site/src/styles/tokens.css`, whose values
   `site/DESIGN.md` documents: every color of the site is a token there, and no
-  other file under `site/src/` writes a hex color, but for
-  `src/home-page/engine/paint.js` with the paints of the machine on the
-  home pages. `src/styles/site.css`
+  other file under `site/src/` writes a hex color. `src/styles/site.css`
   applies the tokens to the site's pages, `ec.config.mjs` sets Expressive
   Code's themes (written from `tokens.css` by `scripts/lib/code-themes.mjs`)
   and frames, and `scripts/lib/postcss-theme-colors.mjs` removes
@@ -1467,22 +1467,27 @@ npm run preview           # serves dist/ at http://localhost:4321/
     without running scripts;
   - `node scripts/check-css.mjs`: built colors come from the tokens or
     Expressive Code's stylesheet, and site sources use hex colors only in
-    `tokens.css`, and those of the machine on the home pages only in
-    `src/home-page/engine/paint.js`. The check covers word breaking and wrapping, permitted
-    transition properties and durations, and the gradients, masks, blending
-    and animations that only the painted layers of the home page
-    (`data-paint`) may have, and that stop under reduced motion. Every page names the
+    `tokens.css`. The check covers word breaking and wrapping, permitted
+    transition properties and durations, the gradients, masks, blending
+    and lights that only the painted layers of the home page
+    (`data-paint`) may have, and that stop under reduced motion, the mask that
+    shows its headings, and what moves there after a press, by name. Every page
+    names the
     order of the cascade layers before its first stylesheet, and that
     stylesheet is the same on all pages. The palette of `data-home` is
     loaded by the pages with `data-home` and by no other. It rejects
     terminal frames and external fonts.
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence
-    besides the asks, at most 20 links, the versions of the git tags, the
-    asks (the same ones in both languages and on both plates, their size and
-    their URLs, one for each scene), the Ruby of the scenes, which stands word for word in its source, the
-    photographs of each act in the forms for every window with one
-    description each, the weight of the page and of each photograph, and the
+    besides the asks, at most 15 links, the versions of the git tags, the
+    asks (the same ones in both languages, their size and
+    their URLs, one for each scene, each in the ruby and on a card), the lines of
+    Ruby of the scenes, which stand word for word in the script that a test runs
+    and in the program that makes the pictures, the
+    pictures of each part in the forms for every window with one
+    description each, the index and the files of the film in both sizes and
+    codecs with a larger picture for every place at which it rests, the weight of
+    the page, of each picture and of the film, and the
     engine that the photographs show. It rejects performance figures and SVG
     animation elements.
     The documentation indexes have matching heading levels and link groups
@@ -1569,8 +1574,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
     blocks and the colors of highlighted spans included), monospace only
     for code and numbers, no shadow, gradient, filter or backdrop filter
     but in the painted layers of the home page (also
-    with the search dialog open, while its results load and after, and
-    with the menu open), no border on one side of a box, margins,
+    with the search dialog open, while its results load and after,
+    with the menu open, and on the home page, as the film and with its parts
+    below each other, with the ticket and with a card open), no border on one
+    side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
     8, 999}, durations of its `motion` values, at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
@@ -1598,34 +1605,46 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the home page in both
-    engines, in the two patterns and seven more windows: the title, the
-    buttons, the versions and the ruby in the first screen, none over
-    another, also at 200% text; the header at 320 and 402 px with 200% text,
-    here and on a page of the documentation; the first act without its
-    photographs; the height of the page; the lights after the
+    engines, in the two patterns and nine more windows, as the film and with
+    its parts below each other: the title, the button, the paints and the ruby
+    in the first screen, none over
+    another, and no word cut and no page wider than its window, also at 200%
+    text; the header at 320 and 402 px with 200% text,
+    here and on a page of the documentation; the first screen without its
+    photographs; the lights after the
     load, which run once, end within five seconds in the finished photograph
-    and move nothing but painted layers; the page of pictures, under reduced
-    motion, in print, without JavaScript and without a graphics processor,
-    which loads nothing of the moving part; every ask, from what is pressed
-    to the text on the clipboard, with the mouse and the keyboard, at 100%
-    and 200% text, in the reader's own words, with a refused clipboard and
-    without JavaScript; the menu, which gives the focus back; the contrast
-    of the words on the plates with the pictures behind them; and every link
+    and move nothing but painted layers and the words of the first screen; the
+    parts below each other, under reduced
+    motion, in print, without JavaScript, when the script of the page does not
+    come, without WebGL 2, without a decoder and
+    for a reader who saves data, and nothing of the film loaded there; every
+    ask, from what is pressed
+    to the text on the clipboard, with the mouse and the keyboard, in the
+    reader's own words, changed on its card, with a refused clipboard, without
+    popovers and without JavaScript; a card as a step of the browser, which
+    gives the place and the focus back; the contrast
+    of the words with the pictures behind them; and the links
     of the page. It
     then checks the six snippets of the configuration examples guide, with
-    the real clipboard in Chromium;
-  - `node scripts/check-home-3d.mjs`: the way down through the home page in
-    Chromium with a graphics processor: the drawn engine takes the place of
-    its photograph without a jump, a scroll position gives the same picture
-    on the way down and up, nothing is drawn while nothing changes, no pixel
-    is without a number for its light, the page shows its pictures where
-    drawing does not help, stops or comes late, the reader stays at the same
-    scene when the window turns, and the words keep their contrast. Without a graphics processor it says so and exits
-    with 77, and `check-ci.sh` lists it as skipped;
+    the real clipboard in Chromium. `--engine` takes one browser, and `--only
+    WORD` runs the parts with that word in their name;
+  - `node scripts/check-home-film.mjs`: the film of the home page in
+    Chromium with a graphics processor: it takes the place of
+    the photograph without a jump, a scroll position gives the same picture
+    on the way down and up, nothing is drawn while nothing changes, the play
+    button goes through it by its timetable, whatever the reader does stops it
+    and the reader goes on from there, a run ends where the film does, the header
+    offers the ask of the scene,
+    the ruby answers and is as before, the pictures keep up with the reader on a
+    slow line and are the full ones on a fast one, the page shows its parts at
+    the same scene where the film cannot go on, a window that turns keeps the
+    scene, and the words keep their contrast. Without a graphics processor it
+    says so and exits with 77, and `check-ci.sh` lists it as skipped. `--only
+    WORD` runs the parts with that word in their name;
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
-    and WebKit (Option-Tab there), and through the open menu of the home
-    pages, every focused element has a focus ring and the fixed header does
-    not cover it;
+    and WebKit (Option-Tab there), on the home pages through the film, the parts
+    below each other and an open card, every focused element has a focus ring
+    and the fixed header does not cover it;
   - `node scripts/check-page-actions.mjs --browser`: on every page, in
     Chromium, the buttons under the title put exactly the request and the
     bytes of the page's Markdown on the clipboard; on five pages in both
@@ -1663,8 +1682,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains the acts of the home page as pictures, the plate with
-  the asks, the menu, the footer and the request phases diagram. `index.md` lists the captures.
+  `review/` contains the parts of the home page, its ticket and a card, its
+  footer, on a graphics processor its film at thirteen moments in two windows,
+  and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests
   it, and keep generated images out of source history (`site/DESIGN.md`,

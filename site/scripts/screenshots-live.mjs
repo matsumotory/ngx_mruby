@@ -14,7 +14,7 @@ import { livePagesFor } from './lib/live-pages.mjs';
 import { serve } from './lib/serve.mjs';
 import { readOnlyContext } from './lib/read-only-browser.mjs';
 import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
-import { loadPictures } from './lib/home-stills.mjs';
+import { PICTURES, loadPictures } from './lib/home-stills.mjs';
 
 // Right after a deploy, GitHub Pages answers some files of the site with
 // 503 for a short time. From 2026-10-29 to 2026-11-16, 8 of the 14 runs of
@@ -82,7 +82,7 @@ let complete = false;
 const atRest = page => page.waitForLoadState('networkidle');
 
 async function visitContext(engine, width, height, lang, pages) {
-  // Less motion: the home page shows its finished pictures on every machine.
+  // Less motion: the home page shows its parts below each other on every machine.
   const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1, reducedMotion: 'reduce' }, BADGE_FIXTURES);
   const errors = [], issues = [], visited = [];
   let closing = false, htmlDiffers = null, closeFailed = false, closeError, failure;
@@ -125,13 +125,13 @@ async function visitContext(engine, width, height, lang, pages) {
         }, [selector, count]);
         await page.locator(selector).evaluateAll(images => Promise.all(images.map(image => image.decode())));
       }
-      if (id === 'home') assert.equal(await loadPictures(page), 5, 'the home page has a picture for each act and scene');
+      if (id === 'home') assert.equal(await loadPictures(page), PICTURES, 'the home page has the pictures of all of its parts');
       await page.screenshot({ path: path.join(out, `${base}-first.png`) });
-      await page.locator('.site-footer').scrollIntoViewIfNeeded();
+      await page.locator(id === 'home' ? '.home-footer' : '.site-footer').scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        assert.equal(await page.locator('.home button[data-copy]:visible').count(), 1, 'the button of the ask that is open is visible');
+        assert.equal(await page.locator('.handover > .pill:visible').count(), 1, 'the button that hands over an ask is visible');
         await page.locator('#agent').screenshot({ path: path.join(out, `${base}-asks.png`) });
       }
       if (id === 'proxy-examples') {
