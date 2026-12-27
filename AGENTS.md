@@ -1086,7 +1086,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18246, 18250-18257, 18270-18302, 18305-18321, 18339-18349, 18351-18359, 18369-18383, 18385-18391, 18393-18395, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18248, 18250-18257, 18270-18302, 18305-18321, 18339-18349, 18351-18359, 18369-18383, 18385-18391, 18393-18395, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12379
   and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1096,7 +1096,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   to the mock upstream of `test/t/cases/_upstream_earlyresp.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
   `test/t/cases/stream_duplicate_hooks.rb`, 12372 and 12373 to the mock LLM
-  upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
+  upstream that `test/t/cases/_agent_proxy_client.rb` and
+  `test/t/cases/home_gateway.rb` start, 18213 to the
   raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 18296 to
   that of `test/t/cases/_event_change_client.rb`, 18308 to the FastCGI server that
   `test/t/cases/_filter_stop_client.rb` starts, 18232 to the
@@ -1112,7 +1113,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/t/cases/_sample_servers.rb` (the cases run sequentially), 18234 to the
   stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18243 to
   the stand-in MCP service of `test/conf/conf.d/104-mcp-gateway.conf`, 18244 to
-  that of `test/conf/conf.d/123-mcp-document-service.conf`, 18272 to
+  that of `test/conf/conf.d/123-mcp-document-service.conf`, 18248 to
+  the stand-in MCP server that `test/t/cases/home_gateway.rb` starts, 18272 to
   the stand-in MCP servers and authorization server of
   `test/conf/conf.d/111-mcp-tool-authorization.conf`, 18275 to the
   mock upstream that `test/t/cases/_sub_request_body.rb` starts for the server of
