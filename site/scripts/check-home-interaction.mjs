@@ -800,6 +800,14 @@ async function checkTurn(page, { width, height }) {
       assert.equal(await inMiddle(), name, `a window that is turned to ${wide}x${high} shows another part`);
     }
   }
+  // The same when the page has been loaded again in the middle, and the reader has not scrolled since
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  const before = await inMiddle();
+  await turnTo(page, { width: height, height: width });
+  assert.equal(await inMiddle(), before, 'after it has been loaded again, a window that is turned shows another part');
+  await turnTo(page, { width, height });
   // Whoever scrolls right after the turn is not held.
   const isTold = page.evaluate(() => new Promise((resolve) => { addEventListener('resize', () => requestAnimationFrame(resolve), { once: true }); }));
   await page.setViewportSize({ width: height, height: width });

@@ -756,10 +756,15 @@ const CASES = {
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'after a step back, the reader is at another scene');
+    // The browser goes back to the scroll position before the film is there.
+    await page.route(/\/_astro\/film\.[^/]*\.js$/, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 800); }); await route.continue(); });
     await page.reload();
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'when the page is loaded again, the reader is at another scene');
+    await turnTo(page, { width: 1180, height: 600 }); // The same scroll position is another scene there.
+    await rests(page);
+    assert.equal(await partOf(page), 'budget', 'in another window after that, the reader is at another scene');
   },
   async 'a link to the asks, and the one that skips the header'(context) {
     const page = await open(context, { url: `${home}#agent` });
