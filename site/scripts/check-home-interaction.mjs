@@ -18,7 +18,7 @@
 // a low window, print, a page without JavaScript and a browser without WebGL 2
 // or without a decoder show the finished pictures and load nothing of the film.
 //
-//   node scripts/check-home-interaction.mjs [--engine chromium|webkit]
+//   node scripts/check-home-interaction.mjs [--engine chromium|webkit] [--only WORD]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,9 +39,13 @@ import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { HOME } from '../src/home-page/text.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
-const [option, only] = process.argv.slice(2);
-assert.ok(!option || (option === '--engine' && ['chromium', 'webkit'].includes(only)), 'usage: check-home-interaction.mjs [--engine chromium|webkit]');
-const engines = [chromium, webkit].filter((engine) => !only || engine.name() === only);
+const options = { engine: '', only: '' };
+for (let i = 2; i < process.argv.length; i += 2) {
+  const name = process.argv[i].slice(2), value = process.argv[i + 1];
+  assert.ok(value && name in options && (name !== 'engine' || ['chromium', 'webkit'].includes(value)), 'usage: check-home-interaction.mjs [--engine chromium|webkit] [--only WORD]');
+  options[name] = value;
+}
+const engines = [chromium, webkit].filter((engine) => !options.engine || engine.name() === options.engine);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
 // site/DESIGN.md, "The home page": the longest page whose parts stand below each other
@@ -377,7 +381,8 @@ async function checkContrast(page, parts) {
       const lines = await page.evaluate(linesOf, { parts: part, withHidden: true });
       const read = left.filter((i) => lines[i].top >= edge - 1 && lines[i].top + lines[i].height <= height);
       assert.ok(read.length, `${part}: "${text}" cannot be read whole in the window`);
-      const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }' });
+      // Without scripts, addStyleTag waits for good.
+      const hidden = await page.evaluateHandle((content) => { const style = document.createElement('style'); style.textContent = content; document.head.append(style); return style; }, 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }');
       const png = await page.screenshot({ scale: 'css' });
       await hidden.evaluate((element) => element.remove());
       const measured = await contrasts(png, read.map((i) => lines[i]));
@@ -966,14 +971,15 @@ const requestsOf = (page) => { const asked = []; page.on('request', (request) =>
 const LOST = /^The page shows its pictures: (null|the graphics processor has gone)\.$/;
 const TOGETHER = 4; // pages of one browser at the same time
 const lines = new Map(); // of the pages that wait for their turn, for each browser
-/** One page of its own for `check`, which throws when something is wrong with it. `options` are those of the browser, and `before` runs before the page is opened. */
-function look(browser, label, options, check, before = () => {}) {
-  const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), own = line.shift().then(() => attempt());
-  line.push(own);
-  return own;
+/** One page of its own for `check`, which throws when something is wrong with it. `own` are the options of the browser, and `before` runs before the page is opened. */
+function look(browser, label, own, check, before = () => {}) {
+  if (!label.includes(options.only)) return undefined;
+  const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), turn = line.shift().then(() => attempt());
+  line.push(turn);
+  return turn;
   async function attempt(isAgain = false) {
-    const context = await browser.newContext(options), page = await context.newPage(), reasons = [];
-    page.hasNoScripts = options.javaScriptEnabled === false;
+    const context = await browser.newContext(own), page = await context.newPage(), reasons = [];
+    page.hasNoScripts = own.javaScriptEnabled === false;
     page.on('console', (message) => { if (/^The page shows its pictures/.test(message.text())) reasons.push(message.text()); });
     try {
       await before(page);
@@ -1187,4 +1193,4 @@ if (failures.length) {
   process.exit(1);
 }
 const names = engines.map((engine) => engine.name()).join('/');
-console.log(`check-home-interaction: ok; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the lights run once within ${MOTION_END} ms and end in the finished photograph with the whole title; without its photographs, the first screen keeps the small blurred one or the dark one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);
+console.log(`check-home-interaction: ok${options.only ? ` (only "${options.only}")` : ''}; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the lights run once within ${MOTION_END} ms and end in the finished photograph with the whole title; without its photographs, the first screen keeps the small blurred one or the dark one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);

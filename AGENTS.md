@@ -1626,7 +1626,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     of the words with the pictures behind them; and the links
     of the page. It
     then checks the six snippets of the configuration examples guide, with
-    the real clipboard in Chromium;
+    the real clipboard in Chromium. `--engine` takes one browser, and `--only
+    WORD` runs the parts with that word in their name;
   - `node scripts/check-home-film.mjs`: the film of the home page in
     Chromium with a graphics processor: it takes the place of
     the photograph without a jump, a scroll position gives the same picture
