@@ -15,12 +15,11 @@ name: test
 #   changes against the base. A change of the code (or of a file of no
 #   category) runs the four standard cells of the build matrix (nginx
 #   1.31.11 with the static module, 1.30.9 with the dynamic module, the
-#   sanitizer cell and the cell under valgrind, which runs as two jobs), soak
-#   and perf; a change of
-#   the tests alone runs the same four cells (and soak or perf when their
-#   own files changed); any other change runs none of them. The label
-#   full-matrix (the check pull request before a tag) runs every cell and
-#   soak, whatever the files;
+#   sanitizer cell and the cell under valgrind, which runs as three jobs),
+#   soak and perf; a change of the tests alone runs the same four cells (and
+#   soak or perf when their own files changed); any other change runs none of
+#   them. The label full-matrix (the check pull request before a tag) runs
+#   every cell and soak, whatever the files;
 # - a push to a branch (master, next, v*.x): only changes, files and ci-ok.
 #   These branches take changes only through pull requests, and condition 2
 #   of "Review and merge" in AGENTS.md says when the run of a pull request
@@ -34,11 +33,12 @@ name: test
 #
 # valgrind (docs/test/README.md, "valgrind in CI"): in a run that starts
 # the build jobs, one cell of the build matrix runs nginx under valgrind and
-# the others run it directly. A cell under valgrind runs as two jobs, each
-# with half of the suite (the matrix key TEST_SH_PART, test/t/cases/_part.rb),
-# because the whole suite under valgrind comes near the timeout-minutes of the
-# job. A manual run with the input "valgrind" runs every cell under valgrind
-# except the sanitizer cell, each as two jobs; the nightly run that
+# the others run it directly. A cell under valgrind runs as three jobs, each
+# with a third of the suite (the matrix key TEST_SH_PART,
+# test/t/cases/_part.rb), because half of the suite under valgrind can take
+# longer than the timeout-minutes of the job. A manual run with the input
+# "valgrind" runs every cell under valgrind except the sanitizer cell, each as
+# three jobs; the nightly run that
 # .github/workflows/valgrind-nightly.yml starts on its schedule is such a
 # run, and pull requests do not start it. A cell under
 # valgrind fails when valgrind reports an error, or a leak that
@@ -153,14 +153,13 @@ jobs:
         run: |
           # The cells of the build job. full: every combination of the
           # versions and options below, the cell that runs nginx under
-          # valgrind on every run (VALGRIND_ON_EVERY_RUN; GitHub leaves a key
-          # that include adds to a combination out of the job name, so it is
-          # the job "build (1.31.11)") and the sanitizer cell: nginx, ngx_mruby
-          # and mruby built with AddressSanitizer (LeakSanitizer included) and
-          # UndefinedBehaviorSanitizer, which runs nginx directly, because
-          # valgrind does not work with ASan), and the cell that builds the
-          # dynamic module with NDK linked into nginx (NDK_LINKED), as
-          # build.sh does; the other dynamic cells build NDK as
+          # valgrind on every run (VALGRIND_ON_EVERY_RUN; the jobs
+          # "build (1.31.11, valgrind, 1/3)", 2/3 and 3/3), the sanitizer cell
+          # (nginx, ngx_mruby and mruby built with AddressSanitizer,
+          # LeakSanitizer included, and UndefinedBehaviorSanitizer, which runs
+          # nginx directly, because valgrind does not work with ASan), and the
+          # cell that builds the dynamic module with NDK linked into nginx
+          # (NDK_LINKED), as build.sh does; the other dynamic cells build NDK as
           # ndk_http_module.so, as the images do. NDK_LINKED has the one
           # value "" in the combinations, so that the include that sets it
           # makes a cell of its own instead of changing the cell of 1.31.11
@@ -171,19 +170,19 @@ jobs:
           # installs it and builds it into nginx; the combinations with ""
           # build OPENSSL_SRC_VERSION of the workflow's env (3.5.10). The
           # standard cells do not build 4.x. The cell under valgrind runs as
-          # two jobs, TEST_SH_PART 1/2 and 2/2, which together run the whole
+          # three jobs, TEST_SH_PART 1/3 to 3/3, which together run the whole
           # suite: exclude removes its combination, and include adds it back
           # once for each part, so that no other cell of it runs nginx
           # directly (GitHub applies exclude before include, and an include
           # that overwrites no key of a combination is merged into it, so the
-          # two parts would otherwise be one job). standard: four cells that
+          # parts would otherwise be one job). standard: four cells that
           # build both link modes and both nginx lines once, with both
           # memory checks: nginx 1.31.11 with the static module and
           # --with-openssl-src (the cell under valgrind builds 1.31.11 static
           # against the installed OpenSSL, so this cell takes the other
           # OpenSSL path of configure.in and Makefile.in), 1.30.9 with the
           # dynamic module, the sanitizer cell and the cell under valgrind
-          # (two jobs, as in full).
+          # (three jobs, as in full).
           full_matrix=$(jq -c . <<'JSON'
           {
             "NGINX_VERSION": ["1.31.11", "1.30.9"],
@@ -196,8 +195,9 @@ jobs:
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": ""}
             ],
             "include": [
-              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "1/2"},
-              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "2/2"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "1/3"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "2/3"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "3/3"},
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"},
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": "", "OPENSSL_SRC_VERSION": "4.1.1"}
@@ -211,8 +211,9 @@ jobs:
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": ""},
               {"NGINX_VERSION": "1.30.9", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": ""},
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
-              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "1/2"},
-              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "2/2"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "1/3"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "2/3"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind", "TEST_SH_PART": "3/3"}
             ]
           }
           JSON
@@ -276,16 +277,17 @@ jobs:
           soak=$(sed -n 's/^soak=//p' "${out}")
           perf=$(sed -n 's/^perf=//p' "${out}")
           # The input "valgrind" runs every cell but the sanitizer cell under
-          # valgrind, so each of them runs as two jobs: the dimension
+          # valgrind, so each of them runs as three jobs: the dimension
           # TEST_SH_PART splits the combinations, and every cell that include
-          # adds (but the sanitizer cell and the two of the cell that is
+          # adds (but the sanitizer cell and the three of the cell that is
           # already split) is listed once for each part.
           if [ "${VALGRIND_INPUT}" = true ]; then
             full_matrix=$(jq -c '
-              .TEST_SH_PART = ["1/2", "2/2"]
+              ["1/3", "2/3", "3/3"] as $parts
+              | .TEST_SH_PART = $parts
               | .include |= map(
                   if .SANITIZER == "" and (has("TEST_SH_PART") | not)
-                  then . + {"TEST_SH_PART": "1/2"}, . + {"TEST_SH_PART": "2/2"}
+                  then . + ($parts[] | {"TEST_SH_PART": .})
                   else . end)
             ' <<< "${full_matrix}")
           fi

@@ -12,36 +12,55 @@
 # that every case is in exactly one group and the groups take about the same
 # time. test/ci/part_test.sh checks this.
 module SuitePart
-  # Seconds under valgrind, in the cell of nginx 1.31.11 with the static module
-  # (CI run 51270130107). Only the cases that took 10 seconds or more there are
-  # listed, without core_ext.rb: its symbol test is smaller since that run, so
-  # it counts as the default until a run of CI has measured it.
+  # Seconds under valgrind, in the cell of nginx 1.31.11 with the static module:
+  # the longer time of CI runs 52143310207 and 51989598969. Only the cases that
+  # took 10 seconds or more are listed. The longer time, because the time of a
+  # case depends on what ran before it in the same nginx, which changes with the
+  # parts: with the same code, mcp_checks.rb took 650 seconds in part 2 of 2 and
+  # 1249 in part 1 of 2. In the first run, part 1 of 2 reached the limit of the
+  # job in signature_remote_keys.rb: the times of that case and of the cases
+  # after it in that part are from the second run.
   WEIGHTS = {
-    'event_change.rb' => 1052,
-    'shared_dict.rb' => 236,
-    'signature_remote_keys.rb' => 226,
-    'signature_http_message.rb' => 195,
-    'signature.rb' => 120,
-    'event_filter.rb' => 116,
-    'mcp_tool_authorization.rb' => 51,
-    'sub_request_options.rb' => 42,
-    'mcp_gateway.rb' => 35,
-    'request_body_later.rb' => 30,
-    'http2_http3.rb' => 26,
-    'guide_signed_agents.rb' => 18,
-    'gem_digest_secure_random.rb' => 18,
-    'guides.rb' => 17,
-    'workers.rb' => 16,
-    'upstream_first_byte_timeout.rb' => 14,
-    'onig_regexp_cve.rb' => 14,
+    'event_change.rb' => 1379,
+    'mcp_checks.rb' => 1249,
+    'shared_dict.rb' => 419,
+    'signature_http_message.rb' => 362,
+    'signature_remote_keys.rb' => 324,
+    'signature.rb' => 250,
+    'mcp_tool_profiles.rb' => 224,
+    'event_filter.rb' => 126,
+    'mcp_tool_authorization.rb' => 124,
+    'rack_env.rb' => 85,
+    'number_strings.rb' => 79,
+    'mcp_gateway.rb' => 71,
+    'regexp_bounds.rb' => 58,
+    'sub_request_options.rb' => 56,
+    'response_framing.rb' => 55,
+    'filter_stop.rb' => 38,
+    'hash_many_names.rb' => 38,
+    'http2_http3.rb' => 37,
+    'request_body_later.rb' => 34,
+    'gem_digest_secure_random.rb' => 22,
+    'headers_all.rb' => 21,
+    'guide_signed_agents.rb' => 20,
+    'guides.rb' => 20,
+    'request_body_limit.rb' => 18,
+    'core_ext.rb' => 17,
     'async_resume_result.rb' => 14,
-    'match_state.rb' => 12,
-    'body_json.rb' => 11
+    'gc_wide_arrays.rb' => 14,
+    'match_state.rb' => 14,
+    'request_header_fields.rb' => 14,
+    'upstream_first_byte_timeout.rb' => 14,
+    'onig_regexp_cve.rb' => 13,
+    'workers.rb' => 13,
+    'body_json.rb' => 12,
+    'const_lookup.rb' => 11,
+    'request_body_variable.rb' => 11
   }.freeze
   DEFAULT_WEIGHT = 5
   # The weight of test/t/ngx_mruby.rb and the start of nginx, which part 1 runs
   # before its cases.
-  MAIN_WEIGHT = 42
+  MAIN_WEIGHT = 56
 
   def self.parse(spec)
     match = /\A([1-9][0-9]*)\/([1-9][0-9]*)\z/.match(spec)
