@@ -1154,6 +1154,14 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
     }
   }
 
+  // nginx runs the handlers of a phase from the last one of the array to the first:
+  // this one runs before limit_req
+  h = ngx_array_push(&cmcf->phases[NGX_HTTP_PREACCESS_PHASE].handlers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = ngx_mrb_async_http_background_handler;
+
 #if defined(NDK) && NDK
   // nginx runs the handlers of a phase from the last one of the array to the
   // first: the first one runs after the one of the rewrite module

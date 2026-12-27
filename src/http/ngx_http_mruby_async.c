@@ -2102,6 +2102,105 @@ static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, vo
   return rc;
 }
 
+// The delay of a subrequest in the background (ngx_mrb_async_http_background_run)
+typedef struct {
+  ngx_event_t timer;
+  ngx_http_request_t *sr;
+} ngx_mrb_async_http_delay_t;
+
+static void ngx_mrb_async_http_background_run(ngx_http_request_t *sr, ngx_http_event_handler_pt handler);
+
+static void ngx_mrb_async_http_delay_cleanup(void *data)
+{
+  ngx_mrb_async_http_delay_t *delay = data;
+
+  if (delay->timer.timer_set) {
+    ngx_del_timer(&delay->timer);
+  }
+}
+
+static void ngx_mrb_async_http_delay_handler(ngx_event_t *ev)
+{
+  ngx_mrb_async_http_delay_t *delay = ev->data;
+  ngx_http_request_t *sr = delay->sr;
+  ngx_connection_t *c = sr->connection;
+
+  ngx_http_set_log_request(c->log, sr);
+  ngx_mrb_async_http_background_run(sr, sr->write_event_handler);
+  ngx_http_run_posted_requests(c);
+}
+
+/*
+ * Runs a subrequest in the background with handler: ngx_http_core_run_phases, or its
+ * write event handler after a delay. limit_req delays a request with the timer of the
+ * write event of the connection, which wakes the active request of the connection. A
+ * subrequest in the background never is that one, and gets a timer of its own instead.
+ * The write event is afterwards what it was before: its delay and its timer can be
+ * those of limit_req, limit_rate or send_timeout for the active request.
+ */
+static void ngx_mrb_async_http_background_run(ngx_http_request_t *sr, ngx_http_event_handler_pt handler)
+{
+  ngx_event_t *wev = sr->connection->write;
+  ngx_flag_t timer_set = wev->timer_set, delayed = wev->delayed;
+  ngx_msec_t key = wev->timer.key;
+  ngx_http_cleanup_t *cln;
+  ngx_mrb_async_http_delay_t *delay;
+
+  // the request and its connection stay until the end of this function
+  sr->main->count++;
+
+  if (timer_set) {
+    ngx_del_timer(wev);
+  }
+  wev->delayed = 0;
+
+  handler(sr);
+
+  if (wev->delayed && wev->timer_set) {
+    cln = ngx_http_cleanup_add(sr, sizeof(ngx_mrb_async_http_delay_t));
+    if (cln != NULL) {
+      delay = cln->data;
+      ngx_memzero(delay, sizeof(ngx_mrb_async_http_delay_t));
+      delay->timer.handler = ngx_mrb_async_http_delay_handler;
+      delay->timer.data = delay;
+      delay->timer.log = sr->connection->log;
+      delay->sr = sr;
+      cln->handler = ngx_mrb_async_http_delay_cleanup;
+      ngx_add_timer(&delay->timer, wev->timer.key - ngx_current_msec);
+    } else {
+      ngx_http_finalize_request(sr, NGX_HTTP_INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  wev->delayed = delayed;
+  if (wev->timer_set) {
+    ngx_del_timer(wev);
+  }
+  if (timer_set) {
+    ngx_add_timer(wev, key - ngx_current_msec);
+  }
+
+  ngx_http_finalize_request(sr, NGX_DONE);
+}
+
+/*
+ * The first handler of the preaccess phase. For the subrequest of a request in the
+ * background (ngx_mrb_async_http_background_parent), it runs the rest of the phases,
+ * from limit_req on. Nothing in nginx makes a subrequest with both flags. After an
+ * error_page, an X-Accel-Redirect or a redirect, the subrequest passes this phase again.
+ */
+ngx_int_t ngx_mrb_async_http_background_handler(ngx_http_request_t *r)
+{
+  if (!r->background || !r->subrequest_in_memory) {
+    return NGX_DECLINED;
+  }
+
+  r->phase_handler++;
+  ngx_mrb_async_http_background_run(r, ngx_http_core_run_phases);
+
+  return NGX_DONE;
+}
+
 static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 {
   ngx_mrb_reentrant_t *re;
