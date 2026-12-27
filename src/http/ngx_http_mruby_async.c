@@ -31,14 +31,16 @@ typedef struct {
 } ngx_mrb_reentrant_t;
 
 // The data of the post handler of a subrequest: the subrequest (sr), the
-// record that waits for it (record), and done once the first call of the post
-// handler copied the response
-typedef struct {
+// record that waits for it (record), done once the first call of the post
+// handler copied the response, and the next one of those that the record left
+typedef struct ngx_mrb_async_http_ctx_s ngx_mrb_async_http_ctx_t;
+struct ngx_mrb_async_http_ctx_s {
   ngx_str_t *uri;
   ngx_http_request_t *sr;
   ngx_http_mrb_fiber_t *record;
+  ngx_mrb_async_http_ctx_t *next;
   unsigned done : 1;
-} ngx_mrb_async_http_ctx_t;
+};
 
 /*
  * The record of a handler's fiber, allocated from the request pool for each
@@ -67,7 +69,8 @@ typedef struct {
  *   status set before the output is sent with it (decision 6 of
  *   docs/proposals/core-alpha1.md).
  * - sub_request is the data of the post handler of the subrequest that the
- *   record waits for, or NULL.
+ *   record waits for, or NULL, and left is the first one of the subrequests
+ *   that it does not wait for (ngx_http_mrb_fiber_leave_subrequest).
  * - set_var_target is the variable of the directive of an mruby_set handler,
  *   which gets the value of the code after a wait, and next_set the next one
  *   of the handlers of the same script that wait (ctx->wait is the first).
@@ -120,6 +123,7 @@ struct ngx_http_mrb_fiber_s {
   mrb_value response;
   mrb_int response_slot;
   ngx_mrb_async_http_ctx_t *sub_request;
+  ngx_mrb_async_http_ctx_t *left;
   ngx_str_t *set_var_target;
   ngx_http_mrb_fiber_t *next_set;
 };
@@ -259,6 +263,295 @@ static void ngx_http_mrb_fiber_owner_cleanup(void *data)
   ngx_mrb_fiber_cancel(data);
 }
 
+// The delay of a subrequest in the background (ngx_http_mrb_run_in_background)
+typedef struct {
+  ngx_event_t timer;
+  ngx_http_request_t *sr;
+} ngx_http_mrb_delay_t;
+
+static void ngx_http_mrb_run_in_background(ngx_http_request_t *sr, ngx_http_event_handler_pt handler);
+
+static void ngx_http_mrb_delay_cleanup(void *data)
+{
+  ngx_http_mrb_delay_t *delay = data;
+
+  if (delay->timer.timer_set) {
+    ngx_del_timer(&delay->timer);
+  }
+}
+
+static void ngx_http_mrb_delay_handler(ngx_event_t *ev)
+{
+  ngx_http_mrb_delay_t *delay = ev->data;
+  ngx_http_request_t *sr = delay->sr;
+  ngx_connection_t *c = sr->connection;
+
+  ngx_http_set_log_request(c->log, sr);
+  ngx_http_mrb_run_in_background(sr, sr->write_event_handler);
+  ngx_http_run_posted_requests(c);
+}
+
+// Makes the timer of an event of the connection what it was: not set, or with this key
+static void ngx_http_mrb_restore_timer(ngx_event_t *ev, ngx_flag_t set, ngx_msec_t key)
+{
+  if (ev->timer_set && (!set || ev->timer.key != key)) {
+    ngx_del_timer(ev);
+  }
+  if (set && !ev->timer_set) {
+    ngx_add_timer(ev, key - ngx_current_msec);
+  }
+}
+
+/*
+ * Runs a subrequest in the background with handler: ngx_http_core_run_phases, or its
+ * write event handler after a delay. The events of the connection wake the active
+ * request of the connection, which a subrequest in the background never is, and the
+ * timers of these events are those of the active request. So they are afterwards what
+ * they were before:
+ * - limit_req delays a request with the timer of the write event. The subrequest gets
+ *   a timer of its own instead. The write event can have a timer already, that of
+ *   limit_rate or of send_timeout.
+ * - An upstream deletes the timer of the read event when it starts, which can be that
+ *   of the request body, which the active request reads (client_body_timeout). The timer
+ *   of a body that nginx discards stays deleted: a subrequest that runs on after the
+ *   response does not end with it.
+ */
+static void ngx_http_mrb_run_in_background(ngx_http_request_t *sr, ngx_http_event_handler_pt handler)
+{
+  ngx_event_t *rev = sr->connection->read, *wev = sr->connection->write;
+  ngx_flag_t read_timer, write_timer = wev->timer_set, delayed = wev->delayed;
+  ngx_msec_t read_key, write_key = wev->timer.key;
+  ngx_http_cleanup_t *cln;
+  ngx_http_mrb_delay_t *delay;
+
+  ngx_http_mrb_check_body(sr->main);
+  read_timer = rev->timer_set;
+  read_key = rev->timer.key;
+
+  // the request and its connection stay until the end of this function
+  sr->main->count++;
+
+  if (write_timer) {
+    ngx_del_timer(wev);
+  }
+  wev->delayed = 0;
+
+  handler(sr);
+
+  if (wev->delayed && wev->timer_set) {
+    cln = ngx_http_cleanup_add(sr, sizeof(ngx_http_mrb_delay_t));
+    if (cln != NULL) {
+      delay = cln->data;
+      ngx_memzero(delay, sizeof(ngx_http_mrb_delay_t));
+      delay->timer.handler = ngx_http_mrb_delay_handler;
+      delay->timer.data = delay;
+      delay->timer.log = sr->connection->log;
+      delay->sr = sr;
+      cln->handler = ngx_http_mrb_delay_cleanup;
+      ngx_add_timer(&delay->timer, wev->timer.key - ngx_current_msec);
+    } else {
+      ngx_http_finalize_request(sr, NGX_HTTP_INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  wev->delayed = delayed;
+  ngx_http_mrb_restore_timer(wev, write_timer, write_key);
+  if (sr->main->read_event_handler != ngx_http_discarded_request_body_handler) {
+    ngx_http_mrb_restore_timer(rev, read_timer, read_key);
+  }
+
+  ngx_http_finalize_request(sr, NGX_DONE);
+}
+
+// Whether a subrequest that a handler of the main request r, or of a subrequest of it,
+// has left still runs. The records of the handlers are in the cleanups of r.
+static ngx_flag_t ngx_http_mrb_has_left_subrequest(ngx_http_request_t *r)
+{
+  ngx_http_cleanup_t *cln;
+  ngx_mrb_async_http_ctx_t *left;
+
+  for (cln = r->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler != ngx_http_mrb_fiber_owner_cleanup) {
+      continue;
+    }
+    for (left = ((ngx_http_mrb_fiber_t *)cln->data)->left; left != NULL; left = left->next) {
+      if (!left->sr->done) {
+        return 1;
+      }
+    }
+  }
+
+  return 0;
+}
+
+// The content handler of a request that a handler has left a subrequest of: it calls the
+// one of the location, and then looks after the body, for a request that waits for its
+// response from there on.
+static ngx_int_t ngx_http_mrb_content_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_int_t rc;
+
+  if (ctx == NULL || ctx->left_content_handler == NULL) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+  r->content_handler = ctx->left_content_handler;
+  rc = r->content_handler(r);
+  ngx_http_mrb_check_body(r);
+
+  return rc;
+}
+
+// Has nginx call the content handler of the location of the main request r in
+// ngx_http_mrb_content_handler. nginx sets that of another location again. Once the
+// content phase has begun, the handler stays: the modules that make a clone of the request
+// give it to the clone.
+static void ngx_http_mrb_wrap_content_handler(ngx_http_request_t *r)
+{
+  ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
+  ngx_http_mruby_ctx_t *ctx;
+
+  if (r->content_handler == NULL || r->content_handler == ngx_http_mrb_content_handler ||
+      cmcf->phase_engine.handlers[r->phase_handler].checker == ngx_http_core_content_phase) {
+    return;
+  }
+  ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  if (ctx != NULL) {
+    ctx->left_content_handler = r->content_handler;
+    r->content_handler = ngx_http_mrb_content_handler;
+  }
+}
+
+/*
+ * The first handler of the preaccess phase. For a subrequest of
+ * Nginx::Async::HTTP.sub_request in the background, it runs the rest of the phases,
+ * from limit_req on: a subrequest of a handler that does not wait for it
+ * (ngx_http_mrb_fiber_leave_subrequest), or of a request that runs in the background
+ * itself, such as the copy that the mirror module makes. Nothing in nginx makes a
+ * subrequest with both flags. After an error_page, an X-Accel-Redirect or a redirect,
+ * the subrequest passes this phase again.
+ *
+ * For another request, it only looks after the body (ngx_http_mrb_leave_body), now and
+ * after the content handler.
+ */
+ngx_int_t ngx_http_mrb_background_handler(ngx_http_request_t *r)
+{
+  if (!r->background || !r->subrequest_in_memory) {
+    ngx_http_mrb_check_body(r->main);
+    if (r->cleanup != NULL && r == r->main && ngx_http_mrb_has_left_subrequest(r)) {
+      ngx_http_mrb_wrap_content_handler(r);
+    }
+    return NGX_DECLINED;
+  }
+
+  r->phase_handler++;
+  ngx_http_mrb_run_in_background(r, ngx_http_core_run_phases);
+
+  return NGX_DONE;
+}
+
+/*
+ * The first handler of the server_rewrite and rewrite phases, in a configuration with
+ * post_action. A request goes to the location of its post_action through one of these
+ * two phases, after its response and also when it ends without one, and no header
+ * filter runs there.
+ */
+ngx_int_t ngx_http_mrb_post_action_handler(ngx_http_request_t *r)
+{
+  if (r->post_action && r == r->main) {
+    ngx_http_mrb_leave_body(r);
+  }
+
+  return NGX_DECLINED;
+}
+
+// Whether the main request r, in the location of its post_action, has a body that no
+// handler has read and of which a part has still to come. One that is complete in the
+// buffer of the header needs nothing: nginx reads or discards it at once.
+static ngx_flag_t ngx_http_mrb_post_action_has_body(ngx_http_request_t *r)
+{
+  if (!r->post_action || r->request_body != NULL || r->header_in == NULL) {
+    return 0;
+  }
+#if (NGX_HTTP_V2)
+  if (r->stream) {
+    return 0;
+  }
+#endif
+
+  return r->headers_in.chunked || r->headers_in.content_length_n > (off_t)(r->header_in->last - r->header_in->pos);
+}
+
+/*
+ * A subrequest that a handler has left (ngx_http_mrb_fiber_leave_subrequest) runs to its
+ * end, also after the response of the request. It does not depend on the rest of the
+ * request body, on the time in which that comes, or on what the client does then: while
+ * such a subrequest runs, the rest of a body that no handler has read stays in the
+ * connection.
+ *
+ * When nginx reads that rest to discard it, this ends the reading and returns the
+ * reference to the request that goes with it. The request gets an r->request_body, with
+ * which nginx does not read or discard a body, neither now nor in the location of a
+ * post_action. The body has a rest, so it is not complete for the code of a later
+ * handler (Nginx::Request#body_json, for example), and a proxy_pass after this sends one
+ * of the length 0.
+ *
+ * nginx closes the connection after the last subrequest, as it does after a response to
+ * a request whose body it has not read (lingering_close), and the response has
+ * "Connection: close" when its header is not out yet. All of this is about HTTP/1.x,
+ * where the next request comes after the body on the same connection.
+ */
+void ngx_http_mrb_leave_body(ngx_http_request_t *r)
+{
+  ngx_event_t *rev = r->connection->read;
+
+  if (!r->discard_body && r->read_event_handler != ngx_http_discarded_request_body_handler &&
+      !ngx_http_mrb_post_action_has_body(r)) {
+    return;
+  }
+  if (!ngx_http_mrb_has_left_subrequest(r)) {
+    return;
+  }
+
+  ngx_log_debug0(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "http mruby leaves the rest of the request body");
+
+  if (r->discard_body) {
+    r->discard_body = 0;
+    r->count--;
+  }
+  if (r->read_event_handler == ngx_http_discarded_request_body_handler) {
+    r->read_event_handler = ngx_http_block_reading;
+  }
+
+  r->headers_in.content_length_n = 0;
+  if (r->request_body == NULL) {
+    r->request_body = ngx_pcalloc(r->pool, sizeof(ngx_http_request_body_t));
+  }
+  if (r->request_body != NULL) {
+    r->request_body->rest = 1;
+  } else {
+    // without memory for it, the request goes on as one without a body
+    r->headers_in.chunked = 0;
+  }
+
+  r->keepalive = 0;
+  r->lingering_close = 1;
+  r->lingering_time = 0;
+  // the timer of the body: nothing else reads from the client meanwhile
+  if (rev->timer_set) {
+    ngx_del_timer(rev);
+  }
+  rev->timedout = 0;
+}
+
+// The first write event handler of a subrequest that a handler left
+static void ngx_http_mrb_background_start(ngx_http_request_t *sr)
+{
+  // the code of the handler has ended, or waits
+  ngx_http_mrb_check_body(sr->main);
+  ngx_http_handler(sr);
+}
+
 /*
  * Takes the record from the subrequest whose wait did not begin, and lets that
  * subrequest run to its end in the background, as the copy that the mirror module
@@ -266,33 +559,44 @@ static void ngx_http_mrb_fiber_owner_cleanup(void *data)
  * In r->postponed, as nginx made it, it would come before the response of the
  * request, and it could be the active request of the connection, which gets the
  * events of the client; at its end, nginx would wake the request, whose handler
- * does not wait for it.
+ * does not wait for it. Nobody gets the body of its response, so nginx sends none
+ * (header_only), as for that copy.
  */
 static void ngx_http_mrb_fiber_leave_subrequest(ngx_http_mrb_fiber_t *f)
 {
   ngx_http_request_t *sr, *r;
   ngx_http_postponed_request_t **p;
+  ngx_mrb_async_http_ctx_t *left = f->sub_request;
 
-  if (f->sub_request == NULL) {
+  if (left == NULL) {
     return;
   }
-  sr = f->sub_request->sr;
+  sr = left->sr;
   f->sub_request = NULL;
-  if (sr == NULL || sr->background) {
+  if (sr == NULL) {
     return;
   }
 
-  r = sr->parent;
-  for (p = &r->postponed; *p != NULL; p = &(*p)->next) {
-    if ((*p)->request == sr) {
-      *p = (*p)->next;
-      break;
+  // that of a request in the background is outside r->postponed already
+  if (!sr->background) {
+    r = sr->parent;
+    for (p = &r->postponed; *p != NULL; p = &(*p)->next) {
+      if ((*p)->request == sr) {
+        *p = (*p)->next;
+        break;
+      }
     }
+    if (r->connection->data == sr) {
+      r->connection->data = r;
+    }
+    sr->background = 1;
   }
-  if (r->connection->data == sr) {
-    r->connection->data = r;
-  }
-  sr->background = 1;
+  sr->header_only = 1;
+  sr->write_event_handler = ngx_http_mrb_background_start;
+  left->next = f->left;
+  f->left = left;
+  ngx_http_mrb_check_body(sr->main);
+  ngx_http_mrb_wrap_content_handler(sr->main);
 }
 
 /*
@@ -688,15 +992,8 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   }
 }
 
-/*
- * The write event handler of a request whose handler waits for nginx to call
- * it again. It ignores events while the record waits, as
- * ngx_http_limit_req_module does while it delays a request, so that nginx
- * does not run the phases, and the handler, again. After the wake it runs the
- * phases from the handler that waits, whose checker calls it again
- * (ngx_http_mrb_fiber_call_again); an mruby_set handler is resumed here.
- */
-static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
+// Runs what waits, for ngx_http_mrb_wait_handler
+static void ngx_http_mrb_resume(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx;
   ngx_http_mrb_fiber_t *f;
@@ -745,6 +1042,27 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
   ngx_http_core_run_phases(r);
 }
 
+/*
+ * The write event handler of a request whose handler waits for nginx to call
+ * it again. It ignores events while the record waits, as
+ * ngx_http_limit_req_module does while it delays a request, so that nginx
+ * does not run the phases, and the handler, again. After the wake it runs the
+ * phases from the handler that waits, whose checker calls it again
+ * (ngx_http_mrb_fiber_call_again); an mruby_set handler is resumed here.
+ */
+static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
+{
+  ngx_connection_t *c = r->connection;
+
+  ngx_http_mrb_resume(r);
+
+  // nginx can have freed the request
+  if (!c->destroyed) {
+    r = c->data;
+    ngx_http_mrb_check_body(r->main);
+  }
+}
+
 void ngx_http_mrb_fiber_wait_on_nginx(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mrb_fiber_t *f)
 {
   if (f->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
@@ -752,6 +1070,7 @@ void ngx_http_mrb_fiber_wait_on_nginx(ngx_http_request_t *r, ngx_http_mruby_ctx_
   }
   ctx->wait = f;
   r->write_event_handler = ngx_http_mrb_wait_handler;
+  ngx_http_mrb_check_body(r->main);
 
   if (f->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
     // The checker of the content phase finalizes the request with the

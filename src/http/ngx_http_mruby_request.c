@@ -321,6 +321,12 @@ static mrb_value ngx_mrb_request_body_unread(mrb_state *mrb, mrb_value self)
                           (length != NULL && ngx_atoof(length->value.data, length->value.len) > 0));
   }
 
+  // the rest of a body that stays in the connection, without a buffer for it
+  // (ngx_http_mrb_leave_body), also for a subrequest, which has the body of its request
+  if (rb->rest > 0 && rb->buf == NULL) {
+    return mrb_true_value();
+  }
+
   // nginx gives the subrequest of auth_request an empty body
   return mrb_bool_value(r == r->main &&
                         (r->reading_body || rb->rest > 0 ||

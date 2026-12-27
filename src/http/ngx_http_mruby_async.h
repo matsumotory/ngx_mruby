@@ -122,6 +122,28 @@ void ngx_http_mrb_fiber_after_redirect(ngx_mrb_exec_t *exec);
 // whether the code wrote output or set a status after the call
 ngx_str_t *ngx_http_mrb_fiber_redirect(ngx_http_mrb_fiber_t *record, ngx_flag_t *after);
 
+// The handler of the preaccess phase, for the subrequests of
+// Nginx::Async::HTTP.sub_request that run in the background.
+ngx_int_t ngx_http_mrb_background_handler(ngx_http_request_t *r);
+
+// The first handler of the two rewrite phases, for a request that goes to the
+// location of its post_action. Only a configuration with post_action has it.
+ngx_int_t ngx_http_mrb_post_action_handler(ngx_http_request_t *r);
+
+// Leaves the rest of a request body that no handler has read in the connection,
+// for the main request r, while a subrequest that a handler does not wait for
+// runs.
+void ngx_http_mrb_leave_body(ngx_http_request_t *r);
+
+// The same where it can have something to do. The header filter calls it before
+// the header of the response goes out.
+static ngx_inline void ngx_http_mrb_check_body(ngx_http_request_t *r)
+{
+  if (r->discard_body || r->post_action || r->read_event_handler == ngx_http_discarded_request_body_handler) {
+    ngx_http_mrb_leave_body(r);
+  }
+}
+
 void ngx_mrb_async_class_init(mrb_state *mrb, struct RClass *class);
 
 #endif // NGX_HTTP_MRUBY_ASYNC_H

@@ -620,6 +620,19 @@ static ngx_int_t ngx_http_mruby_add_body_filter_conf(ngx_conf_t *cf)
   return NGX_OK;
 }
 
+// Notes for ngx_http_mruby_handler_init that the configuration has a post_action. The
+// core module, which merges before this one, has the value of the level that nginx merges
+// now.
+static void ngx_http_mruby_merge_post_action(ngx_conf_t *cf)
+{
+  ngx_http_core_loc_conf_t *clcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_core_module);
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
+
+  if (clcf->post_action.data != NULL) {
+    mmcf->uses_post_action = 1;
+  }
+}
+
 static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *child)
 {
   ngx_http_mruby_loc_conf_t *prev = parent;
@@ -664,6 +677,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_http_mruby_merge_max_body_size(cf);
   ngx_conf_merge_msec_value(conf->upstream_first_byte_timeout, prev->upstream_first_byte_timeout, 0);
   ngx_http_mruby_merge_uri_prefix(cf, prev, conf);
+  ngx_http_mruby_merge_post_action(cf);
   if (conf->body_filter_handler != NULL && ngx_http_mruby_add_body_filter_conf(cf) != NGX_OK) {
     return NGX_CONF_ERROR;
   }
@@ -1100,6 +1114,19 @@ static ngx_int_t ngx_http_mruby_range_init(ngx_conf_t *cf, ngx_http_core_main_co
   return NGX_OK;
 }
 
+static ngx_int_t ngx_http_mruby_add_handler(ngx_http_core_main_conf_t *cmcf, ngx_http_phases phase,
+                                            ngx_http_handler_pt handler)
+{
+  ngx_http_handler_pt *h = ngx_array_push(&cmcf->phases[phase].handlers);
+
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  *h = handler;
+
+  return NGX_OK;
+}
+
 /*
  * Adds the phase handler of each kind and form that a directive of the
  * configuration uses (uses of the main configuration), and no other: the
@@ -1113,10 +1140,18 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
   ngx_array_t *handlers;
   ngx_http_handler_pt *h;
   ngx_flag_t *uses;
+  ngx_flag_t subrequests = 0;
 
   for (i = 0; i < sizeof(ngx_http_mruby_phase_handlers) / sizeof(ngx_http_mruby_phase_handlers[0]); i++) {
     handlers = &cmcf->phases[ngx_http_mruby_phase_handlers[i].phase].handlers;
     uses = mmcf->uses[ngx_http_mruby_phase_handlers[i].kind];
+
+    // every handler of a phase but that of the log phase can call
+    // Nginx::Async::HTTP.sub_request
+    if (ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_LOG_PHASE &&
+        ngx_http_mruby_uses(mmcf, ngx_http_mruby_phase_handlers[i].kind)) {
+      subrequests = 1;
+    }
 
     if (ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_LOG_PHASE &&
         ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_POST_READ_PHASE) {
@@ -1167,6 +1202,18 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
         *h++ = ngx_http_mruby_phase_handlers[i].handler[form];
       }
     }
+  }
+
+  // nginx runs the handlers of these phases from the end, so these run first: before
+  // limit_req, and before the rewrite module and the code of the mruby handlers
+  if (subrequests &&
+      ngx_http_mruby_add_handler(cmcf, NGX_HTTP_PREACCESS_PHASE, ngx_http_mrb_background_handler) != NGX_OK) {
+    return NGX_ERROR;
+  }
+  if (subrequests && mmcf->uses_post_action &&
+      (ngx_http_mruby_add_handler(cmcf, NGX_HTTP_SERVER_REWRITE_PHASE, ngx_http_mrb_post_action_handler) != NGX_OK ||
+       ngx_http_mruby_add_handler(cmcf, NGX_HTTP_REWRITE_PHASE, ngx_http_mrb_post_action_handler) != NGX_OK)) {
+    return NGX_ERROR;
   }
 
   return NGX_OK;
@@ -3282,6 +3329,10 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
   ngx_int_t rc;
+
+  if (r == r->main) {
+    ngx_http_mrb_check_body(r);
+  }
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
 

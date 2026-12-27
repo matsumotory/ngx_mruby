@@ -218,6 +218,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   // mruby_upstream_first_byte_timeout sets a time anywhere, so that
   // postconfiguration installs the hook on the peers of the upstreams
   ngx_flag_t uses_upstream_peer;
+  // a location has a post_action, so that postconfiguration adds
+  // ngx_http_mrb_post_action_handler
+  ngx_flag_t uses_post_action;
   // the upstreams whose server this worker has set
   // (src/common/ngx_mruby_upstream.h)
   struct ngx_mrb_upstream_server_store_s *upstream_servers;
