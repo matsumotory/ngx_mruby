@@ -1,6 +1,6 @@
 # Nginx::Async::HTTP.sub_request in the copy that "mirror" makes of a request:
 # the copy runs to its end, and nginx answers the next request on the
-# connection of the client.
+# connection of the client. It does so as well when limit_req delays the subrequest.
 # The location of a post_action has the same cases, with a handler that sleeps as
 # well.
 # Config: test/conf/conf.d/155-background-sub-request.conf (port 18339, server
@@ -42,6 +42,20 @@ t.assert('background sub_request', 'two copies of one request') do
   status, bodies = background_sub_request('/two_copies')
   t.assert_equal ['EOF', 'main', ['arrived', 'content got leaf', 'rewrite got leaf']],
                  [status, bodies[0], bodies[1].to_s.split(',').sort]
+end
+
+{
+  '/limited_content' => ['a content handler', 'content got leaf'],
+  '/limited_rewrite' => ['a rewrite handler that sleeps before it', 'rewrite got leaf,arrived'],
+  '/limited_redirect' => ['a content handler, after a wait and a redirect of the subrequest', 'content got leaf'],
+  '/limited_not_waited' => ['a content handler that does not wait for it', 'content went on,leaf'],
+  '/limited_limit_rate' => ['a content handler, while limit_rate delays the response', 'content got leaf']
+}.each do |path, (name, copies)|
+  t.assert('background sub_request', "limit_req delays the subrequest of #{name}") do
+    # the subrequest comes less than 500 ms after this request to the same limit
+    background_sub_request('/limited_leaf')
+    t.assert_equal ['EOF', ['main', copies]], background_sub_request(path)
+  end
 end
 
 {
