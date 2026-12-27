@@ -3,6 +3,10 @@
 # client sees and may call. nginx runs the file as the access handler of
 # test/conf/conf.d/165-home-gateway.conf, and reads it for every request, so a
 # changed line decides from the next request on, without a reload.
+#
+# To change it, write a new file and rename it over this one with mv. A file that
+# is written in place is empty or cut for a moment, and requests can fail until
+# it is whole.
 
 # Model => the upstream block of the model API that gets its requests.
 models = {
@@ -10,10 +14,13 @@ models = {
   "model-b" => "api_b",
 }
 
-# What each key may use in a day. A request is refused when the answers before
-# it have used that much.
+# What each key may use in a period of so many seconds. The period starts with
+# the first tokens of the key, and one that has begun keeps its length when the
+# line changes. A request is refused when the answers before it have used that
+# much, so requests that are under way together can go past the limit.
 limits = {
   "tokens" => 200,
+  "period" => 86400,
 }
 
 # Client => the tools of the MCP server that it sees and may call.
@@ -37,8 +44,9 @@ if client.nil?
   return Nginx.return(Nginx::HTTP_UNAUTHORIZED)
 end
 
-# A request to a model API. The log handler of the server adds the tokens of
-# the answer to the count of the key.
+# A request to a model API. The filters of its location add the tokens of the
+# answer to the count of the key. To let a request pass, the script names its
+# upstream block at the end, here and for the MCP server.
 if r.uri != "/mcp"
   count = "tokens:#{digest}"
   if Nginx::SharedDict["home_gateway"].get(count).to_i >= limits["tokens"]
@@ -48,8 +56,8 @@ if r.uri != "/mcp"
   model = r.body_json("model", reject_case_variants: true) rescue nil
   return Nginx.return(Nginx::HTTP_FORBIDDEN) if models[model].nil?
 
-  r.store[:count] = count
-  Nginx::Var.new.api = models[model]
+  r.store[:count] = [count, limits["period"]]
+  Nginx::Var.new.upstream = models[model]
   return
 end
 
@@ -62,7 +70,8 @@ return unless mcp.check
 # because the table may have changed since the last one.
 policy = Nginx::MCP::Policy.new(tools)
 if %w[tools/call server/discover].include?(mcp.rpc_method)
-  return policy.check(client, mcp)
+  Nginx::Var.new.upstream = "mcp_server" if policy.check(client, mcp)
+  return
 elsif mcp.rpc_method != "tools/list"
   return Nginx::MCP.method_not_found
 end

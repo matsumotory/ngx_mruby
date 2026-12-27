@@ -28,17 +28,21 @@ module HomeGateway
 
   # The keys. A name starts with the client of the key, and each key has a count
   # of its own.
-  KEYS = ['reader', 'writer', 'reader: other', 'reader: limit 0', 'reader: one piece', 'reader: left early', 'reader: error']
+  KEYS = ['reader', 'reader: other', 'reader: limit 0', 'reader: period 1', 'reader: period 2', 'reader: period 3',
+          'reader: one piece', 'reader: incomplete', 'reader: gzip', 'reader: failed', 'reader: too large', 'reader: error',
+          'reader: left after events', 'reader: left before events', 'reader: left before the answer', 'writer']
          .to_h { |name| [name, SecureRandom.hex(32)] }.freeze
 
   # The stand-in of the MCP server, with three tools for its clients and one for
-  # its operators. It keeps the head and the JSON of each request that reaches it.
+  # its operators. It keeps the head and the JSON of each request that reaches it,
+  # and counts in left the requests whose connection was closed before an answer.
   class Server
     TOOLS = %w[search fetch write purge].freeze
-    attr_reader :requests
+    attr_reader :requests, :left
 
     def initialize(port)
       @requests = []
+      @left = 0
       @type = 'application/json'
       @text = '%s'
       @listener = TCPServer.new('127.0.0.1', port)
@@ -52,11 +56,11 @@ module HomeGateway
 
     # The tool of each call that has reached the server.
     def calls
-      @requests.map { |_, request| request['params']['name'] }.compact
+      @requests.map { |_, request| request.dig('params', 'name') }.compact
     end
 
     # Answers with this type and text for the block, with the JSON in place of
-    # %s.
+    # %s. Without a text, it waits until the other side closes the connection.
     def answering(type, text)
       before = [@type, @text]
       @type, @text = type, text
@@ -71,6 +75,11 @@ module HomeGateway
       head = socket.gets("\r\n\r\n").to_s
       request = JSON.parse(socket.read(head[/^content-length: *(\d+)/i, 1].to_i))
       @requests << [head, request]
+      if @text.nil?
+        socket.read
+        @left += 1
+        return
+      end
       text = @text.sub('%s') { JSON.generate('jsonrpc' => '2.0', 'id' => request['id'], 'result' => result(request)) }
       socket.write("HTTP/1.1 200 OK\r\nContent-Type: #{@type}\r\nContent-Length: #{text.bytesize}\r\nConnection: close\r\n\r\n#{text}")
     ensure
@@ -134,19 +143,43 @@ module HomeGateway
      MockLLM.request_body(input * 4, model: model, stream: stream, api: :responses)]
   end
 
-  # Sends it, and returns the status, the port of the model API that answered
-  # (nil when the gateway did) and the input and output tokens of the answer.
-  def ask(name, model, input, output, stream: true, headers: {}, body: nil)
+  # Sends it, and returns the status, the header fields and the body of the
+  # answer. The client closes its connection, or puts it into the Array keep.
+  def post(name, model, input, output, stream: true, headers: {}, body: nil, path: '/v1/responses', keep: nil)
     fields, text = question(name, model, input, output, stream: stream)
     client = connect
-    status, got, answer, = client.request('POST', '/v1/responses', fields.merge(headers), body || text, close: true)
-    [status, got['x-mock-port'], tokens(answer)]
+    client.request('POST', path, fields.merge(headers), body || text, close: true).first(3)
   ensure
-    client&.close
+    keep ? keep << client : client&.close
+  end
+
+  # Sends it, and returns the status, the port of the model API that answered
+  # (nil when the gateway did) and the input and output tokens of the answer.
+  def ask(name, model, input, output, **options)
+    status, got, answer = post(name, model, input, output, **options)
+    [status, got['x-mock-port'], tokens(answer)]
+  end
+
+  # Sends it, and closes the connection when the block says that the request has
+  # reached the API.
+  def leave(name, model, input, output, stream: true, headers: {}, &reached)
+    fields, body = question(name, model, input, output, stream: stream)
+    socket = TCPSocket.new('127.0.0.1', 18247)
+    lines = fields.merge(headers, 'Host' => 'localhost', 'Content-Length' => body.bytesize).map { |field, value| "#{field}: #{value}\r\n" }
+    socket.write("POST /v1/responses HTTP/1.1\r\n#{lines.join}\r\n#{body}")
+    wait(&reached)
+  ensure
+    socket&.close
+  end
+
+  # Waits until the block returns true, for at most TIMEOUT seconds.
+  def wait
+    deadline = Time.now + TIMEOUT
+    sleep 0.01 until yield || Time.now > deadline
   end
 
   def tokens(answer)
-    last = answer[/^event: response\.completed\ndata: (.*)\n\n\z/, 1]
+    last = answer[/^event: response\.(?:completed|incomplete|failed)\ndata: (.*)\n\n\z/, 1]
     usage = last ? JSON.parse(last)['response']['usage'] : (JSON.parse(answer) rescue {})['usage']
     usage&.values_at('input_tokens', 'output_tokens')
   end
@@ -162,7 +195,7 @@ module HomeGateway
 
   # A JSON-RPC request of MCP revision 2026-07-28. Returns the status and the
   # answer.
-  def mcp(name, method, params = {}, headers = {})
+  def mcp(name, method, params = {}, headers = {}, path: '/mcp')
     params = params.merge('_meta' => { 'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
                                        'io.modelcontextprotocol/clientInfo' => { 'name' => 'example-agent', 'version' => '1.0.0' },
                                        'io.modelcontextprotocol/clientCapabilities' => {} })
@@ -171,14 +204,14 @@ module HomeGateway
                'Mcp-Method' => method, 'Mcp-Name' => params['name'] }.merge(headers).compact
     body = JSON.generate('jsonrpc' => '2.0', 'id' => 1, 'method' => method, 'params' => params)
     client = connect
-    status, _, answer, = client.request('POST', '/mcp', fields, body, close: true)
+    status, _, answer, = client.request('POST', path, fields, body, close: true)
     [status, (JSON.parse(answer) rescue answer)]
   ensure
     client&.close
   end
 
-  def call(name, tool, headers = {})
-    mcp(name, 'tools/call', { 'name' => tool, 'arguments' => { 'id' => 'doc-1', 'text' => 'a note' } }, headers)
+  def call(name, tool, headers = {}, **options)
+    mcp(name, 'tools/call', { 'name' => tool, 'arguments' => { 'id' => 'doc-1', 'text' => 'a note' } }, headers, **options)
   end
 
   def done(tool)
@@ -203,9 +236,24 @@ begin
 
   t.assert('home gateway: rules', 'the script has the lines that this case checks, each once') do
     lines = HomeGateway::SOURCE.lines.map { |line| line.strip.chomp(',') }
-    ['"model-a" => "api_a"', '"tokens" => 200', '"reader" => %w[search fetch]', '"writer" => %w[search fetch write]'].each do |line|
+    ['"model-a" => "api_a"', '"tokens" => 200', '"period" => 86400', '"reader" => %w[search fetch]', '"writer" => %w[search fetch write]'].each do |line|
       t.assert_equal [line, 1], [line, lines.count(line)]
     end
+  end
+
+  # What nginx reads while a changed file is written in place.
+  t.assert('home gateway: rules', 'an empty script, and one that is cut after any of its lines, lets no request pass that the whole one refuses') do
+    before = [reached.call, server.requests.size]
+    lines = HomeGateway.script.lines
+    statuses = (0..lines.size).map do |size|
+      HomeGateway.install(lines.first(size).join)
+      [HomeGateway.ask('reader', 'model-c', 25, 1)[0], HomeGateway.call('reader', 'write')[0]]
+    end
+    t.assert_equal [[500, 500], [403, 403]], [statuses.first, statuses.last]
+    t.assert_equal [403, 500], statuses.flatten.uniq.sort
+    t.assert_equal before, [reached.call, server.requests.size]
+  ensure
+    HomeGateway.install(HomeGateway.script)
   end
 
   # The same request three times on one connection, which stays with the worker
@@ -229,22 +277,39 @@ begin
     client&.close
   end
 
-  t.assert('home gateway: route', 'a model that the script does not have, and a body without one, reach no API') do
+  t.assert('home gateway: route', 'a model that the script does not have, and a body without one model, reach no API') do
     before = reached.call
     t.assert_equal [200, '12373', [25, 1]], HomeGateway.ask('writer', 'model-b', 25, 1)
     t.assert_equal [403, nil, nil], HomeGateway.ask('writer', 'model-c', 25, 1)
-    t.assert_equal [403, nil, nil], HomeGateway.ask('writer', 'model-a', 25, 1, body: '{"model":"model-a"')
+    ['{}', '{"model":"model-a"', '{"model":"model-a","Model":"model-b"}'].each do |body|
+      t.assert_equal [body, 403, nil, nil], [body, *HomeGateway.ask('writer', 'model-a', 25, 1, body: body)]
+    end
     t.assert_equal [before[0], before[1] + 1], reached.call
   end
 
+  t.assert('home gateway: route', 'the key in $api_key reaches the model API in place of the one of the client') do
+    line = 'Nginx::Var.new.upstream = models[model]'
+    key = "Bearer #{SecureRandom.hex(32)}"
+    HomeGateway.install(HomeGateway.script(line => "Nginx::Var.new.api_key = '#{key}'; #{line}")) do
+      status, got, = HomeGateway.post('writer', 'model-a', 25, 1)
+      t.assert_equal [200, key], [status, got['x-mock-authorization']]
+    end
+  end
+
+  # The client leaves its connections open after the answers. nginx ends such a
+  # request seconds later (lingering_timeout), and the count does not wait for
+  # that.
   t.assert('home gateway: budget', 'after answers with 50, 45, 55 and 60 tokens, the next request of the key gets 429 and reaches no API') do
     before = reached.call
+    kept = []
     [[30, 20], [25, 20], [30, 25], [35, 25]].each do |tokens|
-      t.assert_equal [200, '12372', tokens], HomeGateway.ask('reader', 'model-a', *tokens)
+      t.assert_equal [200, '12372', tokens], HomeGateway.ask('reader', 'model-a', *tokens, keep: kept)
     end
     t.assert_equal [before[0] + 4, before[1]], reached.call
     %w[model-a model-b].each { |model| t.assert_equal [429, nil, nil], HomeGateway.ask('reader', model, 30, 20) }
     t.assert_equal [before[0] + 4, before[1]], reached.call
+  ensure
+    kept.each(&:close)
   end
 
   t.assert('home gateway: budget', 'the other keys pass, also another key of the same client') do
@@ -261,26 +326,72 @@ begin
     t.assert_equal [before[0] + 1, before[1]], reached.call
   end
 
-  t.assert('home gateway: budget', 'an answer in one piece counts as a stream does') do
-    t.assert_equal [200, '12372', [30, 6]], HomeGateway.ask('reader: one piece', 'model-a', 30, 20, stream: false)
-    t.assert_equal [429, 200], HomeGateway.with_limits('reader: one piece', 36, 37)
+  t.assert('home gateway: budget', 'the count starts again after the period, whether a stream, an answer in one piece or an estimate began it') do
+    HomeGateway.install(HomeGateway.script('"tokens" => 200' => '"tokens" => 30', '"period" => 86400' => '"period" => 3')) do
+      status = lambda do |way|
+        options = [{}, { stream: false }, { headers: { 'x-mock-terminal' => 'failed' } }][way - 1]
+        HomeGateway.ask("reader: period #{way}", 'model-a', 30, 20, **options)[0]
+      end
+      (1..3).each { |way| t.assert_equal [way, 200, 429], [way, status.call(way), status.call(way)] }
+      (1..3).each do |way|
+        last = nil
+        HomeGateway.wait { (last = status.call(way)) == 200 }
+        t.assert_equal [way, 200, 429], [way, last, status.call(way)]
+      end
+    end
   end
 
-  t.assert('home gateway: budget', 'a stream counts when it has ended, and an estimate when the client left before its last event') do
-    fields, body = HomeGateway.question('reader: left early', 'model-a', 30, 20)
+  t.assert('home gateway: budget', 'an answer in one piece, an incomplete one, and one for a client that takes gzip count their usage') do
+    t.assert_equal [200, '12372', [30, 6]], HomeGateway.ask('reader: one piece', 'model-a', 30, 20, stream: false)
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: one piece', 36, 37)
+    t.assert_equal [200, '12372', [30, 20]], HomeGateway.ask('reader: incomplete', 'model-a', 30, 20, headers: { 'x-mock-terminal' => 'incomplete' })
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: incomplete', 50, 51)
+    t.assert_equal [200, '12372', [30, 20]], HomeGateway.ask('reader: gzip', 'model-a', 30, 20, headers: { 'Accept-Encoding' => 'gzip', 'x-mock-gzip' => 'on' })
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: gzip', 50, 51)
+  end
+
+  # The estimate: 30 for the 120 bytes of the request, and one for each event.
+  t.assert('home gateway: budget', 'an answer without a usage counts an estimate: a failed one, and one above max_size') do
+    t.assert_equal [200, '12372', nil], HomeGateway.ask('reader: failed', 'model-a', 30, 20, headers: { 'x-mock-terminal' => 'failed' })
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: failed', 55, 56)
+
+    # the mock of the model APIs has no answer of this size
+    HomeGateway.install(HomeGateway.script('"model-b" => "api_b"' => '"model-b" => "mcp_server"'))
+    text = JSON.generate('usage' => { 'input_tokens' => 30, 'output_tokens' => 4970 }, 'output' => 'x' * 5_000_000)
+    server.answering('application/json', text) do
+      t.assert_equal [200, nil, [30, 4970]], HomeGateway.ask('reader: too large', 'model-b', 30, 20, stream: false)
+    end
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: too large', 30, 31)
+  ensure
+    HomeGateway.install(HomeGateway.script)
+  end
+
+  t.assert('home gateway: budget', 'a request whose client leaves counts the estimate: after five events, before the first one, and before the answer') do
+    fields, body = HomeGateway.question('reader: left after events', 'model-a', 30, 20)
     client = HomeGateway.connect
     status, _, events, ending = client.stream('POST', '/v1/responses', fields.merge('x-mock-hold-after' => '5'), body) { |text| text.scan("\n\n").size == 5 }
     t.assert_equal [200, 5, :stopped], [status, events.scan("\n\n").size, ending]
-    # five events have passed, and nothing counts yet
-    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left early', 0, 1)
+    # nothing counts yet, and the request that passes meanwhile counts its 50
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left after events', 0, 1)
     client.close
-    deadline = Time.now + HomeGateway::TIMEOUT
-    sleep 0.01 until api_a.stats[:held_closed] == 1 || Time.now > deadline
-    # 50 of the request that passed meanwhile, 30 for the 120 bytes of the body
-    # and 5 for the events
-    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left early', 85, 86)
+    HomeGateway.wait { api_a.stats[:held_closed] == 1 }
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left after events', 85, 86)
+
+    HomeGateway.leave('reader: left before events', 'model-a', 30, 20, headers: { 'x-mock-hold-after' => '0' }) { api_a.stats[:held] == 1 }
+    HomeGateway.wait { api_a.stats[:held_closed] == 2 }
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left before events', 30, 31)
+
+    # the mock of the model APIs answers every request at once
+    HomeGateway.install(HomeGateway.script('"model-b" => "api_b"' => '"model-b" => "mcp_server"'))
+    before = server.requests.size
+    server.answering(nil, nil) do
+      HomeGateway.leave('reader: left before the answer', 'model-b', 30, 20, stream: false) { server.requests.size > before }
+      HomeGateway.wait { server.left == 1 }
+    end
+    t.assert_equal [429, 200], HomeGateway.with_limits('reader: left before the answer', 30, 31)
   ensure
     client&.close
+    HomeGateway.install(HomeGateway.script)
   end
 
   t.assert('home gateway: budget', 'an error of the API reaches the client, and counts nothing') do
@@ -316,11 +427,20 @@ begin
     end
   end
 
+  t.assert('home gateway: tools', 'the server gets the cursor of tools/list, and its own path whatever the client wrote') do
+    t.assert_equal 200, HomeGateway.mcp('reader', 'tools/list', { 'cursor' => 'page-2' })[0]
+    t.assert_equal 'page-2', server.requests.last[1]['params']['cursor']
+    t.assert_equal HomeGateway.done('search'), HomeGateway.call('reader', 'search', path: '/admin/../mcp')
+    t.assert_equal 'POST /mcp HTTP/1.1', server.requests.last[0].lines.first.chomp
+    # the mock answers no other path than this one
+    t.assert_equal 200, HomeGateway.post('writer', 'model-a', 25, 1, path: '/admin/../v1/responses')[0]
+  end
+
   t.assert('home gateway: tools', 'a tool that no line has, another method, and a call whose header names another tool do not reach the server') do
     before = server.requests.size
     %w[reader writer].each { |name| t.assert_equal not_allowed, HomeGateway.call(name, 'purge') }
     t.assert_equal HomeGateway.refused(404, -32601, 'Method not found'), HomeGateway.mcp('writer', 'resources/list')
-    status, answer = HomeGateway.call('reader', 'write', 'Mcp-Name' => 'search')
+    status, answer = HomeGateway.call('reader', 'write', { 'Mcp-Name' => 'search' })
     t.assert_equal [400, -32020], [status, answer['error']['code']]
     t.assert_equal before, server.requests.size
   end
@@ -345,16 +465,14 @@ begin
   t.assert('home gateway: keys', 'a request without a key of the script gets 401, and one for another path 404') do
     before = [reached.call, server.requests.size]
     unknown = SecureRandom.hex(32)
-    [unknown, ''].each { |key| t.assert_equal [401, nil, nil], HomeGateway.ask(key, 'model-a', 30, 20) }
-    # the key with another scheme
-    basic = { 'Authorization' => "Basic #{HomeGateway::KEYS['writer']}" }
-    t.assert_equal [401, nil, nil], HomeGateway.ask('writer', 'model-a', 30, 20, headers: basic)
-    t.assert_equal [401, 401], [HomeGateway.call(unknown, 'search')[0], HomeGateway.mcp('reader', 'tools/list', {}, 'Authorization' => nil)[0]]
+    # the last one has the key with another scheme
+    [[unknown, {}], ['', {}], ['writer', { 'Authorization' => "Basic #{HomeGateway::KEYS['writer']}" }]].each do |name, headers|
+      status, got, = HomeGateway.post(name, 'model-a', 30, 20, headers: headers)
+      t.assert_equal [401, 'Bearer'], [status, got['www-authenticate']]
+    end
+    t.assert_equal [401, 401], [HomeGateway.call(unknown, 'search')[0], HomeGateway.mcp('reader', 'tools/list', {}, { 'Authorization' => nil })[0]]
     %w[/ /home_gateway.rb /_tools].each do |path|
-      client = HomeGateway.connect
-      status, = client.request('POST', path, *HomeGateway.question('writer', 'model-a', 30, 20), close: true)
-      client.close
-      t.assert_equal [path, 404], [path, status]
+      t.assert_equal [path, 404], [path, HomeGateway.post('writer', 'model-a', 30, 20, path: path)[0]]
     end
     t.assert_equal before, [reached.call, server.requests.size]
   end
