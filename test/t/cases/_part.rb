@@ -38,6 +38,7 @@ module SuitePart
     'response_framing.rb' => 55,
     'filter_stop.rb' => 38,
     'hash_many_names.rb' => 38,
+    'home_gateway.rb' => 38,
     'http2_http3.rb' => 37,
     'request_body_later.rb' => 34,
     'gem_digest_secure_random.rb' => 22,
