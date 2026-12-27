@@ -197,6 +197,21 @@
 :root[data-home] :is(.site-header, .footer-inner) {
   max-width: none;
 }
+/* The other language and the button of the menu stand here at every width. */
+:root[data-home] .site-header {
+  padding-inline-end: calc(44px + var(--space-3));
+}
+:root[data-home] .site-header > .language-link {
+  display: inline-flex;
+  margin-inline-start: auto;
+  font-family: var(--font-home);
+}
+/* No room for the name beside them: a phone with text at 200% */
+@container site-header (max-width: 14rem) {
+  :root[data-home] .site-title span {
+    display: none;
+  }
+}
 :root[data-home] .page-body {
   padding-top: 0;
 }

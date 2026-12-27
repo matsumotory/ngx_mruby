@@ -352,19 +352,23 @@ const openMenu = async (page) => {
 };
 const closeMenu = async (page, way = 'Escape') => {
   if (way === 'Escape') await page.keyboard.press('Escape');
+  else if (way === 'the step back') await page.goBack();
   else await page.locator('.shut').click();
   await isOpen(page, false);
+  // The step that the open menu had is gone, so that the next one leaves the page.
+  await page.waitForFunction(() => !history.state?.menu);
 };
 
 /**
- * What is pressed for an ask opens the menu at it. The button of the menu or
- * Escape closes it, and the reader is where they were. With the keyboard, the
+ * What is pressed for an ask opens the menu at it. The button of the menu,
+ * Escape or the browser's step back closes it, and the reader is where they were. With the keyboard, the
  * focus is on a row, where it can be seen. The field has it after a press on
  * the tube, but not on a phone, whose keyboard would cover the rows.
  */
 async function checkPresses(page, isWide, isMoving) {
   const canWrite = await page.evaluate(() => matchMedia('(hover: hover)').matches);
   const presses = await page.locator(isMoving ? '.see [data-ask]' : '.home [data-ask]').all();
+  const url = page.url();
   assert.equal(presses.length, 4 + (isMoving ? 0 : SCENES.length), 'the tube, what stands below it, and the tubes of the scenes');
   for (const [i, press] of presses.entries()) for (const way of ['click', i % 2 ? 'Enter' : 'Space']) {
     const ask = await press.getAttribute('data-ask'), isTube = await press.evaluate((el) => el.matches('.tube')), what = `${way} on "${(await press.textContent()).trim()}"`;
@@ -392,7 +396,8 @@ async function checkPresses(page, isWide, isMoving) {
       }, ask);
       assert.ok(title.top >= 0 && line.bottom <= page.viewportSize().height && !overlaps(title, shut), `${what}: the title and the start of its text are on the screen, clear of the button that closes the menu`);
     }
-    await closeMenu(page, way === 'click' ? 'Escape' : 'the button');
+    await closeMenu(page, way !== 'click' ? 'the button' : i % 2 ? 'Escape' : 'the step back');
+    assert.equal(page.url(), url, `${what}: a closed menu leaves the reader on the page`);
     await page.waitForFunction((el) => el === document.activeElement, await press.elementHandle(), { timeout: 2000 }).catch(() => assert.fail(`${what}: the focus does not come back to it`));
     const after = await stateOf(page, 'menu');
     assert.deepEqual([after.scroll, after.inert], [before, 0], `${what}: a closed menu leaves the page where it was`);
@@ -766,9 +771,9 @@ try {
           try {
             await page.goto(server.url + at);
             await page.evaluate(() => document.fonts.ready);
-            await checkHeader(page, what, at === route ? 2 : 3);
+            await checkHeader(page, what, 3);
             await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-            await checkHeader(page, `${what} with 200% text`, at === route ? 2 : 3);
+            await checkHeader(page, `${what} with 200% text`, 3);
             if (at !== route) continue;
             await checkCuts(page, `at ${width}px with 200% text`);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} with 200% text scrolls sideways`);
