@@ -2,6 +2,7 @@
 # gateway in front of two model APIs and an MCP server. nginx.conf has stand-ins
 # for all three, in the same container and on its loopback, so that the example
 # needs no API key and sends nothing to a provider.
+name: ngx-mruby-gateway
 services:
   nginx:
     image: ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.6-nginx1.31.11

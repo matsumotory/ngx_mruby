@@ -4,9 +4,9 @@ name: examples
 # examples/<use>/ starts in CI and returns the output its README
 # states"). For each example, examples/check_example.py compares the files
 # that its README shows with the files of the example, runs the commands of
-# the README in order (docker compose builds nginx with ngx_mruby from this
-# checkout and starts it), and compares what each command prints with what
-# the README states.
+# the README in order (docker compose starts nginx with ngx_mruby, which start
+# and agent-proxy build from this checkout), and compares what each command
+# prints with what the README states.
 #
 # It runs on ready pull requests to next that change an example, this
 # file, or an input of the build that the examples' images make: the module
@@ -52,9 +52,11 @@ defaults:
     shell: bash
 
 jobs:
-  # One job for each example, at the same time: each builds the image of
-  # examples/start/Dockerfile (about 2 minutes on 2026-12-06) and runs its
-  # README.
+  # One job for each example, at the same time, which runs the README of the
+  # example. start and agent-proxy build the image of
+  # examples/start/Dockerfile (about 2 minutes on 2026-12-06). gateway takes
+  # the image of the newest pre-release, so it does not test a change of the
+  # module: test/t/cases/home_gateway.rb tests the same rules.
   example:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04

@@ -1,4 +1,5 @@
 # The example of the start page (README.md in this folder).
+name: ngx-mruby-start
 services:
   nginx:
     build:

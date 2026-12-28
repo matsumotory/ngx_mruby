@@ -63,8 +63,8 @@ that writes in place can make requests fail while it saves.
 
 ## Refuse the next request over the token limit
 
-A key may use 200 tokens here, and each answer above has used 50. nginx counts the
-tokens that the answer names. Two more answers use up the limit, and the next
+A key may use 200 tokens a day here (`limits` in `gateway.rb`), and each answer
+above has used 50. nginx counts the tokens that the answer names. Two more answers use up the limit, and the next
 request gets 429. It does not reach a model API.
 
 ```console
@@ -138,15 +138,23 @@ image as well.
 ## Use it in front of your own
 
 - In `nginx.conf`, give the blocks `api_a`, `api_b` and `mcp_server` the addresses
-  of your servers, and set `$api_key` in the location of a model API that needs a
-  key. For a provider on the internet, the location also needs `https` and the
-  name of the provider; the [agent proxy guide](../../docs/guides/agent-proxy.md)
-  has a whole configuration, with the terms of the providers for a proxy like
-  this one.
+  of your servers. The `map` of `$api_key` has the key of each model API by the name
+  of its block, so that each of them gets its own key only, and the `map` of
+  `$api_host` the host name by which it is asked. Write no `proxy_set_header` into a
+  location: nginx then leaves out those of the `server` block, and the key of the
+  client goes on to the API.
+- For a provider on the internet, the location also needs `https` and the check of
+  the certificate. The [agent proxy guide](../../docs/guides/agent-proxy.md) has a
+  whole configuration, with the terms of the providers for a proxy like this one.
 - In `gateway.rb`, give each client the SHA-256 of a key of its own.
-- The tokens that a key has used are in the memory of nginx: a restart empties
-  them. Requests that are under way together can go past the limit, because
-  their tokens count when their answers arrive.
+- The gateway passes `/v1/responses` and `/mcp` only, and any other path gets 404. The
+  defaults of nginx hold for the rest: a request of more than 1 MB gets 413
+  (`client_max_body_size`), and an answer ends when nothing of it comes for 60
+  seconds (`proxy_read_timeout`).
+- The day of a key begins with its first tokens (`period` in `gateway.rb`, in
+  seconds). What a key has used is in the memory of nginx: a restart empties it.
+  Requests that are under way together can go past the limit, because their tokens
+  count when their answers arrive.
 - An MCP server that checks access tokens of its own needs the parts of
   [Authorize the calls of MCP tools](../../docs/guides/mcp-tool-authorization.md).
 - `test/t/cases/home_gateway.rb` tests the same rules, with streams, limits and
