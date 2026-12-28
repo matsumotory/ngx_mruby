@@ -356,8 +356,9 @@ try {
     isAt(by(carried(moves, 3, 3), place), place, 'a picture for itself');
   }
   // It never goes so far that much of the window lies beside it.
-  const fast = Array(20).fill([0, 0, 3000, 0, 0, 0, 0, 0]), [x] = by(carried(fast, 0, 20), [0, 0.5]);
-  assert.ok(x < -0.05 && x >= -0.08, `a picture that is late by twenty is looked for ${(-100 * x).toFixed(1)} % beside its edge`);
+  const fast = Array(20).fill([0, 0, 3000, 0, 0, 0, 0, 0]), beside = (place) => -by(carried(fast, 0, place), [0, 0.5])[0];
+  assert.ok(Math.abs(beside(20) - 0.08) < 0.0005, `a picture that is late by twenty is looked for ${(100 * beside(20)).toFixed(1)} % beside its edge`);
+  for (const place of steps(0, 20, 400)) assert.ok(beside(place) >= beside(Math.max(0, place - 0.05)) - 2e-4, `a picture that is late goes back at ${place.toFixed(2)}`);
 }
 
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);

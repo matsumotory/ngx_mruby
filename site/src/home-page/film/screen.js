@@ -70,6 +70,10 @@ export function between(move, k) {
   return [back, times(wayOf(move, 1), back)];
 }
 const FAR = 12, BESIDE = 0.08; // pictures, and how far beside its edges a picture is looked for, in shares of its size
+const isBeside = ([a, b, c, d, e, f, g, h, i]) => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([x, y]) => {
+  const w = g * x + h * y + i;
+  return !(w > 0) || [(a * x + b * y + c) / w, (d * x + e * y + f) / w].some((at) => at < -BESIDE || at > 1 + BESIDE);
+});
 /**
  * Where a place of the film is in the picture `from`, some pictures before it or after it: the one that is there while
  * those of the moment are late. It goes on as the camera does, up to where too much of the window is beside it.
@@ -78,8 +82,16 @@ export function carried(moves, from, place) {
   let way = STILL;
   for (let here = from, n = 0; here !== place && n < FAR; n++) {
     const next = place > here ? Math.min(place, Math.floor(here) + 1) : Math.max(place, Math.ceil(here) - 1), i = Math.floor(Math.min(here, next));
-    const further = times(way, times(wayOf(moves[i] ?? [], here - i), inverse(wayOf(moves[i] ?? [], next - i)))), [a, b, c, d, e, f, g, h, j] = further;
-    if ([[0, 0], [1, 0], [0, 1], [1, 1]].some(([x, y]) => { const w = g * x + h * y + j; return !(w > 0) || [(a * x + b * y + c) / w, (d * x + e * y + f) / w].some((at) => at < -BESIDE || at > 1 + BESIDE); })) break;
+    const onTo = (to) => times(way, times(wayOf(moves[i] ?? [], here - i), inverse(wayOf(moves[i] ?? [], to - i)))), further = onTo(next);
+    if (isBeside(further)) { // It stops at that edge, and does not go back to a place before it.
+      let [near, far] = [here, next];
+      for (let halves = 0; halves < 8; halves++) {
+        const half = (near + far) / 2;
+        if (isBeside(onTo(half))) far = half;
+        else near = half;
+      }
+      return onTo(near);
+    }
     [way, here] = [further, next];
   }
   return way;
