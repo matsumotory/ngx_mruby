@@ -599,6 +599,8 @@ fits.
   frame is asked for.
 - **A window that changes** keeps its moment: another size, a phone that is
   turned, and the change to the parts below each other show the same scene.
+  Nothing follows the bars of a browser that come and go while the reader
+  scrolls: the page stays under the finger.
 
 The page shows its parts below each other without JavaScript, in print, with
 reduced motion, for a reader who saves data, in a window lower than 35rem, and
@@ -764,11 +766,12 @@ or wider, the words stand in the dark beside the machine, at the middle of its
 height. In every other window they stand below it, and the machine above them:
 the whole engine lies between the header and the title, and a scene between the
 header and its heading (`frameOf` in `film/plan.js`; `test-home-page.mjs` goes
-through the windows). A window that is 4:5 or taller gets the pictures for
-phones. In a window of another shape, a picture is cut at its sides, or ends in
-the dark inside the window. The whole way is as long as 13.3 windows. The page
-of parts is at most 7,000px high at 1440px and 5,500px at 402px. A press on a
-button moves nothing, at 100% and 200% text
+through the windows). A window whose width is at most 0.85 of its height gets
+the tall pictures: that of a phone, and that of a tablet that stands upright,
+also with the bars of its browser. In a window of another shape, a picture is cut
+at its sides, or ends in the dark inside the window. The whole way is as long as
+13.3 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
+402px. A press on a button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
@@ -1492,12 +1495,12 @@ separate evidence, and neither replaces the other.
 at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
 No other widths, browsers or font combinations are added. The one exception
 is the home page, whose words stand over a picture that fills the window:
-`check-home-interaction.mjs` measures it in nine more windows in both
+`check-home-interaction.mjs` measures it in ten more windows in both
 engines (a small phone, a phone without the bars of its browser, one on
-its side, a tablet both ways, a small window of a computer, half of a large
+its side, tablets both ways, a small window of a computer, half of a large
 screen and all of it), because a word that is in its place in one window can lie
 on the machine in another. `check-home-film.mjs` reads the contrast of its words
-in seven windows. The mobile
+in eight windows. The mobile
 pattern is 402px since the replacement of Starlight (#713). The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime

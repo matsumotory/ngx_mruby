@@ -1196,7 +1196,7 @@ evidence for a change of a shared layout, style or generator.
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks,
   but for the home page, which `check-home-interaction.mjs` measures in
-  nine more windows ("Measure two patterns" in `site/DESIGN.md`).
+  ten more windows ("Measure two patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1615,7 +1615,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the home page in both
-    engines, in the two patterns and nine more windows, as the film and with
+    engines, in the two patterns and ten more windows, as the film and with
     its parts below each other: the title, the button, the paints and the ruby
     in the first screen, none over
     another, and no word cut and no page wider than its window, also at 200%

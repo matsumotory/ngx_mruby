@@ -16,7 +16,7 @@
 // window.ngxHome is what this script and the modules of the page share.
 {
   const root = document.documentElement, { dataset } = root;
-  const isTall = matchMedia('(max-aspect-ratio: 4/5)');
+  const isTall = matchMedia('(max-aspect-ratio: 17/20)');
   // Fills the places that wait for their picture, once.
   const fill = () => {
     for (const template of document.querySelectorAll('template[data-still]')) template.replaceWith(template.content.cloneNode(true));

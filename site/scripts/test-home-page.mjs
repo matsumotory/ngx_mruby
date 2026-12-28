@@ -162,7 +162,7 @@ function styleOf(selector, property, media = '') {
   assert.ok(value, `home.css has no ${property} for ${selector} ${media}`);
   return value;
 }
-const TALL = '(max-aspect-ratio: 4/5)';
+const TALL = '(max-aspect-ratio: 17/20)';
 for (const [name, media, before] of [['wide', '', ''], ['tall', TALL, ''], ['low', '', '[data-low] ']]) {
   const { width, height, axis, placeOf: shareOf } = PHOTOGRAPHS[name], at = (what) => `${name}: ${what}`;
   const own = (property) => Number(styleOf(`${before}.photo`, property, media));
@@ -185,9 +185,10 @@ for (const [name, media, before] of [['wide', '', ''], ['tall', TALL, ''], ['low
     near(parseFloat(side), placeOf(p)[0], 0.1, at(`the ${part} in home.css, ${what}`));
   }
 }
-// The photograph goes over into the film, whose first picture has the ruby at the same place and is held there.
+// The photograph goes over into the film, whose first picture has the ruby at the same place and is held there. The plan
+// has it as it was rendered, which is up to two pixels of a tablet beside it. check-home-film.mjs measures the rest.
 for (const [form, media] of [['pc', ''], ['phone', TALL]]) {
-  assert.deepEqual(PICTURE[form].first, ['--on-line', '--point'].map((property) => Number(styleOf('.photo', property, media))), `${form}: the first picture and the photograph have the ruby at different places`);
+  ['--on-line', '--point'].forEach((property, i) => near(PICTURE[form].first[i], Number(styleOf('.photo', property, media)), 0.002, `${form}: where the first picture and the photograph have the ruby`));
   assert.equal(heldAt(0, form), PICTURE[form].first[0], `${form}: the first picture is not held at the ruby`);
 }
 // The same length of the engine in both photographs, whatever it is, so that both get the size of the film
@@ -233,7 +234,7 @@ const moments = SCENES.flatMap((name) => WORDS[name].slice(1, 3)), counts = { be
 const piling = [56.4, 58.5, 60.6, 62];
 for (let width = 320; width <= 2560; width += 23) {
   for (let height = Math.max(560, Math.ceil(width / 3.2)); height <= Math.min(1600, width * 2.4); height += 27) {
-    const { isBeside, ...over } = wordsIn(width, height), { header, words, names } = over, form = width * 5 <= height * 4 ? 'phone' : 'pc', { shape, last } = PICTURE[form], where = `${width}x${height}`;
+    const { isBeside, ...over } = wordsIn(width, height), { header, words, names } = over, form = width * 20 <= height * 17 ? 'phone' : 'pc', { shape, last } = PICTURE[form], where = `${width}x${height}`;
     counts[isBeside ? 'beside' : 'below']++;
     if (isBeside) {
       // Beside the words the machine covers the window, and keeps its size.
@@ -305,14 +306,14 @@ try {
   const formOf = (src) => /\/[a-z]+\d?-([a-z]+)[-.]/.exec(src)[1];
   /** The form that a browser takes: the first source whose condition the window meets, or the image */
   const takes = ({ sources, img }, width, height, type) => {
-    const source = sources.find((one) => one.type === type && (!one.media || (one.media === TALL && width * 5 <= height * 4)));
+    const source = sources.find((one) => one.type === type && (!one.media || (one.media === TALL && width * 20 <= height * 17)));
     return formOf(source?.srcset ?? img.src);
   };
   const panels = Object.values(PANELS).flatMap((one) => Object.keys(one)).map((name) => `panel-*-${name}`);
   for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*', ...panels]) {
     const picture = pictureOf(name);
     for (const type of ['image/avif', 'image/webp']) {
-      for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [800, 1000, 'phone'], [801, 1000, 'pc'], [844, 390, 'pc']]) {
+      for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [1032, 1253, 'phone'], [850, 1000, 'phone'], [851, 1000, 'pc'], [844, 390, 'pc']]) {
         assert.equal(takes(picture, width, height, type), want, `${name} in a window of ${width}x${height}, as ${type}`);
       }
     }

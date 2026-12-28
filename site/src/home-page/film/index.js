@@ -8,7 +8,7 @@ import { createScreen } from './screen.js';
 const INDEXES = import.meta.glob('./reel/*.json', { query: '?url&no-inline', import: 'default', eager: true });
 const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-phone.js') };
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
-const TALL = matchMedia('(max-aspect-ratio: 4/5)');
+const TALL = matchMedia('(max-aspect-ratio: 17/20)');
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
 const isShown = () => 'film' in document.documentElement.dataset;
 
@@ -117,11 +117,14 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
   canvas.addEventListener('webglcontextlost', () => onFail('the graphics processor has gone'));
 
   const widthNow = () => document.documentElement.clientWidth; // also when a reader has zoomed in
-  let width = widthNow(), height = innerHeight;
+  // The bars of the browser on a phone and on a tablet come and go while the reader scrolls. The window without them, of
+  // which the stage has the height (100lvh), and the one with them stay the same: nothing follows them, or the page would
+  // go back under the finger. A bar that stays, such as that of the tabs, changes them.
+  const sizeNow = () => `${widthNow()} ${stage.clientHeight} ${windowHeight()}`;
+  let size = sizeNow();
   addEventListener('resize', () => {
-    // The bars of a phone's browser come and go. Nothing follows them.
-    if (widthNow() === width && Math.abs(innerHeight - height) < 140 && TALL.matches) return;
-    [width, height] = [widthNow(), innerHeight];
+    if (sizeNow() === size) return;
+    size = sizeNow();
     if (!isShown()) return;
     if (form && form !== formOf()) load();
     player.fit();

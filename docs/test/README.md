@@ -4906,9 +4906,9 @@ The layout and wrapping checks of the site (`check-styles.mjs`,
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
 browsers or font combinations are added to the checks. The home page,
 whose words stand over a picture that fills the window, is the one exception:
-`check-home-interaction.mjs` also measures it in nine more windows, from 320
+`check-home-interaction.mjs` also measures it in ten more windows, from 320
 by 640px to 1920 by 1080px, in both engines, and `check-home-film.mjs` reads
-the contrast of its words in seven.
+the contrast of its words in eight.
 `site/scripts/lib/patterns.mjs` holds them.
 
 The badges of the strip of the two v2 index pages (the workflows `test`,
