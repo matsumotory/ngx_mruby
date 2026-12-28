@@ -48,7 +48,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
   let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
-  let hand = HAND, rush = 0, lookedAt = 0, lookedFrom = 0; // `rush` is the pace of the last frames: a flick is over before `pace` knows of it
+  let hand = HAND, rush = 0, lookedAt = 0, lookedFrom = 0; // `rush` is the pace of this moment: a flick is over before `pace` knows of it
   const middle = () => (isJump ? target : runOf(head)); // the run that matters most
 
   // ---- The files ----
@@ -211,7 +211,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   };
   // Who is through a run before the device has taken it apart gets its first picture only, which is a whole one, and the way
   // of the camera from there on (player.js). Otherwise each run would be given up before it is seen.
-  const isTooFast = (size) => work[size] * 1.2 > 1 / Math.max(pace, rush);
+  const isTooFast = (size) => work[size] * 1.2 > 1 / rush;
   /** Takes apart the most important run that is there, but not on the graphics processor. */
   function next() {
     if (isBroken || !isShown()) return;
@@ -267,7 +267,10 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
         [seenAt, seen] = [now, place];
       }
       const since = now - lookedAt;
-      if (since > 0) rush += (Math.abs(place - lookedFrom) / runs[0].sizes.length / since - rush) * Math.min(1, since / 50);
+      if (since > 0) { // It rises over some frames, and falls at once: where the reader lands, all pictures come.
+        const speed = Math.abs(place - lookedFrom) / runs[0].sizes.length / since;
+        rush = Math.min(speed, rush) + Math.max(0, speed - rush) * Math.min(1, since / 50);
+      }
       [lookedAt, lookedFrom] = [now, place];
       const isElsewhere = runOf(i) !== from || !files.size;
       head = i;

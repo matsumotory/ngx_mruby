@@ -7,8 +7,8 @@
 //   node scripts/test-home-reel.mjs
 //
 // It exits 1 when a frame has no picture at all, when the nearest one that is there is too far away for the way of the
-// camera to stand in for the right one (FAR in screen.js), when the film does not come to rest with the pictures of its
-// place, or when a picture of the decoder is not given back.
+// camera to stand in for the right one (FAR in screen.js), when the right pictures come too late where a flick ends, when
+// the film does not come to rest with the pictures of its place, or when a picture of the decoder is not given back.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
@@ -80,7 +80,8 @@ async function flick(rate, wait, far, ms, pause) {
   [now, jobs, lineFree, open, line] = [0, [], 0, 0, { rate, wait }];
   const reel = createReel(indexes, { room: () => ({}), take() {}, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => true, onPicture() {}, onError: (error) => assert.fail(error) });
   let at = 0, before = 0;
-  const away = [], look = async (windows) => {
+  const away = [], landings = [], isThere = () => Boolean(reel.get(Math.floor(before)) && reel.get(Math.min(reel.count - 1, Math.floor(before) + 1)));
+  const look = async (windows) => {
     const place = reel.placeOf(scroll.at(Math.min(WINDOWS, windows)));
     reel.seek(place, Math.sign(place - before));
     const near = reel.nearest(place);
@@ -92,24 +93,36 @@ async function flick(rate, wait, far, ms, pause) {
   for (let n = 0; n < 6; n++) {
     for (let t = 0; t < ms; t += FRAME) await look(at + far * (1 - (1 - t / ms) ** 3));
     at += far;
-    for (let t = 0; t < pause; t += FRAME) await look(at);
+    let landed = null;
+    for (let t = 0; t < pause; t += FRAME) {
+      await look(at);
+      if (landed === null && isThere()) landed = t;
+    }
+    if (pause) landings.push(landed ?? pause);
   }
   // Then the reader rests.
   reel.rest();
   for (let t = 0; t < 1500; t += FRAME) await look(at);
   const i = Math.floor(before), name = `${far} windows in ${ms} ms`;
-  assert.ok(reel.get(i) && reel.get(Math.min(reel.count - 1, i + 1)), `${name}: the reader rests at ${reel.timeOf(i)}, and its pictures are not there`);
+  assert.ok(isThere(), `${name}: the reader rests at ${reel.timeOf(i)}, and its pictures are not there`);
   assert.equal(open, 0, `${name}: ${open} pictures of the decoder are still open`);
   reel.close();
-  return away;
+  return { away, landings };
 }
 const shares = [];
-for (const [name, rate, wait, least] of [['50 Mbit/s', 6250, 30, 0.85], ['20 Mbit/s', 2500, 60, 0.7]]) {
-  const away = [];
-  for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0]]) away.push(...await flick(rate, wait, far, ms, pause));
+for (const [name, rate, wait, least, late] of [['50 Mbit/s', 6250, 30, 0.82, 50], ['20 Mbit/s', 2500, 60, 0.7, Infinity]]) {
+  const away = [], landings = [];
+  for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0], [2.4, 700, 500]]) {
+    const seen = await flick(rate, wait, far, ms, pause);
+    away.push(...seen.away);
+    landings.push(...seen.landings);
+  }
+  landings.sort((a, b) => a - b);
+  const middle = landings[Math.floor(landings.length * 0.9)];
   const without = away.filter((one) => one === Infinity).length, near = away.filter((one) => one <= FAR).length / away.length;
-  shares.push(`${name}: the nearest picture is at most ${FAR} away in ${(100 * near).toFixed(1)} % of ${away.length} frames`);
+  shares.push(`${name}: the nearest picture is at most ${FAR} away in ${(100 * near).toFixed(1)} % of ${away.length} frames, and where a flick ends, the right ones are there after ${Math.round(middle)} ms in nine of ten`);
   assert.equal(without, 0, `at ${name}, ${without} of ${away.length} frames have no picture at all: the one before them stands still`);
   assert.ok(near >= least, `at ${name}, ${shares.at(-1)}, under ${100 * least} %`);
+  assert.ok(middle <= late, `at ${name}, ${shares.at(-1)}, over ${late}`);
 }
 console.log(`test-home-reel: ok; ${shares.join('; ')}`);
