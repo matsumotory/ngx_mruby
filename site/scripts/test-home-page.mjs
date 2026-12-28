@@ -15,7 +15,7 @@ import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -106,6 +106,10 @@ for (const name of NAMES) {
   assert.ok(sec(turns) - sec(31.6) >= 1.4, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 1.4`);
   assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
   assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.9, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.9`);
+  // The camera is still while the heading goes on and is read, and leaves at 34.5.
+  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 1.1, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 1.1`);
+  // The first line of the heading can be read before it steps back for the line on the machine.
+  assert.ok(sec(READS.route[0]) - sec(WORDS.route[1]) >= 1 && READS.route[1] <= 31.6, `the heading steps back from ${READS.route.join(' to ')}`);
 }
 // A small picture stands for each part while the pictures of the way are late: one with the machine as it is where its words are.
 for (const [i, name] of NAMES.entries()) {

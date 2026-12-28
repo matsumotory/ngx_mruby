@@ -11,24 +11,25 @@ export const ANSWER = 122.6;
 /** [windows scrolled, time of the film]. Where something has happened, it nearly rests, so that nobody passes by the answer and the button below it. */
 const SCROLL = [
   [0, 0], [0.18, 2.5], [0.34, 4.6], [0.80, 8.4], [1.05, 12], [1.30, 16.4], [1.48, 17.8], [1.92, 25],
-  [2.33, 30.9], [2.43, 31.6], [2.62, 32.3], [2.77, 33.4], [2.92, 34], [3.04, 35.2], [3.32, 38.6],
-  [3.66, 42.6], [4.34, 43.95], [4.60, 47], [4.95, 51], [5.40, 54], [6.20, 62.0], [6.56, 64.9],
-  [6.64, 65.5], [7.32, 66.05], [7.52, 68.5], [7.92, 78], [8.18, 82],
-  [8.56, 86.2], [8.62, 86.42], [9.30, 87.9], [9.54, 90.5], [9.75, 92.4], [10.00, 94.8], [10.10, 95.3], [10.66, 97.15], [10.86, 99.5],
-  [11.30, 106.2], [11.65, 108.6], [11.78, 110.1], [12.30, 111.25], [12.65, 114], [13.00, 117.4], [13.30, 119], [13.50, 120],
+  [2.33, 30.9], [2.43, 31.6], [2.62, 32.3], [2.77, 33.4], [2.92, 34], [3.06, 34.5], [3.16, 35.6], [3.42, 38.6],
+  [3.76, 42.6], [4.44, 43.95], [4.70, 47], [5.05, 51], [5.50, 54], [6.30, 62.0], [6.66, 64.9],
+  [6.74, 65.5], [7.42, 66.05], [7.62, 68.5], [8.02, 78], [8.28, 82],
+  [8.66, 86.2], [8.72, 86.42], [9.40, 87.9], [9.64, 90.5], [9.85, 92.4], [10.10, 94.8], [10.20, 95.3], [10.76, 97.15], [10.96, 99.5],
+  [11.40, 106.2], [11.75, 108.6], [11.88, 110.1], [12.40, 111.25], [12.75, 114], [13.10, 117.4], [13.40, 119], [13.60, 120],
 ];
 /**
  * [seconds, time of the film]. Here, too: the reader reads the answer and can press the button. A line of Ruby that
- * changes takes four steps, one after the other: the reader reads it as it was (31.6 to 32.3), its letter turns (to
- * 33.4), the new line is there alone (to 34), and then the heading goes on (ANSWERS).
+ * changes takes five steps, one after the other: the reader reads it as it was (31.6 to 32.3), its letter turns (to
+ * 33.4), the new line is there alone (to 34), the heading goes on (ANSWERS), and can be read (to 34.5) before the camera
+ * moves away. While one reads the machine, the first line of the heading steps back (READS).
  */
 const PLAY = [
-  [0, 0], [1.8, 0.6], [2.6, 3.0], [5.2, 8.0], [6.4, 11.6], [7.2, 14.6], [7.9, 16.4], [8.6, 18.2], [9.8, 25],
-  [11.2, 30.9], [11.7, 31.6], [13.2, 32.3], [13.8, 33.4], [14.8, 34], [15.3, 34.7], [16.3, 37], [17.3, 41], [18.0, 42.6],
-  [21.8, 43.9], [22.8, 48], [23.8, 51.2], [25.0, 54],
-  [28.4, 62.0], [29.7, 65.0], [30.4, 65.36], [31.1, 65.4], [31.5, 65.5], [35.4, 66.05], [35.8, 67.4], [36.7, 76], [37.8, 81.5],
-  [39.8, 86.0], [40.5, 86.25], [41.1, 86.28], [41.4, 86.36], [45.4, 87.9], [46.2, 89.6],
-  [47.6, 92.4], [48.9, 94.8], [49.6, 95.6], [51.8, 96.8], [52.9, 98.8], [54.5, 105.6], [56.1, 108.4], [56.9, 109.6], [60.7, 111.1], [62.9, 117.4], [64.6, 120],
+  [0, 0], [1.5, 0.6], [2.3, 3.0], [4.9, 8.0], [6.1, 11.6], [6.9, 14.6], [7.6, 16.4], [8.3, 18.2], [9.5, 25],
+  [10.9, 30.9], [11.4, 31.6], [12.9, 32.3], [13.5, 33.4], [14.5, 34], [15.7, 34.5], [16.7, 37], [17.7, 41], [18.4, 42.6],
+  [22.2, 43.9], [23.2, 48], [24.2, 51.2], [25.4, 54],
+  [28.8, 62.0], [30.1, 65.0], [30.8, 65.36], [31.5, 65.4], [31.9, 65.5], [35.8, 66.05], [36.2, 67.4], [37.1, 76], [38.2, 81.5],
+  [40.2, 86.0], [40.9, 86.25], [41.5, 86.28], [41.8, 86.36], [45.8, 87.9], [46.6, 89.6],
+  [48.0, 92.4], [49.3, 94.8], [50.0, 95.6], [52.2, 96.8], [53.3, 98.8], [54.9, 105.6], [56.5, 108.4], [57.3, 109.6], [61.1, 111.1], [63.3, 117.4], [65.0, 120],
 ];
 export const scroll = through(SCROLL), play = through(PLAY);
 export const WINDOWS = scroll.last[0], SECONDS = play.last[0];
@@ -45,7 +46,9 @@ export const WORDS = {
   hand: [116.4, 119.0, 999, 1000],
 };
 /** When what a part says happens: its second line comes at that moment, and not before */
-export const ANSWERS = { route: [34.0, 34.6], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
+export const ANSWERS = { route: [34.0, 34.2], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
+/** When the reader reads what stands on the machine: from then on, until the second line comes, the first one steps back. Two bright lines at a time draw the eyes to and fro. */
+export const READS = { route: [31.0, 31.5] };
 /** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
 export const OFFERS = { route: [42.4, 42.8], budget: [65.39, 65.49], tools: [86.27, 86.35] };
 /** Which part a time belongs to: from the middle between the words of the one before and its own */
