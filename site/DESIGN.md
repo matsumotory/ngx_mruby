@@ -618,10 +618,9 @@ the device (`film/line.js`):
 the page goes on by itself, and for at most 10% for a reader who goes through it
 in half a minute.
 
-Nothing comes from another origin, and there is no library. The pictures of
-the way are in the repository, but not in its source archives and tarballs
-(`src/home-page/film/.gitattributes`), because nobody needs them to build
-ngx_mruby.
+Nothing comes from another origin, and there is no library. The pictures are
+in the repository, but not in its source archives and tarballs
+(`src/home-page/.gitattributes`), because nobody needs them to build ngx_mruby.
 
 ## Color and typography
 

@@ -1371,7 +1371,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   The programs that make all pictures from one model are in `site/art/`, whose
   `README.md` says when and how to run them. The build and the checks use the
   committed pictures only, and the source archives and tarballs do without
-  those of the film (`film/.gitattributes`). The photographs show the engine of
+  them (`site/src/home-page/.gitattributes`). The photographs show the engine of
   `art/engine/model/`: after a change there, `check-home.mjs` fails until they
   are made again and `stills/source.json` names the new engine.
   The faces in `fonts/` hold the characters of `chars.txt` there. After a

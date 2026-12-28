@@ -388,10 +388,9 @@ push to `next`.
   [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
   (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
   make all pictures of the home pages; the build does not run them,
-  because the pictures are committed. Those that go on with the scroll position
-  (`src/home-page/film/reel/` and `rests/`) are tens of megabytes, so the
-  source archives and tarballs, from which one builds ngx_mruby, do without
-  them (`src/home-page/film/.gitattributes`).
+  because the pictures are committed. They are tens of megabytes, so the source
+  archives and tarballs, from which one builds ngx_mruby, do without them
+  (`src/home-page/.gitattributes`).
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`
