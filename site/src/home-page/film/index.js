@@ -18,13 +18,20 @@ const stillsOf = (files) => Object.entries(files).flatMap(([path, url]) => {
   return found ? [{ time: found[1] / 100, url }] : [];
 }).sort((a, b) => a.time - b.time);
 
+/** The index of a form. The page has asked for the one of its first window (head.js). */
+async function indexOf(form) {
+  const early = window.ngxHome.index;
+  window.ngxHome.index = null; // An answer can be read once.
+  return (early?.form === form && await early.answer) || fetch(INDEXES[`./reel/${form}.json`]);
+}
+
 /**
  * The film of a form, small and full, in the first of its codecs that this browser can play, or in one that costs the
  * device less. The index is { times, runs: [the first picture of each], codecs: { NAME: [small, full] } }. A codec can
  * have the small one only.
  */
 async function filmOf(form) {
-  const [answer, files] = await Promise.all([fetch(INDEXES[`./reel/${form}.json`]), FILES[form]()]);
+  const [answer, files] = await Promise.all([indexOf(form), FILES[form]()]);
   if (!answer.ok) throw new Error(`${answer.status} for the index of the film`);
   const { times, runs, codecs } = await answer.json();
   let best = null;

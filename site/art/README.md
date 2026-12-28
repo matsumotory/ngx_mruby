@@ -8,7 +8,7 @@ lamp or the way changes.
 
 | Folder | Makes | Where the page has it |
 |---|---|---|
-| `engine/` | the photographs of the first screen: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | `src/home-page/stills/` |
+| `engine/` | the photographs of the first screen: `see-*`, `gem1-*`, `seed-see-*`, `source.json` | `src/home-page/stills/` |
 | `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
 | `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
 
@@ -59,10 +59,9 @@ VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
 | how a paint is built, and its numbers in a photograph | `lib/materials.py` |
 | which lights are on, the red light, from light to color | `engine/finish.mjs` |
 | the size of the renders | `engine/views.mjs` |
-| widths, qualities, the parts cut out of a photograph | `engine/encode.mjs` |
+| widths, qualities, the glow of the ruby | `engine/encode.mjs` |
 
-`home.css` has the places of the parts as well (`.ruby-off`, `.ruby-glow`,
-`.beam-off`). `encode` prints the one of `.ruby-glow`.
+`home.css` has the place of the glow as well (`.glow`), which `encode` prints.
 
 ## The way around the engine
 

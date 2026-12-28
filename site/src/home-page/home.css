@@ -245,18 +245,19 @@
   outline-offset: -1px;
   background-color: color-mix(in srgb, var(--color-bg-primary) 56%, transparent);
   color: var(--color-text-primary);
-  transition: outline-color 200ms;
 }
 .home-header .pill:hover {
   outline-color: var(--color-text-primary);
+  background-color: color-mix(in srgb, var(--color-bg-primary) 56%, transparent);  /* and not that of the white button, below */
 }
 .home-header .pill:focus-visible {
   outline: 2px solid var(--color-text-primary);
   outline-offset: 2px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .home-header .pill {
-    transition: none;
+/* After the first paint, or it would start from the color that the browser gives to every outline. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-lights] .home-header .pill {
+    transition: outline-color 200ms;
   }
 }
 /* With a much larger text, its words take two lines. */
@@ -355,16 +356,16 @@
 
 /* The photograph covers the first screen, with its red light on the line and
    its ruby at 46% of the height, or 37% in a tall window. film/photo-way.js reads
-   these numbers, and takes it from here to the first picture of the film. --part
-   is a length in the photograph, for the layers of the lights. */
+   these numbers, and takes it from here to the first picture of the film. Its
+   light and the wall above it stay between it and what is behind it. */
 .photo {
   --width: 1920;
   --height: 900;
   --point: 0.46;
   --on-line: 0.70;
-  --part: 12.91cqw;
   --at: var(--low-at);
   --wide: max(100%, var(--low-wide) * 1.6);
+  isolation: isolate;
   position: absolute;
   left: var(--first-line);
   top: var(--at);
@@ -372,7 +373,6 @@
   aspect-ratio: var(--width) / var(--height);
   margin-block-start: calc(var(--wide) * var(--point) * var(--height) / var(--width) * -1);
   margin-inline-start: calc(var(--wide) * var(--on-line) * -1);
-  container-type: inline-size;
 }
 @media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
   .photo {
@@ -387,7 +387,6 @@
     --height: 940;
     --on-line: 0.62;
     --point: 0.37;
-    --part: 38.27cqw;
     /* 74.5vw: the engine stays below the words of the header when the window is low. */
     --at: max(var(--first) * 0.37, 74.5vw);
   }
@@ -417,7 +416,6 @@
   --height: 900;
   --point: 0.46;
   --on-line: 0.62;
-  --part: 20.66cqw;
   --wide: var(--low-wide);
   --at: var(--low-at);
 }
@@ -447,43 +445,26 @@
   z-index: -1;
   inset: -40% -40% 99.9%;
   background: linear-gradient(90deg, var(--wall-dark) 41%, var(--wall) 58%, var(--wall) 67%, var(--wall-dark) 88%);
-  opacity: 0.75;
-  transition: opacity 500ms linear 250ms;
-}
-[data-low]:is([data-lights="on"], [data-lights="done"], :not([data-film])) [data-paint].photo::after {
-  opacity: 1;
 }
 /* On its way into the film (film/player.js), its floor goes over to that of the film. The mask reaches above it, to the
    wall there. */
 [data-paint].photo[data-moves] {
   mask: linear-gradient(currentColor 61%, transparent 66%) 0 50% / 100% 300% no-repeat no-clip;
 }
-/* ---- The lights of the first screen ----
-   They go on once after the load (lights.js), on layers of the photograph:
-   0.2 s to 1.5 s, a band of light passes over the paint; 1.75 s to 2.25 s, four
-   requests go into the intakes; 2.1 s, the ruby lights; 2.3 s to 2.7 s, its
-   red light goes down; and until 4.0 s the ruby calms down. */
-
-[data-film]:not([data-lights="on"], [data-lights="done"]) .photo .lit,
+/* ---- The light of the first screen ----
+   The title and the button are there from the first paint on. The photograph
+   comes in as soon as it is there (lights.js). Then, once, a band of light
+   passes over the paint, from 0.25 s to 1.35 s, and the ruby glows, from
+   1.0 s to 2.2 s. Only the opacity and the place of these layers change, which
+   costs a phone the least. */
 .photo .lit.next {
   visibility: hidden;
 }
-/* The patches with the ruby and the way of the red light before their light,
-   and the ruby at its brightest: where they are in the photograph */
-[data-paint].photo .ruby-off {
-  inset: 38.222% auto auto 68.313%;
-  width: 6.771%;
-  height: auto;
-  aspect-ratio: 1;
-  mask: radial-gradient(44.3% 46.5%, currentColor 96%, transparent 101%);
+[data-film]:not([data-lights]) .photo .lit {
+  opacity: 0;
 }
-[data-paint].photo .beam-off {
-  inset: 64% auto auto 62.167%;
-  width: 15.625%;
-  height: 36%;
-  mask: linear-gradient(90deg, transparent, currentColor 15% 85%, transparent);
-}
-[data-paint].photo .ruby-glow {
+/* What the ruby adds when it is brightest, where it is in the photograph */
+[data-paint].photo .glow {
   inset: 31.259% auto auto 64.479%;
   width: 13.472%;
   height: auto;
@@ -491,222 +472,63 @@
   mix-blend-mode: plus-lighter;
   opacity: 0;
 }
-/* A band of light, from the upper left to the lower right. It is brightest on
-   the paint, and the black behind stays black. */
+/* The band goes from the upper left to the lower right, as wide as its light and no wider. It is brightest on the
+   paint, and the black behind stays black. */
 [data-paint].photo .band {
   --gray: color-mix(in srgb, var(--light-gray) 30%, transparent);
-  top: -100%;
-  height: 300%;
-  background: linear-gradient(168.7deg, transparent 47%, var(--gray) 49.6%, color-mix(in srgb, var(--light-band) 74%, transparent) 50.7%, var(--gray) 51.5%, transparent 53.6%);
-  mask: linear-gradient(90deg, transparent 46%, currentColor 55% 86%, transparent 94%);
+  inset: -30.5% auto auto -15%;
+  width: 130%;
+  height: 21%;
+  background: linear-gradient(transparent, var(--gray) 39%, color-mix(in srgb, var(--light-band) 74%, transparent) 56%, var(--gray) 68%, transparent);
+  mask: linear-gradient(90deg, transparent 47%, currentColor 54% 78%, transparent 84%);
   mix-blend-mode: color-dodge;
   opacity: 0;
 }
-/* A request on its way into an intake, the light in the mouth of the intake,
-   and what the ruby draws in. Each of the four has a place, a direction and a
-   moment. */
-.photo .n0 { --x: 54.4%; --y: 8.1%; --turn: 58.7deg; --in-x: 1.30; --in-y: 1.36; --i: 0; --mouth-x: 54.64%; --mouth-y: 8.91%; --mouth-turn: -30.7deg; --mouth-high: 0.073; }
-.photo .n1 { --x: 85.5%; --y: 12.8%; --turn: 140.8deg; --in-x: -1.10; --in-y: 1.19; --i: 1; --mouth-x: 85.12%; --mouth-y: 13.41%; --mouth-turn: 51deg; --mouth-high: 0.026; }
-.photo .n2 { --x: 54.2%; --y: 82.6%; --turn: -55.3deg; --in-x: 1.32; --in-y: -1.34; --i: 2; --mouth-x: 54.39%; --mouth-y: 81.89%; --mouth-turn: 34.2deg; --mouth-high: 0.084; }
-.photo .n3 { --x: 85.7%; --y: 80.6%; --turn: -142.3deg; --in-x: -1.12; --in-y: -1.27; --i: 3; --mouth-x: 85.34%; --mouth-y: 79.96%; --mouth-turn: -52.6deg; --mouth-high: 0.030; }
 @media (max-aspect-ratio: 17/20) {
-  .photo .n0 { --x: 15.4%; --y: 14.6%; --mouth-x: 16.1%; --mouth-y: 15.05%; }
-  .photo .n1 { --x: 108.2%; --y: 17.2%; --mouth-x: 107.1%; --mouth-y: 17.56%; }
-  .photo .n2 { --x: 14.7%; --y: 58.8%; --mouth-x: 15.43%; --mouth-y: 58.34%; }
-  .photo .n3 { --x: 108.9%; --y: 57.5%; --mouth-x: 107.7%; --mouth-y: 57.15%; }
-  [data-paint].photo .ruby-off { inset: 32.447% auto auto 56.716%; width: 19.9%; }
-  [data-paint].photo .ruby-glow { inset: 28.262% auto auto 45.522%; width: 39.801%; }
-  [data-paint].photo .beam-off { inset: 47.66% auto auto 38.31%; width: 47.26%; height: 52.34%; }
+  [data-paint].photo .glow { inset: 28.262% auto auto 45.522%; width: 39.801%; }
   [data-paint].photo .band { mask: none; }
 }
-[data-low] .photo .n0 { --x: 37.04%; --y: 8.1%; --mouth-x: 37.424%; --mouth-y: 8.91%; }
-[data-low] .photo .n1 { --x: 86.8%; --y: 12.8%; --mouth-x: 86.192%; --mouth-y: 13.41%; }
-[data-low] .photo .n2 { --x: 36.72%; --y: 82.6%; --mouth-x: 37.024%; --mouth-y: 81.89%; }
-[data-low] .photo .n3 { --x: 87.12%; --y: 80.6%; --mouth-x: 86.544%; --mouth-y: 79.96%; }
-[data-low] [data-paint].photo .ruby-off { inset: 38.222% auto auto 59.301%; width: 10.834%; }
-[data-low] [data-paint].photo .ruby-glow { inset: 31.259% auto auto 53.189%; width: 21.555%; }
-[data-low] [data-paint].photo .beam-off { inset: 64% auto auto 49.468%; width: 25%; height: 36%; }
-[data-paint].photo .request {
-  inset: var(--y) auto auto var(--x);
-  width: calc(1.1 * var(--part));
-  height: calc(0.16 * var(--part));
-  margin: calc(-0.08 * var(--part)) 0 0 calc(-1.1 * var(--part));
-  transform: rotate(var(--turn));
-  transform-origin: 100% 50%;
-  overflow: hidden;
-  mix-blend-mode: screen;
-}
-[data-paint].photo .request::before {
-  --near: color-mix(in srgb, var(--light-request) 60%, transparent);
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(0.43 * var(--part));
-  background: linear-gradient(90deg, transparent, var(--near) 60%, var(--light-white)) 50% 50% / 100% 9% no-repeat, radial-gradient(60% 50% at 88% 50%, var(--near), color-mix(in srgb, var(--light-request) 18%, transparent) 55%, transparent);
-  opacity: 0;
-}
-[data-paint].photo .mouth {
-  inset: var(--mouth-y) auto auto var(--mouth-x);
-  width: calc(0.42 * var(--part));
-  height: calc(3.3 * var(--mouth-high) * var(--part));
-  translate: -50% -50%;
-  rotate: var(--mouth-turn);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--light-gray) 92%, transparent) 34%, color-mix(in srgb, var(--light-gray) 66%, transparent) 56%, color-mix(in srgb, var(--light-gray) 20%, transparent) 70%, transparent);
-  mix-blend-mode: color-dodge;
-  opacity: 0;
-}
-[data-paint].photo .drawn-in {
-  inset: var(--y) auto auto var(--x);
-  width: calc(0.62 * var(--part));
-  height: calc(0.62 * var(--part));
-  margin: calc(-0.31 * var(--part)) 0 0 calc(-0.31 * var(--part));
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--light-gray) 72%, transparent), color-mix(in srgb, var(--light-gray) 22%, transparent) 50%, transparent);
-  mix-blend-mode: color-dodge;
-  opacity: 0;
-}
-/* The tip of the red light on its way, and where it meets the floor. --fall is
-   the height of the patch that uncovers it. */
-.photo {
-  --fall: 1.24;
-}
-[data-paint].photo .spark {
-  inset: 65.9% auto auto 70%;
-  width: calc(0.10 * var(--part));
-  height: calc(0.30 * var(--part));
-  margin: calc(-0.30 * var(--part)) 0 0 calc(-0.05 * var(--part));
-  background: radial-gradient(closest-side at 50% 80%, var(--light-white), color-mix(in srgb, var(--light-red-hot) 90%, transparent) 30%, transparent);
-  mix-blend-mode: screen;
-  opacity: 0;
-}
-[data-paint].photo .spot {
-  inset: 88.8% auto auto 70%;
-  width: calc(1.5 * var(--part));
-  height: calc(0.22 * var(--part));
-  margin: calc(-0.11 * var(--part)) 0 0 calc(-0.75 * var(--part));
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--light-red-hot) 90%, transparent), color-mix(in srgb, var(--light-red) 45%, transparent) 22%, color-mix(in srgb, var(--light-red-deep) 14%, transparent) 58%, transparent);
-  mix-blend-mode: screen;
-  opacity: 0;
-}
-@media (max-aspect-ratio: 17/20) {
-  .photo { --fall: 3.2; }
-  [data-paint].photo .spark { top: 48.8%; left: 62%; }
-  [data-paint].photo .spot { top: 62.4%; left: 62%; }
-  .photo .request.n2 { opacity: 0.55; }  /* close above the title */
-}
-[data-low] .photo { --fall: 1.24; }
-[data-low] [data-paint].photo .spark { top: 65.9%; left: 62%; }
-[data-low] [data-paint].photo .spot { top: 88.8%; left: 62%; }
-/* When the lit photograph does not come, the dark one stays. */
-[data-lights="done"] .photo[data-came="lit"] .dark,
-[data-lights="done"] .photo :is(.patch, .request, .mouth, .drawn-in, .spark, .spot, .band:not(.passes)) {
+[data-low] [data-paint].photo .glow { inset: 31.259% auto auto 53.189%; width: 21.555%; }
+[data-lights="done"] .photo :is(.glow, .band:not(.passes)) {
   display: none;
 }
 @media screen and (prefers-reduced-motion: no-preference) {
-  /* The edge of a mask three times as high as the photograph */
-  [data-lights="on"] [data-paint].photo .lit,
-  [data-paint].photo .lit.passes {
-    mask: linear-gradient(168.7deg, currentColor 48.7%, transparent 51.3%) 0 85% / 100% 300% no-repeat;
-    animation: light-passes 1.3s cubic-bezier(0.35, 0.19, 0.65, 0.81) var(--after, 0.2s) both;
+  [data-lights="on"] [data-paint].photo .lit:not(.next, .passes) {
+    animation: light-comes 0.4s ease-out 0s both;
+  }
+  [data-lights="on"] [data-paint].photo .glow {
+    animation: light-glows 1.2s linear 1s both;
   }
   [data-lights="on"] [data-paint].photo .band,
   [data-paint].photo .band.passes {
-    animation: light-band 1.3s cubic-bezier(0.35, 0.19, 0.65, 0.81) var(--after, 0.2s) both;
+    animation: light-band 1.1s cubic-bezier(0.35, 0.19, 0.65, 0.81) var(--after, 0.25s) both;
   }
-  .photo :is(.lit, .band).passes {
+  /* Another paint comes with the band. The edge of a mask three times as high as the photograph */
+  [data-paint].photo .lit.passes {
+    mask: linear-gradient(168.7deg, currentColor 48.7%, transparent 51.3%) 0 85% / 100% 300% no-repeat;
+    animation: light-passes 1.1s cubic-bezier(0.35, 0.19, 0.65, 0.81) 0s both;
+  }
+  .photo .band.passes {
     --after: 0s;
   }
-  /* The same light shows the title: until it passes, the letters stand in the dark studio. */
-  [data-lights="off"] .see:not([data-under-way]) .words :is(h1, .watch, .schemes) {
-    opacity: 0.16;
-  }
-  [data-lights="on"] .see:not([data-under-way]) .words h1 .phrase {
-    mask: linear-gradient(100deg, currentColor 0 30%, color-mix(in srgb, currentColor 16%, transparent) 52%) 0 0 / 300% 100% no-repeat;
-    animation: light-shows 0.86s cubic-bezier(0.3, 0.1, 0.3, 1) calc(0.42s + var(--line-number, 0) * 0.13s) both;
-  }
-  [data-lights="on"] .see:not([data-under-way]) .words :is(.watch, .schemes) {
-    animation: light-comes 0.8s ease-out 0.86s both;
-  }
-  [data-lights="on"] [data-paint] .request::before {
-    animation: light-flies 0.47s cubic-bezier(0.45, 0.05, 0.85, 0.65) calc(1.75s + var(--i) * 0.018s) both;
-  }
-  [data-lights="on"] [data-paint] .mouth {
-    animation: light-glows 0.47s linear calc(1.75s + var(--i) * 0.018s) both;
-  }
-  [data-lights="on"] [data-paint] .drawn-in {
-    animation: light-goes-in 0.26s cubic-bezier(0.5, 0, 0.9, 0.7) calc(1.99s + var(--i) * 0.012s) both;
-  }
-  [data-lights="on"] [data-paint] .ruby-off {
-    animation: light-leaves 0.14s linear 2.1s both;
-  }
-  [data-lights="on"] [data-paint] .ruby-glow {
-    animation: light-calms 1.9s linear 2.1s both;
-  }
-  [data-lights="on"] [data-paint] .beam-off {
-    animation: light-falls 0.38s cubic-bezier(0.3, 0.1, 0.8, 0.9) 2.3s both;
-  }
-  [data-lights="on"] [data-paint] .spark {
-    animation: light-sparks 0.38s cubic-bezier(0.3, 0.1, 0.8, 0.9) 2.3s both;
-  }
-  [data-lights="on"] [data-paint] .spot {
-    animation: light-lands 0.9s ease-out 2.46s both;
-  }
-}
-/* From the left to the right */
-@keyframes light-shows {
-  from { mask-position: 100% 0; }
-  to { mask-position: 0 0; }
 }
 @keyframes light-comes {
-  from { opacity: 0.16; }
+  from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes light-glows {
+  0%, 100% { opacity: 0; }
+  18%, 34% { opacity: 1; }
+  66% { opacity: 0.4; }
 }
 @keyframes light-passes {
   from { mask-position: 0 85%; }
   to { mask-position: 0 15%; }
 }
 @keyframes light-band {
-  from { transform: translateY(-23.33%); opacity: 0; }
+  from { transform: translateY(0) rotate(-11.3deg); opacity: 0; }
   12%, 84% { opacity: 1; }
-  to { transform: translateY(23.33%); opacity: 0; }
-}
-@keyframes light-flies {
-  0% { opacity: 0; }
-  12%, 88% { opacity: 1; }
-  100% { transform: translateX(calc(1.1 * var(--part))); opacity: 0; }
-}
-@keyframes light-glows {
-  0%, 34% { opacity: 0; }
-  70%, 82% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes light-goes-in {
-  0% { opacity: 0; }
-  25% { opacity: 1; }
-  85% { opacity: 0.9; }
-  100% { transform: translate(calc(var(--in-x) * var(--part)), calc(var(--in-y) * var(--part))) scale(0.42); opacity: 0; }
-}
-@keyframes light-leaves {
-  to { opacity: 0; }
-}
-@keyframes light-calms {
-  0%, 100% { opacity: 0; }
-  12%, 26% { opacity: 1; }
-  44% { opacity: 0.58; }
-  63% { opacity: 0.27; }
-  82% { opacity: 0.08; }
-}
-@keyframes light-falls {
-  from { clip-path: inset(0); }
-  to { clip-path: inset(100% 0 0); }
-}
-@keyframes light-sparks {
-  0% { opacity: 0; }
-  6%, 62% { opacity: 1; }
-  100% { transform: translateY(calc(var(--fall) * var(--part))); opacity: 0; }
-}
-@keyframes light-lands {
-  0%, 100% { opacity: 0; }
-  14% { opacity: 1; }
+  to { transform: translateY(666.7%) rotate(-11.3deg); opacity: 0; }
 }
 
 /* ---- The words ----
@@ -727,6 +549,12 @@
 }
 [data-film] .part.hand {
   height: 100%;
+}
+/* Until the film gives them their moment (film/player.js), the words of the later parts would all stand on the first screen. */
+@media screen {
+  [data-film] .part:not(.see, [style]) {
+    visibility: hidden;
+  }
 }
 [data-film] .part[data-shown] :is(a, button, input, label) {
   pointer-events: auto;

@@ -7,10 +7,11 @@
 //                      other with their pictures.
 //   data-low           a tall window that is not high enough for the tall
 //                      photograph with the title below it
-//   data-lights        the first screen: 'off', 'on' while its lights go on, 'done'
-//   data-came          on the frame of the photograph: 'dark' or 'lit', the
-//                      best one that is there. Without it, the small blurred
-//                      picture of the HTML stays (lights.js).
+//   data-lights        the first screen: 'on' while a light passes over the
+//                      photograph, then 'done'
+//   data-came          on the frame of the photograph: 'lit' when it is there.
+//                      Until then one sees the small blurred picture of the
+//                      HTML (lights.js).
 //   data-scheme        the paint
 //
 // window.ngxHome is what this script and the modules of the page share.
@@ -58,7 +59,6 @@
     delete dataset.homeScript;
     delete dataset.film;
     dataset.lights = 'done';
-    home.light?.();
     home.showStills();
     // The asks that a browser without scripts shows (Handover.astro)
     const asks = document.querySelector('noscript[data-asks]');
@@ -74,15 +74,18 @@
   }, true);
 
   dataset.homeScript = '';
-  const isLow = home.markLow();
+  home.markLow();
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
   if (!isCalm && 'VideoDecoder' in window && home.isHigh()) {
     dataset.film = '';
-    // The first picture is asked for before the styles are there.
-    const [imageSrcset, imageSizes] = DARK[isLow ? 'low' : isTall.matches ? 'tall' : 'wide'];
-    const link = Object.assign(document.createElement('link'), {
-      rel: 'preload', as: 'image', type: 'image/avif', imageSrcset, imageSizes, fetchPriority: 'high',
-    });
-    document.head.append(link);
+    /**
+     * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.
+     * No picture of it is asked for before the photograph is there (page.js).
+     */
+    home.askForFilm = () => {
+      const form = isTall.matches ? 'phone' : 'pc';
+      for (const href of MODULES[form] ?? []) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href, fetchPriority: 'low' }));
+      home.index = { form, answer: fetch(INDEX[form]).catch(() => null) };
+    };
   }
 }

@@ -86,7 +86,7 @@ const WEIGHT = {
 const STILL = {
   avif: { 800: 65, 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 106, 1920: 86, 2304: 131, 2880: 182, part: 8 },
   // One width of each, for a browser without AVIF
-  webp: { 800: 106, 804: 82, 960: 22, 1280: 100, 1440: 122, 1536: 72, 2304: 130, part: 14 },
+  webp: { 800: 106, 804: 82, 1280: 100, 1440: 122, 2304: 130, part: 14 },
 };
 /** The two sizes of the film, and what a browser calls its codecs */
 const KINDS = ['small', 'full'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
@@ -372,7 +372,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   expect('the page of parts', templates.filter((e) => e.properties.dataStill !== undefined).flatMap((e) => picturesIn(e)), panels);
   const waiting = new Map(templates.filter((e) => e.properties.dataPicture).map((e) => [String(e.properties.dataPicture), e]));
   for (const [name, want] of [
-    ['dark', ['dark']], ['lights', [`see ${firstScheme}`, 'gem0', 'beam0', 'gem1']],
+    ['lights', ['gem1']],
     ...[firstScheme, ...schemes].map((scheme) => [`see-${scheme}`, [`see ${scheme}`]]),
   ]) {
     for (const [key, isLow] of [[name, false], [`${name}-low`, true]]) {
@@ -401,7 +401,8 @@ const zipped = (file) => zlib.gzipSync(fs.readFileSync(file), { level: 9 }).leng
 /** The bytes of a page, for the limits of WEIGHT, for the reader who loads the most */
 function weigh(html, dist) {
   const source = fs.readFileSync(html, 'utf8'), file = (href) => path.join(dist, href.split(/[?#]/)[0]);
-  const sheets = [...source.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].filter(([tag]) => !/media="print"/.test(tag)).map(([tag]) => file(/href="([^"]+)"/.exec(tag)[1]));
+  // The page has the text of its styles and the addresses of the film (settle-home.mjs), so that nothing waits for another file.
+  const sheets = [...source.matchAll(/<style data-from="([^"]+)">/g)].map(([, from]) => file(from)), modules = JSON.parse(/\bconst MODULES=(\{[^}]*\})/.exec(source)?.[1] ?? '{}');
   const scripts = new Set(), later = new Set(), waiting = [];
   const follow = (at, into) => {
     if (scripts.has(at) || later.has(at)) return;
@@ -416,9 +417,9 @@ function weigh(html, dist) {
   // face, for a system without Hiragino Sans, and the samples of the paints
   const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');
   const own = new Set([...css.matchAll(/url\(["']?([^"')]*\/(?:ngx-sans-\d+\.[^"')]*\.woff2|samples\.[^"')]*\.avif))/g)].map((m) => path.join(dist, '_astro', path.basename(m[1]))));
-  // The photograph, dark and lit with its parts, in the form and the width that weigh the most
+  // The photograph and the glow of its ruby, in the form and the width that weigh the most
   const photographs = { wide: 0, tall: 0, low: 0 };
-  for (const template of elements(readHtml(html)).filter((e) => /^(dark|lights)(-low)?$/.test(e.properties?.dataPicture))) {
+  for (const template of elements(readHtml(html)).filter((e) => new RegExp(`^(see-${SCHEMES[0]}|lights)(-low)?$`).test(e.properties?.dataPicture))) {
     const isLow = String(template.properties.dataPicture).endsWith('-low');
     for (const { properties } of elements(template).filter((e) => e.tagName === 'source' && e.properties.type === 'image/avif')) {
       photographs[isLow ? 'low' : properties.media ? 'tall' : 'wide'] += Math.max(...String(properties.srcSet).split(',').map((item) => length(path.join(dist, item.trim().split(' ')[0]))));
@@ -428,9 +429,16 @@ function weigh(html, dist) {
   // The names of the files of the film are there for each form, and a window loads those of its own.
   const names = [...later].filter((at) => /\/files-(pc|phone)\.[^/]*$/.test(at)), others = [...later].filter((at) => !names.includes(at));
   return {
-    first: zipped(html) + bytes(sheets, zipped) + bytes(scripts, zipped) + bytes(own, length) + Math.max(...Object.values(photographs)),
+    first: zipped(html) + bytes(scripts, zipped) + bytes(own, length) + Math.max(...Object.values(photographs)),
     scripts: bytes([...scripts, ...others], zipped) + Math.max(0, ...names.map(zipped)),
     isComplete: own.size === 3 && Object.values(photographs).every(Boolean) && others.length > 0 && names.length === 2,
+    waits: [
+      ...(!sheets.length || /<link\b(?![^>]*media="print")[^>]*rel="stylesheet"/.test(source) ? ['the first paint for a stylesheet'] : []),
+      ...['pc', 'phone'].filter((form) => {
+        const wanted = [...others, ...names.filter((at) => at.includes(`/files-${form}.`))], given = (modules[form] ?? []).map(file).filter((at) => !scripts.has(at));
+        return wanted.sort().join() !== given.sort().join();
+      }).map((form) => `a script of the film for ${form} for another one`),
+    ],
   };
 }
 
@@ -549,7 +557,8 @@ async function main() {
     }
     const count = checkHome(readHtml(html), lang, { release, prerelease, developing, ...opt }, (message) => problems.push(`${where}: ${message}`));
     if (count) counts.push(`${where} ${count.pc.first} and ${count.pc.page} characters with ${count.pc.links} links (phone ${count.phone.first}, ${count.phone.page}, ${count.phone.links})`);
-    const { isComplete, ...weight } = weigh(html, opt.dist);
+    const { isComplete, waits, ...weight } = weigh(html, opt.dist);
+    for (const what of waits) problems.push(`${where}: a wait, ${what} (scripts/settle-home.mjs; site/DESIGN.md, "The weight of the home page")`);
     if (!isComplete) problems.push(`${where}: a part of the first screen, or the scripts of the film, was not weighed`);
     for (const [part, bytes] of Object.entries(weight)) if (bytes > WEIGHT[part]) problems.push(`${where}: ${part} weighs ${bytes} bytes, over ${WEIGHT[part]} (site/DESIGN.md, "The weight of the home page")`);
     weights.push(`${where} ${Object.entries(weight).map(([part, bytes]) => `${part} ${(bytes / 1000).toFixed(1)}`).join(', ')}`);

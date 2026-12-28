@@ -16,22 +16,14 @@ export const TALL = '(max-aspect-ratio: 17/20)';
 // widths as AVIF, the width as WebP, and how wide it is on the screen. A
 // picture covers its act, so in a low window it is wider than the window.
 // The last form has no condition.
-const PATCH = [['phone', TALL], ['pc', null]], LOW_PATCH = [['pc', null]];
 const FORMS = {
   see: [
     ['phone', TALL, [804, 1206], 804, 'max(100vw, 42.8vh)'],
     ['pc', null, [1536, 2304, 2880], 2304, 'max(100vw, 213.3vh)'],
   ],
   'see-low': [['short', null, [960, 1440, 1800], 1440, '(min-width: 600px) 136vw, 120vw']],
-  // Before the lights go on. It is dark and there for a second, so it is small.
-  dark: [
-    ['phone', TALL, [804], 804, 'max(100vw, 42.8vh)'],
-    ['pc', null, [1536], 1536, 'max(100vw, 213.3vh)'],
-  ],
-  'dark-low': [['short', null, [960], 960, '120vw']],
-  // Parts of the first picture: the ruby without its light, the ruby at its
-  // brightest, and the way of the red light without the light
-  gem0: PATCH, gem1: PATCH, beam0: PATCH, 'gem0-low': LOW_PATCH, 'gem1-low': LOW_PATCH, 'beam0-low': LOW_PATCH,
+  // What the ruby adds to it when it is brightest
+  gem1: [['phone', TALL], ['pc', null]], 'gem1-low': [['pc', null]],
   // Before and after of each scene, and the ruby at the end, for the page without the way around the engine
   panel: [
     ['phone', TALL, [800], 800, 'max(100vw, 46svh)'],

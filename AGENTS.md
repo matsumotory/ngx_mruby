@@ -1357,8 +1357,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
   with the scroll position (`data-film` on the html element: the code calls this
   the film) or its parts stand below each other; `lights.js`
   puts the first photograph on the screen; `page.js` changes between the two,
-  has the paints, and loads `film/` when the first screen has its lights or the
-  reader goes down.
+  has the paints, and loads `film/` when that photograph is there or the reader
+  goes down. After `astro build`, `scripts/settle-home.mjs` puts the styles of the
+  page into its HTML and gives `head.js` the addresses of the scripts of the film,
+  so that no file waits for another one.
   `film/` shows pictures that were made before, and draws nothing itself.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
   words are there, which ask fits, and where a picture lies in the window.
@@ -1620,10 +1622,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
     in the first screen, none over
     another, and no word cut and no page wider than its window, also at 200%
     text; the header at 320 and 402 px with 200% text,
-    here and on a page of the documentation; the first screen without its
-    photographs; the lights after the
-    load, which run once, end within five seconds in the finished photograph
-    and move nothing but painted layers and the words of the first screen; the
+    here and on a page of the documentation; the first paint, which has the
+    title and the button and no word of a later part; the first screen without
+    its photograph; the light after the
+    load, which passes once, ends within 2.5 seconds in the finished photograph
+    and moves nothing but painted layers; the
     parts below each other, under reduced
     motion, in print, without JavaScript, when the script of the page does not
     come, without WebGL 2, without a decoder and

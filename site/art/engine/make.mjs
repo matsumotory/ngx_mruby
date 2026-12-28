@@ -52,7 +52,7 @@ const STEPS = {
   },
   finish() {
     for (const { name, view, paint } of photographs) {
-      const states = paint === FIRST_PAINT ? ['lit', 'dark', 'bare', 'bright'] : ['lit'];
+      const states = paint === FIRST_PAINT ? ['lit', 'bright'] : ['lit'];
       const pictures = finish(name, view, states);
       for (const state of states) fs.writeFileSync(work(`${name}.${state}.f32`), pictures[state]);
     }

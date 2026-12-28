@@ -48,20 +48,8 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
     <div class="photo" data-paint aria-hidden="true">
       {forms.map(({ low, suffix }) => (
         <>
-          <template data-picture={`dark${suffix}`}><Still name="dark-*" class="dark" low={low} first /></template>
           <template data-picture={`see-${firstScheme}${suffix}`}><Still name={`see-*-${firstScheme}`} low={low} first /></template>
-          <template data-picture={`lights${suffix}`}>
-            <div class="lit">
-              <Still name={`see-*-${firstScheme}`} low={low} first />
-              <Still name="gem0-*" class="patch ruby-off" low={low} first />
-              <Still name="beam0-*" class="patch beam-off" low={low} first />
-            </div>
-            <Still name="gem1-*" class="patch ruby-glow" low={low} first />
-            <i class="band"></i>
-            {[0, 1, 2, 3].map((n) => ['request', 'mouth', 'drawn-in'].map((part) => <i class={`${part} n${n}`}></i>))}
-            <i class="spark"></i>
-            <i class="spot"></i>
-          </template>
+          <template data-picture={`lights${suffix}`}><Still name="gem1-*" class="glow" low={low} first /><i class="band"></i></template>
         </>
       ))}
       <noscript><div class="lit"><Still name={`see-*-${firstScheme}`} first /></div></noscript>

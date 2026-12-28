@@ -172,10 +172,10 @@ motion:
     delay: 0ms
     timingFunction: ease
   lights:
-    duration: 4000ms
+    duration: 2200ms
     repeat: 1
   paint:
-    duration: 1300ms
+    duration: 1100ms
     repeat: 1
   card:
     duration: 360ms
@@ -563,7 +563,7 @@ back.
 **The rules of the other pages have an exception here, for the pictures
 only.** An element with `data-paint` is part of a picture: it holds no word
 and no control and is hidden from screen readers, and only there gradients,
-masks and blending are allowed, and lights that go on after the load. One more
+masks and blending are allowed, and a light that passes after the load. One more
 rule is allowed by its name: the large letters have a mask, with which a light
 shows them (`check-css.mjs`, `check-styles.mjs`,
 `check-home.mjs`).
@@ -592,9 +592,10 @@ fits.
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
 - **A clock** moves four things besides, once each and never for more than
-  five seconds: the lights that go on after the load (4 seconds), the light that
-  passes over another paint (1.3 seconds), the ruby that answers (1.5 seconds),
-  and a card (0.4 seconds at most). Nothing flashes more than once a second.
+  2.5 seconds: the light that passes over the photograph when it has come, with
+  the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
+  seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
+  most). Nothing flashes more than once a second.
 - **Nothing runs at rest.** While nothing changes, nothing is drawn and no
   frame is asked for.
 - **A window that changes** keeps its moment: another size, a phone that is
@@ -627,12 +628,26 @@ limit):
 | One file with pictures of the way | 260 kB |
 | All pictures of the way, for a reader on a slow line / on a fast one | 5.5 MB / 15 MB |
 | One of the larger pictures at which it rests | 160 kB |
-| One photograph, by its form and width | 22 kB (960px) to 182 kB (2880px) |
+| One photograph, by its form and width | 50 kB (960px) to 182 kB (2880px) |
 | All photographs in the repository | 10 MB |
 
-**The first screen comes first.** Nothing of the way is asked for until the
-lights are on or the reader goes down. Then the first three files come, and no
-more for a reader who stays there.
+**The first screen is there at once.** The first paint has the title, the button
+and a small blurred photograph from the HTML. The sharp one takes its place as
+soon as it has come, and only then a light passes over it. No word and no picture
+waits for a movement, and what moves there changes its opacity and its place
+only, which costs a phone the least. The words of the later parts are hidden until
+the film gives them their moment.
+
+**No file waits for another one.** A server that has not sent a file for some time
+takes about 0.3 seconds for each, and a browser learns of a file only from the one
+before it. So the HTML has the styles of the page, and the first paint needs
+nothing else. The photograph, the scripts of the way and the list of its pictures
+are asked for at once, as soon as the browser has read the frame of the
+photograph (`lights.js`, `scripts/settle-home.mjs`).
+
+**The photograph comes first.** No picture of the way is asked for until it is
+there or the reader goes down. Then the first three files come, so that the first
+movement of a finger finds them, and no more for a reader who stays there.
 
 **Two sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a wide window
@@ -1385,7 +1400,7 @@ journey, a guide, a reference and a v2 page, light and dark. The 2000px capture 
 2026-12-08 acceptance request; routine checks retain their two patterns.
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
-section. On the home page, look at the parts below each other first, then at the lights after
+section. On the home page, look at the parts below each other first, then at the first second after
 the load, at the page while it goes on by itself, and while one scrolls down and up again. Check the copy success state
 as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what

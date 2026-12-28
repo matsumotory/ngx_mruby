@@ -14,7 +14,7 @@ import HomeFooter from './HomeFooter.astro';
 import HomeHeader from './HomeHeader.astro';
 import { SCHEMES } from './film/schemes.mjs';
 import { inline } from './inline.mjs';
-import { TALL, pictureOf, seeds } from './stills.mjs';
+import { TALL, seeds } from './stills.mjs';
 import { HOME } from './text.mjs';
 import arrange from './head.js?raw';
 import SkipLink from '../own/SkipLink.astro';
@@ -40,14 +40,10 @@ const data = {
 const entry = { ...own, data };
 Astro.locals.siteRoute = makeRoute(Astro, entry, entries);
 
-// head.js asks for the dark photograph before the styles are there.
-const files = ({ srcset, sizes }) => [srcset, sizes];
-const avif = pictureOf('dark-*').sources.filter(({ type }) => type === 'image/avif');
-const DARK = {
-	tall: files(avif.find(({ media }) => media)), wide: files(avif.find(({ media }) => !media)),
-	low: files(pictureOf('dark-*', true).sources[0]),
-};
-const seed = (name) => `--seed: url(${seeds[`./stills/seed-dark-${name}.webp`]})`;
+// lights.js asks for the index of the film and for its scripts, whose addresses scripts/settle-home.mjs writes into the page.
+const indexes = import.meta.glob('./film/reel/*.json', { query: '?url&no-inline', import: 'default', eager: true });
+const INDEX = Object.fromEntries(['pc', 'phone'].map((form) => [form, indexes[`./film/reel/${form}.json`]]));
+const seed = (name) => `--seed: url(${seeds[`./stills/seed-see-${name}.webp`]})`;
 ---
 
 {/* data-home gives the page its one palette (tokens.css), whatever theme the
@@ -57,7 +53,7 @@ const seed = (name) => `--seed: url(${seeds[`./stills/seed-dark-${name}.webp`]})
 	<head>
 		<Head />
 		{/* Before the stylesheets, for which a script would wait */}
-		<script is:inline set:html={`{const DARK=${JSON.stringify(DARK)};\n${inline(arrange)}}`} />
+		<script is:inline set:html={`{const INDEX=${JSON.stringify(INDEX)};const MODULES={};\n${inline(arrange)}}`} />
 		{/* The first screen before its photograph comes */}
 		<style is:inline set:html={`:root{${seed('pc')}}@media ${TALL}{:root{${seed('phone')}}}:root[data-low]{${seed('low')}}`} />
 		<meta name="theme-color" content={themeColors('home')['--color-bg-primary']} />

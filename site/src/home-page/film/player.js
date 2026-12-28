@@ -18,7 +18,7 @@ const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, tim
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
   let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
-  let clear = 0, sharp = null, shownAsk = null, isUnderWay = false;
+  let clear = 0, sharp = null, shownAsk = null;
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -53,8 +53,6 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     }
     shade.style.opacity = most;
     shade.parentElement.style.setProperty('--names', words.at(-1).shown);
-    // Whoever scrolls while the lights of the first screen go on sees its words at once.
-    if (time > 0.01 && !isUnderWay) isUnderWay = words[0].element.toggleAttribute('data-under-way', true);
     const ask = askAt(time);
     if (ask !== shownAsk) remote.offer(shownAsk = ask);
     remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
