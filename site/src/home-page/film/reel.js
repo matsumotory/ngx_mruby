@@ -305,6 +305,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
       next();
     },
     get: (i) => pictures.get(i)?.room,
+    /** Whether the picture at the place `i` is there as a fine one */
+    hasFine: (i) => indexes.length >= FINE && bytesOf(runOf(Math.round(i)), FINE) > 0,
     nearest: nearestTo,
     get isSlow() { return isSlow(line.rate); },
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */

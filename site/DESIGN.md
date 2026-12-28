@@ -584,13 +584,14 @@ fits.
   holds the reader back. Where the reader rests, they go on to the nearest
   place that was made for it, at most 0.4 of the time away, and a picture with more
   light paths and less loss comes there, which is on its way as soon as the reader
-  has stopped. Nobody rests where one place dissolves into the next (15.6 to
+  has stopped. It does not where the pictures of the way are fine and have the pixels
+  of the screen: one sees no difference, and it holds a phone up for 50 ms. Nobody rests where one place dissolves into the next (15.6 to
   17.9): the pictures go on to the place before it or after it.
 - **An edge is there once.** Between two pictures, the page moves both to the
   place between them: for each one it knows how it lies over the next
-  (`art/film/moves.py`). One takes the place of the other in the middle half of the
+  (`art/film/moves.py`). One takes the place of the other in the middle fifth of the
   way only, because what is nearer or farther than the rest still lies a little
-  beside itself (`film/screen.js`).
+  beside itself, and is a blur while both are there (`film/screen.js`).
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the nearest picture that is there goes on as the camera does,
   by the same matrices and for at most twelve pictures. A picture that stands still

@@ -126,6 +126,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   async function sharpen(place) {
     const near = film?.stills.find(({ time: at }) => Math.abs(at - place) < 0.02);
     if (!near || mode !== 'hand' || sharp?.near === near) return;
+    // Its way to the graphics processor holds the page up for some frames. A fine picture does without it, but for a slow line.
+    if (film.isWhole(near.time) && !film.reel.isSlow) return;
     const own = sharp = { near, texture: null };
     try {
       const answer = await fetch((film.isLarge() && near.large) || near.url);
