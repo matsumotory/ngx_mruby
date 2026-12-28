@@ -341,7 +341,7 @@ function inspect(cfg) {
   };
   if (!isHome) role('h1#_top', scale.h1, 'the page title');
   role('.home h1 .phrase', own.title, 'the home page heading');
-  role('.home h2 .phrase, [data-words="enter"] .phrase', own.heading, 'what a part of the film says');
+  role('.scene h2 .phrase, [data-words="enter"] .phrase', own.heading, 'what a part of the film says');
   role('.brand .phrase', own.name, 'the name of the software');
   role('.brand + .large .phrase', own['below-name'], 'what stands below the name');
   role('.says .phrase', own.say, 'the heading of the topics');

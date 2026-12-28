@@ -890,6 +890,7 @@
   line-height: 1.6;
 }
 .more a {
+  padding-block: 6px;
   color: inherit;
   text-decoration: underline 1px;
   text-underline-offset: 0.36em;
@@ -903,6 +904,7 @@
     left: var(--edge);
     right: var(--edge-end);
     width: auto;
+    min-width: 0;
     transform: none;
   }
   /* The ground of the topics: the lower edge of the ruby ends in the dark. */
@@ -1017,6 +1019,7 @@
     margin: 0 var(--edge-end) 0 var(--edge);
   }
   :root:not([data-film]) .hand > .more {
+    height: auto;
     margin-block: 16px var(--floor);
   }
 }
@@ -1116,12 +1119,12 @@
     --edge-end: 0px;
     color-scheme: light;
   }
-  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .more, .pill, .icon) {
+  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .handover, .more, .pill, .icon) {
     display: none !important;
   }
   .home,
   .home-header,
-  .home :is(.stage, .part, .words, .handover, .says) {
+  .home :is(.stage, .part, .words) {
     position: static !important;
     display: block !important;
     height: auto !important;

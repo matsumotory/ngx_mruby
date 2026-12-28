@@ -112,7 +112,7 @@ const measure = (page) => page.evaluate((rubies) => {
   return {
     viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
     isFilm: 'film' in dataset, hasScripts: 'homeScript' in dataset, scroll: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
-    header: edges('.home-header'), footer: edges('.home-footer'), items: shown('.home-header > *').map(box),
+    header: edges('.home-header'), footer: edges('.home-footer'), topics: shown('.handover').map(box)[0]?.top, items: shown('.home-header > *').map(box),
     title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), samples: shown('.schemes label').map(box),
     ruby: { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width },
     left: [...shown(':is(.home h1, .scene h2) .phrase').map((el) => [el.textContent, line(el).left]), ...shown('.home-header .site-title, .watch').map((el) => [el.className, box(el).left])],
@@ -171,7 +171,8 @@ async function checkLayout(page, phone, shouldBeFilm = false) {
     assert.equal(pictures.length, i ? Object.keys(PANELS[name]).length : 1, `${name} has its pictures (panels.mjs)`);
     for (const picture of pictures) assert.ok(picture.left <= left + 0.5 && picture.right >= right - 0.5, `the picture of ${name} does not go from edge to edge`);
     // The photograph of the first screen goes over into the dark where the window is not high enough for it (home.css).
-    if (i) assert.ok(pictures[0].top <= top + 0.5 && pictures.at(-1).bottom >= bottom - 0.5, `the pictures of ${name} do not cover it`);
+    // In a narrow window, the topics stand below the last picture.
+    if (i) assert.ok(pictures[0].top <= top + 0.5 && pictures.at(-1).bottom >= (phone && name === 'hand' && got.topics ? got.topics : bottom) - 0.5, `the pictures of ${name} do not cover it`);
     if (i) assert.ok(Math.abs(top - parts[i - 1].bottom) <= 0.5, `there is something between ${parts[i - 1].name} and ${name}`);
   }
   const limit = HEIGHT[phone ? 'phone' : 'pc'];
@@ -318,9 +319,9 @@ async function checkPictures(page) {
 async function checkPrint(page) {
   await page.emulateMedia({ media: 'print' });
   const got = await page.evaluate(() => {
-    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .says .phrase, .home-versions a, .home-footer nav a')];
+    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .home-versions a, .home-footer nav a')];
     return {
-      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .more, .card, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
+      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .handover, .more, .card, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
       count: words.length,
       lost: words.filter((el) => !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || getComputedStyle(el).maskImage !== 'none').map((el) => el.textContent),
       light: words.filter((el) => getComputedStyle(el).color !== 'rgb(0, 0, 0)').map((el) => el.textContent),
