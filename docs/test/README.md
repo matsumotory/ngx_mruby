@@ -401,7 +401,7 @@ requests, and condition 2 of
 pull request only while the run of the pull request still stands for the
 merge: when the base has moved since that run, CI runs again only when both
 the pull request and the base's new commits change `code` or `tests`. The
-rulesets require `ci-ok` and one approval, but not that the
+rulesets require `ci-ok`, but not that the
 branch is up to date with its base. To build and test the tip of a branch
 by itself, use "Run workflow" (`gh workflow run test.yml --ref master`); the
 nightly run under valgrind is such a run on `master` and `next`
