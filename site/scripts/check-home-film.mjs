@@ -75,22 +75,25 @@ const sharps = path.join(site, 'src/home-page/film/rests'), SHARP = (fs.existsSy
 /** The middle of the widest gap between two of them in the wide film: there the reader sees the film itself, also at rest. */
 const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time).sort((a, b) => a - b).reduce(([middle, wide], time, i, all) => (i && time - all[i - 1] > wide ? [(time + all[i - 1]) / 2, time - all[i - 1]] : [middle, wide]), [28.2, 0])[0];
 let playsH265 = true; // Without it, a phone gets the small pictures only.
-/** Whether a form has the fine pictures */
-const HAS_FINE = Object.fromEntries(['pc', 'phone'].map((form) => [form, Object.values(JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')).codecs)[0].length > 2]));
+/** The runs of a form that are there in the finest size: from which time, and to which */
+const FINE = Object.fromEntries(['pc', 'phone'].map((form) => {
+  const { times, runs, codecs } = JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')), fine = Object.values(codecs)[0][2];
+  return [form, runs.flatMap((first, i) => (fine?.sizes[first] ? [[times[first], times[runs[i + 1]] ?? Infinity, i]] : []))];
+}));
 /** The size of the pictures that a window gets on a fast line: a full one is shown up to 1.25 times as large as it is (index.js). */
-const sizeFor = (form, width, height, dpr) => (HAS_FINE[form] && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 896) ? 'fine' : 'full');
+const sizeFor = (form, width, height, dpr, time) => (FINE[form].some(([from, to]) => time >= from && time < to) && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 896) ? 'fine' : 'full');
 /** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
 async function rests(page) {
   const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
-  const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : sizeFor(form, width, height, await page.evaluate(() => devicePixelRatio));
+  const isSmall = form === 'phone' && !(page.playsH265 ?? playsH265), dpr = await page.evaluate(() => devicePixelRatio);
   let before = -1, quiet = 0, now;
   for (let i = 0; i < 200; i++) {
-    now = await page.evaluate(([all, own]) => {
+    now = await page.evaluate(() => {
       const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
-      const best = film && all.some((time) => Math.abs(time - film.time) < 0.02) ? 'sharp' : own;
-      return { frames: window.frames, pending: window.pending, shown: film?.shown, best, isThere: film ? Math.abs(film.time - film.goal) < 0.5 && film.shown === best : !isFilm };
-    }, [times, large]);
-    quiet = now.frames === before && !now.pending && now.isThere ? quiet + 1 : 0;
+      return { frames: window.frames, pending: window.pending, shown: film?.shown, time: film?.time, isThere: film ? Math.abs(film.time - film.goal) < 0.5 : !isFilm };
+    });
+    const best = now.time === undefined || times.some((time) => Math.abs(time - now.time) < 0.02) ? 'sharp' : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    quiet = now.frames === before && !now.pending && now.isThere && (now.time === undefined || now.shown === best) ? quiet + 1 : 0;
     if (quiet === 2) return;
     before = now.frames;
     await page.waitForTimeout(120);
@@ -619,12 +622,12 @@ const CASES = {
     for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
       const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
       await start(page);
-      await goTo(page, BETWEEN);
+      await goTo(page, width > height ? BETWEEN : 11.1); // where the film itself is seen, and in a tall window its finest pictures
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
-      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor);
+      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor, await timeOf(page));
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
       // The first three bundles come before one knows how fast the line is.
-      const twice = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best && run > 2 ? [`${size} ${run}`] : []; });
+      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
       assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();

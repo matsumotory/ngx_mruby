@@ -8,7 +8,7 @@
 // index = { codec, description, width, height, times, runs: [{ first, sizes, url }] }
 //   times   the time of the film of each picture, the same in all sizes
 //   sizes   the bytes of each picture of a run
-import { FINE, SMALL, createLine, isSlow, nextFile, runsAhead } from './line.js';
+import { FINE, FULL, SMALL, createLine, isSlow, nextFile, runsAhead } from './line.js';
 
 export async function canPlay(index) {
   if (!('VideoDecoder' in globalThis)) return false;
@@ -26,6 +26,8 @@ const TOGETHER = 3; // files on their way at the same time
 const PATIENCE = 6000; // ms in which the server has none of the files: then the page does without the film
 const MISHAPS = 2;     // of the browser's decoder in a row
 const JUMP = 1 / 12;   // runs per ms, nine windows in a second: whoever is faster has gone to another place, and stays there
+
+const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
 
 /**
  * `indexes` has that of the small pictures and those of the larger ones. `guess` is the rate of the line as far as it is
@@ -46,6 +48,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
   let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
+  let hand = HAND;
   const middle = () => (isJump ? target : runOf(head)); // the run that matters most
 
   // ---- The files ----
@@ -83,7 +86,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   /** Brings what the reader needs next. */
   function ask() {
     if (isBroken || !isShown()) return;
-    const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
+    const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, hand, rate: line.rate, wait: line.wait };
     const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state)]);
     let under = 0, waiting = 0;
     for (const [run, file] of files) {
@@ -98,7 +101,9 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     };
     const largest = Math.min(indexes.length, most());
     // The picture at which the reader will rest comes first, and as large as the window can show it.
+    const workOf = (size) => work[size] ?? (size === FINE ? 3 * (work[FULL] ?? 0) : 0); // before the first fine run, by its pixels
     let best = largest;
+    if (best === FINE && target !== null && !(Math.max(workOf(FINE), bytesOf(target, FINE) / line.rate) * 1.5 < 1 / Math.max(pace, hand))) best = FULL; // as in line.js
     while (target !== null && best > SMALL && !bytesOf(target, best)) best--;
     if (target !== null && best > SMALL && !isSlow(line.rate) && sizeOf(target) < best) {
       waiting += bytesOf(target, best);
@@ -106,7 +111,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
       bring(target, best);
     }
     for (; under < TOGETHER; under++) {
-      const file = nextFile({ ...state, waiting, most: largest, sizeOf, bytesOf, isComing: (run) => Boolean(files.get(run)?.coming), workOf: (size) => work[size] ?? 0 });
+      const file = nextFile({ ...state, waiting, most: largest, sizeOf, bytesOf, isComing: (run) => Boolean(files.get(run)?.coming), workOf });
       if (!file) return;
       waiting += bytesOf(file.run, file.size);
       bring(file.run, file.size);
@@ -223,7 +228,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   }
 
   return {
-    count,
+    count, work,
     /** Where a time of the film is between two pictures: their number, with a fraction */
     placeOf(time) {
       let low = 0, high = count - 1;
@@ -237,8 +242,9 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
       return low + (time - times[low]) / (times[high] - times[low]);
     },
     timeOf: (i) => times[Math.min(count - 1, Math.max(0, Math.round(i)))],
-    /** The playhead is at the picture `place`, and goes on in the direction `direction`. */
-    seek(place, direction) {
+    /** The playhead is at the picture `place`, and goes on in the direction `direction`, or `isByItself` at a pace that one knows. */
+    seek(place, direction, isByItself = false) {
+      hand = isByItself ? 0 : HAND;
       const now = performance.now(), from = runOf(head), i = Math.round(place), passed = now - seenAt;
       if (direction) [way, hasMoved] = [direction, true];
       if (passed > 120) { // how fast the reader goes, over a part of a second
