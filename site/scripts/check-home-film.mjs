@@ -52,7 +52,7 @@ const view = (width, height, deviceScaleFactor = 1) => ({ viewport: { width, hei
 const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
 // Windows whose words are below a wide picture: half of a large screen, and a small window
 const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024), 'LARGE TABLET': view(1032, 1253) };
-const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
+const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820), FLAT: view(1440, 760), HIGH: view(1366, 920) }, READ = { ...OTHERS, SMALL: view(320, 640) };
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
 const JOIN = { shift: 1, likeness: 0.5, light: 9 };
@@ -661,10 +661,17 @@ const CASES = {
         await other.waitForTimeout(300);
         assert.equal(await partOf(other), name, `the words at ${time}`);
         seen[name] = await small(await pictureOf(other, `part-${form}-${name}-late`));
+        if (name === 'tools') { // The words have gone, and those of the next part are not there yet.
+          await other.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(89.9) * own.viewport.height));
+          await other.waitForFunction(() => Math.abs(window.ngxHome.film.time - 89.9) < 0.3, null, { timeout: 5000 });
+          await other.waitForTimeout(300);
+          seen.between = await small(await pictureOf(other, `part-${form}-between-late`));
+        }
       }
-      for (const name of Object.keys(TIMES)) {
+      for (const name of Object.keys(seen)) {
         const far = await Promise.all(Object.values(right).map((png) => differs(seen[name], png))), nearest = Object.keys(right)[far.indexOf(Math.min(...far))];
-        assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
+        if (name === 'between') assert.ok(['tools', 'key'].includes(nearest), `${form}: after the words of tools one sees the picture of ${nearest} again`);
+        else assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
       }
       await both.close();
     }));

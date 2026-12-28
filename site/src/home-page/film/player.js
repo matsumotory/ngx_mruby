@@ -21,7 +21,7 @@ const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, tim
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
   let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
-  let clear = 0, sharp = null, shownAsk = null, parked = null;
+  let clear = 0, sharp = null, shownAsk = null, parked = null, hasSign = false; // a small picture stands for a part of the way
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -90,9 +90,11 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k, ways = between(film.moves[i] ?? [], k);
     if (!a || !b) { // They are late. The nearest one that is there goes on as the camera does, or the film would stop and leap.
       const near = reel.nearest(place), sign = film.signs ? signAt(time) : -1, [comes, , , goes] = Object.values(WORDS)[partAt(time)];
-      // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its place.
+      // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its
+      // place. Then none of another part comes back, also where no words are, until the pictures of the way are there again.
       const isOther = near === null || (Math.abs(near - place) > FAR && partAt(reel.timeOf(near)) !== partAt(time));
-      if (sign >= 0 && isOther && time >= comes && time <= goes) {
+      hasSign = sign >= 0 && isOther && (hasSign || (time >= comes && time <= goes));
+      if (hasSign) {
         a = b = film.signs;
         [shown, ways] = [0, Array(2).fill(placeOfSign(sign, form))];
       } else {
@@ -100,7 +102,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
         a = b = reel.get(near);
         [shown, ways] = [0, Array(2).fill(carried(film.moves, near, place))];
       }
-    }
+    } else hasSign = false;
     screen.show({
       a, b, k: shown, ways, sharp: sharp?.texture, clear,
       turn: Math.round(place),
