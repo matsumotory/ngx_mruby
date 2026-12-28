@@ -26,7 +26,7 @@ puts build_log unless File.exist?(mruby)
 script = suite_path('test/t/cases/_string_utf8.rb')
 t.assert('mruby with MRB_UTF8_STRING', 'the String methods that mruby has count characters') do
   want = `#{RbConfig.ruby} -Ku #{script} 2>&1`.split("\n")
-  t.assert_equal 22, want.size
+  t.assert_equal 23, want.size
   t.assert_equal want, `#{mruby} #{script} 2>&1`.split("\n")
 end
 
@@ -61,12 +61,8 @@ t.assert('mruby with MRB_UTF8_STRING', 'an expression whose source is a part of 
   t.assert_equal ['[true, true, true, 0, nil]'] * 2, regexp_out[12, 2]
 end
 
-t.assert('mruby with MRB_UTF8_STRING', 'String#byteindex with a regular expression') do
-  t.assert_equal '[4, 4, true, 4, nil, 4, nil, nil, IndexError]', regexp_out[14]
-end
-
 t.assert('mruby with MRB_UTF8_STRING', 'the time and the memory of a method with many matches') do
-  lines = regexp_out[15..-1] || []
+  lines = regexp_out[14..-1] || []
   t.assert_equal 22, lines.size
   t.assert_equal([], lines.reject { |line| line.end_with?(': in proportion"') })
 end
