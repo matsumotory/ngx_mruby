@@ -16,9 +16,9 @@
 //   does stops it, and the reader goes on from there, by hand or with the
 //   button. So does what takes the film away. The other button leads back to
 //   the start.
-// - The header offers the ask of the scene. While a card is open, the film
-//   waits, and goes on when it is closed. At the end what one asks for stands in
-//   the middle of the ruby, which answers what is handed over, and is as before.
+// - The header offers all topics. While a card is open, the film waits, and goes
+//   on when it is closed. At the end the topics stand in the middle of the ruby, or
+//   below it in a narrow window. It answers what is handed over, and is as before.
 // - A link to the asks leads to the end of the film.
 // - Another paint, another window and a browser without one of the codecs show the
 //   same moment. Where the film cannot go on, the page shows its parts, and the
@@ -32,9 +32,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { askText } from '../src/home-page/asks.mjs';
+import { LIST, askText } from '../src/home-page/asks.mjs';
 import { mix } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -52,7 +52,8 @@ const view = (width, height, deviceScaleFactor = 1) => ({ viewport: { width, hei
 const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
 // Windows whose words are below a wide picture: half of a large screen, and a small window
 const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024), 'LARGE TABLET': view(1032, 1253) };
-const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
+const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820), FLAT: view(1440, 760), HIGH: view(1366, 920) }, READ = { ...OTHERS, SMALL: view(320, 640) };
+const NET = 14; // the runs after the first one of which small files come before the first move (NET in film/line.js)
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
 const JOIN = { shift: 1, likeness: 0.5, light: 9 };
@@ -92,7 +93,10 @@ async function rests(page) {
       const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
       return { frames: window.frames, pending: window.pending, shown: film?.shown, time: film?.time, isThere: film ? Math.abs(film.time - film.goal) < 0.5 : !isFilm };
     });
-    const best = now.time === undefined || times.some((time) => Math.abs(time - now.time) < 0.02) ? 'sharp' : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    const own = now.time === undefined ? null : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    // A fine picture that has the pixels of the screen has no larger one over it (WHOLE in index.js).
+    const isWhole = own === 'fine' && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr <= 1.1 * (form === 'phone' ? 2432 : 1920);
+    const best = own === null || (!isWhole && times.some((time) => Math.abs(time - now.time) < 0.02)) ? 'sharp' : own;
     quiet = now.frames === before && !now.pending && now.isThere && (now.time === undefined || now.shown === best) ? quiet + 1 : 0;
     if (quiet === 2) return;
     before = now.frames;
@@ -458,20 +462,22 @@ async function isOpen(page, name, when) {
     const card = document.querySelector('.card:popover-open');
     return id ? card?.id === id && history.state?.card === id : !card && !history.state?.card;
   }, name && `card-${name}`, { timeout: 3000 }).catch(() => assert.fail(`${when}: ${name ? `the card ${name} does not open` : 'the card does not close'}`));
-  if (name) assert.equal(await page.locator(`#card-${name} .ask-text`).textContent(), askText(LANG, name), `${when}: the text on the card`);
+  if (name === 'others') assert.equal(await page.locator('#card-others [data-open]').count(), LIST.length, `${when}: the list of all topics`);
+  else if (name) assert.equal(await page.locator(`#card-${name} .ask-text`).textContent(), askText(LANG, name), `${when}: the text on the card`);
 }
 const inFilm = async (context, time, more) => { const page = await open(context, more); await start(page); await goTo(page, time, 3); return page; };
 const CASES = {
-  async 'the first screen comes without the film, and then come three bundles'(context) {
+  async 'the first screen comes without the film, and then come its first files'(context) {
     const page = await open(context, { waits: false }), runs = () => [...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[4] ?? []))].map(Number).sort((a, b) => a - b);
-    // They come on their own, so that the first movement of a finger finds them, and no more for a reader who does nothing.
+    // They come on their own, so that the first movement of a finger finds them, and the small ones as far as a flick goes. No more come for a reader who does nothing.
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     const files = await page.evaluate(() => performance.getEntriesByType('resource').map(({ name, startTime, responseEnd }) => ({ name, startTime, responseEnd })));
     const { responseEnd: photograph } = files.find(({ name }) => /\/see-/.test(name)), first = Math.min(...files.filter(({ name }) => BUNDLE.test(name)).map(({ startTime }) => startTime));
     assert.ok(first >= photograph, `a picture of the film is asked for ${Math.round(photograph - first)} ms before the photograph is there`);
     assert.ok(first - photograph < 1500, `the first pictures of the film are asked for only ${Math.round(first - photograph)} ms after the photograph is there`);
     await page.waitForTimeout(3000);
-    assert.deepEqual(runs(), [0, 1, 2], 'the bundles for a reader who does not go down');
+    assert.deepEqual(runs(), Array.from({ length: NET + 1 }, (_, n) => n), 'the bundles for a reader who does not go down');
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return run > 2 ? [size] : []; }))], ['small'], 'the size of those after the first three');
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
     assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
   },
@@ -499,6 +505,24 @@ const CASES = {
     for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
+    // Where nothing moves, it says why.
+    const calm = await browser.newContext({ ...PC, reducedMotion: 'reduce' }), still = await open(calm, { url: `${home}#gauge` });
+    const says = (tab, words) => tab.waitForFunction((text) => document.querySelector('body > pre')?.textContent.includes(text), words, { timeout: 15_000 }).catch(async () => assert.fail(`the gauge does not say "${words}": ${await tab.locator('body > pre').textContent().catch(() => 'it is not there')}`));
+    await says(still, 'less motion');
+    await calm.close();
+    for (const [words, own, prepare] of [
+      ['not high enough', view(844, 390)],
+      ['no WebGL 2', PHONE, (tab) => tab.addInitScript(() => { delete window.WebGL2RenderingContext; const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...more); }; })],
+      ['Edge 143', { ...PC, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0' }],
+    ]) {
+      const one = await browser.newContext(own), tab = await one.newPage();
+      await prepare?.(tab);
+      await tab.goto(`${home}#gauge`);
+      await says(tab, words);
+      const { right, width: wide } = await tab.locator('body > pre').evaluate((element) => ({ right: element.getBoundingClientRect().right, width: innerWidth }));
+      assert.ok(right <= wide, `the gauge goes beyond the window, to ${right.toFixed(0)} of ${wide} px`);
+      await one.close();
+    }
   },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
@@ -583,28 +607,37 @@ const CASES = {
       notes.push(`edges between two pictures ${shares.map((share) => share.toFixed(2)).join(', ')}`);
     }
   },
-  async 'a quick finger on a fast line to a far server sees no small pictures, and rests at a clear one'(context) {
-    // The server needs 300 ms until it starts to answer. A latency of the browser's own would hold up the end of an answer, as a slow line does.
-    const page = await open(context, { prepare: (tab) => tab.route(BUNDLE, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 300); }); await route.continue(); }) });
-    await start(page);
-    await page.waitForTimeout(2500); // The reader looks at the first screen.
-    const got = await page.evaluate(([to, time]) => new Promise((resolve) => {
-      const seen = new Set(), from = performance.now();
-      let sharpAt = 0;
-      const step = () => {
-        const passed = performance.now() - from, { film } = window.ngxHome;
-        if (passed < time) scrollTo({ top: to * (1 - (1 - passed / time) ** 3), behavior: 'instant' }); // as after a movement of a finger
-        seen.add(film.shown);
-        if (!sharpAt && film.shown === 'sharp') sharpAt = passed - time;
-        if (passed < time + 4000) requestAnimationFrame(step);
-        else resolve({ seen: [...seen], rests: film.time, sharpAt });
-      };
-      step();
-    }), [scroll.inverse(16.9) * PC.viewport.height, 900]);
-    assert.ok(!got.seen.includes('small'), `the pictures on the way are ${got.seen.join(', ')}`);
-    assert.equal(got.rests, 18.4, 'the reader rests where one place dissolves into the next');
-    assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
-    notes.push(`sharp ${(got.sharpAt / 1000).toFixed(1)} s after a quick movement`);
+  async 'a quick finger on a fast line finds a picture nearly everywhere, small ones from a far server only, and rests at a clear one'(context) {
+    for (const [wait, most] of [[300, 0.15], [15, 0.05]]) {
+      // The server needs so many ms until it starts to answer. A latency of the browser's own would hold up the end of an answer, as a slow line does.
+      const page = await open(context, { prepare: (tab) => tab.route(BUNDLE, async (route) => { await new Promise((resolve) => { setTimeout(resolve, wait); }); await route.continue(); }) });
+      await start(page);
+      await page.waitForTimeout(2500); // The reader looks at the first screen.
+      const got = await page.evaluate(([to, time]) => new Promise((resolve) => {
+        const seen = new Set(), from = performance.now();
+        let sharpAt = 0, before = 0, moved = 0, late = 0;
+        const step = () => {
+          const passed = performance.now() - from, { film } = window.ngxHome;
+          if (passed < time) scrollTo({ top: to * (1 - (1 - passed / time) ** 3), behavior: 'instant' }); // as after a movement of a finger
+          seen.add(film.shown);
+          if (film.time !== before) {
+            moved++;
+            if (film.shown === 'near') late++;
+            before = film.time;
+          }
+          if (!sharpAt && film.shown === 'sharp') sharpAt = passed - time;
+          if (passed < time + 4000) requestAnimationFrame(step);
+          else resolve({ seen: [...seen], rests: film.time, sharpAt, late: late / moved });
+        };
+        step();
+      }), [scroll.inverse(16.9) * PC.viewport.height, 900]);
+      assert.ok(wait > 100 || !got.seen.includes('small'), `the pictures on the way are ${got.seen.join(', ')}, from a server that answers after ${wait} ms`);
+      assert.ok(got.late <= most, `${(100 * got.late).toFixed(0)} % of the frames that move have no picture of their moment, from a server that answers after ${wait} ms`);
+      assert.equal(got.rests, 18.4, 'the reader rests where one place dissolves into the next');
+      assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
+      notes.push(`${(100 * got.late).toFixed(0)} % without their picture and sharp after ${(got.sharpAt / 1000).toFixed(1)} s in a quick movement, from a server that answers after ${wait} ms`);
+      await page.close();
+    }
   },
   async 'a line that the browser has seen as slow gets the small pictures, and that of a mobile network the same as others'(context) {
     for (const [connection, size] of [[{ type: 'cellular', effectiveType: '3g', saveData: false }, 'small'], [{ type: 'cellular', effectiveType: '4g', saveData: false }, 'full']]) {
@@ -629,12 +662,28 @@ const CASES = {
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
       const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor, await timeOf(page));
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
-      // The first three bundles come before one knows how fast the line is.
-      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
+      // The first three bundles come before one knows how fast the line is, and after them the small ones for the first flick.
+      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
       assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();
     }
+  },
+  async 'where the finest pictures do not come, a place at which the film rests gets its larger one'(context) {
+    await context.close();
+    const own = view(402, 874, 3), other = await browser.newContext(own), isFinest = (url) => { const [, , , size, run] = BUNDLE.exec(url.pathname) ?? []; return size === 'fine' && Number(run) > 2; };
+    const page = await open(other, { prepare: (tab) => tab.route(isFinest, () => {}) }), { time } = SHARP.find((one) => one.form === 'phone' && sizeFor('phone', 402, 874, 3, one.time) === 'fine');
+    await start(page);
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * own.viewport.height));
+    await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.02 && window.ngxHome.film.shown === 'sharp', time, { timeout: 8000 })
+      .catch(async () => assert.fail(`at ${time}, one sees a ${await page.evaluate(() => window.ngxHome.film.shown)} picture`));
+    await other.close();
+  },
+  async 'a jump over the scenes leaves none of their words at the end'(context) {
+    const page = await inFilm(context, 0);
+    await goTo(page, END);
+    const left = await page.evaluate(() => [...document.querySelectorAll('.part:not([data-shown])')].filter((part) => ['--k', '--a'].some((name) => Number(getComputedStyle(part).getPropertyValue(name)) > 0)).map((part) => part.dataset.words));
+    assert.deepEqual(left, [], 'the parts that are not shown, and whose words stand there (home.css)');
   },
   async 'the heading steps back while one reads the line on the machine'(context) {
     const page = await inFilm(context, 28.2), light = () => page.evaluate(() => [...document.querySelectorAll('[data-words="route"] h2 .phrase')].map((line) => Number(getComputedStyle(line).opacity)));
@@ -661,10 +710,17 @@ const CASES = {
         await other.waitForTimeout(300);
         assert.equal(await partOf(other), name, `the words at ${time}`);
         seen[name] = await small(await pictureOf(other, `part-${form}-${name}-late`));
+        if (name === 'tools') { // The words have gone, and those of the next part are not there yet.
+          await other.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(89.9) * own.viewport.height));
+          await other.waitForFunction(() => Math.abs(window.ngxHome.film.time - 89.9) < 0.3, null, { timeout: 5000 });
+          await other.waitForTimeout(300);
+          seen.between = await small(await pictureOf(other, `part-${form}-between-late`));
+        }
       }
-      for (const name of Object.keys(TIMES)) {
+      for (const name of Object.keys(seen)) {
         const far = await Promise.all(Object.values(right).map((png) => differs(seen[name], png))), nearest = Object.keys(right)[far.indexOf(Math.min(...far))];
-        assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
+        if (name === 'between') assert.ok(['tools', 'key'].includes(nearest), `${form}: after the words of tools one sees the picture of ${nearest} again`);
+        else assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
       }
       await both.close();
     }));
@@ -828,14 +884,13 @@ const CASES = {
     await page.clock.runFor(1500);
     assert.deepEqual([(await stateOf(page)).state, await page.evaluate(() => Math.round(scrollY))], ['end', Math.round(WINDOWS * height)], `the film is not at its end after ${SECONDS} seconds`);
   },
-  async 'the header offers the ask of the scene'(context) {
+  async 'the header offers all topics, wherever the reader is'(context) {
     const page = await open(context), pill = page.locator('.home-header .pill');
     await start(page);
-    for (const time of [0, 14.8, 35, 57.2, 72, 90.6, 104, END]) {
+    for (const time of [0, 35, 72, END]) {
       await goTo(page, time);
-      const want = askAt(await timeOf(page));
       await pill.click();
-      await isOpen(page, want, `the header at ${time}`);
+      await isOpen(page, 'others', `the header at ${time}`);
       await page.keyboard.press('Escape');
       await isOpen(page, null, `the header at ${time}, closed`);
     }
@@ -854,28 +909,34 @@ const CASES = {
     await round(page).click();
     await runs(page, 'before a card');
     await page.locator('.home-header .pill').click();
-    await waits('the header', 'try-route');
+    await waits('the header', 'others');
     // The button below the answer comes when it has happened, and stays long enough to be pressed.
     const button = page.locator('.scene-route[data-offers] .try');
     assert.equal(await button.count(), 0, 'the button of a scene is there before the answer');
     await button.waitFor({ timeout: 15_000 });
     assert.ok(await timeOf(page) >= ANSWERS.route[1], 'the button of a scene is there before the answer');
     await button.click();
-    await waits('a scene', 'try-route');
+    await waits('a scene', 'route');
     // Whoever has stopped the page by hand before the card is not taken along.
     await page.keyboard.press('ArrowDown');
     await rests(page);
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-route', 'a card at rest');
+    await isOpen(page, 'others', 'a card at rest');
     await page.keyboard.press('Escape');
     await isOpen(page, null, 'a card at rest, closed');
     await rests(page);
     assert.equal((await stateOf(page)).state, 'idle', 'a card starts the film');
   },
-  async 'what one asks for stands in the middle of the ruby'(context) {
+  async 'the topics stand in the middle of the ruby, or below it in a narrow window'(context) {
     await context.close();
     for (const [name, own] of Object.entries(READ)) {
       const other = await browser.newContext(own), page = await inFilm(other, END);
+      if (own.viewport.width < 600) { // The ring is as wide as the window there, and goes up behind the header (frameOf() in film/plan.js).
+        const [middle, top, header] = await page.evaluate(() => [parseFloat(document.querySelector('.stage').style.getPropertyValue('--ruby-top')), document.querySelector('.handover').getBoundingClientRect().top, document.querySelector('.home-header').getBoundingClientRect().bottom]), edge = middle + own.viewport.width / 2;
+        assert.ok(edge <= top + 1 && edge - header >= 0.4 * own.viewport.width, `${name}: the ring around the ruby ends at ${edge.toFixed(0)} px, between the header, which ends at ${header.toFixed(0)}, and the topics, which start at ${top.toFixed(0)}`);
+        await other.close();
+        continue;
+      }
       const words = await page.locator('.handover').evaluate((element) => { const { left, right, top, bottom } = element.getBoundingClientRect(); return [(left + right) / 2, (top + bottom) / 2]; });
       const ring = await ringOf(await pictureOf(page, `ruby-${name}`), words);
       assert.ok(ring?.points > 60, `${name}: the ring around the last ruby is not found`);
@@ -889,11 +950,11 @@ const CASES = {
     for (const [name, own] of Object.entries({ PC, PHONE })) {
       const other = await browser.newContext(own), page = await inFilm(other, END);
       await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
-      const before = await pictureOf(page, `answer-${name}-before`), give = page.locator('.handover > .pill');
+      const before = await pictureOf(page, `answer-${name}-before`), give = page.locator('.topics [data-open="docker"]');
       const lightOf = async (png) => (await sharp(png).stats()).channels.slice(0, 3).reduce((sum, { mean }) => sum + mean, 0);
       const { scroll: top } = await numbers(page);
       await give.click();
-      await isOpen(page, 'docker', `${name}: the button in the ruby`);
+      await isOpen(page, 'docker', `${name}: a topic at the end`);
       await page.locator('#card-docker [data-copy]').click();
       await isQuiet(page, 'behind a card whose text has been copied');
       await page.locator('#card-docker .shut-card').click();
@@ -909,6 +970,20 @@ const CASES = {
       assert.ok(far <= SAME, `${name}: the ruby is not as before (${far.toFixed(2)} of 255, over ${SAME})`);
       await other.close();
     }
+  },
+  async 'a reader with the keyboard keeps sight of the topic to which the focus comes back'(context) {
+    const page = await inFilm(context, END), topic = page.locator('.topics [data-open="route"]');
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+    await page.locator('.topics [data-open="use"]').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await isOpen(page, 'route', 'a topic with the keyboard');
+    await page.locator('#card-route [data-copy]').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => 'answers' in document.documentElement.dataset, null, { timeout: 3000 }).catch(() => assert.fail('the ruby does not answer'));
+    await page.waitForTimeout(400);
+    assert.deepEqual(await topic.evaluate((element) => [element === document.activeElement, getComputedStyle(element.closest('.topics')).opacity]), [true, '1'], 'the topic with the focus, while the ruby answers');
   },
   async 'another paint, and back'(context) {
     const page = await inFilm(context, 28.2), choose = async (scheme) => { await goTo(page, 0); await page.locator(`.schemes input[value="${scheme}"]`).check({ force: true }); await goTo(page, 28.2, 2); await page.waitForTimeout(500); await rests(page); };
@@ -1085,7 +1160,7 @@ const CASES = {
   async 'a card on the way'(context) {
     const page = await inFilm(context, 57.2), before = await numbers(page);
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-budget', 'the header');
+    await isOpen(page, 'others', 'the header');
     await isQuiet(page, 'behind a card');
     await page.keyboard.press('Escape');
     await isOpen(page, null, 'the header, closed');
@@ -1117,7 +1192,7 @@ const CASES = {
     // The words and the asks go on without the line, and the page does not become another one.
     assert.deepEqual([await isFilm(page), await partOf(page)], [true, 'tools'], 'without a connection, the reader sees the words of the scene');
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-tools', 'the header without a connection');
+    await isOpen(page, 'others', 'the header without a connection');
     await page.keyboard.press('Escape');
     page.isCut = false;
     await page.waitForFunction(() => ['full', 'sharp'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));
@@ -1212,6 +1287,7 @@ try {
       ...Object.entries(READ).map(([name, own]) => [`words ${name}`, () => checkWords(name, own)]),
       ...Object.entries(CASES).map(([name, run]) => [name, inContext(PC, run)]),
     ].filter(([name]) => name.includes(options.only)), cases = looks.length;
+    if (!cases) failures.push(`no look has "${options.only}" in its name`);
     const work = async (some) => { for (let next = some.shift(); next; next = some.shift()) await next[1]().catch((error) => { failures.push(`${next[0]}: ${error.message}`); }); };
     const [alone, others] = [true, false].map((isAlone) => looks.filter(([name]) => ALONE.test(name) === isAlone));
     await Promise.all(Array.from({ length: TOGETHER }, () => work(others)));

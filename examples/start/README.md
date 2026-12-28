@@ -26,7 +26,7 @@ expose this configuration as a public service.
 ## Start the local proxy
 
 ```console
-$ git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+$ git clone --depth 1 --branch next https://github.com/matsumotory/ngx_mruby.git
 $ cd ngx_mruby/examples/start
 $ docker compose up --build --wait
 ```

@@ -131,7 +131,7 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        assert.equal(await page.locator('.handover > .pill:visible').count(), 1, 'the button that hands over an ask is visible');
+        assert.equal(await page.locator('.topics button:visible').count(), 6, 'the topics that one can talk over are visible');
         await page.locator('#agent').screenshot({ path: path.join(out, `${base}-asks.png`) });
       }
       if (id === 'proxy-examples') {

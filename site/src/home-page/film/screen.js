@@ -6,8 +6,9 @@
 // edge twice. So both move to the place between them first: for each picture
 // there is a matrix that takes a place in it to that in the next one
 // (art/film/moves.py). What is nearer or farther than most of the picture still
-// lies a little beside itself. So one picture takes the place of the other in the
-// middle half of the way only, and before and after it one sees a single one.
+// lies a little beside itself, and both together have an eighth less of the edges
+// than one. So one picture takes the place of the other in the middle fifth of the
+// way only, and before and after it one sees a single one.
 // The same matrices take a picture that is there on while the next ones are late.
 //
 // A picture of the reel is kept as its light in full and its color in a quarter
@@ -234,7 +235,7 @@ export async function createScreen(canvas) {
       }
       gl.uniform4f(fit, ...part);
       ways.forEach((matrix, i) => gl.uniformMatrix3fv([toA, toB][i], true, matrix));
-      gl.uniform4f(mixing, smooth(0.25, 0.75, k), sharp ? clear : 0, 0, isPainted ? 1 : 0);
+      gl.uniform4f(mixing, smooth(0.4, 0.6, k), sharp ? clear : 0, 0, isPainted ? 1 : 0);
       gl.uniform1f(seed, turn % 64);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },

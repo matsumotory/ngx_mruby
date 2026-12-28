@@ -28,7 +28,8 @@
   `gh pr ready <number>`, then have a separate agent review the PR with the checklist
   in AGENTS.md, post its findings as a PR comment, and merge with a merge commit when
   the conditions in AGENTS.md hold ("Branches and pull requests" in AGENTS.md says
-  what a draft, ready and the recorded CI result mean). Publish a release (and
+  what a draft, ready and the recorded CI result mean). For a change of the home
+  pages alone, that review may follow the merge ("The site" in AGENTS.md). Publish a release (and
   its tag) only after the owner's go-ahead for that release, as "Branches and
   pull requests" in AGENTS.md says. The merge of a fix from an advisory's private
   fork and the publication of an advisory need a go-ahead as well: ask for it, then

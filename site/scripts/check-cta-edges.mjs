@@ -64,9 +64,9 @@ try {
           const page = await context.newPage();
           await page.goto(server.url + (lang === 'ja' ? '/ja/' : '/'));
           await page.evaluate(() => document.fonts.ready);
-          for (const place of ['scene', 'ruby', 'card']) {
-            if (place === 'card') await page.evaluate(() => document.getElementById('card-docs').showPopover());
-            const control = page.locator({ scene: '.scene-route .try', ruby: '.handover > .pill', card: '#card-docs .pill' }[place]);
+          for (const place of ['scene', 'card']) {
+            if (place === 'card') await page.evaluate(() => document.getElementById('card-use').showPopover());
+            const control = page.locator({ scene: '.scene-route .try', card: '#card-use .pill' }[place]);
             for (const state of ['rest', 'hover', 'focus', 'active']) {
               await page.mouse.move(0, 0);
               await control.evaluate(el => el.blur());

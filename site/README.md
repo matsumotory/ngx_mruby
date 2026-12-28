@@ -336,10 +336,10 @@ with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
 no sample. It shows in pictures what one Ruby file of the test suite does,
 `test/html/home_gateway.rb` ([The pictures of the home
-page](DESIGN.md#the-pictures-of-the-home-page)), and hands over a text for an
-agent for each of its three uses ([The asks of the home
-page](DESIGN.md#the-asks-of-the-home-page)), with which the agent runs the same
-rules in Docker, from [`examples/gateway/`](../examples/gateway/README.md); the
+page](DESIGN.md#the-pictures-of-the-home-page)), and hands over texts with which a
+reader talks a use over with an agent ([The asks of the home
+page](DESIGN.md#the-asks-of-the-home-page)). One of them runs the same rules in
+Docker, from [`examples/gateway/`](../examples/gateway/README.md). The
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
@@ -445,7 +445,8 @@ push to `next`.
   of `docs/HANDOFF.md`), and the author of a pull request that touches
   `site/`, `docs/` or `examples/` runs `npm run check:ci` in `site/`,
   which runs the checks of the build job and every browser check ("Site
-  CI" in `docs/test/README.md`). Pushes are not filtered by path because
+  CI" in `docs/test/README.md`; for the home pages alone, `npm run
+  check:home`, which may follow the merge: "The site" in `AGENTS.md`). Pushes are not filtered by path because
   `docs/` links to files outside `docs/` and `site/` (`AGENTS.md`,
   `build_config.rb`, `.github/workflows/test.yml` and others), and the
   generator stops on a link to a path that git does not track: a merge
@@ -538,4 +539,6 @@ script is first shown to fail on a planted fault; once it exists,
 `npm run check:ci` runs it, which the author of every pull request that
 touches `site/` or `docs/` runs, and `site.yml` runs the checks that need
 no browser on every push to `next`. "The site" in
-[AGENTS.md](../AGENTS.md#the-site) lists the scripts and what each checks.
+[AGENTS.md](../AGENTS.md#the-site) lists the scripts and what each checks, and
+says what a change of the home pages alone needs before the merge, and what
+after it.

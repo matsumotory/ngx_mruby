@@ -8,14 +8,17 @@ export const END = 120;
 /** Until this time the ruby answers, after an ask has been handed over. */
 export const ANSWER = 122.6;
 
-/** [windows scrolled, time of the film]. Where something has happened, it nearly rests, so that nobody passes by the answer and the button below it. */
+/**
+ * [windows scrolled, time of the film]. Where something has happened, it is slower, so that nobody passes by the answer
+ * and the button below it, but it goes on: who scrolls and sees nothing move thinks that the page hangs.
+ */
 const SCROLL = [
   [0, 0], [0.18, 2.5], [0.34, 4.6], [0.80, 8.4], [1.05, 12], [1.30, 16.4], [1.48, 17.8], [1.92, 25],
   [2.33, 30.9], [2.43, 31.6], [2.62, 32.3], [2.77, 33.4], [2.92, 34], [3.06, 34.5], [3.16, 35.6], [3.42, 38.6],
-  [3.76, 42.6], [4.44, 43.95], [4.70, 47], [5.05, 51], [5.50, 54], [6.30, 62.0], [6.66, 64.9],
-  [6.74, 65.5], [7.42, 66.05], [7.62, 68.5], [8.02, 78], [8.28, 82],
-  [8.66, 86.2], [8.72, 86.42], [9.40, 87.9], [9.64, 90.5], [9.85, 92.4], [10.10, 94.8], [10.20, 95.3], [10.76, 97.15], [10.96, 99.5],
-  [11.40, 106.2], [11.75, 108.6], [11.88, 110.1], [12.40, 111.25], [12.75, 114], [13.10, 117.4], [13.40, 119], [13.60, 120],
+  [3.96, 43.95], [4.22, 47], [4.57, 51], [5.02, 54], [5.82, 62.0], [6.18, 64.9],
+  [6.26, 65.5], [6.60, 66.05], [6.74, 66.8], [6.88, 68.5], [7.28, 78], [7.54, 82],
+  [7.92, 86.2], [7.98, 86.42], [8.34, 87.9], [8.46, 88.5], [8.62, 90.5], [8.83, 92.4], [9.08, 94.8], [9.18, 95.3], [9.54, 97.15], [9.74, 99.5],
+  [10.18, 106.2], [10.53, 108.6], [10.66, 110.1], [11.02, 111.25], [11.36, 114], [11.70, 117.4], [12.00, 119], [12.20, 120],
 ];
 /**
  * [seconds, time of the film]. Here, too: the reader reads the answer and can press the button. A line of Ruby that
@@ -25,11 +28,11 @@ const SCROLL = [
  */
 const PLAY = [
   [0, 0], [1.5, 0.6], [2.3, 3.0], [4.9, 8.0], [6.1, 11.6], [6.9, 14.6], [7.6, 16.4], [8.3, 18.2], [9.5, 25],
-  [10.9, 30.9], [11.4, 31.6], [12.9, 32.3], [13.5, 33.4], [14.5, 34], [15.7, 34.5], [16.7, 37], [17.7, 41], [18.4, 42.6],
-  [22.2, 43.9], [23.2, 48], [24.2, 51.2], [25.4, 54],
-  [28.8, 62.0], [30.1, 65.0], [30.8, 65.36], [31.5, 65.4], [31.9, 65.5], [35.8, 66.05], [36.2, 67.4], [37.1, 76], [38.2, 81.5],
-  [40.2, 86.0], [40.9, 86.25], [41.5, 86.28], [41.8, 86.36], [45.8, 87.9], [46.6, 89.6],
-  [48.0, 92.4], [49.3, 94.8], [50.0, 95.6], [52.2, 96.8], [53.3, 98.8], [54.9, 105.6], [56.5, 108.4], [57.3, 109.6], [61.1, 111.1], [63.3, 117.4], [65.0, 120],
+  [10.9, 30.9], [11.4, 31.6], [12.9, 32.3], [13.5, 33.4], [14.5, 34], [15.7, 34.5], [16.7, 37], [17.3, 38.6],
+  [20.3, 43.9], [21.3, 48], [22.3, 51.2], [23.5, 54],
+  [26.9, 62.0], [28.2, 65.0], [28.9, 65.36], [29.6, 65.4], [30.0, 65.5], [32.0, 66.05], [32.6, 66.8], [32.9, 68.6], [33.7, 76], [34.8, 81.5],
+  [36.8, 86.0], [37.5, 86.25], [38.1, 86.28], [38.4, 86.36], [40.7, 87.9], [41.5, 89.6],
+  [42.9, 92.4], [44.2, 94.8], [44.9, 95.6], [46.8, 96.8], [47.8, 98.8], [49.4, 105.6], [51.0, 108.4], [51.8, 109.6], [54.6, 111.1], [56.8, 117.4], [58.5, 120],
 ];
 export const scroll = through(SCROLL), play = through(PLAY);
 export const WINDOWS = scroll.last[0], SECONDS = play.last[0];
@@ -39,8 +42,8 @@ export const WORDS = {
   see: [-2, -1, 0.3, 2.3],
   enter: [3.2, 4.6, 8.4, 10.2],
   route: [21.4, 23.2, 44.0, 46.0],
-  budget: [48.8, 50.6, 66.1, 68.0],
-  tools: [77.4, 79.4, 88.0, 88.9],
+  budget: [48.8, 50.6, 66.7, 68.3],
+  tools: [77.4, 79.4, 88.2, 89.0],
   key: [92.4, 93.4, 97.2, 98.9],
   name: [108.6, 109.2, 111.3, 112.8],
   hand: [116.4, 119.0, 999, 1000],
@@ -50,7 +53,7 @@ export const ANSWERS = { route: [34.0, 34.2], budget: [65.0, 65.35], tools: [86.
 /** When the reader reads what stands on the machine: from then on, until the second line comes, the first one steps back. Two bright lines at a time draw the eyes to and fro. */
 export const READS = { route: [31.0, 31.5] };
 /** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
-export const OFFERS = { route: [42.4, 42.8], budget: [65.39, 65.49], tools: [86.27, 86.35] };
+export const OFFERS = { route: [38.6, 39.1], budget: [65.39, 65.49], tools: [86.27, 86.35] };
 /** Which part a time belongs to: from the middle between the words of the one before and its own */
 const FROM = Object.values(WORDS).map(([comes], i, all) => (i ? (all[i - 1][3] + comes) / 2 : -Infinity));
 export const partAt = (time) => FROM.findLastIndex((from) => time >= from);
@@ -68,8 +71,6 @@ export function placeOfSign(i, form) {
   const [across, down] = SHEET[form];
   return [1 / across, 0, (i % across) / across, 0, 1 / down, Math.floor(i / across) / down, 0, 0, 1];
 }
-/** The ask that fits what the reader sees (asks.mjs) */
-export const askAt = (time) => (time < 21 ? 'docker' : time < 48 ? 'try-route' : time < 75 ? 'try-budget' : time < 101 ? 'try-tools' : 'docker');
 
 /** From the last scene to the last ruby */
 const TO_RUBY = [97, 105.6];
@@ -86,6 +87,13 @@ const SCENE = { pc: [0, 0.95], phone: [0.123, 0.70] }, RING = 0.5;
 export const barAt = (time) => mix(SCENE.phone[1], 0.765, smooth(52, 60.6, time) * (1 - smooth(62.2, 64.5, time)));
 /** A narrow window shows at least this share of the width of a wide picture, and may be so much larger than any picture. */
 const LEAST = { pc: 0.6, phone: 0.56 }, LARGER = 1.65;
+/**
+ * While one reads in a scene, the camera of the pictures hardly moves. So the page itself goes on towards them, from the
+ * first to the second of these times, and every step of the reader moves something. It comes back from the third to the
+ * fourth one, where the camera is fast.
+ */
+const NEARER = [[38.6, 45.2, 46.6, 50.5], [83.8, 88.8, 89.4, 92.2], [94.2, 97.4, 97.8, 99.4]], MOST = 1.045;
+export const nearerAt = (time) => mix(1, MOST, Math.max(...NEARER.map(([from, to, back, gone]) => smooth(from, to, time) * (1 - smooth(back, gone, time)))));
 const AIR = 8; // px between a scene and the words or the header, where there is room
 const OVER = 4; // px by which a scene may reach over the letters of its heading when the picture then covers the stage
 /**
@@ -98,14 +106,17 @@ const OVER = 4; // px by which a scene may reach over the letters of its heading
 export function frameOf(form, { width, height, header, words, names }, time = 0) {
   const { shape, last } = PICTURE[form], cover = Math.max(height, width / shape), isWide = form === 'pc';
   const most = isWide ? Math.min(cover, width / shape / LEAST.pc) : cover, whole = [most, (most - height) * 0.49];
-  const mixed = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)], frame = ([high, above]) => ({ high, above });
-  if (isWide && words < 0.55 * height) return frame(whole);
+  const mixed = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)], nearer = nearerAt(time);
+  const frame = ([high, above], middle) => ({ high: high * nearer, above: (middle + above) * nearer - middle });
+  if (isWide && words < 0.55 * height) return frame(whole, height / 2);
   const [from, to] = SCENE[form], least = isWide ? width / shape / LARGER : LEAST.phone * cover;
-  const room = words - header, high = (to - from) * most <= room + OVER ? most : Math.min(most, Math.max(least, (room - 2 * AIR) / (to - from)));
-  const above = from * high - header - Math.min(AIR, Math.max(0, (words - header - (to - from) * high) / 2));
-  const ring = Math.min(cover, Math.max(0.9 * width / shape, (names - header - 2 * AIR) / RING));
-  const scene = [high, isWide ? above : Math.max(0, above, barAt(time) * high - words)], ruby = isWide ? whole : [ring, Math.max(0, last[1] * ring - (header + names) / 2)];
-  return frame(mixed(mixed(whole, scene, roomAt(time)), ruby, smooth(...TO_RUBY, time)));
+  const room = words - header, high = (to - from) * most * MOST <= room + OVER ? most : Math.min(most, Math.max(least, (room - 2 * AIR) / (to - from) / MOST));
+  // When the page has come nearer, that much more of the scene is above and below.
+  const above = from * high - header - Math.min((AIR + (MOST - 1) * room / 2) / MOST, Math.max(0, (room - (to - from) * high) / 2));
+  // The ring around the last ruby: between the header and the names below it, or as wide as the window, with its lower edge above them.
+  const ring = Math.min(cover, Math.max(width / shape, (names - header - 2 * AIR) / RING)), middle = Math.min((header + names) / 2, names - AIR - RING * ring / 2);
+  const scene = [high, isWide ? above : Math.max(0, above, barAt(time) * high - words)], ruby = isWide ? whole : [ring, Math.max(0, last[1] * ring - middle)];
+  return frame(mixed(mixed(whole, scene, roomAt(time)), ruby, smooth(...TO_RUBY, time)), (header + words) / 2);
 }
 
 /**

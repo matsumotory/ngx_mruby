@@ -33,8 +33,8 @@ import { themeColors } from './lib/tokens.mjs';
 import { claudeLink, codexLink } from './lib/page-actions.mjs';
 import { examples } from './lib/proxy-examples.mjs';
 import { SITE_URL } from './lib/site.mjs';
-import { ASKS, LIST, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
-import { ANSWERS, END, OFFERS, WINDOWS, WORDS, askAt, scroll } from '../src/home-page/film/plan.js';
+import { ASKS, LIST, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
+import { ANSWERS, END, OFFERS, WINDOWS, WORDS, scroll } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME } from '../src/home-page/text.mjs';
@@ -63,7 +63,7 @@ const SHAPES = [[320, 640], [402, 874], [844, 390], [768, 1024], [1024, 768], [1
 // Text of twice the size, in the layouts for a wide window and for a phone
 const LARGE_TEXT = [[1440, 900], [402, 874], [390, 664], [1024, 1366]];
 
-const SCENES = Object.keys(HOME.en.scenes), IDS = Object.keys(ASKS.en), FIRST = askAt(0);
+const SCENES = Object.keys(HOME.en.scenes), IDS = Object.keys(ASKS.en), FIRST = TOPICS[0];
 const langOf = (route) => (route === '/ja/' ? 'ja' : 'en');
 
 // The pages of a browser share its clipboard: only one of them copies at a time.
@@ -112,7 +112,7 @@ const measure = (page) => page.evaluate((rubies) => {
   return {
     viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
     isFilm: 'film' in dataset, hasScripts: 'homeScript' in dataset, scroll: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
-    header: edges('.home-header'), footer: edges('.home-footer'), items: shown('.home-header > *').map(box),
+    header: edges('.home-header'), footer: edges('.home-footer'), topics: shown('.handover').map(box)[0]?.top, items: shown('.home-header > *').map(box),
     title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), samples: shown('.schemes label').map(box),
     ruby: { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width },
     left: [...shown(':is(.home h1, .scene h2) .phrase').map((el) => [el.textContent, line(el).left]), ...shown('.home-header .site-title, .watch').map((el) => [el.className, box(el).left])],
@@ -171,7 +171,8 @@ async function checkLayout(page, phone, shouldBeFilm = false) {
     assert.equal(pictures.length, i ? Object.keys(PANELS[name]).length : 1, `${name} has its pictures (panels.mjs)`);
     for (const picture of pictures) assert.ok(picture.left <= left + 0.5 && picture.right >= right - 0.5, `the picture of ${name} does not go from edge to edge`);
     // The photograph of the first screen goes over into the dark where the window is not high enough for it (home.css).
-    if (i) assert.ok(pictures[0].top <= top + 0.5 && pictures.at(-1).bottom >= bottom - 0.5, `the pictures of ${name} do not cover it`);
+    // In a narrow window, the topics stand below the last picture.
+    if (i) assert.ok(pictures[0].top <= top + 0.5 && pictures.at(-1).bottom >= (phone && name === 'hand' && got.topics ? got.topics : bottom) - 0.5, `the pictures of ${name} do not cover it`);
     if (i) assert.ok(Math.abs(top - parts[i - 1].bottom) <= 0.5, `there is something between ${parts[i - 1].name} and ${name}`);
   }
   const limit = HEIGHT[phone ? 'phone' : 'pc'];
@@ -211,7 +212,7 @@ async function checkApart(page, name, what) {
       const { left, right, top, bottom } = (isLine ? range : el).getBoundingClientRect();
       return { name: el.textContent.trim().slice(0, 24) || el.getAttribute('aria-label') || el.className, left, right, top, bottom };
     });
-    const own = `.part[data-words="${part}"]`, boxes = shown(`${own} .phrase, ${own} :is(.pill, .link, .note), ${own} .more p > span, .rounds[data-away] button, .home-header > *`), found = [];
+    const own = `.part[data-words="${part}"]`, boxes = shown(`${own} .phrase, ${own} :is(.pill, .topics button), ${own} .more > span, .rounds[data-away] button, .home-header > *`), found = [];
     boxes.forEach((a, i) => { for (const b of boxes.slice(i + 1)) if (a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) found.push(`${a.name} and ${b.name}`); });
     return { over: found, count: boxes.length };
   }, name);
@@ -318,9 +319,9 @@ async function checkPictures(page) {
 async function checkPrint(page) {
   await page.emulateMedia({ media: 'print' });
   const got = await page.evaluate(() => {
-    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .says .phrase, .home-versions a, .home-footer nav a')];
+    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .home-versions a, .home-footer nav a')];
     return {
-      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .more, .card, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
+      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .handover, .more, .card, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
       count: words.length,
       lost: words.filter((el) => !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || getComputedStyle(el).maskImage !== 'none').map((el) => el.textContent),
       light: words.filter((el) => getComputedStyle(el).color !== 'rgb(0, 0, 0)').map((el) => el.textContent),
@@ -345,7 +346,7 @@ async function checkForcedColors(page) {
   await page.emulateMedia({ forcedColors: 'active' });
   const got = await page.evaluate(() => {
     const edge = (q) => { const s = getComputedStyle(document.querySelector(q)); return ['borderTop', 'outline'].some((line) => parseFloat(s[`${line}Width`]) > 0 && s[`${line}Style`] !== 'none'); };
-    return { paints: [...document.querySelectorAll('.schemes i')].filter((el) => getComputedStyle(el).backgroundImage.includes('samples')).length, without: ['.paper', '.home-header .pill', '.handover > .pill', '.try'].filter((q) => !edge(q)) };
+    return { paints: [...document.querySelectorAll('.schemes i')].filter((el) => getComputedStyle(el).backgroundImage.includes('samples')).length, without: ['.paper', '.home-header .pill', '.try'].filter((q) => !edge(q)) };
   });
   await page.emulateMedia({ forcedColors: 'none' });
   assert.equal(got.paints, SCHEMES.length, 'the samples of the paints are lost with forced colors');
@@ -400,8 +401,9 @@ async function checkPointer(page) {
   for (const { text, contrast } of measured) assert.ok(contrast >= 4.5, `with the pointer on it, "${text}" in the header has a contrast of ${contrast.toFixed(2)}`);
   await page.mouse.move(0, 0);
 }
-const othersOf = (page) => page.locator('.more .link');
-const titleOf = (lang, name) => (name === 'words' ? HOME[lang].own : ASKS[lang][name].say.join(lang === 'ja' ? '' : ' '));
+/** The button of the header opens the list of all topics. Some of them stand at the end of the page as well. */
+const othersOf = (page) => pillOf(page), lineOf = (page, name) => page.locator(`#card-others [data-open="${name}"]`), topicOf = (page, name) => page.locator(`.topics [data-open="${name}"]`);
+const titleOf = (lang, name) => (name === 'words' ? HOME[lang].own : ASKS[lang][name].topic);
 // Notes what the page gives to the clipboard, which only Chromium lets a program read, and to another app.
 const noteCopies = (page) => page.evaluate(() => {
   const own = navigator.clipboard.writeText.bind(navigator.clipboard);
@@ -509,14 +511,14 @@ async function checkCard(page, engine, { open, name, lang, way = 'click', close 
   await hasFocus(page, back, `${when}: its card, then ${close}`);
 }
 
-/** The buttons that hand over an ask: that of the header, those below the answers of the scenes, and that in the ruby */
+/** The buttons that hand over an ask: those below the answers of the scenes, and the topics at the end */
 async function checkButtons(page, engine, lang) {
   assert.equal(await pillOf(page).getAttribute('role'), 'button', 'with scripts, the link of the header is a button');
-  for (const [i, way] of WAYS.entries()) await checkCard(page, engine, { open: pillOf(page), name: FIRST, lang, way, close: CLOSES[i], when: `the button of the header with ${way}` });
   for (const [i, [scene, name]] of Object.entries(SCENE_ASKS).entries()) await checkCard(page, engine, { open: page.locator(`.scene-${scene} .try`), name, lang, way: WAYS[i], close: CLOSES[3 - i], when: `the button of ${scene}` });
-  await checkCard(page, engine, { open: page.locator('.handover > .pill'), name: 'docker', lang, close: 'Escape', when: 'the button in the ruby' });
+  assert.deepEqual(await page.locator('.topics button').allTextContents(), TOPICS.map((name) => titleOf(lang, name)), 'the topics at the end');
+  for (const [i, name] of TOPICS.entries()) await checkCard(page, engine, { open: topicOf(page, name), name, lang, way: WAYS[i % 3], close: CLOSES[i % 4], when: `the topic ${name}` });
 }
-/** The list of the other asks: each line says what one asks for, and opens its card. */
+/** The list of all topics: each line opens its card. */
 async function checkList(page, engine, lang) {
   await othersOf(page).click();
   await expectOpen(page, 'others', 'the list');
@@ -532,7 +534,7 @@ async function checkList(page, engine, lang) {
 async function openFromList(page, name, when) {
   await othersOf(page).click();
   await expectOpen(page, 'others', `${when}: the list`);
-  await page.locator(`#card-others [data-open="${name}"]`).click();
+  await lineOf(page, name).click();
   await expectOpen(page, name, when);
 }
 /**
@@ -585,8 +587,7 @@ async function checkPageLink(page, lang) {
 async function checkRefused(page, lang) {
   await refuse(page);
   const name = FIRST, card = page.locator(`#card-${name}`), when = 'a refused clipboard';
-  await pillOf(page).click();
-  await expectOpen(page, name, when);
+  await openFromList(page, name, when);
   await card.locator('[data-copy]').click();
   await page.waitForFunction(() => getSelection().toString(), null, { timeout: 3000 }).catch(() => assert.fail(`${when}: nothing is selected`));
   // The lines may stand further apart than those of the text.
@@ -606,7 +607,7 @@ async function checkRefused(page, lang) {
  */
 async function checkSteps(page, start, url) {
   const goDown = async (top) => { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top); await rests(page); };
-  const open = () => pillOf(page).click();
+  const open = () => openFromList(page, FIRST, 'a card');
   const reaches = {
     'a step forward': async () => { await CLOSE['its button'](page); await expectOpen(page, 'nothing', 'closed'); await page.goForward(); },
     'the page loaded again': () => page.reload(),
@@ -639,8 +640,8 @@ async function checkKeyboard(page, engine, lang) {
   const next = () => page.keyboard.press(engine === webkit ? 'Alt+Tab' : 'Tab', { delay: 60 });
   const at = () => page.evaluate(() => {
     const el = document.activeElement;
-    return el === document.body ? 'nowhere' : el.matches('.home-header .pill') ? 'the button of the header' : el.matches('.try') ? `the button of ${el.closest('.part').dataset.words}` : el.matches('.handover > .pill') ? 'the button in the ruby'
-      : el.matches('.more .link') ? 'the button of the list' : el.matches('.other-asks button') ? `the line ${el.dataset.open}` : el.matches('[data-copy]') ? 'the button that copies' : el.closest('.card') ? 'the card' : el.className || el.tagName;
+    return el === document.body ? 'nowhere' : el.matches('.home-header .pill') ? 'the button of the header' : el.matches('.try') ? `the button of ${el.closest('.part').dataset.words}` : el.matches('.topics button') ? `the topic ${el.dataset.open}`
+      : el.matches('.other-asks button') ? `the line ${el.dataset.open}` : el.matches('[data-copy]') ? 'the button that copies' : el.closest('.card') ? 'the card' : el.className || el.tagName;
   });
   const goTo = async (name, most = 25) => {
     for (let i = 0; i < most; i++) {
@@ -655,7 +656,10 @@ async function checkKeyboard(page, engine, lang) {
   });
   await goTo('the button of the header');
   await page.keyboard.press('Enter');
-  await expectOpen(page, FIRST, 'the Enter key on the button of the header');
+  await expectOpen(page, 'others', 'the Enter key on the button of the header');
+  await goTo(`the line ${FIRST}`, 4);
+  await page.keyboard.press('Enter');
+  await expectOpen(page, FIRST, 'the Enter key on a line of the list');
   await goTo('the button that copies', 4);
   await copies('Enter', FIRST);
   const stops = new Set();
@@ -670,18 +674,15 @@ async function checkKeyboard(page, engine, lang) {
   await expectOpen(page, 'nothing', 'the Escape key on the card');
   await hasFocus(page, pillOf(page), 'the Escape key on the card');
   for (const scene of Object.keys(SCENE_ASKS)) await goTo(`the button of ${scene}`);
-  await goTo('the button in the ruby');
-  await goTo('the button of the list');
+  await goTo(`the topic ${TOPICS[0]}`);
+  await goTo(`the topic ${TOPICS.at(-1)}`, TOPICS.length);
   await page.keyboard.press('Space');
-  await expectOpen(page, 'others', 'the Space key on the button of the list');
-  await goTo(`the line ${LIST[1]}`, 4);
-  await page.keyboard.press('Enter');
-  await expectOpen(page, LIST[1], 'the Enter key on a line of the list');
+  await expectOpen(page, TOPICS.at(-1), 'the Space key on a topic');
   await goTo('the button that copies', 4);
-  await copies('Space', LIST[1]);
+  await copies('Space', TOPICS.at(-1));
   await page.keyboard.press('Escape');
-  await expectOpen(page, 'nothing', 'the Escape key on a card from the list');
-  await hasFocus(page, othersOf(page), 'the Escape key on a card from the list');
+  await expectOpen(page, 'nothing', 'the Escape key on the card of a topic');
+  await hasFocus(page, topicOf(page, TOPICS.at(-1)), 'the Escape key on the card of a topic');
 }
 
 /** No word of a card or of the list is cut, and neither scrolls to the side. */
@@ -694,9 +695,9 @@ async function checkSheetsFit(page, what) {
     await CLOSE['its button'](page);
     await expectOpen(page, 'nothing', `the card ${name} ${what}`);
   };
-  await pillOf(page).click();
-  await fits(FIRST);
-  await othersOf(page).evaluate((el) => el.click()); // Below the last ruby, whose place in a low window is another check
+  await openFromList(page, 'route', what); // the longest one
+  await fits('route');
+  await othersOf(page).click();
   await fits('others');
 }
 
@@ -791,11 +792,11 @@ async function checkLateScript(page, lang, url) {
   assert.ok(await card.isVisible(), 'a script that comes late shuts the card that is open');
   await card.locator('.shut-card').click();
   await card.waitFor({ state: 'hidden' });
-  await page.locator('.handover > .pill').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
+  await topicOf(page, 'docker').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
   assert.deepEqual([await list.first().isVisible(), await isFilm(page)], [false, false], 'a script that comes late leaves the parts where they are');
   await noteCopies(page);
-  await page.locator('.handover > .pill').click();
-  await expectOpen(page, 'docker', 'the button in the ruby after a script that comes late');
+  await topicOf(page, 'docker').click();
+  await expectOpen(page, 'docker', 'a topic after a script that comes late');
   await page.locator('#card-docker .pill').click();
   await page.waitForFunction((text) => window.copied === text, askText(lang, 'docker'), { timeout: 3000 }).catch(() => assert.fail('a script that comes late does not copy an ask'));
   await CLOSE.Escape(page);
@@ -942,9 +943,11 @@ const requestsOf = (page) => { const asked = []; page.on('request', (request) =>
 const LOST = /^The page shows its pictures: (null|the graphics processor has gone)\.$/;
 const TOGETHER = 4; // pages of one browser at the same time
 const lines = new Map(); // of the pages that wait for their turn, for each browser
+let isLooked = false;    // `--only` has a word of at least one of them
 /** One page of its own for `check`, which throws when something is wrong with it. `own` are the options of the browser, and `before` runs before the page is opened. */
 function look(browser, label, own, check, before = () => {}) {
   if (!label.includes(options.only)) return undefined;
+  isLooked = true;
   const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), turn = line.shift().then(() => attempt());
   line.push(turn);
   return turn;
@@ -999,16 +1002,15 @@ async function checkRoute(browser, engine, route) {
     assert.deepEqual(asked.filter((address) => /\/panel-/.test(address)), [], 'the film loads the pictures of the page of parts');
     await checkPaints(page);
     await noteCopies(page);
-    await checkCard(page, engine, { open: pillOf(page), name: FIRST, lang, when: 'the button of the header' });
-    // What a scene offers, and with it the button of the header
+    await checkCard(page, engine, { open: lineOf(page, FIRST), name: FIRST, lang, isListed: true, when: 'the list of the header' });
+    // What a scene offers
     for (const [i, scene] of Object.keys(SCENE_ASKS).entries()) {
       await goToTime(page, OFFERS[scene][1] + 0.1);
       const open = page.locator(`.scene-${scene} .try`), name = SCENE_ASKS[scene];
       await checkCard(page, engine, { open, name, lang, close: CLOSES[i], when: `the button of ${scene}` });
-      assert.equal(await pillOf(page).getAttribute('data-open'), name, `beside the answer of ${scene}, the button of the header opens another ask`);
     }
     await goToTime(page, END);
-    await checkCard(page, engine, { open: page.locator('.handover > .pill'), name: 'docker', lang, when: 'the button in the ruby' });
+    await checkCard(page, engine, { open: topicOf(page, 'docker'), name: 'docker', lang, when: 'a topic at the end' });
     await page.waitForFunction(() => !('answers' in document.documentElement.dataset) && !document.getAnimations().length, null, { timeout: 10_000 });
     await checkPrint(page);
     assert.deepEqual(errors, [], 'no page exception');
@@ -1159,6 +1161,11 @@ try {
         checkFirst(await measure(page), true, true);
         await checkCuts(page, what, await isFilm(page) ? '.home-header, .see' : undefined);
         await checkSideways(page, what);
+        if (await isFilm(page)) {
+          await goToTime(page, END);
+          await checkCuts(page, `at the end ${what}`, '.hand');
+          await checkApart(page, 'hand', `at the end ${what}`);
+        }
         if (reducedMotion === 'reduce') await checkSheetsFit(page, what);
       }, allowFilm);
     }
@@ -1168,6 +1175,7 @@ try {
 } finally {
   await server.close();
 }
+if (!isLooked) failures.push(`no look has "${options.only}" in its name`);
 if (failures.length) {
   for (const failure of failures) console.log(failure);
   console.log(`check-home-interaction: ${failures.length} failure(s); a picture of each is in build-screenshots/interaction/`);

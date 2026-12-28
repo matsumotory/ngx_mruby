@@ -75,7 +75,7 @@ typography:
       fontSize: min(2.9vw, 5.1svh)
       fontWeight: 700
     say:
-      fontSize: min(2.5vw, 4.1svh)
+      fontSize: min(2.4vw, 3.3svh)
       fontWeight: 700
   en:
     h1:
@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 65000ms
+    duration: 58500ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -333,14 +333,28 @@ problems that it solves: the model API has to be another one, a key uses too
 many tokens, an agent must not call a tool. A scene therefore begins with what
 the reader wants, the machine shows what happens, and the answer comes when it
 has happened. Only then a button comes, the only white one in the view, and it
-does the one thing that follows: the reader's agent tries exactly this, in
-Docker and without an API key.
+does the one thing that follows: it opens what the reader's agent is asked
+about exactly this.
 
-This replaces two things of 2026-12-27. The second line of a heading stood
+This replaces what stood there on 2026-12-27: the second line of a heading was
 there in gray from the beginning, and said the answer before it was to be seen.
-And at the end of the page a reader had to choose one of ten names, before
-knowing what for. Now the ruby says one thing, and what else one can ask for is
-a list behind one link. The pictures are the same.
+The pictures are the same.
+
+### Something to talk over with an agent, adopted on 2026-12-29
+
+A reader does not come to run a container. They have a system, and want to know
+what the software could do for it. An ask therefore starts a conversation: the
+agent asks how the system is, compares ways to do it, with what speaks for each
+and what against it, shows the configuration and the Ruby of the one that the
+reader has chosen, and changes nothing before the reader agrees.
+
+At the end of the page six topics stand below each other, and the reader chooses
+one. The button of the header opens the same list from everywhere, with some more.
+
+This replaces two things of 2026-12-28. The page led to a trial in Docker, from its
+first button to its last one. And what else one could ask for stood behind a small
+link at the lower left, where nobody found it. The trial is one of the six topics
+now, and it ends with the reader's own system.
 
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
@@ -367,21 +381,19 @@ One machine, whose pictures go on with the scroll position. From the top:
    tokens is refused, and an MCP tool that a client may not call is refused, but
    passes with the key of a client that may. The first line says what the reader
    wants, the second one the answer, when it has happened, and below it comes the
-   button that lets an agent try it.
+   button that takes it to the reader's agent.
 4. The name of the software, and what the three uses have in common: all of it is
    decided in Ruby.
-5. The ruby, which fills the window. In it stands what a reader says to an agent,
-   large, with the button that hands it over and what makes it easy: no API key is
-   needed. Below it are the way to the other asks
-   ([The asks of the home page](#the-asks-of-the-home-page)), the license, which
-   leads to the source, and which version one tries.
+5. The ruby, which fills the window. In it, or below it in a narrow window, stand
+   the topics that a reader can talk over with an agent, under one heading
+   ([The asks of the home page](#the-asks-of-the-home-page)). At the foot is the
+   license, which leads to the source.
 6. The footer: the newest pre-release and the newest stable release from the
    git tags, the links to the documentation and the project, the author and the
    license. Until v3.0.0, the stable number leads to the v2 documentation.
 
 The header stays in the window: the logo, the documentation, the other
-language, and a button that opens the ask for what the page shows at that
-moment. Two round buttons at the lower right let the page go on by itself and
+language, and a button that opens the list of all topics. Two round buttons at the lower right let the page go on by itself and
 lead back to the start.
 
 The links to documents, releases
@@ -399,9 +411,11 @@ chosen for the documentation.
 - **Only the machine is elaborate.** All of the work goes into its pictures:
   the paint, the metal, the glass, the light. What a reader presses is plain.
   The one white button of a view is what the page offers at that moment: to let
-  it go on by itself on the first screen, to try it below an answer, to ask in
-  the ruby. What is always there has a thin line only: the button of the header
-  and the two round ones. A word has no frame, plate, shadow or color of its own.
+  it go on by itself on the first screen, to take it to an agent below an answer.
+  At the end there is none, because the reader chooses there: the topics are lines
+  of the same weight. What is always there has a thin line only: the button of the
+  header and the two round ones. A word has no frame, plate, shadow or color of
+  its own.
   A control that looks like a part of the machine is a mistake, and so is a
   second white button in the same view.
 - **There is one ruby**, and it is where everything is decided. Nothing else on
@@ -435,7 +449,7 @@ which come from the git tags:
 | Page, computer / phone | 370 / 365 | 580 / 575 |
 | Title / the two lines of another part | 24 / 22 | 40 / 40 |
 | Sentences besides the asks | 0 | 0 |
-| Line of what one says / rule / text of an ask | 14 / 22 / 180 | 24 / 50 / 300 |
+| Topic / first line / rule / text of an ask | 13 / 32 / 28 / 200 | 24 / 60 / 60 / 360 |
 | Links, header and footer included | 16 | 16 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
@@ -444,21 +458,24 @@ other words away; it does not raise a limit. Three were raised once, on
 to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
 40, and that of the links, from 15 to 16. A scene did not say which problem of
 the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. The rules behind the numbers:
+source where it says what one tries. Those of an ask, which stands on its card
+only, were raised on 2026-12-29: an ask that talks something over says what the
+agent asks first and what it compares. The rules behind the numbers:
 
 - One thing is said once. A heading has no text under it.
 - The first line is what the reader wants or has, and the second one is what
   happens. Both are plain statements: no question mark, no full stop, no figure of
   speech, no word that only a reader of the documentation knows.
-- What can be pressed says in full what happens, wherever it stands: a button
-  names the agent each time. これを頼む says neither who is asked nor how.
+- What can be pressed says in full what happens: a button names the agent each
+  time, and the topics stand under a heading that does. これを頼む says neither who
+  is asked nor how.
 - An agent or an app of another maker is named only on the card, where a button
   opens it, and not in a heading.
 - The line of Ruby on the machine is the rule itself, not an example of it. It
   stands word for word in `test/html/home_gateway.rb`, which a test runs, in
   `RUBY` of `text.mjs`, from which a screen reader gets it, and in the program
-  that makes the pictures (`check-home.mjs` compares the three). What an agent
-  tries, `examples/gateway/gateway.rb`, has the same rules (`check-home.mjs`).
+  that makes the pictures (`check-home.mjs` compares the three). What runs in
+  Docker, `examples/gateway/gateway.rb`, has the same rules (`check-home.mjs`).
 - A name stands on the thing it names, as a plate or an engraving. No
   legend, caption or number stands beside a picture.
 - What is shown is true of the newest pre-release. A planned use, or a
@@ -477,22 +494,23 @@ again with `make.sh` there.
 `site/src/home-page/asks.mjs` holds the asks, the texts that a reader hands to
 an agent.
 
-- **Which asks.** A trial with Docker; the same for each of the three uses, with
-  what is to be seen there; the installation; each of the three uses on the nginx
-  of the reader; a rule of one's own; how it works; an upgrade; and the search for
-  a fault. A use without its trial, or a new capability on the page without one,
-  is not finished.
-- **What an ask says.** The first line is what the reader wants, as one would
-  say it to a person, and the second one names the page to read. Three to five
-  rules follow: look first at what is there, leave the decisions to me, show me
-  what you will do and wait, tell me how to undo it. Everything in it is true of
-  the page that it names: the trials name the page of `examples/gateway/`, whose
+- **Which asks.** What the reader's own system could do with the software, which
+  is the first one; each of the three uses; the installation into the reader's
+  nginx; a trial in Docker; a rule of one's own; a newer version; and the search
+  for a fault. The first six stand at the end of the page, and the list of the
+  header has all of them, with the words of the reader as the last line. A use on
+  the page without its ask is not finished.
+- **What an ask says.** The first line is what the reader wants to talk over, as
+  one would say it to a person, and the second one names the page to read. Three
+  to five rules follow, in the order of a conversation: ask me first how it is
+  here, compare ways to do it, with what speaks for each and what against it, show
+  me the configuration and the Ruby of the one I choose, do not print keys or
+  tokens, run and change nothing before I agree. The page that it names has what the
+  agent needs for that. The trial names the page of `examples/gateway/`, whose
   commands and outputs are checked.
-- **One place for a text: its card.** Every button that hands over an ask opens
-  its card. That of the header opens the one that fits what the page shows, that
-  of a scene the trial of what has been seen, and that in the ruby the whole
-  trial. ほかのことを頼む (Ask for something else) opens a card with the list of
-  the others and with the words of the reader.
+- **One place for a text: its card.** Every topic opens its card, and the button of
+  a scene that of what has been seen. The button of the header opens a card with
+  the list.
 - **The card** shows the text in full, for whoever wants to see or change it: a
   changed text is the one that is copied and handed on, for as long as the page is
   open. Below it are the button that copies it, and the ways to go on: to an app
@@ -504,11 +522,11 @@ an agent.
   is opened from the list takes its place. While one is open, the page does not go
   on by itself, and afterwards it does.
 - **After the press** the button says that the text is copied (コピーしました).
-  When the card is closed at the end of the page, what was said goes into the
-  ruby, which lights and is as before after 1.5 seconds.
+  When the card is closed at the end of the page, the topics go into the ruby,
+  which lights and is as before after 1.5 seconds.
 - **A refused clipboard** leaves the text selected on the card, and a screen
   reader is told so.
-- **Without scripts** the asks are a list in the ruby, and each opens its card.
+- **Without scripts** the list at the end has all asks, and each opens its card.
   A browser without popovers shows the cards at the end of the page. The
   buttons that need a script are gone. It is the same when the script of the
   page does not come.
@@ -576,21 +594,21 @@ The way around the engine is a row of about 1,400 pictures in a wide and in a
 tall form, compressed in files of twelve. A script takes them apart when the
 reader comes near, and lays them on a canvas (`src/home-page/film/`; the code
 calls this way the film). Its time goes from 0 to 120, and `film/plan.js` says
-which time belongs to a scroll position, when the words are there, and which ask
-fits.
+which time belongs to a scroll position, and when the words are there.
 
 - **The scroll position is the time.** The pictures follow it softly in both
   directions, one position always gives the same picture, and the page never
   holds the reader back. Where the reader rests, they go on to the nearest
   place that was made for it, at most 0.4 of the time away, and a picture with more
   light paths and less loss comes there, which is on its way as soon as the reader
-  has stopped. Nobody rests where one place dissolves into the next (15.6 to
+  has stopped. It does not where the pictures of the way are fine and have the pixels
+  of the screen: one sees no difference, and it holds a phone up for 50 ms. Nobody rests where one place dissolves into the next (15.6 to
   17.9): the pictures go on to the place before it or after it.
 - **An edge is there once.** Between two pictures, the page moves both to the
   place between them: for each one it knows how it lies over the next
-  (`art/film/moves.py`). One takes the place of the other in the middle half of the
+  (`art/film/moves.py`). One takes the place of the other in the middle fifth of the
   way only, because what is nearer or farther than the rest still lies a little
-  beside itself (`film/screen.js`).
+  beside itself, and is a blur while both are there (`film/screen.js`).
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the nearest picture that is there goes on as the camera does,
   by the same matrices and for at most twelve pictures. A picture that stands still
@@ -598,11 +616,17 @@ fits.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
-  that belongs to other words (`SIGNS` in `film/plan.js`).
-- **Nobody passes by an answer.** Where something has happened, the way nearly
-  rests, for who scrolls and for who lets the page go on by itself. An answer
-  stays for at least half a window of scrolling and 2.8 seconds, and the button
-  below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
+  that belongs to other words (`SIGNS` in `film/plan.js`). From then on, none of
+  another part comes back until the pictures of the way are there again.
+- **Nobody passes by an answer, and nothing hangs.** Where something has happened,
+  the way is slower, for who scrolls and for who lets the page go on by itself. An
+  answer stays for at least a third of a window of scrolling and 2 seconds, and the
+  button below it for 0.4 to 0.55 of a window and 2.4 to 3.4 seconds
+  (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
+  nothing moves thinks that the page hangs. So something always goes on: a light is
+  on its way, and the page itself moves towards the pictures by up to 4.5 % while
+  their camera hardly does (`NEARER` in `film/plan.js`). Where a window has no room
+  for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
   it as it was for 1.5 seconds, its letter turns, the new line is there alone for
   a second, and only then the heading goes on. It can be read for a second before
@@ -612,7 +636,7 @@ fits.
   thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  65 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  58.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -648,7 +672,7 @@ the screen are drawn, on a computer, a tablet and a phone. The weight is not kep
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
 reader who sees all of the way on a fast line loads 30 MB at most, for which
-4 Mbit/s are enough over its 65 seconds.
+4.1 Mbit/s are enough over its 58.5 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -679,19 +703,25 @@ are asked for at once, as soon as the browser has read the frame of the
 photograph (`lights.js`, `scripts/settle-home.mjs`).
 
 **What a device does with the page** can be read on it: with `#gauge` at the end of
-the address, a corner of the window has the pixels of the screen and those that
-are drawn, how evenly the frames come, how many of them had to do without their
-picture, how long the device takes for the pictures of a file, how much has been
-loaded, and when the first screen was there (`gauge.js`). Nobody else loads it.
+the address, a corner of the window has the browser, the pixels of the screen and
+those that are drawn, how evenly the frames come, and of those that move how many
+came late, had to do without their picture or had a fine one. It says how long the
+page takes for a frame, and the device for the pictures of a file, how much has been
+loaded, and when the first screen was there (`gauge.js`). `CONTRIBUTING.md` asks for a
+screenshot of it with the report of a problem. It sends nothing, and nobody else
+loads it.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
-movement of a finger finds them, and no more for a reader who stays there.
+movement of a finger finds them, and on a fast line the small ones of the next
+twelve, because the first movement may be a flick. No more come for a reader who
+stays there.
 
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
 tablet that stands upright are there fine as well (1216 by 2432), from the first
-screen to the inside of the engine (18.08), and the others follow (`FINE_RUNS` in `check-home.mjs`). A window
+screen to the end of the scene of the route (47.8), and the others follow
+(`FINE_RUNS` in `check-home.mjs`). A window
 gets the smallest size that it shows at most 1.25 times as large as it is, and the
 full one where that is not there yet. Those for a wide window are there in AV1 and
 in H.265, and a browser takes the codec that costs its device less. Those for a
@@ -719,6 +749,15 @@ fast the reader goes, not from the kind of the device or of its line
   the fine one of the moment.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
+- Whoever has flicked through a part of the way will do it again, and is through all
+  that is there in no time. So on a fast line, the small files of the next runs come
+  then, right after the next two: up to fourteen, as many as come in 0.2 seconds.
+  While somebody flicks, no fine file is asked for, and none that would come when its
+  run is over. The device takes that picture apart first which will be seen when it is
+  ready, 30 ms later.
+- A small picture beside larger ones is seen as a blur. While a larger file of its run
+  is on its way, and a larger picture is at most twelve away, that one goes on as the
+  camera does.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
 has. A file brings a dozen pictures at once, and each frame of the screen takes one
@@ -851,7 +890,7 @@ through the windows). A window whose width is at most 0.85 of its height gets
 the tall pictures: that of a phone, and that of a tablet that stands upright,
 also with the bars of its browser. In a window of another shape, a picture is cut
 at its sides, or ends in the dark inside the window. The whole way is as long as
-13.6 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
+12.2 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
 402px. A press on a button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
@@ -880,7 +919,7 @@ that unit plus 1em, since a name does not break inside
 The header is the same on every page of the documentation and holds six
 items: the logo and wordmark, Docs, search, the theme button, the language
 link and GitHub. The home page has a header of its own, with the logo, Docs but
-on a phone, the language link and the button that hands over an ask, and no
+on a phone, the language link and the button that opens the topics, and no
 menu ([The home page](#the-home-page)). They are
 plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
@@ -1036,8 +1075,8 @@ maker documents, and only when that documentation says that the link fills
 the input box, not that it sends the text; the comment in
 `page-actions.mjs` names the pages read.
 
-**The home page** has asks of its own, one for each thing that a reader may
-want to do ([The asks of the home page](#the-asks-of-the-home-page)).
+**The home page** has asks of its own, one for each topic that a reader may want
+to talk over ([The asks of the home page](#the-asks-of-the-home-page)).
 
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text
@@ -1473,15 +1512,18 @@ reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
 Run `npm run check:ci` on the committed head (`npm run check:home` for a change
-of the home pages alone), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
+of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
 for removed demos with static example, copy, no-JavaScript, link, alignment
 and full-width footer checks. Paragraph orphan checks supplement the
 existing heading tests. Record commands, commits, images and unresolved
 issues in the draft PR. Images may be attached to that PR as requested on
 2026-12-08; keep raw screenshots out of source history.
 
-The owner's approval of the rendered screens is required before merge.
-An independent review and green checks do not replace that approval.
+The owner approves the rendered screens of a new design before the merge: a
+page that gets another structure, look or message. An independent review and
+green checks do not replace that approval. A correction within a design that has
+been approved goes out first, and its screens before and after are shown when it
+is there.
 
 ## Site design acceptance
 
@@ -1593,8 +1635,9 @@ including on phones, and respect text enlargement.
 each engine in its own pattern. Use the iPhone pattern to measure the
 narrow-screen guidance of [Layout](#layout).
 
-**Get the owner's approval on rendered screens.** Keep the site rebuild as
-a draft during checks and review. Show the ordered English and Japanese
+**Get the owner's approval on rendered screens** of a new design (a correction
+within an approved one is shown when it is published, "Acceptance and evidence").
+Keep it as a draft during checks and review. Show the ordered English and Japanese
 pages on desktop at 1440 and 2000 px and on a 402 px phone, in light and
 dark modes. Include the affected guide and stable entry when the shared
 layout changes. The owner approves the rendered design before merge.
@@ -1605,7 +1648,8 @@ layout patterns are the two defined above.
 content outline and evidence, reference observations, tested head, actual URLs
 and viewport sizes, contextual images, the reviewer's answers, issues resolved
 and checks not run. No CI job runs the browser checks: the run of `npm run
-check:ci`, or of `npm run check:home` where that is enough, on the tested head,
+check:ci`, or of `npm run check:home` where that is enough, on the tested head
+or, for the home pages alone, on the merge commit,
 with its last lines, is the evidence of the automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
 areas; do not repeat unchanged successful tests just to increase a count.
 Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
