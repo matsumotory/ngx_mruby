@@ -275,7 +275,7 @@ for (let width = 320; width <= 2560; width += 23) {
     // first line, above its letters.
     for (const time of [...moments, ...piling]) {
       const { high, above } = frameOf(form, over, time), [from, to] = [SCENE[form][0], form === 'phone' ? barAt(time) : SCENE[form][1]].map((share) => share * high - above);
-      if (!piling.includes(time)) assert.ok(from >= header - 22 && from < 0.3 * height, `${where}: at ${time}, a scene starts at ${from.toFixed(0)}, and the header ends at ${header}`);
+      if (!piling.includes(time)) assert.ok(from >= header - 20 && from < 0.3 * height, `${where}: at ${time}, a scene starts at ${from.toFixed(0)}, and the header ends at ${header}`);
       if (to > words + 5) tight.push([to - words, `${where}: at ${time}, a scene ends at ${to.toFixed(0)}, over its heading, which starts at ${words.toFixed(0)}`]);
     }
     const { high, above } = frameOf(form, over, END), middle = last[1] * high - above;

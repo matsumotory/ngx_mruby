@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 65000ms
+    duration: 58500ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -607,7 +607,8 @@ fits.
   (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
   nothing moves thinks that the page hangs. So something always goes on: a light is
   on its way, and the page itself moves towards the pictures by up to 4.5 % while
-  their camera hardly does (`NEARER` in `film/plan.js`).
+  their camera hardly does (`NEARER` in `film/plan.js`). Where a window has no room
+  for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
   it as it was for 1.5 seconds, its letter turns, the new line is there alone for
   a second, and only then the heading goes on. It can be read for a second before

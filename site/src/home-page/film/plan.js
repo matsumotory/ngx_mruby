@@ -113,7 +113,8 @@ export function frameOf(form, { width, height, header, words, names }, time = 0)
   if (isWide && words < 0.55 * height) return frame(whole, height / 2);
   const [from, to] = SCENE[form], least = isWide ? width / shape / LARGER : LEAST.phone * cover;
   const room = words - header, high = (to - from) * most * MOST <= room + OVER ? most : Math.min(most, Math.max(least, (room - 2 * AIR) / (to - from) / MOST));
-  const above = from * high - header - Math.min(AIR, Math.max(0, (words - header - (to - from) * high) / 2));
+  // When the page has come nearer, that much more of the scene is above and below.
+  const above = from * high - header - Math.min((AIR + (MOST - 1) * room / 2) / MOST, Math.max(0, (room - (to - from) * high) / 2));
   const ring = Math.min(cover, Math.max(0.9 * width / shape, (names - header - 2 * AIR) / RING));
   const scene = [high, isWide ? above : Math.max(0, above, barAt(time) * high - words)], ruby = isWide ? whole : [ring, Math.max(0, last[1] * ring - (header + names) / 2)];
   return frame(mixed(mixed(whole, scene, roomAt(time)), ruby, smooth(...TO_RUBY, time)), (header + words) / 2);
