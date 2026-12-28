@@ -98,12 +98,12 @@ sudo apt-get install build-essential ruby rake bison git wget curl ca-certificat
 ## 1. github.comから<wbr>ソースを<wbr>取得する
 
 ```sh
-git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+git clone --depth 1 --branch next https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
 ```
 
-`next`は開発PRのマージで進みます。`git rev-parse HEAD`で使用したコミットを記録してください。過去のビルドを再現するときは、ビルド前にそのコミットをチェックアウトします。
+`--depth 1`は履歴を取りません。履歴はソースよりずっと大きく、ビルドには使いません。`next`は開発PRのマージで進みます。`git rev-parse HEAD`で使用したコミットを記録してください。過去のビルドを再現するときは、`git fetch --depth 1 origin <commit>`でそのコミットを取り、チェックアウトしてからビルドします。
 
 mrubyのソースと、後述するサードパーティgemのロックはリポジトリに含まれます。ただし、ロックは外部取得をすべて固定するものではなく、バイナリの完全一致を保証しません。
 
