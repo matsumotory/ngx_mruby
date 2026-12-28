@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 62200ms
+    duration: 64600ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -551,7 +551,8 @@ each scene are in `src/home-page/stills/`, and the pictures of the way in
 `src/home-page/film/`. `stills/source.json` names the engine that the
 photographs show, and `check-home.mjs` fails when the model has become another
 one: they are then made again. The first picture of the way takes the place of
-the photograph without a jump, at most one pixel apart (`check-home-film.mjs`).
+the photograph without a jump, at most one pixel apart, and not before the
+photograph has gone to its place in it (`check-home-film.mjs`).
 
 **The parts below each other say everything.** Where the pictures cannot go on
 with the scroll position, the page shows the engine, the scenes, each with one
@@ -593,8 +594,12 @@ fits.
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button
   below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
+- **One thing changes at a time.** Where a line of Ruby changes, the reader reads
+  it as it was for 1.5 seconds, its letter turns, the new line is there alone for
+  a second, and only then the heading goes on. A letter that turns while a line of
+  words comes is not seen, and neither are the words (`test-home-page.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  62.2 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  64.6 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
