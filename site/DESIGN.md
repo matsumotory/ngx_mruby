@@ -724,6 +724,14 @@ picture is kept on the graphics processor as its light in full and its color in 
 quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
 (`film/screen.js`).
 
+**Who flicks through it sees where the camera is.** A finger passes a file in 0.05
+seconds, and a device needs longer to take its twelve pictures apart. Then only the
+first picture of each file is taken apart, which is a whole one, and the way of the
+camera stands in for the others. Without that, the device gives up each file before
+a picture of it is seen. One picture is always there: the last one goes when another
+has come. `test-home-reel.mjs` flicks through the film without a browser, with a
+device that needs 6 ms for a picture.
+
 `test-home-line.mjs` goes the whole way on lines of different speed: at
 1.6 Mbit/s the picture of the moment is missing for at most 5% of the time when
 the page goes on by itself, and for at most 10% for a reader who goes through it
