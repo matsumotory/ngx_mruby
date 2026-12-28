@@ -184,6 +184,7 @@
   height: 44px;
   margin-inline-end: auto;
   overflow: hidden;
+  line-height: 44px;  /* A larger text has its descenders, too. */
 }
 .home-header .site-title img {
   height: 44px;

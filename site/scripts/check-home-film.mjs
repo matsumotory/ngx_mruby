@@ -536,6 +536,8 @@ const CASES = {
     await page.waitForFunction(() => /full/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not come'));
     const { width, height } = PC.viewport, { drawn } = await page.evaluate(() => { const { width: wide, height: high } = document.querySelector('.screen'); return { drawn: `${wide} x ${high}` }; });
     for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
+    const film = page.asked.filter((url) => BUNDLE.test(url)).map((url) => fs.statSync(path.join(options.dist, new URL(url).pathname)).size), loaded = Number(/([\d.]+) MB/.exec(await said())[1]);
+    assert.ok(loaded > 0.8 * Math.max(...film) / 1e6, `the gauge says ${loaded} MB, without the files of the film`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
     // Where nothing moves, it says why.

@@ -56,7 +56,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
 
   // ---- The files ----
 
-  let failures = 0, refusedSince = 0;
+  let failures = 0, refusedSince = 0, taken = 0; // the bytes of the files that have come
   const fileOf = (run) => files.get(run) ?? files.set(run, { size: 0, data: null, coming: 0 }).get(run);
   async function bring(run, size) {
     const file = fileOf(run), stopper = new AbortController();
@@ -74,6 +74,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       isComing = true;
       const data = await answer.arrayBuffer();
       got = data.byteLength;
+      taken += got;
       failures = refusedSince = 0;
       if (size > file.size) Object.assign(file, { size, data });
     } catch { // Without a connection, the film stays where it is, and goes on when there is one again.
@@ -252,6 +253,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
 
   return {
     count, work,
+    get taken() { return taken; },
     /** Where a time of the film is between two pictures: their number, with a fraction */
     placeOf(time) {
       let low = 0, high = count - 1;

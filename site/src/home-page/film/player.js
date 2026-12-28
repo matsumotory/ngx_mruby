@@ -309,6 +309,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     },
     /** How long this device takes for a run of each size, in ms, for the gauge */
     get work() { return film?.reel.work ?? {}; },
+    /** The bytes that have come for the film. Safari does not say how much another host has sent. */
+    get taken() { return film?.reel.taken ?? 0; },
     /** The film has been loaded: { reel, screen, stills, moves, form }, and whether the window has the pixels for the larger stills */
     give(loaded) {
       film = loaded;
