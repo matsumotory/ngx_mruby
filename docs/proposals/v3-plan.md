@@ -31,6 +31,7 @@ Queue.
 Next step: v3.0.0, after the check of "Before the tag" in
 `docs/releases/README.md`, and then the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
+
 `v3.0.0-rc.6`, published on 2026-12-28, has the results of v2.8.3 that scripts
 need at the move to v3 (500 for `mruby_set` code that refuses a request with a
 call that raises there, and the methods in `mrbgems/core-ext`) and the other
@@ -44,7 +45,7 @@ signature verification API
 ([signature-verification.md](archive/signature-verification.md)).
 
 Waits for: the decision to release v3.0.0, which is made at that time (item 19
-of section 7, amended on 2026-12-27). No date and no period is set. What has
+of section 7). No date and no period is set. What has
 to hold is that no defect reported against the last release candidate blocks
 the release.
 

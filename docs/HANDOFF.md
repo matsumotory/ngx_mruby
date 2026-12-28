@@ -136,7 +136,8 @@
 - The check before the 3.0.0-rc.6 tag, in the same way. Fourteen pull requests
   were merged into `next` between `v3.0.0-rc.5` and the fixes: #1076, #1078
   (the installation guides and the links of the notes, no entry), #1080 (the
-  test harness, no entry), #1090 (the jobs under valgrind, no entry), #1081,
+  test harness, no entry), #1090 (the jobs under valgrind, under "Build and
+  test changes"), #1081,
   #1082, #1084, #1085, #1087, #1088 and #1091 (the site, no entry), #1083 (the
   rules for pull requests, no entry), #1089 (a test case, under "Build and
   test changes") and #1093, whose body names its entries. The two files of the
