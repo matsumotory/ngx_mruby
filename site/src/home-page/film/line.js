@@ -45,6 +45,7 @@ export const isSlow = (rate) => rate < SLOW[1];
 const spareAt = (rate) => (isSlow(rate) ? 2.5 : 1.4);
 const PATIENCE = 500;  // the time for a full file while the reader rests
 const HARDLY = 90;     // A full file that comes so much later than a small one takes its place.
+const NET = 14;        // runs, about as many as a flick goes through
 const isResting = (pace) => pace < 1e-5;
 
 /** The runs that the reader may need, the next one first. `pace` is in runs per ms. A slow line uses the time of a rest. */
@@ -56,13 +57,22 @@ export function runsAhead({ here, way, pace, count, hasMoved, rate }) {
 }
 
 /**
+ * The runs of which a reader who has flicked through some of them gets at least the small files, before the next flick:
+ * they are there in no time, and wherever the reader comes to, there is a picture.
+ */
+export function netAhead({ here, way, count, hasMoved, hasFlicked, rate }) {
+  if ((hasMoved && !hasFlicked) || isSlow(rate)) return [];
+  return Array.from({ length: NET }, (_, n) => here + way * (n + 1)).filter((run) => run >= 0 && run < count);
+}
+
+/**
  * The file to bring next: { run, size }, or null. `most` is the largest size that this window can show, `sizeOf(run)`
  * the size that is there or on its way (0: none), `isComing(run)` whether one is on its way, `bytesOf(run, size)` the
  * bytes of a file (0: there is none), `workOf(size)` the time in which the device takes a run apart, `waiting` counts the
  * bytes that are on their way, `wait` is the time until an answer starts, and `hand` the pace that a finger may have the
  * next moment (0: the page goes on by itself).
  */
-export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, waiting = 0, hand = 0, most, sizeOf, isComing, bytesOf, workOf = () => 0 }) {
+export function nextFile({ here, way, pace, count, hasMoved, hasFlicked = false, rate, wait = 0, waiting = 0, hand = 0, most, sizeOf, isComing, bytesOf, workOf = () => 0 }) {
   const runs = runsAhead({ here, way, pace, count, hasMoved, rate });
   const timeFor = (run, size) => (rate ? (waiting + bytesOf(run, size)) / rate : Infinity);
   // The reader goes through a run from the first of these times to the second one.
@@ -83,6 +93,10 @@ export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, wai
     return size;
   };
 
+  // Who flicks is through all that is there in no time. So behind the next runs come the small files, before larger ones.
+  const further = netAhead({ here, way, count, hasMoved, hasFlicked, rate }), isNear = (run) => Math.abs(run - here) < (hasMoved ? 2 : 3);
+  const net = runs.every((run) => sizeOf(run) || !isNear(run)) ? further.find((run) => !sizeOf(run)) : undefined;
+  if (net !== undefined) return { run: net, size: SMALL };
   // First something for every run. A reader who is faster than the line gets a run further on, instead of one that is
   // over when it comes.
   const missing = runs.filter((run) => !sizeOf(run));
@@ -91,6 +105,7 @@ export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, wai
     return { run, size: sizeFor(run) };
   }
   // Then a larger one for those that are there smaller
-  const better = isSlow(rate) ? undefined : runs.find((run) => !isComing(run) && sizeOf(run) < sizeFor(run));
+  const isWorth = (run, size) => size > sizeOf(run) && (isResting(pace) || wait + timeFor(run, size) < goes(run)); // It comes before the reader is through the run.
+  const better = isSlow(rate) ? undefined : runs.find((run) => !isComing(run) && isWorth(run, sizeFor(run)));
   return better === undefined ? null : { run: better, size: sizeFor(better) };
 }

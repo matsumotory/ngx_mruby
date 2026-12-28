@@ -59,7 +59,7 @@ const mbit = (rate) => rate * 125;
 // ---- The runs that are brought before the reader comes to them ----
 const REST = 0, count = 90, here = 20;
 const ahead = (state) => runsAhead({ here, way: 1, pace: REST, count, hasMoved: true, rate: mbit(50), ...state });
-assert.deepEqual(ahead({ here: 0, hasMoved: false }), [0, 1, 2], 'before the reader goes down, the first three runs are enough');
+assert.deepEqual(ahead({ here: 0, hasMoved: false }), [0, 1, 2], 'before the reader goes down, the first three runs are enough in the size of the window');
 assert.deepEqual(ahead({}), [20, 21, 22, 19, 23, 24], 'the next run first, and the one before for the way back');
 assert.equal(ahead({ rate: mbit(1.6) }).length, 10, 'a slow line uses the time of a rest for eight runs');
 assert.deepEqual(ahead({ way: -1 }), [20, 19, 18, 21, 17, 16], 'on the way up the runs before come first');
@@ -101,7 +101,17 @@ assert.deepEqual(filesFor({ most: FULL }), ['20f', '21f', '22f', '19f', '23f', '
   assert.deepEqual(filesFor({ workOf: quick, hand }), ['20x', '21x', '22x', '19x', '23x', '24x'], 'a quick device on a fast line gets the fine files ahead');
   assert.deepEqual(filesFor({ workOf, hand }), ['20x', '21f', '22f', '19f', '23f', '24f'], 'a slow device gets fine files ahead');
   assert.deepEqual(filesFor({ workOf: quick, hand, rate: mbit(12) }), ['20x', '21f', '22f', '19f', '23f', '24f'], 'on a line of 12 Mbit/s the fine files come ahead');
-  assert.ok(filesFor({ workOf, hand, hasMoved: false }).every((file) => file.endsWith('f')), 'the first screen of a slow device loads fine files');
+  assert.ok(filesFor({ workOf, hand, hasMoved: false }).every((file) => !file.endsWith('x')), 'the first screen of a slow device loads fine files');
+}
+{
+  // Before the first move, and after a flick, the small files of the runs further on come, as many as a flick goes through.
+  const small = (from, to) => Array.from({ length: to - from + 1 }, (_, n) => `${from + n}s`);
+  assert.deepEqual(filesFor({ hasMoved: false }), ['20x', '21x', '22x', ...small(23, 34)], 'the first flick finds no picture on its way');
+  assert.deepEqual(filesFor({ hasFlicked: true }), ['20x', '21x', '22x', '19x', ...small(23, 34), '23x', '24x'], 'the next flick finds no picture on its way');
+  assert.deepEqual(filesFor({ hasFlicked: true, way: -1 }).slice(4, 16), small(6, 17).reverse(), 'a flick upwards finds no picture on its way');
+  // A larger file that comes when the reader is through its run holds up the others.
+  assert.ok(filesFor({ hasFlicked: true, pace: 1 / 30, hand: 1 / 30, rate: mbit(20) }, new Map(Array.from({ length: 21 }, (_, n) => [here - 1 + n, SMALL]))).every((file) => parseInt(file) > here + 1), 'files come that are over when they are there');
+  assert.deepEqual([filesFor({ hasMoved: false, rate: mbit(1.6) }), filesFor({ hasMoved: false, rate: 0 })], [['20s', '21s', '22s'], ['20s', '21s', '22s']], 'a slow line, or one of which nothing is known, brings more to a reader who stays on the first screen');
 }
 {
   // On a slow line there is first something for everything around the reader. A full file would take 0.75 seconds.

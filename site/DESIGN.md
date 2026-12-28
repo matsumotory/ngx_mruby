@@ -693,7 +693,9 @@ when the first screen was there (`gauge.js`). Nobody else loads it.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
-movement of a finger finds them, and no more for a reader who stays there.
+movement of a finger finds them, and on a fast line the small ones of the next
+twelve, because the first movement may be a flick. No more come for a reader who
+stays there.
 
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
@@ -727,6 +729,14 @@ fast the reader goes, not from the kind of the device or of its line
   the fine one of the moment.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
+- Whoever has flicked through a part of the way will do it again, and is through all
+  that is there in no time. So on a fast line, the small files of the next fourteen
+  runs come then, right after the next two. While somebody flicks, no fine file is
+  asked for, and none that would come when its run is over. The device takes that
+  picture apart first which will be seen when it is ready, 30 ms later.
+- A small picture beside larger ones is seen as a blur. While a larger file of its run
+  is on its way, and a larger picture is at most twelve away, that one goes on as the
+  camera does.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
 has. A file brings a dozen pictures at once, and each frame of the screen takes one
