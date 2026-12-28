@@ -205,6 +205,18 @@ class String
       self.old_index(pattern, pos)
     end
   end
+
+  alias_method :old_byteindex, :byteindex
+
+  # String#sub! and #gsub! of mruby ask with it whether the pattern is there.
+  def byteindex(pattern, pos=0)
+    return self.old_byteindex(pattern, pos) unless OnigRegexp.regexp_arg?(pattern)
+    pos += self.bytesize if pos < 0
+    return nil if pos < 0 || pos > self.bytesize
+    str = self.byteslice(pos, self.bytesize - pos)
+    num = (pattern =~ str)
+    num && pos + str[0, num].bytesize
+  end
 end
 
 module Kernel
