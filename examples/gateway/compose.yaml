@@ -1,0 +1,21 @@
+# The example of the home page of ngx.mruby.org (README.md in this folder): a
+# gateway in front of two model APIs and an MCP server. nginx.conf has stand-ins
+# for all three, in the same container and on its loopback, so that the example
+# needs no API key and sends nothing to a provider.
+services:
+  nginx:
+    image: ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.6-nginx1.31.11
+    command: ["nginx", "-c", "/example/nginx.conf", "-g", "daemon off;"]
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    # nginx reads the Ruby files from this folder; a change counts from the next request on.
+    volumes:
+      - .:/example:ro
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+      # Every second while nginx starts, then every 30 seconds.
+      start_period: 60s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
