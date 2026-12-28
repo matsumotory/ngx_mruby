@@ -136,7 +136,10 @@ can live in files of its own:
   `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, which the build of
   `build_config.rb` does not. `_regexp_utf8.rb` is the script that the case
   runs with it: it prints results, and whether the time and the memory of each
-  method stay in proportion to the length of the text.
+  method stay in proportion to the length of the text. `_string_utf8.rb` prints
+  what the String methods of mruby itself give for characters of three bytes:
+  the case runs it with this mruby and with the Ruby of the suite, and compares
+  the two.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
