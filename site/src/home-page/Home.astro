@@ -45,6 +45,8 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
 
 <div class="home" style={`--windows: ${WINDOWS}`}>
   <div class="stage">
+    {/* The photograph covers the film until it has gone to its place in it (film/player.js). */}
+    <canvas class="screen" data-paint aria-hidden="true"></canvas>
     <div class="photo" data-paint aria-hidden="true">
       {forms.map(({ low, suffix }) => (
         <>
@@ -55,7 +57,6 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
       <noscript><div class="lit"><Still name={`see-*-${firstScheme}`} first /></div></noscript>
     </div>
     <script is:inline set:html={inline(lights)} />
-    <canvas class="screen" data-paint aria-hidden="true"></canvas>
     <i class="shade shade-words" data-paint aria-hidden="true"></i>
     <i class="shade shade-names" data-paint aria-hidden="true"></i>
     <i class="shade shade-floor" data-paint aria-hidden="true"></i>

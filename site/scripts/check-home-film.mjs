@@ -249,7 +249,7 @@ function shiftOf(a, b, reach = 5) {
 async function checkJoin(name, own) {
   const context = await browser.newContext(own), page = await open(context, { waits: true }), { width, height } = own.viewport;
   await start(page);
-  await goTo(page, 1.15); // The photograph has gone to its place in the film, and both are there.
+  await goTo(page, 1.4); // The photograph has gone to its place in the film, and both are there.
   const place = await page.evaluate((all) => {
     const { left, top, width: wide, height: high } = document.querySelector('.photo').getBoundingClientRect(), form = 'low' in document.documentElement.dataset ? 'low' : wide > high ? 'wide' : 'tall';
     return [left + all[form][0] * wide, top + all[form][1] * high];
@@ -268,6 +268,19 @@ async function checkJoin(name, own) {
   assert.ok(far <= JOIN.shift, `${name}: the film is ${far.toFixed(2)} px beside the photograph (${shift.x.toFixed(2)} across, ${shift.y.toFixed(2)} down), over ${JOIN.shift}`);
   assert.ok(shift.likeness >= JOIN.likeness, `${name}: the edges of the film are ${shift.likeness.toFixed(2)} like those of the photograph, under ${JOIN.likeness}`);
   assert.ok(light <= JOIN.light, `${name}: the light differs by ${light.toFixed(1)} of 255, over ${JOIN.light}`);
+  // On its way there, the photograph covers the film: who stops there sees one engine. It is smaller at the end, and what
+  // is beside it then is the film, not an edge in the dark.
+  await goTo(page, 0.9);
+  const twice = await differs(...await Promise.all([await pictureOf(page, `join-${name}-way`), await only('.photo', '.screen', 'way-photograph')].map((png) => sharp(png).extract(box).png().toBuffer())));
+  assert.ok(twice < 0.5, `${name}: on the way of the photograph, the film is seen through it, by ${twice.toFixed(1)} of 255`);
+  await goTo(page, 1.1);
+  const [left, right] = await page.evaluate(() => { const { left, right } = document.querySelector('.photo').getBoundingClientRect(); return [left, innerWidth - right]; });
+  const beside = [[0, Math.floor(left)], [Math.ceil(width - right), Math.floor(right)]].filter(([, wide]) => wide > 1);
+  const both = beside.length ? [await pictureOf(page, `join-${name}-end`), await only('.screen', '.photo', 'end-film')] : [];
+  for (const [from, wide] of beside) {
+    const dark = await differs(...await Promise.all(both.map((png) => sharp(png).extract({ left: from, top: Math.round(height * 0.1), width: wide, height: Math.round(height * 0.45) }).png().toBuffer())));
+    assert.ok(dark < 3, `${name}: ${wide} px beside the photograph differ from the film by ${dark.toFixed(1)} of 255: one sees its edge`);
+  }
   notes.push(`${name} ${far.toFixed(2)} px from the photograph, light ${light.toFixed(1)}`);
   await context.close();
 }
@@ -523,8 +536,15 @@ const CASES = {
       const page = await inFilm(context, from);
       await rests(page);
       await round(page).click();
-      await page.waitForFunction((time) => window.ngxHome.film.time > time, at, { timeout: 10_000, polling: 16 });
-      await round(page).click();
+      // The press comes in the frame of that moment: at 16.3, a fifth of a second later, the way on leads to the other side.
+      await page.evaluate((time) => new Promise((resolve) => {
+        const look = () => {
+          if (window.ngxHome.film.time <= time) return requestAnimationFrame(look);
+          document.querySelector('.rounds [data-run]').click();
+          resolve();
+        };
+        look();
+      }), at);
       await rests(page);
       assert.equal(await timeOf(page), to, `a run from ${from} that is stopped at ${at}`);
       assert.ok(Math.abs(scroll.at((await numbers(page)).scroll / PC.viewport.height) - to) < 0.1, 'the page is not where the film is');
