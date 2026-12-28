@@ -81,7 +81,7 @@ console.log('check:browser runs every browser check on every page, in both engin
 // check:home takes the place of check:ci for a change of the home pages alone: all checks without a browser, and the
 // browser checks of these pages, each of which check:browser has as well.
 const home = bodyOf('home_checks').replace('film_check', () => bodyOf('film_check'));
-for (const command of ['check-home-film.mjs', 'check-home-interaction.mjs', 'check-styles.mjs --ja-face noto --pages /,/ja/', 'check-focus.mjs', 'check-cta-edges.mjs', 'check-lighthouse.mjs --page / --page /ja/']) {
+for (const command of ['check-home-film.mjs', 'check-home-interaction.mjs', 'check-styles.mjs --ja-face noto --pages /,/ja/', 'check-focus.mjs', 'check-cta-edges.mjs', 'check-lighthouse.mjs --page / --page /ja/', 'check-language-links.mjs', 'screenshots-live.mjs --local']) {
   assert.ok(home.includes(command), `check:home runs ${command}`);
   assert.ok(browser.includes(command.split(' ')[0]), `check:browser runs ${command.split(' ')[0]} as well`);
 }

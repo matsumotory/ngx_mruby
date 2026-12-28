@@ -63,7 +63,7 @@ if [ "$mode" = home ]; then
         exit 2
     }
     changed=$(git -C "$repo" diff --no-renames --name-only "$base"; git -C "$repo" ls-files --others --exclude-standard)
-    others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$|docs/HANDOFF\.md$)' || true)
+    others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$)' || true)
     if [ -n "$others" ]; then
         echo "check:home: these files are not only of the home pages. Run npm run check:ci:" >&2
         echo "$others" >&2
@@ -196,8 +196,8 @@ node scripts/screenshots-live.mjs --local --out build-screenshots/predeploy-smok
 node scripts/test-screenshots-live.mjs
 LIST
 }
-# Those of the home pages alone. The published site is looked at with
-# Lighthouse after a deployment, so it is here as well.
+# Those of the home pages alone. After a deployment, the published site is
+# looked at with Lighthouse and with screenshots-live.mjs, so both are here.
 home_checks() {
     film_check
     together <<'LIST'
@@ -206,6 +206,8 @@ node scripts/check-home-interaction.mjs
 node scripts/check-focus.mjs
 node scripts/check-cta-edges.mjs
 node scripts/check-lighthouse.mjs --page / --page /ja/
+node scripts/check-language-links.mjs
+node scripts/screenshots-live.mjs --local --out build-screenshots/predeploy-smoke
 LIST
 }
 
