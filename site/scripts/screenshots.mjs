@@ -41,7 +41,7 @@ const VIEWPORTS = [
 
 // The film: the start, where a request goes in, each scene before and after its answer, and with its button, the ways
 // between them, the name, and the end
-const FILM = [0, 7, 16, 28.2, 43.2, 47, 57.2, 66.6, 72, 82, 87.2, 95.6, 103.8, 110.6, 120];
+const FILM = [0, 7, 14.8, 28.2, 43.2, 47, 57.2, 66.6, 72, 82, 87.2, 95.6, 103.8, 110.6, 120];
 
 function args() {
   const a = process.argv.slice(2);

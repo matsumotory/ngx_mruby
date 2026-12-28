@@ -10,6 +10,7 @@ const SOFT = 85;      // ms: how the playhead follows the scroll position
 const REST = 170;     // ms without a new position: the reader rests
 const REACH = 0.42;   // the furthest way to a sharp picture, in its own time
 const STILL = 2.5;    // Until then all pictures are the same, and every moment is sharp.
+const HAZE = [15.6, 17.9], CLEAR = [14.8, 18.4]; // One place dissolves into the next here. Nobody rests in it, but before or after it.
 const PER_SECOND = 1.7; // of its own time, while the ruby answers
 
 /** How far something is there that comes from a to b and goes from c to d */
@@ -18,7 +19,7 @@ const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, tim
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
   let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
-  let clear = 0, sharp = null, shownAsk = null;
+  let clear = 0, sharp = null, shownAsk = null, parked = null;
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -84,7 +85,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       between = 0;
     }
     screen.show({
-      a, b, k: between, sharp: sharp?.texture, clear: sharp?.texture ? clear : 0,
+      a, b, k: between, move: between ? film.moves[i] : [], sharp: sharp?.texture, clear: sharp?.texture ? clear : 0,
       turn: Math.round(place),
       part: [view.width / wide, view.height / high, left / wide, above / high],
     });
@@ -100,8 +101,9 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
 
   // ---- A sharp picture while the film rests ----
 
-  async function sharpen() {
-    const near = film?.stills.find(({ time: at }) => Math.abs(at - time) < 0.02);
+  /** Brings the one for the place at which the film rests, or will rest. */
+  async function sharpen(place) {
+    const near = film?.stills.find(({ time: at }) => Math.abs(at - place) < 0.02);
     if (!near || mode !== 'hand' || sharp?.near === near) return;
     const own = sharp = { near, texture: null };
     try {
@@ -117,9 +119,11 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
 
   // ---- The playhead ----
 
+  const isInHaze = (at) => at > HAZE[0] && at < HAZE[1], clearOf = (at) => (at < 16.3 ? CLEAR[0] : CLEAR[1]);
   /** Where the film rests: at the nearest sharp picture, or at one of its own */
   function placeToRest() {
     if (!film || goal < STILL || goal > END - 0.3) return goal < 0.3 ? 0 : goal;
+    if (isInHaze(goal)) return parked ??= clearOf(goal);
     const near = film.stills.reduce((best, { time: at }) => (Math.abs(at - goal) < Math.abs(best - goal) ? at : best), Infinity);
     return Math.abs(near - goal) <= REACH ? near : film.reel.timeOf(film.reel.placeOf(goal));
   }
@@ -128,7 +132,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!('film' in dataset)) return; // The page shows its parts.
     const passed = Math.min(64, now - (last || now - 16)), before = time;
     last = now;
-    let isDone = false;
+    let isDone = false, restsAt = null;
     if (mode === 'answer') {
       time = Math.min(ANSWER, time + (passed / 1000) * PER_SECOND);
       if (time > ANSWER - 0.7) delete dataset.answers;
@@ -142,18 +146,21 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       scrollTo({ top: scrollOfTime(time), behavior: 'instant' });
       if (seconds >= SECONDS) stop('end');
     } else {
-      const rests = now - movedAt > REST, to = rests ? placeToRest() : goal;
-      time += (to - time) * (1 - Math.exp(-passed / (rests ? 240 : SOFT)));
+      if (!isInHaze(goal)) parked = null;
+      const rests = now - movedAt > REST, to = rests ? placeToRest() : parked ?? goal;
+      // While the pictures go on to the place of the rest, what is to be seen there comes.
+      film?.reel.aim(rests ? film.reel.placeOf(to) : null);
+      time += (to - time) * (1 - Math.exp(-passed / (rests ? 190 : SOFT)));
       if (Math.abs(to - time) < 0.004) time = to;
+      if (rests) restsAt = to;
+      // On a slow line the large one waits until the film is there: a finger that stops for a moment would hold up the small ones.
+      if (rests && (time === to || !film?.reel.isSlow)) sharpen(to);
       isDone = rests && time === to;
-      if (isDone) {
-        sharpen();
-        film?.reel.rest();
-      }
+      if (isDone) film?.reel.rest();
     }
     const isStill = isDone && sharp?.texture && Math.abs(sharp.near.time - time) < 0.02;
     clear = clamp(clear + (isStill ? passed / 260 : -passed / 90));
-    if (!isStill && clear === 0 && sharp?.texture) sharp = null;
+    if (!isStill && clear === 0 && sharp?.texture && sharp.near.time !== restsAt) sharp = null; // One that has come before the film is there stays.
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before));
     draw();
     showWords();
@@ -184,6 +191,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     mode = 'hand';
     goal = time;
     movedAt = performance.now();
+    if (isInHaze(goal)) goTo(clearOf(goal));
     remote.set(why === 'end' ? 'end' : 'idle');
     wake();
   }
@@ -202,6 +210,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       scrollTo({ top: 0, behavior: 'instant' });
     }
     seconds = play.inverse(time);
+    parked = null;
+    film?.reel.aim(null);
     mode = 'play';
     last = 0;
     remote.set('play');
@@ -252,8 +262,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   showWords();
   return {
     get time() { return time; },
-    /** Where the film goes: the moment of the scroll position */
-    get goal() { return mode === 'hand' ? goal : time; },
+    /** Where the film goes: the moment of the scroll position, or the place at which it waits outside the haze */
+    get goal() { return mode === 'hand' ? parked ?? goal : time; },
     /** The same, also before the film knows that the page has been scrolled */
     get place() { return timeOfScroll(); },
     get isRunning() { return mode === 'play'; },
@@ -262,7 +272,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       if (clear > 0.5) return 'sharp';
       return ['near', 'small', 'full'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
     },
-    /** The film has been loaded: { reel, screen, stills, form } */
+    /** The film has been loaded: { reel, screen, stills, moves, form } */
     give(loaded) {
       film = loaded;
       sharp = view = null;

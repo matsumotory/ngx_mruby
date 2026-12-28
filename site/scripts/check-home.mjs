@@ -472,10 +472,11 @@ function checkFilm(dist, problem) {
       continue;
     }
     wanted.add(`${form}.json`);
-    const { times, runs, codecs } = JSON.parse(fs.readFileSync(path.join(folder, 'reel', `${form}.json`), 'utf8'));
+    const { times, runs, moves, codecs } = JSON.parse(fs.readFileSync(path.join(folder, 'reel', `${form}.json`), 'utf8'));
     const rises = (list) => list[0] === 0 && list.every((value, i) => !i || value > list[i - 1]);
     if (!rises(times) || !(times.at(-1) > END)) tell(`its times go to ${times.at(-1)}: they do not rise from 0 to the end of the way, ${END}, and on to the answer of the ruby`);
     if (!rises(runs) || runs.at(-1) >= times.length) tell('its runs do not follow each other');
+    if (moves?.length !== times.length - 1 || moves.some((move) => move.length !== 8 || !move.every(Number.isInteger))) tell(`it does not have for each picture how it lies over the next one (art/film/moves.py)`);
     const there = Object.entries(codecs).map(([codec, kinds]) => `${codec} ${kinds.length}`);
     if (there.join() !== FILMS[form].join()) tell(`its codecs and their sizes are ${there.join(' and ')}, expected ${FILMS[form].join(' and ')}: a browser that cannot play the first one takes the second`);
     for (const [codec, kinds] of Object.entries(codecs)) {

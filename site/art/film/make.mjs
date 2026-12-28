@@ -7,6 +7,7 @@
 //   pictures   the pictures: WORK_DIR/film/FORM/. That takes hours, and goes on where it stopped.
 //   sharp      larger ones for the places at which the film rests: WORK_DIR/film/FORM-sharp/
 //   check      reads all of them, and removes those that are not whole or not there twice in a row
+//   moves      how each picture lies over the next one, for the pictures between them: WORK_DIR/film/moves-FORM.json
 //   runs       the files with the pictures: src/home-page/film/reel/
 //   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
 //   paints     the tables that give all pictures another paint: src/home-page/film/paints/
@@ -90,6 +91,7 @@ const STEPS = {
       }
     }
   },
+  moves: (form) => blender(script('moves.py'), [form, work(`film/times-${form}.json`), work(`film/${form}`), work(`film/moves-${form}.json`)]),
   async runs(form) {
     const times = timesOf(form), folder = path.dirname(reel('reel/x')), { size, kinds: sizes } = FORMS[form], files = {};
     for (const [kind, own] of Object.entries(sizes)) {
@@ -97,7 +99,7 @@ const STEPS = {
       files[kind] = `${own}` === `${size}` ? made : await smaller(made, own, `film/${form}-${kind}`);
     }
     for (const file of fs.readdirSync(folder)) if (new RegExp(`^${form}[-.]`).test(file)) fs.rmSync(path.join(folder, file));
-    const index = { times, runs: null, codecs: {} };
+    const index = { times, runs: null, moves: readJson(work(`film/moves-${form}.json`)), codecs: {} };
     for (const [codec, losses] of Object.entries(CODECS[form])) {
       const kinds = index.codecs[codec.toLowerCase()] = [];
       for (const [kind, loss] of Object.entries(losses)) {

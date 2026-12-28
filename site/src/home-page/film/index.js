@@ -27,13 +27,13 @@ async function indexOf(form) {
 
 /**
  * The film of a form, small and full, in the first of its codecs that this browser can play, or in one that costs the
- * device less. The index is { times, runs: [the first picture of each], codecs: { NAME: [small, full] } }. A codec can
- * have the small one only.
+ * device less. The index is { times, runs: [the first picture of each], moves: [for each picture its matrix to the next
+ * one], codecs: { NAME: [small, full] } }. A codec can have the small one only.
  */
 async function filmOf(form) {
   const [answer, files] = await Promise.all([indexOf(form), FILES[form]()]);
   if (!answer.ok) throw new Error(`${answer.status} for the index of the film`);
-  const { times, runs, codecs } = await answer.json();
+  const { times, runs, moves, codecs } = await answer.json();
   let best = null;
   for (const [name, kinds] of Object.entries(codecs)) {
     if (!(await canPlay(kinds.at(-1)))) continue;
@@ -46,7 +46,7 @@ async function filmOf(form) {
     ...about, times,
     runs: runs.map((first, n) => ({ first, sizes: sizes.slice(first, runs[n + 1]), url: urlOf(['small', 'full'][i], n) })),
   }));
-  return { indexes: [indexes[0], indexes.at(-1)], hasSmallOnly: indexes.length < 2, stills: stillsOf(files.stills) };
+  return { indexes: [indexes[0], indexes.at(-1)], hasSmallOnly: indexes.length < 2, moves, stills: stillsOf(files.stills) };
 }
 /** The device has a part for this codec, which saves its battery. */
 async function isEasyToPlay({ codec, width, height }) {
@@ -62,7 +62,7 @@ async function isEasyToPlay({ codec, width, height }) {
 function guessRate() {
   const largest = performance.getEntriesByType('resource').filter(({ transferSize }) => transferSize > 30000)
     .sort((a, b) => b.encodedBodySize - a.encodedBodySize)[0];
-  if (largest) return largest.encodedBodySize / Math.max(1, largest.responseEnd - largest.requestStart);
+  if (largest) return largest.encodedBodySize / Math.max(1, largest.responseEnd - largest.responseStart);
   return (navigator.connection?.downlink ?? 0) * 125;
 }
 /** On a line of a mobile network, or on a small device, the small pictures are enough: the film is sharp where it rests. */
@@ -115,7 +115,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
         guess: guessRate(), isThrifty: found.hasSmallOnly || isThrifty(), isShown, onPicture: () => player.wake(), onError: (error) => onFail(error.message),
       });
       screen.resize(most);
-      player.give({ reel, screen, stills: found.stills, form: wanted, most });
+      player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, most });
       if (scheme) paint(scheme);
     } catch (error) {
       if (form === wanted) onFail(error.message);

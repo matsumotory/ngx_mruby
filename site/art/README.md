@@ -77,6 +77,7 @@ to a scroll position, and when the words of a scene are there.
 | `pictures` | 2 to 3 h | `film/FORM/`, about 1100 pictures. It goes on where it stopped. |
 | `sharp` | 20 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
+| `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
 | `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
@@ -88,6 +89,7 @@ to a scroll position, and when the words of a scene are there.
 | the disc with the tools at the back, and its plugs | `film/magazine.py` |
 | shapes, paints and lights that they share | `film/kit.py` |
 | from light to color, blur, glow | `film/shoot.py` |
+| the planes on which two pictures are laid over each other | `film/moves.py` |
 | where the way rests | `RESTS` in `film/times.py` |
 | sizes, qualities, the moments of `panel-*` | `film/make.mjs` |
 
