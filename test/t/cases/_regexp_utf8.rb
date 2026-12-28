@@ -60,6 +60,18 @@ p [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| rege
      "-#{name}X" =~ /\A-#{regexp}\z/, '-zz' =~ /-#{regexp}/]
 end
 
+# String#byteindex counts bytes, and the expression sees the text before the
+# position.
+text = "#{A}ab"
+place = [text.byteindex(/b/), text.byteindex(/b/, 3), $~.pre_match == "#{A}a", text.byteindex(/b/, -1)]
+place << text.byteindex(/\Aa/, 3) << text.byteindex(/(?<=a)b/, 4) << text.byteindex(/z/) << text.byteindex(/b/, 9)
+begin
+  place << text.byteindex(/a/, 1)
+rescue StandardError => error
+  place << error.class
+end
+p place
+
 METHODS = {
   'gsub' => ->(text) { text.gsub(/ /, '') },
   'gsub with a group' => ->(text) { text.gsub(/( )/, '\1') },

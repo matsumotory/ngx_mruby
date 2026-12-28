@@ -36,3 +36,4 @@ p "insert too far: #{result { s.dup.insert(4, "x") }}, #{result { s.dup.insert(-
 p "width: #{result { ["%5s|" % a, "%-5s|" % a, "%2s|" % s, "%5s|%5s|" % [a, "ab"]] }}"
 p "precision: #{result { ["%.1s|" % s, "%.2s|" % s, "%.9s|" % s, "%5.1s|" % s, "%-5.2s|" % s] }}"
 p "a character: #{result { ["%c|" % a, "%c|" % "x"] }}"
+p "a pattern that is no String: #{["あ", :a, nil, 1, ["a"]].map { |v| result { "あa".gsub(v, "x") } }.join(', ')}"
