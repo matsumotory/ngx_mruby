@@ -21,6 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (process.env.NGX_MRUBY_SITE_VERSION === '2') process.exit(0); // The 2.x pages have no home page of this kind.
+
 const site = path.resolve(fileURLToPath(import.meta.url), '../..'), reel = path.join(site, 'src/home-page/film/reel'), [what, into] = process.argv.slice(2);
 const SIZES = ['small', 'full', 'fine'], NAMES = path.join(reel, '.names.json'); // the names that the build gives them, as the commit has them
 const { repository, commit } = JSON.parse(fs.readFileSync(path.join(reel, 'source.json'), 'utf8'));
@@ -48,7 +50,6 @@ function trouble() {
   return more ? `no index names ${more}` : null;
 }
 
-if (process.env.NGX_MRUBY_SITE_VERSION === '2') process.exit(0); // The 2.x pages have no home page of this kind.
 if (what === '--built' || what === '--into') {
   const folder = path.join(site, 'dist/_astro'), built = fs.readdirSync(folder).filter(isPicture).sort();
   if (what === '--into') {
