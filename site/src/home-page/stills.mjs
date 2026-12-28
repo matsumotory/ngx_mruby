@@ -11,7 +11,7 @@
 // the template with `-low` in its name.
 const FILES = import.meta.glob(['./stills/*.{avif,webp}', '!./stills/seed-*'], { eager: true, query: '?url&no-inline', import: 'default' });
 
-export const TALL = '(max-aspect-ratio: 4/5)';
+export const TALL = '(max-aspect-ratio: 17/20)';
 // The forms of each kind of picture: the name, the window that takes it, its
 // widths as AVIF, the width as WebP, and how wide it is on the screen. A
 // picture covers its act, so in a low window it is wider than the window.

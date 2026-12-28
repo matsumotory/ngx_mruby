@@ -89,7 +89,7 @@
     --say: 2.25rem;
   }
 }
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
   :root[data-home] {
     --bar: 80px;
     --edge: calc(max(48px, 5.8vw) + env(safe-area-inset-left, 0px));
@@ -102,7 +102,7 @@
   }
 }
 /* In a wide window the words are beside the machine, in the dark on its left. In others they are below it. */
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 4/3) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) and (max-aspect-ratio: 4/3) {
   :root[data-home] {
     --title: min(4.6vw, 6svh);
   }
@@ -114,7 +114,7 @@
   }
 }
 /* A narrow window that is not tall shows the wide pictures. Its title leaves room for the engine, and its last ruby is smaller than that of a phone. */
-@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 17/20) {
   :root[data-home] {
     --title: min(var(--name-wide) / var(--title-fit), 6.5svh);
     --heading: min(2.75rem, 5.4svh);
@@ -133,12 +133,12 @@
     --say: min(1.875rem, 4vw);
   }
 }
-@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 17/20) {
   :root[data-home][lang="en"] {
     --say: min(2.6vw, 3.2svh);
   }
 }
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
   :root[data-home][lang="en"] {
     --heading: min(2.6vw, 4.6svh);
     --say: min(1.95vw, 3.2svh);
@@ -380,7 +380,7 @@
     --wide: max(100%, var(--whole) * var(--width) / var(--height));
   }
 }
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 17/20) {
   .photo {
     --wide: max(100%, var(--whole) * var(--width) / var(--height));
     --width: 402;
@@ -404,7 +404,7 @@
   --dark-from: min(var(--above-title), var(--low-at) + 0.405 * var(--low-wide) - 110px);
   --above-title: calc(var(--first) - var(--floor) - var(--below-title) - var(--name-high) - 48px);
 }
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 17/20) {
   :root[data-home]:not([data-low]) {
     --dark-from: var(--above-title);
   }
@@ -509,7 +509,7 @@
 .photo .n1 { --x: 85.5%; --y: 12.8%; --turn: 140.8deg; --in-x: -1.10; --in-y: 1.19; --i: 1; --mouth-x: 85.12%; --mouth-y: 13.41%; --mouth-turn: 51deg; --mouth-high: 0.026; }
 .photo .n2 { --x: 54.2%; --y: 82.6%; --turn: -55.3deg; --in-x: 1.32; --in-y: -1.34; --i: 2; --mouth-x: 54.39%; --mouth-y: 81.89%; --mouth-turn: 34.2deg; --mouth-high: 0.084; }
 .photo .n3 { --x: 85.7%; --y: 80.6%; --turn: -142.3deg; --in-x: -1.12; --in-y: -1.27; --i: 3; --mouth-x: 85.34%; --mouth-y: 79.96%; --mouth-turn: -52.6deg; --mouth-high: 0.030; }
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 17/20) {
   .photo .n0 { --x: 15.4%; --y: 14.6%; --mouth-x: 16.1%; --mouth-y: 15.05%; }
   .photo .n1 { --x: 108.2%; --y: 17.2%; --mouth-x: 107.1%; --mouth-y: 17.56%; }
   .photo .n2 { --x: 14.7%; --y: 58.8%; --mouth-x: 15.43%; --mouth-y: 58.34%; }
@@ -587,7 +587,7 @@
   mix-blend-mode: screen;
   opacity: 0;
 }
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 17/20) {
   .photo { --fall: 3.2; }
   [data-paint].photo .spark { top: 48.8%; left: 62%; }
   [data-paint].photo .spot { top: 62.4%; left: 62%; }
@@ -929,7 +929,7 @@
 }
 
 /* Safari paints what is behind its lower bar in the color of the stage. So a tall picture goes over to it. */
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 17/20) {
   [data-paint].shade-floor {
     background: linear-gradient(transparent calc(100svh - 120px), var(--color-bg-primary) calc(100svh - 4px));
   }
@@ -938,12 +938,12 @@
   background: linear-gradient(transparent calc(100svh - 250px), color-mix(in srgb, var(--color-bg-primary) 78%, transparent) calc(100svh - 170px), color-mix(in srgb, var(--color-bg-primary) 92%, transparent));
   opacity: var(--names, 0);
 }
-@media (max-width: 53.7375em) and (min-aspect-ratio: 4/5) {
+@media (max-width: 53.7375em) and (min-aspect-ratio: 17/20) {
   [data-paint].shade-names {
     background: linear-gradient(transparent calc(100svh - 290px), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) calc(100svh - 204px), color-mix(in srgb, var(--color-bg-primary) 92%, transparent));
   }
 }
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
   [data-paint].shade-names {
     background: linear-gradient(transparent calc(100svh - 150px), color-mix(in srgb, var(--color-bg-primary) 82%, transparent) calc(100svh - 56px));
   }
@@ -1105,7 +1105,7 @@
 .more a:hover {
   color: var(--color-text-primary);
 }
-@media (min-width: 53.75em) and (min-aspect-ratio: 4/5) {
+@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
   .more {
     top: calc(max(100svh, 35rem) - var(--floor) - 46px);
     right: calc(var(--edge-end) + 130px);  /* beside the round buttons */

@@ -52,7 +52,7 @@ const ROOM = [[-2, -1, 2.5, 8], [15.6, 23, 67.4, 73], [73, 79.2, 200, 201]];
 const roomAt = (time) => Math.max(...ROOM.map(([from, on, off, to]) => smooth(from, on, time) * (1 - smooth(off, to, time))));
 /** The shape of the pictures of each form, across by down, and where the ruby is in the first one and in the last one */
 export const PICTURE = {
-  pc: { shape: 2, first: [0.70, 0.46], last: [0.5, 0.45] }, phone: { shape: 0.5, first: [0.62, 0.37], last: [0.5, 0.425] },
+  pc: { shape: 2, first: [0.70, 0.46], last: [0.5, 0.45] }, phone: { shape: 0.5, first: [0.6188, 0.37], last: [0.5, 0.425] },
 };
 /** From where to where a picture shows what a scene is about, and the ring around the last ruby in a tall picture: in shares of its height */
 const SCENE = { pc: [0, 0.95], phone: [0.123, 0.70] }, RING = 0.5;
@@ -87,7 +87,7 @@ export function frameOf(form, { width, height, header, words, names }, time = 0)
  * the window. It is where the machine is: beside the words, or in the middle.
  */
 const across = {
-  pc: through([[0, 0.7], [2.5, 0.699], [9.6, 0.58], [14.5, 0.5]]), phone: through([[0, 0.62], [2.5, 0.619], [9.6, 0.5]]),
+  pc: through([[0, 0.7], [2.5, 0.699], [9.6, 0.58], [14.5, 0.5]]), phone: through([[0, 0.6188], [2.5, 0.6178], [9.6, 0.5]]),
 };
 const BESIDE = 0.65; // of a wide picture, while there are words
 export const heldAt = (time, form) =>
