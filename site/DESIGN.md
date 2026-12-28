@@ -693,7 +693,8 @@ movement of a finger finds them, and no more for a reader who stays there.
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
 tablet that stands upright are there fine as well (1216 by 2432), from the first
-screen to the inside of the engine (18.08), and the others follow (`FINE_RUNS` in `check-home.mjs`). A window
+screen to the end of the scene of the route (47.8), and the others follow
+(`FINE_RUNS` in `check-home.mjs`). A window
 gets the smallest size that it shows at most 1.25 times as large as it is, and the
 full one where that is not there yet. Those for a wide window are there in AV1 and
 in H.265, and a browser takes the codec that costs its device less. Those for a
