@@ -602,7 +602,7 @@
 }
 /* While the reader reads the line on the machine (--d), the first line of the heading steps back. */
 [data-film] .part[style] h2 .phrase:not(.answer) {
-  opacity: calc(1 - 0.5 * var(--d, 0));
+  opacity: calc(1 - 0.4 * var(--d, 0));
 }
 [data-film] .part[style] .answer.phrase {
   --later: 0%;

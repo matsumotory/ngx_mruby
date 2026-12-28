@@ -608,8 +608,9 @@ fits.
   a second, and only then the heading goes on. It can be read for a second before
   the camera moves away. A letter that turns while a line of words comes is not
   seen, and neither are the words. While the reader reads the machine, the first
-  line of the heading steps back to half of its light, or it would be the brightest
-  thing in the window (`test-home-page.mjs`).
+  line of the heading steps back to 0.6 of its light, or it would be the brightest
+  thing in the window. It keeps its contrast (`test-home-page.mjs`,
+  `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
   65 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with

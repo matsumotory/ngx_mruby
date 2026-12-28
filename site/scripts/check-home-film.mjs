@@ -34,7 +34,7 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
 import { mix } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -331,7 +331,7 @@ async function checkWay(name, own) {
 function momentsOf(part) {
   const [, isThere, goes] = WORDS[part], [first, last] = [isThere + 0.5, Math.min(END, goes) - 0.2], count = Math.max(1, Math.ceil((last - first) / 2.2));
   const way = Array.from({ length: count + 1 }, (_, k) => first + (last - first) * k / count), [from, to] = ANSWERS[part] ?? [-9, -9];
-  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : [])].map((time) => Math.min(last, time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
+  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : []), ...(READS[part] ? [READS[part][1] + 0.3] : [])].map((time) => Math.min(last, time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
 }
 /** Goes to a time, and waits until the film is about there with a picture of its own. */
 async function passBy(page, time) {
@@ -344,8 +344,8 @@ async function passBy(page, time) {
 async function checkWords(name, own) {
   const context = await browser.newContext(own), weak = [], count = {};
   let least = [Infinity];
-  const read = async (page, lang, place, { without = '', withOther = false } = {}) => {
-    const own = { least: 0.95, without }, lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .more), .home-header', ...own })).map((line) => ({ ...line, lang }));
+  const read = async (page, lang, place, { without = '', withOther = false, light = 0.95 } = {}) => {
+    const own = { least: light, without }, lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .more), .home-header', ...own })).map((line) => ({ ...line, lang }));
     if (withOther) {
       await page.evaluate(() => window.speak(true));
       lines.push(...(await page.evaluate(linesOf, { parts: '.part[data-shown] .words', ...own })).map((line) => ({ ...line, lang: 'en' })));
@@ -381,7 +381,9 @@ async function checkWords(name, own) {
           assert.equal(await partOf(page), part, `${name}: the words at ${time}`);
           const without = !ANSWERS[part] || time > ANSWERS[part][1] ? '' : '.answer', lines = `.phrase${without && `:not(${without})`}`;
           assert.ok(await areWhole(page, `.part[data-words="${part}"] :is(h2, .large)`, lines), `${name}: a part of what ${part} says is dark at ${time.toFixed(1)}`);
-          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true, without });
+          // While one reads the machine, the first line has stepped back, and can still be read.
+          const isBack = READS[part] && time > READS[part][0] && time < ANSWERS[part][1];
+          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true, without, ...(isBack ? { light: 0.5 } : {}) });
         }
       }
       // Between the parts the header alone is there.
@@ -637,7 +639,7 @@ const CASES = {
     const page = await inFilm(context, 28.2), light = () => page.evaluate(() => [...document.querySelectorAll('[data-words="route"] h2 .phrase')].map((line) => Number(getComputedStyle(line).opacity)));
     assert.deepEqual(await light(), [1, 1], 'the first line, before the camera comes near');
     await goTo(page, 32);
-    assert.deepEqual(await light(), [0.5, 1], 'the first line, while the line on the machine is read');
+    assert.deepEqual(await light(), [0.6, 1], 'the first line, while the line on the machine is read');
     await goTo(page, 36.8);
     assert.deepEqual(await light(), [1, 1], 'both lines, when the second one has come');
   },
