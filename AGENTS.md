@@ -1215,12 +1215,13 @@ than a fault that is there for a short time. Such a pull request, one for which
 1. `npm run build`, `npm test` and `npm run check`, which `site.yml` runs once
    more before it deploys, and `npm run check:design`, which it does not run;
 2. the looks of `check-home-film.mjs` and `check-home-interaction.mjs` at what
-   it changes (`--only WORD`), and a look at the page in Safari of an iPhone,
+   it changes (`--only WORD`, which fails when no look has the word), and a look at the page in Safari of an iPhone,
    or of its simulator, when what a finger does changes.
 
 Its body names them. `npm run check:home` and the review by another agent follow
 on the merge commit, together for several of these pull requests that come one
-after another, and are recorded on the last one. What they find is fixed in the
+after another (`SITE_CI_SINCE` names the commit before the first of them), and
+are recorded on the last one. What they find is fixed in the
 next pull request, or the change is reverted. Everything else, a page of the
 documentation and a file that other pages share included, keeps the order of
 "Review and merge".

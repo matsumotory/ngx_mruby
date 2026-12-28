@@ -507,8 +507,22 @@ const CASES = {
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
     // Where nothing moves, it says why.
     const calm = await browser.newContext({ ...PC, reducedMotion: 'reduce' }), still = await open(calm, { url: `${home}#gauge` });
-    await still.waitForFunction(() => /less motion/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not say why nothing moves'));
+    const says = (tab, words) => tab.waitForFunction((text) => document.querySelector('body > pre')?.textContent.includes(text), words, { timeout: 15_000 }).catch(async () => assert.fail(`the gauge does not say "${words}": ${await tab.locator('body > pre').textContent().catch(() => 'it is not there')}`));
+    await says(still, 'less motion');
     await calm.close();
+    for (const [words, own, prepare] of [
+      ['not high enough', view(844, 390)],
+      ['no WebGL 2', PHONE, (tab) => tab.addInitScript(() => { delete window.WebGL2RenderingContext; const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...more); }; })],
+      ['Edge 143', { ...PC, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0' }],
+    ]) {
+      const one = await browser.newContext(own), tab = await one.newPage();
+      await prepare?.(tab);
+      await tab.goto(`${home}#gauge`);
+      await says(tab, words);
+      const { right, width: wide } = await tab.locator('body > pre').evaluate((element) => ({ right: element.getBoundingClientRect().right, width: innerWidth }));
+      assert.ok(right <= wide, `the gauge goes beyond the window, to ${right.toFixed(0)} of ${wide} px`);
+      await one.close();
+    }
   },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
@@ -1273,6 +1287,7 @@ try {
       ...Object.entries(READ).map(([name, own]) => [`words ${name}`, () => checkWords(name, own)]),
       ...Object.entries(CASES).map(([name, run]) => [name, inContext(PC, run)]),
     ].filter(([name]) => name.includes(options.only)), cases = looks.length;
+    if (!cases) failures.push(`no look has "${options.only}" in its name`);
     const work = async (some) => { for (let next = some.shift(); next; next = some.shift()) await next[1]().catch((error) => { failures.push(`${next[0]}: ${error.message}`); }); };
     const [alone, others] = [true, false].map((isAlone) => looks.filter(([name]) => ALONE.test(name) === isAlone));
     await Promise.all(Array.from({ length: TOGETHER }, () => work(others)));
