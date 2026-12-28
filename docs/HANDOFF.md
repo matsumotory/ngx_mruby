@@ -15,8 +15,8 @@
   `master` (`25dbbc8f4`, 14:50 JST) and
   [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
-  `master` has only its merge commit and the change of its installation guide,
-  which `next` has in its own words, that `next` does not have.
+  `master` has only its merge commit and #1094, which changes its installation
+  guide and `docs/releases/README.md`, that `next` does not have.
 - Open pull requests: the one that brings this text, on the home page.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
@@ -4637,10 +4637,11 @@ checking whether a decision fits the evidence and requirements.
   Rationale: a reader who did not know the software saw a fine machine, but
   could not say which problem of theirs it solves, or what to press; the answer
   stood there before it was to be seen; and ten names at the end asked for a
-  choice before the reader knew what for. Constraints: the title, the pictures
-  and the header stay; what a part says is two plain statements, without a
-  question mark, a full stop or a figure of speech; no product of another project
-  stands in a heading. The most characters of the page rise from 255 to 370 in
+  choice before the reader knew what for. Constraints: the title and the pictures
+  stay; what a part says is two plain statements, without a question mark, a full
+  stop or a figure of speech; no agent or app of another maker stands in a
+  heading. The button of the header is a thin line, so that the white one is what
+  the page offers at that moment. The most characters of the page rise from 255 to 370 in
   Japanese and from 375 to 580 in English. It replaces, of the two decisions of
   2026-12-27 below, the second line that waits in gray, the names and the field
   in the ruby, and the sheet below the button of the header. Written in "The

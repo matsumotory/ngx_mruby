@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 60500ms
+    duration: 62200ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -439,9 +439,12 @@ which come from the git tags:
 | Links, header and footer included | 16 | 16 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
-other words away; it does not raise a limit. The one of the page was raised once,
-on 2026-12-28, by a third: a scene did not say which problem of the reader it is
-about, and had no button. The rules behind the numbers:
+other words away; it does not raise a limit. Three were raised once, on
+2026-12-28: that of the page, from 255 to 370 characters in Japanese and from 375
+to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
+40, and that of the links, from 15 to 16. A scene did not say which problem of
+the reader it is about, and had no button, and nothing on the page led to the
+source where it says what one tries. The rules behind the numbers:
 
 - One thing is said once. A heading has no text under it.
 - The first line is what the reader wants or has, and the second one is what
@@ -449,8 +452,8 @@ about, and had no button. The rules behind the numbers:
   speech, no word that only a reader of the documentation knows.
 - What can be pressed says in full what happens, wherever it stands: a button
   names the agent each time. これを頼む says neither who is asked nor how.
-- A product of another project is named only on the card, where a button opens
-  it, and not in a heading.
+- An agent or an app of another maker is named only on the card, where a button
+  opens it, and not in a heading.
 - The line of Ruby on the machine is the rule itself, not an example of it. It
   stands word for word in `test/html/home_gateway.rb`, which a test runs, in
   `RUBY` of `text.mjs`, from which a screen reader gets it, and in the program
@@ -579,13 +582,15 @@ fits.
   holds the reader back. Where the reader rests, they go on to the nearest
   place that was made for it, at most 0.4 of the time away, and a larger picture
   comes there.
+- **Nobody passes by an answer.** Where something has happened, the way nearly
+  rests, for who scrolls and for who lets the page go on by itself. An answer
+  stays for at least half a window of scrolling and 2.8 seconds, and the button
+  below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  60.5 seconds. Where something has happened it nearly rests, so that a reader has
-  the time to read the answer and to press the button below it
-  (`test-home-page.mjs` has the least times). A wheel, a finger, a key, a press
-  anywhere, the same button or a hidden tab stop it, and the reader goes on from
-  exactly there, by hand or with the button (WCAG 2.2, 2.2.2). Nothing starts it
-  but this button. Its ring shows how far one has come.
+  62.2 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  hidden tab stop it, and the reader goes on from exactly there, by hand or with
+  the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
+  how far one has come.
 - **A clock** moves four things besides, once each and never for more than
   five seconds: the lights that go on after the load (4 seconds), the light that
   passes over another paint (1.3 seconds), the ruby that answers (1.5 seconds),
