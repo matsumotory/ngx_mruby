@@ -394,7 +394,10 @@ pass each of them:
 A defect that the release would bring in is fixed before the tag, by a pull
 request of its own or, for a security fix, as "Security fixes" below says. One
 that the previous release has as well does not hold the release: it goes into
-the queue of `docs/HANDOFF.md` on `next`.
+the queue of `docs/HANDOFF.md` on `next`. A possible vulnerability never does:
+it is reported as [SECURITY.md](../../SECURITY.md) says, and no public file
+mentions it before its advisory is published. For a release that ships a
+security fix, the three checks run on the tree with the fix.
 
 On `next`, the range starts at the previous pre-release tag, and for the first
 pre-release at the latest 2.x release tag. A merge of `master` into `next`
