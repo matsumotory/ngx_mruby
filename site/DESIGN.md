@@ -594,8 +594,7 @@ The way around the engine is a row of about 1,400 pictures in a wide and in a
 tall form, compressed in files of twelve. A script takes them apart when the
 reader comes near, and lays them on a canvas (`src/home-page/film/`; the code
 calls this way the film). Its time goes from 0 to 120, and `film/plan.js` says
-which time belongs to a scroll position, when the words are there, and which ask
-fits.
+which time belongs to a scroll position, and when the words are there.
 
 - **The scroll position is the time.** The pictures follow it softly in both
   directions, one position always gives the same picture, and the page never

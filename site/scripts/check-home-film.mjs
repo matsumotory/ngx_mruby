@@ -16,9 +16,9 @@
 //   does stops it, and the reader goes on from there, by hand or with the
 //   button. So does what takes the film away. The other button leads back to
 //   the start.
-// - The header offers the ask of the scene. While a card is open, the film
-//   waits, and goes on when it is closed. At the end what one asks for stands in
-//   the middle of the ruby, which answers what is handed over, and is as before.
+// - The header offers all topics. While a card is open, the film waits, and goes
+//   on when it is closed. At the end the topics stand in the middle of the ruby, or
+//   below it in a narrow window. It answers what is handed over, and is as before.
 // - A link to the asks leads to the end of the film.
 // - Another paint, another window and a browser without one of the codecs show the
 //   same moment. Where the film cannot go on, the page shows its parts, and the
@@ -952,6 +952,20 @@ const CASES = {
       assert.ok(far <= SAME, `${name}: the ruby is not as before (${far.toFixed(2)} of 255, over ${SAME})`);
       await other.close();
     }
+  },
+  async 'a reader with the keyboard keeps sight of the topic to which the focus comes back'(context) {
+    const page = await inFilm(context, END), topic = page.locator('.topics [data-open="route"]');
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+    await page.locator('.topics [data-open="use"]').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await isOpen(page, 'route', 'a topic with the keyboard');
+    await page.locator('#card-route [data-copy]').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => 'answers' in document.documentElement.dataset, null, { timeout: 3000 }).catch(() => assert.fail('the ruby does not answer'));
+    await page.waitForTimeout(400);
+    assert.deepEqual(await topic.evaluate((element) => [element === document.activeElement, getComputedStyle(element.closest('.topics')).opacity]), [true, '1'], 'the topic with the focus, while the ruby answers');
   },
   async 'another paint, and back'(context) {
     const page = await inFilm(context, 28.2), choose = async (scheme) => { await goTo(page, 0); await page.locator(`.schemes input[value="${scheme}"]`).check({ force: true }); await goTo(page, 28.2, 2); await page.waitForTimeout(500); await rests(page); };

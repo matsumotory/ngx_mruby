@@ -900,12 +900,13 @@
 }
 @media (max-width: 37.4375em) {
   .handover {
-    top: calc(max(100svh, 35rem) - var(--floor) - 48px - 10px - 6 * var(--row) - 54px);
+    /* The last topic stands above the line of the round buttons, however large the text is. */
+    top: calc(max(100svh, 35rem) - var(--floor) - 58px);
     left: var(--edge);
     right: var(--edge-end);
     width: auto;
     min-width: 0;
-    transform: none;
+    transform: translateY(-100%);
   }
   /* The ground of the topics: the lower edge of the ruby ends in the dark. */
   [data-film] .veil[data-paint] {
@@ -932,10 +933,11 @@
     transition: none;
   }
 }
-[data-answers] :is(.says, .topics) {
+/* A reader with the keyboard keeps sight of the topic to which the focus has come back. */
+[data-answers] .handover:not(:has(:focus-visible)) > :is(.says, .topics) {
   opacity: 0;
 }
-[data-answers] .topics {
+[data-answers] .handover:not(:has(:focus-visible)) > .topics {
   transform: translateY(-4rem) scale(0.4);
 }
 
@@ -1017,6 +1019,7 @@
     position: relative;
     inset: auto;
     margin: 0 var(--edge-end) 0 var(--edge);
+    transform: none;
   }
   :root:not([data-film]) .hand > .more {
     height: auto;

@@ -1159,6 +1159,11 @@ try {
         checkFirst(await measure(page), true, true);
         await checkCuts(page, what, await isFilm(page) ? '.home-header, .see' : undefined);
         await checkSideways(page, what);
+        if (await isFilm(page)) {
+          await goToTime(page, END);
+          await checkCuts(page, `at the end ${what}`, '.hand');
+          await checkApart(page, 'hand', `at the end ${what}`);
+        }
         if (reducedMotion === 'reduce') await checkSheetsFit(page, what);
       }, allowFilm);
     }

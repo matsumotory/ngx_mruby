@@ -243,7 +243,9 @@ function wordsIn(width, height) {
   const at = (selector, property) => valueIn(selector, property, width, height), long = (value) => lengthIn(value, width, height);
   const lines = 2 * long('var(--heading)') * Number(at('.home :is(h1, h2, .large, .says) .phrase', 'line-height')), isBeside = at('.words', 'bottom') === 'auto';
   const words = isBeside ? parseFloat(at('.words', 'top')) / 100 * height - lines / 2 : height - long(at('.words', 'bottom')) - lines;
-  return { width, height, isBeside, header: long('var(--bar)'), words, names: long(at(width < 600 ? '.handover' : '.more', 'top')) };
+  // In a narrow window the heading and the topics stand below the ruby, and end where their place starts.
+  const line = Number(at('.home :is(h1, h2, .large, .says) .phrase', 'line-height')), topics = () => long(at('.handover', 'top')) - long('var(--say)') * line - long(at('.topics', 'margin-top')) - TOPICS.length * (long('var(--row)') + 1);
+  return { width, height, isBeside, header: long('var(--bar)'), words, names: width < 600 ? topics() : long(at('.more', 'top')) };
 }
 const PLAN = 'src/home-page/film/plan.js', SCENE = constantOf('SCENE', PLAN), RING = constantOf('RING', PLAN);
 const moments = SCENES.flatMap((name) => WORDS[name].slice(1, 3)), counts = { beside: 0, below: 0 }, tight = [];

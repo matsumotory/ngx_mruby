@@ -100,11 +100,12 @@
   for every action that a workflow uses ("Static analysis of the workflows"
   in `docs/test/README.md`).
 - The home page. Since #1091, it goes around one machine as the reader
-  scrolls, or plays. With the pull request that brings this text, a scene says
-  what the reader wants, gives the answer when it has happened, and then offers
-  the one button that lets the reader's agent try it (the decision of 2026-12-28
-  under "Decisions"). What the agent tries is `examples/gateway/`, the guide
-  `/guides/gateway/`.
+  scrolls, or plays. A scene says what the reader wants, gives the answer when it
+  has happened, and then offers the one button that takes it to the reader's agent
+  (the decision of 2026-12-28 under "Decisions"). With the pull request that brings
+  this text, the asks talk something over, and the end of the page has six topics to
+  choose from (the decision of 2026-12-29). The trial, one of them, runs
+  `examples/gateway/`, the guide `/guides/gateway/`.
   [The home page](../site/DESIGN.md#the-home-page) in `site/DESIGN.md` has
   its rules, and `site/art/README.md` how its pictures are made.
 - The cells under valgrind. In the run of a pull request on 2026-12-27, the
