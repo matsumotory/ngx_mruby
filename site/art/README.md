@@ -85,13 +85,14 @@ to a scroll position, and when the words of a scene are there.
 | `signs` | a few seconds | a small picture of each part of the way, all in one file |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
-The files of `runs` have [a repository of their own](https://github.com/matsumotory/ngx_mruby-site-media),
-because a clone of this one would have every version of them. To publish new
-ones: build the site, put them into a clone of that repository with
-`node site/scripts/pictures.mjs --into DIR`, commit and push them there, and
-write the commit into `site/src/home-page/film/reel/source.json`. The indexes,
-`pc.json` and `phone.json`, are committed here with it. `npm run check` fails
-while that commit does not have all files of the build.
+The files of `runs` are not committed here, because a clone would have every
+version of them: the host that `site/src/home-page/film/reel/source.json` names
+serves them. To publish new ones: build the site, and put them into a checkout of
+what that host serves with `node site/scripts/pictures.mjs --into DIR`, which also
+writes their list there and its SHA-256 into `source.json`. Commit and push them
+there, and then commit `source.json` here with the indexes, `pc.json` and
+`phone.json`. `npm run check` fails while the list does not have all files of the
+build, and `npm run build` in a new checkout while the host does not serve them.
 
 | To change | Look in |
 |---|---|

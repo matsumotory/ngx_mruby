@@ -521,7 +521,7 @@ function checkFilm(dist, problem) {
     }
     weights.push(`and up to ${loads.map((bytes) => (bytes / 1e6).toFixed(1)).join(' or ')} MB where it rests`);
   }
-  const left = [...reel.filter((name) => !wanted.has(name)).map((name) => `reel/${name}`), ...sharp.filter((name) => !rests.has(name)).map((name) => `rests/${name}`)];
+  const left = [...reel.filter((name) => !wanted.has(name) && !['source.json', '.list.json'].includes(name)).map((name) => `reel/${name}`), ...sharp.filter((name) => !rests.has(name)).map((name) => `rests/${name}`)];
   if (left.length) problem(`nothing shows ${left.slice(0, 5).join(', ')}${left.length > 5 ? ` and ${left.length - 5} more` : ''}`);
   const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-(av1|h265)-(small|full|fine)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
   if (built.length !== wanted.size) problem(`reel/: the build has ${built.length} files of the film, not ${wanted.size}`);

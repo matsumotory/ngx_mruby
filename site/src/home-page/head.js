@@ -36,8 +36,8 @@
       rule.remove();
       return height;
     },
-    /** The host of the pictures of the film, or '' for that of the page (film/index.js) */
-    media: window.ngxMedia ?? '',
+    /** The host of the pictures of the film, or '' for that of the page, as for a copy of it elsewhere (film/index.js) */
+    media: window.ngxMedia ?? (location.origin === SITE ? MEDIA : ''),
     /** The film needs 35rem, 560px with the usual size of text. */
     isHigh: () => home.pixels('100lvh') >= 35 * parseFloat(getComputedStyle(root).fontSize),
     /** Marks a low window. Gives whether it is one. */

@@ -7,13 +7,13 @@ import { createReel, canPlay } from './reel.js';
 import { createRemote } from './remote.js';
 import { createScreen } from './screen.js';
 
-const INDEXES = import.meta.glob('./reel/*.json', { query: '?url&no-inline', import: 'default', eager: true });
+const INDEXES = import.meta.glob('./reel/{pc,phone}.json', { query: '?url&no-inline', import: 'default', eager: true });
 const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-phone.js') };
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const TALL = matchMedia('(max-aspect-ratio: 17/20)');
 /**
- * The host of the pictures of the way, which is made for many large files: matsumotory/ngx_mruby-site-media, with the
- * names of the build. Copies of the page elsewhere take them from where they are themselves.
+ * The host of the pictures of the way, which is made for many large files and has them by the names of the build
+ * (reel/source.json). Copies of the page elsewhere take them from where they are themselves (head.js).
  */
 const MEDIA = window.ngxHome.media ?? '';
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
@@ -29,20 +29,23 @@ function stillsOf(files) {
   return [...stills.values()].sort((a, b) => a.time - b.time);
 }
 
-let isAway = !MEDIA, hasAnswered = false;
+let isAway = !MEDIA, silentSince = null; // since when that host has owed an answer
 /** A file of the way, from that host. When it does not answer, this file and the next ones come from the host of the page. */
 async function bringFile(url, options) {
   if (!isAway) {
+    silentSince ??= performance.now();
+    const late = new Promise((_, stop) => { setTimeout(stop, silentSince + 2500 - performance.now(), new Error('no answer')); });
     try {
-      const late = new Promise((_, stop) => { if (!hasAnswered) setTimeout(stop, 2500, new Error('no answer')); }), answer = await Promise.race([fetch(MEDIA + url, options), late]);
-      hasAnswered = true;
+      const answer = await Promise.race([fetch(MEDIA + url, options), late]);
+      silentSince = null;
       if (answer.ok) return answer;
     } catch (error) {
       if (options.signal.aborted) throw error; // The reader has gone elsewhere.
     }
-    isAway = true;
   }
-  return fetch(url, options);
+  const answer = await fetch(url, options); // Without a line, this one fails as well, and the next file asks that host again.
+  isAway = true;
+  return answer;
 }
 
 /** The index of a form. The page has asked for the one of its first window (head.js). */
