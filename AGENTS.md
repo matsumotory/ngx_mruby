@@ -364,7 +364,8 @@ release notes as a behavior change.
   exception of the published text above (the
   decisions of 2026-10-31, 2026-11-02 and 2026-11-12 in "Decisions" of
   `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
-  job of `site.yml`: the author runs `npm run check:ci` in `site/`, and
+  job of `site.yml`: the author runs `npm run check:ci` in `site/` (`npm run
+  check:home` for a change of the home pages alone, "Build and test"), and
   `site.yml` runs on the push to `next`, where it builds, checks without a
   browser, deploys and checks the published site ("Site CI" in
   `docs/test/README.md` on `next`). In the same way, a PR to `master`
@@ -595,7 +596,7 @@ A PR is merged, with a merge commit, when all of these hold:
    locally (the decision and its reason are in "Decisions" of
    `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
-   and `examples`, on `master` the checks of "The 2.x pages of the site"
+   and `examples`, `npm run check:home` for the home pages alone, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
    which a run
    on a moved base would only repeat, and on `next` the run of `site.yml`
@@ -990,7 +991,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `sh test/ci/part_test.sh` for `test/ci/`, `test/t/cases/` and
   `test.yml`, `npm run check:ci` in `site/` when it gives `docs`, `site`
-  or `examples` (below), the checks of "The 2.x pages of the site"
+  or `examples`, or `npm run check:home` for a change of the home pages alone
+  (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
   workflows" in `docs/test/README.md`), `ruby
   .github/scripts/test_release_workflows.rb` ("Images and the source
@@ -1045,6 +1047,13 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   badge, search, v2 and read-only checks, and the screenshots). It needs the
   browsers of "The site" below and takes several minutes; quote its last
   lines under "How was this tested".
+- `npm run check:home` takes its place for a pull request that changes only what
+  the home pages alone use: the script has the list, and stops at any other file.
+  It runs every check that needs no browser, and the browser checks of the home
+  pages. The home page is published in small steps with it: a pull request has one
+  change that a reader can see, its description says where to look, and the next
+  one follows. After the last of them on a day, `npm run check:ci` runs on `next`,
+  and a failure there is fixed by a pull request of its own.
 - The first full run takes a few minutes (it clones the third-party mrbgems from
   GitHub at the commits in `build_config.rb.lock`, and builds mruby and nginx).
   After that, use `ONLY_BUILD_NGX_MRUBY=1`.
@@ -1186,7 +1195,8 @@ sh test.sh
 A pull request to `next` runs no job of `site.yml`: its author runs
 `npm run check:ci` in `site/` ("Build and test" above), which runs the
 checks of the build job and every browser check on every page, and quotes
-it in the pull request. `site.yml` runs on a push to `next` and on a
+it in the pull request. For a change of what the home pages alone use, `npm run
+check:home` takes its place. `site.yml` runs on a push to `next` and on a
 dispatch: it builds, runs the checks that need no browser, deploys and
 checks the published site ([Site CI](docs/test/README.md#site-ci)). A
 browser check run on some pages only (`--pages`, `SITE_CI_PAGES`) is not
@@ -1196,7 +1206,7 @@ evidence for a change of a shared layout, style or generator.
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks,
   but for the home page, which `check-home-interaction.mjs` measures in
-  nine more windows ("Measure two patterns" in `site/DESIGN.md`).
+  ten more windows ("Measure two patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1241,6 +1251,7 @@ npm run check             # the checks of the built site that need no browser (b
 npm run check:v2          # the checks of the v2 pages, with the search in Chromium (below)
 npm run check:browser     # the checks in Chromium and WebKit (below)
 npm run check:ci          # all of the above, the checks of site.yml among them, before a PR is marked ready
+npm run check:home        # in its place for a PR that changes only what the home pages alone use
 npm run screenshots       # desktop and mobile evidence for design review (below)
 npm run preview           # serves dist/ at http://localhost:4321/
 ```
@@ -1357,8 +1368,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   with the scroll position (`data-film` on the html element: the code calls this
   the film) or its parts stand below each other; `lights.js`
   puts the first photograph on the screen; `page.js` changes between the two,
-  has the paints, and loads `film/` when the first screen has its lights or the
-  reader goes down.
+  has the paints, and loads `film/` when that photograph is there or the reader
+  goes down. After `astro build`, `scripts/settle-home.mjs` puts the styles of the
+  page into its HTML and gives `head.js` the addresses of the scripts of the film,
+  so that no file waits for another one. `gauge.js` says what a device does with
+  the page, for whoever puts `#gauge` at the end of the address.
   `film/` shows pictures that were made before, and draws nothing itself.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
   words are there, which ask fits, and where a picture lies in the window.
@@ -1384,8 +1398,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `npm test` checks without a graphics processor and without a browser the
   shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
   faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
-  every window and the words (`test-home-page.mjs`), and which files of
-  the film come on which line (`test-home-line.mjs`).
+  every window and the words (`test-home-page.mjs`), which files of the film
+  come on which line (`test-home-line.mjs`), and what a reader sees who flicks
+  through it (`test-home-reel.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,
@@ -1615,15 +1630,16 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the home page in both
-    engines, in the two patterns and nine more windows, as the film and with
+    engines, in the two patterns and ten more windows, as the film and with
     its parts below each other: the title, the button, the paints and the ruby
     in the first screen, none over
     another, and no word cut and no page wider than its window, also at 200%
     text; the header at 320 and 402 px with 200% text,
-    here and on a page of the documentation; the first screen without its
-    photographs; the lights after the
-    load, which run once, end within five seconds in the finished photograph
-    and move nothing but painted layers and the words of the first screen; the
+    here and on a page of the documentation; the first paint, which has the
+    title and the button and no word of a later part; the first screen without
+    its photograph; the light after the
+    load, which passes once, ends within 2.5 seconds in the finished photograph
+    and moves nothing but painted layers; the
     parts below each other, under reduced
     motion, in print, without JavaScript, when the script of the page does not
     come, without WebGL 2, without a decoder and

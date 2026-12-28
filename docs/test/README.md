@@ -4798,7 +4798,10 @@ No job runs a browser on the built site before the deploy. Every browser
 check runs locally instead, in `npm run check:ci` in `site/`
 (`site/scripts/check-ci.sh`), which the author of a pull request that
 changes `docs/`, `site/` or `examples/` runs before marking it ready, and
-quotes under "How was this tested". It runs:
+quotes under "How was this tested". For a change of what the home pages alone
+use, `npm run check:home` takes its place: the checks of 1 below, and of the
+browser checks those of the home pages. The script has the list of these files,
+and stops at any other one. `npm run check:ci` runs:
 
 1. the checks of the `build` job: `npm run build`, the v2
    pages (from `NGX_MRUBY_V2_TREE`, or from a clone of `origin/master` in
@@ -4814,8 +4817,8 @@ quotes under "How was this tested". It runs:
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
    (the copy buttons of the code blocks, on the start page),
-   `check-home-interaction.mjs` (the first screen of the home page and the
-   lights after the load, its parts below each other, its asks, their cards
+   `check-home-interaction.mjs` (the first screen of the home page from its first paint and the
+   light after the load, its parts below each other, its asks, their cards
    and its links), `check-home-film.mjs` (its pictures as they go on with the
    scroll position, in Chromium with a graphics processor; without one it
    checks nothing, and the script lists it as skipped), `check-cta-edges.mjs`
@@ -4909,9 +4912,9 @@ The layout and wrapping checks of the site (`check-styles.mjs`,
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
 browsers or font combinations are added to the checks. The home page,
 whose words stand over a picture that fills the window, is the one exception:
-`check-home-interaction.mjs` also measures it in nine more windows, from 320
+`check-home-interaction.mjs` also measures it in ten more windows, from 320
 by 640px to 1920 by 1080px, in both engines, and `check-home-film.mjs` reads
-the contrast of its words in seven.
+the contrast of its words in eight.
 `site/scripts/lib/patterns.mjs` holds them.
 
 The badges of the strip of the two v2 index pages (the workflows `test`,

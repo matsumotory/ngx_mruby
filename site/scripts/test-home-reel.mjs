@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+//
+// How the film of the home pages takes its pictures apart for a reader who flicks through it (src/home-page/film/reel.js),
+// without a browser: with a clock, a line, a decoder and a graphics processor that are made up, and the files that the
+// page really has. A device needs 10 ms before the first picture of a file, and 6 ms for a fine one.
+//
+//   node scripts/test-home-reel.mjs
+//
+// It exits 1 when a frame has no picture at all, when the nearest one that is there is too far away for the way of the
+// camera to stand in for the right one (FAR in screen.js), when the right pictures come too late where a flick ends, when
+// the film does not come to rest with the pictures of its place, or when a picture of the decoder is not given back.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
+
+const { createReel } = await import('../src/home-page/film/reel.js');
+const { FAR } = await import('../src/home-page/film/screen.js');
+const FRAME = 1000 / 60, START = 10, MS = { small: 2, full: 4, fine: 6 };
+
+// ---- The world around the reel ----
+let now = 0, jobs = [], lineFree = 0, open = 0;
+const later = (ms, call) => { jobs.push({ at: now + ms, call }); };
+/** Lets the time pass, one thing after the other */
+async function pass(ms) {
+  const end = now + ms;
+  for (;;) {
+    const next = jobs.filter(({ at }) => at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    jobs.splice(jobs.indexOf(next), 1);
+    now = Math.max(now, next.at);
+    next.call();
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  }
+  now = end;
+}
+Object.defineProperty(globalThis, 'performance', { value: { now: () => now }, configurable: true });
+Object.assign(globalThis, {
+  setTimeout: (call, ms) => later(ms, call),
+  /** A line of `rate` bytes per ms that all files share, on which an answer starts after `wait` ms. The address of a file is its length. */
+  fetch: (url, { signal }) => new Promise((resolve, reject) => {
+    const length = Number(url.split(' ')[1]), stop = () => reject(new DOMException('aborted', 'AbortError'));
+    signal.addEventListener('abort', stop);
+    later(line.wait, () => resolve({ ok: true, arrayBuffer: () => new Promise((give, fail) => {
+      signal.addEventListener('abort', () => fail(new DOMException('aborted', 'AbortError')));
+      lineFree = Math.max(now, lineFree) + length / line.rate;
+      later(lineFree - now, () => give(new ArrayBuffer(length)));
+    }) }));
+  }),
+  EncodedVideoChunk: class { constructor(about) { Object.assign(this, about); } },
+  VideoDecoder: class {
+    constructor({ output }) { Object.assign(this, { output, state: 'unconfigured', queue: [], isBusy: false, isIdle: true }); }
+    configure({ codedWidth }) { Object.assign(this, { state: 'configured', ms: MS[Object.keys(MS)[widths.indexOf(codedWidth)]] }); }
+    decode(chunk) { this.queue.push(chunk); this.work(); }
+    flush() { return Promise.resolve(); }
+    close() { this.state = 'closed'; this.queue = []; }
+    work() {
+      if (this.isBusy || !this.queue.length || this.state !== 'configured') return;
+      this.isBusy = true;
+      const ms = this.ms + (this.isIdle ? START : 0);
+      later(ms, () => {
+        this.isBusy = false;
+        if (this.state !== 'configured') return;
+        const { timestamp } = this.queue.shift();
+        this.isIdle = !this.queue.length;
+        open++;
+        let isOpen = true;
+        this.output({ timestamp, close: () => { assert.ok(isOpen, `the picture ${timestamp} is closed twice`); isOpen = false; open--; } });
+        this.work();
+      });
+    }
+  },
+});
+const { times, runs, codecs } = JSON.parse(fs.readFileSync(new URL('../src/home-page/film/reel/phone.json', import.meta.url), 'utf8')), kinds = codecs.h265, widths = kinds.map(({ width }) => width);
+const indexes = kinds.map((kind) => ({ ...kind, description: undefined, times, runs: runs.map((first, n) => { const sizes = kind.sizes.slice(first, runs[n + 1]); return { first, sizes, url: `${n} ${sizes.reduce((a, b) => a + b)}` }; }) }));
+let line = null;
+
+// ---- A reader who flicks through the film ----
+/** Six flicks, one after the other, over `far` windows each, in `ms`. Gives where the picture on the screen is from in each frame that moves. */
+async function flick(rate, wait, far, ms, pause) {
+  [now, jobs, lineFree, open, line] = [0, [], 0, 0, { rate, wait }];
+  const reel = createReel(indexes, { room: () => ({}), take() {}, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => true, onPicture() {}, onError: (error) => assert.fail(error) });
+  let at = 0, before = 0;
+  const away = [], landings = [], isThere = () => Boolean(reel.get(Math.floor(before)) && reel.get(Math.min(reel.count - 1, Math.floor(before) + 1)));
+  const look = async (windows) => {
+    const place = reel.placeOf(scroll.at(Math.min(WINDOWS, windows)));
+    reel.seek(place, Math.sign(place - before));
+    const near = reel.nearest(place);
+    if (place !== before) away.push(near === null ? Infinity : Math.abs(near - place));
+    before = place;
+    await pass(FRAME);
+  };
+  for (let t = 0; t < 1500; t += FRAME) await look(0);
+  for (let n = 0; n < 6; n++) {
+    for (let t = 0; t < ms; t += FRAME) await look(at + far * (1 - (1 - t / ms) ** 3));
+    at += far;
+    let landed = null;
+    for (let t = 0; t < pause; t += FRAME) {
+      await look(at);
+      if (landed === null && isThere()) landed = t;
+    }
+    if (pause) landings.push(landed ?? pause);
+  }
+  // Then the reader rests.
+  reel.rest();
+  for (let t = 0; t < 1500; t += FRAME) await look(at);
+  const i = Math.floor(before), name = `${far} windows in ${ms} ms`;
+  assert.ok(isThere(), `${name}: the reader rests at ${reel.timeOf(i)}, and its pictures are not there`);
+  assert.equal(open, 0, `${name}: ${open} pictures of the decoder are still open`);
+  reel.close();
+  return { away, landings };
+}
+const shares = [];
+for (const [name, rate, wait, least, late] of [['50 Mbit/s', 6250, 30, 0.82, 50], ['20 Mbit/s', 2500, 60, 0.7, Infinity]]) {
+  const away = [], landings = [];
+  for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0], [2.4, 700, 500]]) {
+    const seen = await flick(rate, wait, far, ms, pause);
+    away.push(...seen.away);
+    landings.push(...seen.landings);
+  }
+  landings.sort((a, b) => a - b);
+  const middle = landings[Math.floor(landings.length * 0.9)];
+  const without = away.filter((one) => one === Infinity).length, near = away.filter((one) => one <= FAR).length / away.length;
+  shares.push(`${name}: the nearest picture is at most ${FAR} away in ${(100 * near).toFixed(1)} % of ${away.length} frames, and where a flick ends, the right ones are there after ${Math.round(middle)} ms in nine of ten`);
+  assert.equal(without, 0, `at ${name}, ${without} of ${away.length} frames have no picture at all: the one before them stands still`);
+  assert.ok(near >= least, `at ${name}, ${shares.at(-1)}, under ${100 * least} %`);
+  assert.ok(middle <= late, `at ${name}, ${shares.at(-1)}, over ${late}`);
+}
+console.log(`test-home-reel: ok; ${shares.join('; ')}`);

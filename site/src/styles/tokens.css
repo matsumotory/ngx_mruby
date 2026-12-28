@@ -106,15 +106,10 @@
   --weight-home: 600;
   --weight-title: 700;
   /* For the painted layers of the first picture only: the light that passes
-     over the paint, the requests, the red light of the ruby from its middle to
-     its edge, and the wall of the studio */
+     over the paint, and the wall of the studio */
   --light-white: #ffffff;
   --light-band: #dcdcdc;
   --light-gray: #c8c8c8;
-  --light-request: #cce6ff;
-  --light-red-hot: #ff5a78;
-  --light-red: #ff2846;
-  --light-red-deep: #c80a28;
   --wall: #0c0c0d;
   --wall-dark: #070707;
 }

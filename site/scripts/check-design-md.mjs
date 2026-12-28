@@ -168,7 +168,7 @@ same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(
 // at each width at which the layout changes, in em of 16 px.
 const PC_EM = 1440 / 16, sizes = {};
 for (const [key, decls] of tokenBlocks(path.join(SITE, 'src/home-page/home.css'))) {
-  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)(?: and \(min-aspect-ratio: 4\/5\))?$/.exec(media);
+  const [media, selector] = key.split('|'), from = /^\(min-width: ([\d.]+)em\)(?: and \(min-aspect-ratio: 17\/20\))?$/.exec(media);
   if (selector === ':root[data-home]' && (!media || (from && Number(from[1]) <= PC_EM))) Object.assign(sizes, decls);
 }
 const HOME_ROLES = ['title', 'heading', 'say'];

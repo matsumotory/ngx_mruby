@@ -7,8 +7,11 @@
 //   pictures   the pictures: WORK_DIR/film/FORM/. That takes hours, and goes on where it stopped.
 //   sharp      larger ones for the places at which the film rests: WORK_DIR/film/FORM-sharp/
 //   check      reads all of them, and removes those that are not whole or not there twice in a row
+//   first      the first pictures with the ruby of the photograph: WORK_DIR/film/FORM-first/
+//   moves      how each picture lies over the next one, for the pictures between them: WORK_DIR/film/moves-FORM.json
 //   runs       the files with the pictures: src/home-page/film/reel/
 //   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
+//   signs      a small picture of each part, all in one file: src/home-page/film/signs/
 //   paints     the tables that give all pictures another paint: src/home-page/film/paints/
 //
 // FORM is `pc` for a wide window or `phone` for a tall one; without it, both. The steps need what
@@ -18,28 +21,35 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { blender, readJson, reel, still, work, writeJson } from '../lib/paths.mjs';
+import { SHEET, SIGNS } from '../../src/home-page/film/plan.js';
 import { PANELS } from '../../src/home-page/panels.mjs';
+import { withRuby } from './first.mjs';
 import { pack } from './pack.mjs';
 
 /**
- * The size of the pictures, and how many light paths a pixel of each gets; the two sizes in which the page has them,
- * `small` for a slow line; and that of the larger ones for the places at which the film rests
+ * The size of the pictures, and how many light paths a pixel of each gets; the sizes in which the page has them, `small`
+ * for a slow line and `fine` for a screen with many pixels; and that of the larger ones for the places at which the film
+ * rests
  */
 const FORMS = {
   pc: { size: [1792, 896], paths: 14, kinds: { small: [896, 448], full: [1792, 896] }, sharp: [2560, 1280] },
-  phone: { size: [800, 1600], paths: 14, kinds: { small: [480, 960], full: [720, 1440] }, sharp: [1290, 2580] },
+  phone: { size: [1536, 3072], paths: 6, kinds: { small: [480, 960], full: [720, 1440], fine: [1216, 2432] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40;
 /**
- * The kinds of files, the better one first, and the loss that is allowed in the small pictures and in the full ones
- * (src/home-page/film/index.js). Nearly every phone plays H.265: the others get the small pictures only.
+ * The kinds of files, the better one first, and the loss that is allowed in the pictures of each size (src/home-page/film/
+ * index.js). Nearly every phone plays H.265: the others get the small pictures only.
  */
 const CODECS = {
   pc: { AV1: { small: 46, full: 38 }, H265: { small: 33, full: 30 } },
-  phone: { H265: { small: 33, full: 30 }, AV1: { small: 46 } },
+  phone: { H265: { small: 33, full: 30, fine: 28 }, AV1: { small: 46 } },
 };
 const RUN = 12; // pictures from one whole picture to the next
+/** The largest photograph of the first screen, for the ruby of the first pictures */
+const PHOTOGRAPH = { pc: 'see-pc-midnight-4608.avif', phone: 'see-phone-midnight-1206.avif' };
 const REST_QUALITY = 58;
+/** The size of a small picture that stands for a part of the way, and its quality */
+const SIGN = { pc: [640, 320], phone: [320, 640] }, SIGN_QUALITY = 45;
 /** The moments of the pictures for the page without the way around the engine */
 const PANEL_TIMES = Object.assign({}, ...Object.values(PANELS));
 const PANEL_WIDTHS = { pc: [1280, 1920], phone: [800] };
@@ -90,14 +100,20 @@ const STEPS = {
       }
     }
   },
+  async first(form) {
+    const files = timesOf(form).map((time) => fileOf(form, time)), pictures = await withRuby(form, files, still(PHOTOGRAPH[form]));
+    fs.mkdirSync(work(`film/${form}-first`), { recursive: true });
+    await Promise.all(pictures.map((picture, i) => picture.png().toFile(work(`film/${form}-first/${path.basename(files[i])}`))));
+  },
+  moves: (form) => blender(script('moves.py'), [form, work(`film/times-${form}.json`), work(`film/${form}`), work(`film/moves-${form}.json`)]),
   async runs(form) {
     const times = timesOf(form), folder = path.dirname(reel('reel/x')), { size, kinds: sizes } = FORMS[form], files = {};
     for (const [kind, own] of Object.entries(sizes)) {
-      const made = times.map((time) => fileOf(form, time));
+      const made = times.map((time) => [fileOf(form, time, '-first'), fileOf(form, time)].find((file) => fs.existsSync(file)));
       files[kind] = `${own}` === `${size}` ? made : await smaller(made, own, `film/${form}-${kind}`);
     }
     for (const file of fs.readdirSync(folder)) if (new RegExp(`^${form}[-.]`).test(file)) fs.rmSync(path.join(folder, file));
-    const index = { times, runs: null, codecs: {} };
+    const index = { times, runs: null, moves: readJson(work(`film/moves-${form}.json`)), codecs: {} };
     for (const [codec, losses] of Object.entries(CODECS[form])) {
       const kinds = index.codecs[codec.toLowerCase()] = [];
       for (const [kind, loss] of Object.entries(losses)) {
@@ -123,6 +139,14 @@ const STEPS = {
       for (const width of PANEL_WIDTHS[form]) await picture.clone().resize(width).avif({ quality: 56, effort: 8, bitdepth: 10 }).toFile(panel(width, 'avif'));
       await picture.clone().resize(narrow).webp({ quality: 78, effort: 6, smartSubsample: true }).toFile(panel(narrow, 'webp'));
     }
+  },
+  async signs(form) {
+    const [across, down] = SHEET[form], [width, height] = SIGN[form];
+    const cells = await Promise.all(SIGNS.map((time) => sharp(fileOf(form, time, '-sharp')).removeAlpha().resize(width, height).png().toBuffer()));
+    const sheet = await sharp({ create: { width: across * width, height: down * height, channels: 3, background: '#000' } })
+      .composite(cells.map((input, i) => ({ input, left: (i % across) * width, top: Math.floor(i / across) * height }))).png().toBuffer();
+    fs.mkdirSync(reel('signs'), { recursive: true });
+    fs.writeFileSync(reel(`signs/${form}.avif`), await sharp(sheet).removeAlpha().avif({ quality: SIGN_QUALITY, effort: 8 }).toBuffer());
   },
   paints(form) {
     if (form !== forms[0]) return;

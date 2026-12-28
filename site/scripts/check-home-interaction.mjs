@@ -52,16 +52,13 @@ const routes = ['/', '/ja/'];
 // site/DESIGN.md, "The home page": the longest page whose parts stand below each other
 const HEIGHT = { pc: 7000, phone: 5500 };
 // What the film loads: its program, its index and its pictures
-const FILM = /\/_astro\/(film|files-(pc|phone)|(pc|phone)(-[\w-]+)?)\.[\w-]+\.(js|json|bin|avif)$/, PROGRAM = /\/_astro\/film\.[\w-]+\.js$/;
-const MOTION_END = 5000;
-// The greatest mean difference between a layer of the lights and the picture
-// that it was cut from, of 255
-const PATCH_LIGHT = 3;
+const FILM = /\/_astro\/(film|files-(pc|phone)|(pc|phone)(-[\w-]+)?)\.[\w-]+\.(js|json|bin|avif)$/, PROGRAM = /\/_astro\/(film|files-(pc|phone)|pc|phone)\.[\w-]+\.(js|json)$/;
+const MOTION_END = 2500;
 const PAGE_COLOR = `rgb(${/(..)(..)(..)$/.exec(themeColors('home')['--color-bg-primary']).slice(1).map((x) => parseInt(x, 16)).join(', ')})`;
 // The words are measured in these windows as well: a small phone, a phone
 // without the bars of its browser and one on its side, a tablet in both ways, a
 // small window of a computer, half of a large screen and all of it.
-const SHAPES = [[320, 640], [402, 874], [844, 390], [768, 1024], [1024, 768], [1024, 1366], [800, 640], [960, 950], [1920, 1080]];
+const SHAPES = [[320, 640], [402, 874], [844, 390], [768, 1024], [1024, 768], [1024, 1366], [1032, 1253], [800, 640], [960, 950], [1920, 1080]];
 
 // Text of twice the size, in the layouts for a wide window and for a phone
 const LARGE_TEXT = [[1440, 900], [402, 874], [390, 664], [1024, 1366]];
@@ -243,13 +240,13 @@ async function checkHeader(page, what, least) {
 // after the load that are there
 const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
   const { endTime, iterations } = a.effect.getComputedTiming(), target = a.effect.target;
-  const isLight = !!target.closest('.photo[data-paint]') || target.matches('.see h1 .phrase, .see :is(.watch, .schemes)');
+  const isLight = !!target.closest('.photo[data-paint]');
   return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
 }));
 const layers = (page) => page.evaluate(() => {
   const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit);
   return {
-    extra: [...document.querySelectorAll('.photo > :not(.lit, noscript), .photo .patch')].filter((element) => element.checkVisibility()).length,
+    extra: [...document.querySelectorAll('.photo > :not(.lit, noscript)')].filter((element) => element.checkVisibility()).length,
     isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
     dim: [...document.querySelectorAll('.see .words :is(h1, .phrase, .watch, .schemes)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
   };
@@ -266,49 +263,33 @@ async function checkMotion(page, isCalm) {
   }
   await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
   const moving = (await animations(page)).filter(({ isCalled }) => isCalled); // not a color that comes with the styles
-  assert.ok(moving.length >= 12, `the lights of the first screen go on after the load (${moving.length} animations)`);
-  for (const a of moving) assert.ok(a.clock && a.isLight && a.iterations === 1 && a.end <= MOTION_END, `the lights are on the photograph and on the words of the first screen, run once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
+  assert.ok(moving.length >= 3, `a light passes over the photograph after the load (${moving.length} animations)`);
+  for (const a of moving) assert.ok(a.clock && a.isLight && a.iterations === 1 && a.end <= MOTION_END, `the light is on the photograph only, runs once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
+  assert.equal((await layers(page)).dim, 0, 'the words of the first screen do not wait for the light');
   await page.waitForTimeout(MOTION_END);
   assert.deepEqual(await animations(page), [], `nothing moves on its own ${MOTION_END} ms after the load`);
-  assert.deepEqual(await layers(page), FINISHED, 'the lights end in the finished photograph, with all of the words');
+  assert.deepEqual(await layers(page), FINISHED, 'the light ends in the finished photograph, with all of the words');
 }
 
-// Before their light, the ruby and the way of the red light are patches on the
-// picture (lights.js). They must come from the same photograph: a patch that
-// an older one left behind shows another stand until the light comes down.
-// The patches are compared where no light falls.
-async function checkPatches(page) {
-  const [ruby, beam] = await page.evaluate(async () => {
-    const photo = document.querySelector('.photo'), lit = photo.querySelector('.lit');
-    const patches = [...window.ngxHome.picture('lights').querySelectorAll('.lit .patch')];
-    photo.prepend(window.ngxHome.picture('dark'));
-    lit.append(...patches);
-    // A picture that is not decoded "sync" may be missing in the next screenshot of WebKit.
-    await Promise.all([...photo.querySelectorAll('img')].map((image) => { image.decoding = 'sync'; return image.decode(); }));
-    return patches.map((patch) => {
-      const { x, y, width, bottom } = patch.getBoundingClientRect();
-      return { x, y, width, height: Math.min(bottom, innerHeight) - y };
-    });
+/** What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part */
+async function checkFirstPaint(page, url) {
+  let release;
+  const wait = new Promise((resolve) => { release = resolve; });
+  await page.route(({ pathname }) => /\.\w+$/.test(pathname), async (route) => { await wait; await route.continue(); });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 5000, polling: 50 }).catch(() => assert.fail('the first paint waits for another file than the HTML'));
+  const got = await page.evaluate(() => {
+    const isSeen = (element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }), photo = getComputedStyle(document.querySelector('.photo'), '::before');
+    return {
+      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
+      others: [...document.querySelectorAll('.part:not(.see) :is(.phrase, button, a)')].filter(isSeen).map((element) => element.textContent.trim()),
+      isBlurredThere: photo.display !== 'none' && photo.backgroundImage.startsWith('url("data:'),
+    };
   });
-  await page.addStyleTag({ content: '.home-header, .see, .shade, [data-only="lit"] .patch, [data-only="dark"] .lit { visibility: hidden !important }' });
-  const shot = async (clip, only) => {
-    await page.evaluate((layer) => { document.documentElement.dataset.only = layer; }, only);
-    // Without the finest edges, which depend on how far each picture is scaled down
-    return sharp(await page.screenshot({ clip })).greyscale().blur(1.5).raw().toBuffer({ resolveWithObject: true });
-  };
-  for (const [what, clip, picture, isCompared] of [
-    ['the ruby', ruby, 'dark', (x, y) => Math.hypot(x, y) < 0.4],
-    ['the way of the red light', beam, 'lit', (x) => Math.abs(x) > 0.1 && Math.abs(x) < 0.34],
-  ]) {
-    const patch = await shot(clip, 'nothing'), under = await shot(clip, picture), { width, height } = patch.info;
-    let sum = 0, count = 0;
-    patch.data.forEach((gray, i) => {
-      if (!isCompared((i % width) / width - 0.5, Math.floor(i / width) / height - 0.5)) return;
-      sum += Math.abs(gray - under.data[i]);
-      count++;
-    });
-    assert.ok(count > 500 && sum / count <= PATCH_LIGHT, `${what} before its light is not from the picture that it lies on: it differs by ${(sum / count).toFixed(1)} of 255, over ${PATCH_LIGHT}`);
-  }
+  assert.deepEqual(got, { missing: 0, others: [], isBlurredThere: true }, 'the first paint has the title, the button and the paints over the small photograph, and no word of a later part');
+  release();
+  await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
+  assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
 }
 
 /** Each sample gives the engine its paint, and the photograph stays the one of the choice. */
@@ -408,6 +389,17 @@ const WAYS = ['click', 'Enter', 'Space'];
 /** Two frames later: until everything stands where the last press has put it. Without scripts, a page calls nothing back, so a short while has to do. */
 const rests = (page) => Promise.race([page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); })), ...(page.hasNoScripts ? [page.waitForTimeout(150)] : [])]);
 const pillOf = (page) => page.locator('.home-header .pill');
+/** The button of the header is quiet, and its words can be read with the pointer on it as well: the white buttons have other colors. */
+async function checkPointer(page) {
+  await pillOf(page).hover();
+  await rests(page);
+  const lines = await page.evaluate(linesOf, { parts: '.home-header .pill' }), hidden = await page.addStyleTag({ content: '.home-header .pill { color: transparent !important; }' });
+  const measured = await contrasts(await page.screenshot({ scale: 'css' }), lines);
+  await hidden.evaluate((element) => element.remove());
+  assert.ok(measured.length > 0, 'the button of the header has words');
+  for (const { text, contrast } of measured) assert.ok(contrast >= 4.5, `with the pointer on it, "${text}" in the header has a contrast of ${contrast.toFixed(2)}`);
+  await page.mouse.move(0, 0);
+}
 const othersOf = (page) => page.locator('.more .link');
 const titleOf = (lang, name) => (name === 'words' ? HOME[lang].own : ASKS[lang][name].say.join(lang === 'ja' ? '' : ' '));
 // Notes what the page gives to the clipboard, which only Chromium lets a program read, and to another app.
@@ -730,10 +722,11 @@ async function checkNoScript(page, lang) {
   await page.waitForURL((url) => url.hash === '#agent');
   const list = page.locator('.ask-list button');
   assert.equal(await list.count(), IDS.length, 'without scripts, there is a list of the asks');
+  await rests(page);
+  assert.ok(await list.first().evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'without scripts, the button of the header leads to the asks');
   await checkContrast(page, [['.hand', 72]]);
   for (const [i, name] of IDS.entries()) {
     const button = list.nth(i), card = page.locator(`#card-${name}`), text = card.locator('.ask-text');
-    if (!i) assert.ok(await button.evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'without scripts, the button of the header leads to the asks');
     await button.click();
     assert.ok(await text.isVisible() && await text.evaluate((el) => getComputedStyle(el).userSelect !== 'none'), `without scripts, ${name} opens its card, and its text can be selected`);
     assert.equal(await text.textContent(), askText(lang, name), `without scripts, the text of ${name}`);
@@ -825,7 +818,7 @@ async function checkNoPopovers(page, engine, lang) {
   await checkList(page, engine, lang);
 }
 
-/** What each of these browsers lacks, and that is why it gets the parts below each other. Nothing of the film is asked for, but for its program, which finds out about WebGL 2. */
+/** What each of these browsers lacks, and that is why it gets the parts below each other. Nothing of the film is asked for. Only its program finds out about WebGL 2, and it comes with the list of the pictures. */
 const LACKING = {
   'WebGL 2': () => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...more); }; },
   'a decoder': () => { delete window.VideoDecoder; },
@@ -897,8 +890,8 @@ async function followLinks(page, route) {
   }
 }
 
-// Photographs of the first screen that do not come. The small blurred one of the
-// HTML stays, or the dark one, and no mark of a broken picture is drawn.
+// Pictures of the first screen that do not come. Without the photograph the small
+// blurred one of the HTML stays, and no mark of a broken picture is drawn.
 async function checkMissing(page, missing, url) {
   await page.route(missing, (route) => route.abort());
   await page.goto(url);
@@ -910,11 +903,11 @@ async function checkMissing(page, missing, url) {
       isBlurredThere: before.display !== 'none' && before.backgroundImage.startsWith('url("data:'),
       broken: images.filter((image) => image.complete && !image.naturalWidth).length,
       shown: images.map((image) => /\/(\w+)-/.exec(image.currentSrc)?.[1]).join(),
-      extra: [...document.querySelectorAll('.photo > i, .photo .patch')].filter((element) => element.checkVisibility()).length,
+      extra: [...document.querySelectorAll('.photo > :is(i, .glow)')].filter((element) => element.checkVisibility()).length,
     };
   });
-  const isAll = missing.test('/dark-');
-  assert.deepEqual(got, { isBlurredThere: true, broken: 0, shown: await isFilm(page) && !isAll ? 'dark' : '', extra: 0 }, `without ${missing}`);
+  const isThere = !missing.test('/see-');
+  assert.deepEqual(got, { isBlurredThere: !(isThere && await isFilm(page)), broken: 0, shown: isThere ? 'see' : '', extra: 0 }, `without ${missing}`);
   checkFirst(await measure(page), false);
 }
 
@@ -999,9 +992,10 @@ async function checkRoute(browser, engine, route) {
     const errors = errorsOf(page), asked = requestsOf(page);
     await page.goto(url);
     await checkMotion(page, false);
-    assert.ok(await areWhole(page, '.home h1'), 'the light leaves a part of the title in the dark');
+    assert.ok(await areWhole(page, '.home h1'), 'a part of the title is not there');
     await page.evaluate(() => document.fonts.ready);
     await checkLayout(page, phone, true);
+    await checkPointer(page);
     assert.deepEqual(asked.filter((address) => /\/panel-/.test(address)), [], 'the film loads the pictures of the page of parts');
     await checkPaints(page);
     await noteCopies(page);
@@ -1124,20 +1118,17 @@ async function checkRoute(browser, engine, route) {
 async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
-  jobs.push(look(browser, at('the layers of the lights'), { viewport, reducedMotion: 'reduce' }, async (page) => {
-    await open(page, url);
-    await checkPatches(page);
-  }));
-  for (const missing of [/\/(dark|see|gem\d|beam0)-/, /\/see-/]) for (const reducedMotion of ['reduce', 'no-preference']) {
-    jobs.push(look(browser, at(`${reducedMotion}, photographs that do not come`), { viewport, reducedMotion }, (page) => checkMissing(page, missing, url), allowFilm));
+  jobs.push(look(browser, at('the first paint'), { viewport }, (page) => checkFirstPaint(page, url)));
+  for (const missing of [/\/(see|gem1)-/, /\/gem1-/]) for (const reducedMotion of ['reduce', 'no-preference']) {
+    jobs.push(look(browser, at(`${reducedMotion}, pictures that do not come`), { viewport, reducedMotion }, (page) => checkMissing(page, missing, url), allowFilm));
   }
   for (const [what, takeAway] of Object.entries(LACKING)) jobs.push(look(browser, at(`a browser without ${what}`), { viewport }, async (page) => {
     const asked = requestsOf(page), errors = errorsOf(page), isLate = what === 'WebGL 2';
     await open(page, url);
     assert.equal(await isFilm(page), isLate, `without ${what}, the page knows ${isLate ? 'only when the film comes' : 'at once'} that it has no film`);
-    // The film comes some seconds after the lights, or with the first sign of the reader.
+    // The film comes after the photograph, or with the first sign of the reader.
     await page.waitForFunction(() => !('film' in document.documentElement.dataset) && document.querySelector('.photo .lit img')?.complete && !document.getAnimations().length, null, { timeout: 15_000 });
-    assert.deepEqual(await layers(page), FINISHED, `without ${what}, the finished photograph takes the place of the lights`);
+    assert.deepEqual(await layers(page), FINISHED, `without ${what}, one sees the finished photograph`);
     await checkLayout(page, phone);
     await checkParts(page, asked, isLate);
     assert.deepEqual(errors, [], 'no page exception');
@@ -1183,4 +1174,4 @@ if (failures.length) {
   process.exit(1);
 }
 const names = engines.map((engine) => engine.name()).join('/');
-console.log(`check-home-interaction: ok${options.only ? ` (only "${options.only}")` : ''}; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the lights run once within ${MOTION_END} ms and end in the finished photograph with the whole title; without its photographs, the first screen keeps the small blurred one or the dark one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);
+console.log(`check-home-interaction: ok${options.only ? ` (only "${options.only}")` : ''}; ${names}, ${counts.film} pages with the film, ${counts.parts} with the parts below each other and ${counts.noScript} without scripts, and ${counts.windows} in the windows ${SHAPES.map((size) => size.join('x')).join(', ')}: nothing on the first screen lies over anything else, no word is cut, and no page scrolls sideways, also with text of twice the size; the first paint needs no file but the HTML; the light runs once within ${MOTION_END} ms and ends in the finished photograph; without it, the first screen keeps the small blurred one; without motion, scripts, WebGL 2, a decoder or room for much data, every part has its pictures, and nothing of the film is loaded; the ${IDS.length} asks, the own words of a reader and a changed text are copied to the letter with the mouse and with the keyboard, are selected where the clipboard is refused, and open in an app; a card is a step of the browser, and the focus and the place come back; all of it also without popovers; the words of the parts and of a card have a contrast of 4.5 with what is behind them; a printed page has the words only; six source snippets of the guide fit and copy exactly; the development notice shares the edges of the not-found content (${counts.notFound} pattern(s))`);

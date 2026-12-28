@@ -2,7 +2,7 @@
 
 from kit import *
 
-GROUPS = ('studio', 'ruby', 'light')
+GROUPS = ('studio', 'ruby', 'cup', 'fire', 'light')
 
 
 class Shooter:
@@ -12,7 +12,8 @@ class Shooter:
         r, c = s.render, s.cycles
         r.resolution_x, r.resolution_y, r.resolution_percentage = width, height, 100
         r.film_transparent = False
-        r.use_persistent_data = True
+        r.use_persistent_data = False  # It takes no longer, and a large picture then needs 14 GB of memory, not 19.
+        r.compositor_denoise_final_quality = 'BALANCED'
         s.view_settings.view_transform = 'Raw'
         c.samples, c.use_adaptive_sampling, c.adaptive_threshold, c.use_denoising = samples, True, noise, False
         c.max_bounces, c.transmission_bounces, c.transparent_max_bounces, c.diffuse_bounces, c.glossy_bounces = (
@@ -136,13 +137,13 @@ def read(path, w, h):
 
 def develop(light, grade):
     """Light to picture: the strength of each group, a glow around what is bright, the curve of the photograph"""
-    k = {**dict(studio=1.0, ruby=1.0, light=1.0, bloom=1.0, flash=0.0, glow=0.0), **grade}
+    k = {**dict(studio=1.0, ruby=1.0, cup=1.0, fire=1.0, light=1.0, bloom=1.0, flash=0.0, glow=0.0), **grade}
     x = sum(np.maximum(np.nan_to_num(light[g]), 0) * k[g] for g in GROUPS)
     h, w = x.shape[:2]
     s = h / 900
     bright = np.minimum(np.maximum(x - 0.9, 0), 14.0)
     if k['glow']:
-        red = np.minimum(np.maximum(light['ruby'] - 0.25, 0), 9.0)
+        red = np.minimum(np.maximum(light['ruby'] + light['cup'] + light['fire'] - 0.25, 0), 9.0)
         x = x + k['glow'] * (
             blurred(red, 30 * s) * 0.55 + blurred(red, 110 * s) * 0.85
         )  # the air is full of the light of the ruby

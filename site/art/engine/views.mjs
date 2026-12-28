@@ -4,14 +4,15 @@ import { SCHEMES } from './model/paint.js';
 
 /**
  *   window      the size in CSS pixels that the camera of the page composes the picture for (camera.js)
- *   scale       the pixels of the largest finished picture for one of these
+ *   scale       the pixels of the largest finished picture for one of these: the wide one covers a screen of 3840 x 2160,
+ *               and without its sides one of 2064 x 2752, and the tall one a phone's
  *   finer       how much larger it is rendered. It is made smaller after its light has become colors, so that a glint
  *               does not leave a jagged edge.
  *   floor       In a tall window the title stands on the floor, so what the floor mirrors fades there: from one share
  *               of the height to another, down to a part of its light.
  */
 export const VIEWS = {
-  'see-pc': { window: [1920, 900], scale: 1.5, finer: 1.6 },
+  'see-pc': { window: [1920, 900], scale: 2.4, finer: 1.25 },
   'see-phone': { window: [402, 940], scale: 3, finer: 1.6, floor: { from: 0.58, to: 0.76, left: 0.32 } },
 };
 export const PAINTS = Object.keys(SCHEMES);

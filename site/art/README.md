@@ -8,7 +8,7 @@ lamp or the way changes.
 
 | Folder | Makes | Where the page has it |
 |---|---|---|
-| `engine/` | the photographs of the first screen: `see-*`, `dark-*`, `gem0-*`, `gem1-*`, `beam0-*`, `seed-dark-*`, `source.json` | `src/home-page/stills/` |
+| `engine/` | the photographs of the first screen: `see-*`, `gem1-*`, `seed-see-*`, `source.json` | `src/home-page/stills/` |
 | `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
 | `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
 
@@ -23,12 +23,13 @@ one in `source.json`.
   `npm ci --ignore-scripts` and `npx playwright install chromium`.
 - Blender 5.3. The pictures were made with 5.3.1, whose own encoders also
   write the files of the way.
-- A graphics processor that Cycles can use.
+- A graphics processor that Cycles can use, and 16 GB of memory that nothing else
+  needs. Make one form and one paint after the other.
 
 | Variable | What it is | Default |
 |---|---|---|
 | `BLENDER` | the program file of Blender | `blender` on `PATH`, then its usual place on macOS |
-| `WORK_DIR` | what one step leaves for the next one, up to 8 GB. It can be deleted afterwards. | `site/art/work` |
+| `WORK_DIR` | what one step leaves for the next one, up to 16 GB. It can be deleted afterwards. | `site/art/work` |
 | `STILLS_DIR` | where the photographs go | `site/src/home-page/stills` |
 | `FILM_DIR` | where the pictures of the way go | `site/src/home-page/film` |
 
@@ -59,10 +60,9 @@ VIEW is `see-pc` or `see-phone`, and PAINT `midnight`, `gunmetal` or `candy`.
 | how a paint is built, and its numbers in a photograph | `lib/materials.py` |
 | which lights are on, the red light, from light to color | `engine/finish.mjs` |
 | the size of the renders | `engine/views.mjs` |
-| widths, qualities, the parts cut out of a photograph | `engine/encode.mjs` |
+| widths, qualities, the glow of the ruby | `engine/encode.mjs` |
 
-`home.css` has the places of the parts as well (`.ruby-off`, `.ruby-glow`,
-`.beam-off`). `encode` prints the one of `.ruby-glow`.
+`home.css` has the place of the glow as well (`.glow`), which `encode` prints.
 
 ## The way around the engine
 
@@ -75,11 +75,14 @@ to a scroll position, and when the words of a scene are there.
 | Step | Time for a form | Writes |
 |---|---|---|
 | `times` | 10 s | `film/times-FORM.json`: when a picture is taken. They are closer where more moves. |
-| `pictures` | 2 to 3 h | `film/FORM/`, about 1100 pictures. It goes on where it stopped. |
-| `sharp` | 20 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
+| `pictures` | 2 to 3 h | `film/FORM/`, about 1400 pictures. It goes on where it stopped. |
+| `sharp` | 20 to 40 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
+| `first` | 1 min | `film/FORM-first/`, the first pictures with the ruby of the photograph, until the camera moves |
+| `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
 | `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
+| `signs` | a few seconds | a small picture of each part of the way, all in one file |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
 | To change | Look in |
@@ -89,6 +92,7 @@ to a scroll position, and when the words of a scene are there.
 | the disc with the tools at the back, and its plugs | `film/magazine.py` |
 | shapes, paints and lights that they share | `film/kit.py` |
 | from light to color, blur, glow | `film/shoot.py` |
+| the planes on which two pictures are laid over each other | `film/moves.py` |
 | where the way rests | `RESTS` in `film/times.py` |
 | sizes, qualities, the moments of `panel-*` | `film/make.mjs` |
 

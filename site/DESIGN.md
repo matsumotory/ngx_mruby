@@ -172,16 +172,16 @@ motion:
     delay: 0ms
     timingFunction: ease
   lights:
-    duration: 4000ms
+    duration: 2200ms
     repeat: 1
   paint:
-    duration: 1300ms
+    duration: 1100ms
     repeat: 1
   card:
     duration: 360ms
     repeat: 1
   play:
-    duration: 62200ms
+    duration: 65000ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -551,7 +551,9 @@ each scene are in `src/home-page/stills/`, and the pictures of the way in
 `src/home-page/film/`. `stills/source.json` names the engine that the
 photographs show, and `check-home.mjs` fails when the model has become another
 one: they are then made again. The first picture of the way takes the place of
-the photograph without a jump, at most one pixel apart (`check-home-film.mjs`).
+the photograph without a jump, at most one pixel apart. It lies below the
+photograph, which covers it until it has gone to its place in it, so that nobody
+sees two engines (`check-home-film.mjs`).
 
 **The parts below each other say everything.** Where the pictures cannot go on
 with the scroll position, the page shows the engine, the scenes, each with one
@@ -563,7 +565,7 @@ back.
 **The rules of the other pages have an exception here, for the pictures
 only.** An element with `data-paint` is part of a picture: it holds no word
 and no control and is hidden from screen readers, and only there gradients,
-masks and blending are allowed, and lights that go on after the load. One more
+masks and blending are allowed, and a light that passes after the load. One more
 rule is allowed by its name: the large letters have a mask, with which a light
 shows them (`check-css.mjs`, `check-styles.mjs`,
 `check-home.mjs`).
@@ -580,25 +582,51 @@ fits.
 - **The scroll position is the time.** The pictures follow it softly in both
   directions, one position always gives the same picture, and the page never
   holds the reader back. Where the reader rests, they go on to the nearest
-  place that was made for it, at most 0.4 of the time away, and a larger picture
-  comes there.
+  place that was made for it, at most 0.4 of the time away, and a picture with more
+  light paths and less loss comes there, which is on its way as soon as the reader
+  has stopped. Nobody rests where one place dissolves into the next (15.6 to
+  17.9): the pictures go on to the place before it or after it.
+- **An edge is there once.** Between two pictures, the page moves both to the
+  place between them: for each one it knows how it lies over the next
+  (`art/film/moves.py`). One takes the place of the other in the middle half of the
+  way only, because what is nearer or farther than the rest still lies a little
+  beside itself (`film/screen.js`).
+- **A late picture does not hold the film up.** Where the reader is faster than the
+  line or the device, the nearest picture that is there goes on as the camera does,
+  by the same matrices and for at most twelve pictures. A picture that stands still
+  until the right one comes, and then leaps, is what one sees as jerking.
+- **Words stand on the picture of their own part.** A reader who flicks through
+  several scenes is further ahead than that. A small picture of each part, all in
+  one file that comes after the first picture of the way, takes the place of one
+  that belongs to other words (`SIGNS` in `film/plan.js`).
 - **Nobody passes by an answer.** Where something has happened, the way nearly
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button
   below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
+- **One thing changes at a time.** Where a line of Ruby changes, the reader reads
+  it as it was for 1.5 seconds, its letter turns, the new line is there alone for
+  a second, and only then the heading goes on. It can be read for a second before
+  the camera moves away. A letter that turns while a line of words comes is not
+  seen, and neither are the words. While the reader reads the machine, the first
+  line of the heading steps back to 0.6 of its light, or it would be the brightest
+  thing in the window. It keeps its contrast (`test-home-page.mjs`,
+  `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  62.2 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  65 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
 - **A clock** moves four things besides, once each and never for more than
-  five seconds: the lights that go on after the load (4 seconds), the light that
-  passes over another paint (1.3 seconds), the ruby that answers (1.5 seconds),
-  and a card (0.4 seconds at most). Nothing flashes more than once a second.
+  2.5 seconds: the light that passes over the photograph when it has come, with
+  the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
+  seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
+  most). Nothing flashes more than once a second.
 - **Nothing runs at rest.** While nothing changes, nothing is drawn and no
   frame is asked for.
 - **A window that changes** keeps its moment: another size, a phone that is
   turned, and the change to the parts below each other show the same scene.
+  Nothing follows the bars of a browser that come and go while the reader
+  scrolls: the page stays under the finger.
 
 The page shows its parts below each other without JavaScript, in print, with
 reduced motion, for a reader who saves data, in a window lower than 35rem, and
@@ -615,48 +643,104 @@ the way and in both languages (`check-home-film.mjs`).
 
 ### The weight of the home page
 
+**As fine as the screen.** The pictures are what one comes for, so all pixels of
+the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
+low for its own sake. It only may not make anyone wait: the first screen weighs
+little and comes first, and the rest comes while one looks at what is before it. A
+reader who sees all of the way on a fast line loads 30 MB at most, for which
+4 Mbit/s are enough over its 65 seconds.
+
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
 
 | Part | At most |
 |---|---|
-| Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB |
-| All scripts for one window, with the names of the files with its pictures | 26 kB |
-| One file with pictures of the way | 260 kB |
-| All pictures of the way, for a reader on a slow line / on a fast one | 5.5 MB / 15 MB |
-| One of the larger pictures at which it rests | 160 kB |
-| One photograph, by its form and width | 22 kB (960px) to 182 kB (2880px) |
+| Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
+| All scripts for one window, with the names of the files with its pictures | 28 kB |
+| One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 520 kB |
+| All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 28 MB |
+| One of the larger pictures at which it rests | 200 kB |
+| The small pictures that stand for the parts of the way, all in one file | 160 kB |
+| One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
 | All photographs in the repository | 10 MB |
 
-**The first screen comes first.** Nothing of the way is asked for until the
-lights are on or the reader goes down. Then the first three files come, and no
-more for a reader who stays there.
+**The first screen is there at once.** The first paint has the title, the button
+and a small blurred photograph from the HTML. The sharp one takes its place as
+soon as it has come, and only then a light passes over it. No word and no picture
+waits for a movement, and what moves there changes its opacity and its place
+only, which costs a phone the least. The words of the later parts are hidden until
+the film gives them their moment.
 
-**Two sizes.** Each picture of the way is there small (896 by 448, or 480 by
-960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a wide window
-are there in AV1 and in H.265, and a browser takes the codec that costs its
-device less. Those for a phone are there in H.265, which nearly every phone
-plays, and small in AV1 for the others. Which size comes next follows from how
-fast files have come so far and how fast the reader goes, not from the kind of
-the device (`film/line.js`):
+**No file waits for another one.** A server that has not sent a file for some time
+takes about 0.3 seconds for each, and a browser learns of a file only from the one
+before it. So the HTML has the styles of the page, and the first paint needs
+nothing else. The photograph, the scripts of the way and the list of its pictures
+are asked for at once, as soon as the browser has read the frame of the
+photograph (`lights.js`, `scripts/settle-home.mjs`).
+
+**What a device does with the page** can be read on it: with `#gauge` at the end of
+the address, a corner of the window has the pixels of the screen and those that
+are drawn, how evenly the frames come, how many of them had to do without their
+picture, how long the device takes for the pictures of a file, how much has been
+loaded, and when the first screen was there (`gauge.js`). Nobody else loads it.
+
+**The photograph comes first.** No picture of the way is asked for until it is
+there or the reader goes down. Then the first three files come, so that the first
+movement of a finger finds them, and no more for a reader who stays there.
+
+**Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
+960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
+tablet that stands upright are there fine as well (1216 by 2432), from the first
+screen to the inside of the engine (18.08), and the others follow (`FINE_RUNS` in `check-home.mjs`). A window
+gets the smallest size that it shows at most 1.25 times as large as it is, and the
+full one where that is not there yet. Those for a wide window are there in AV1 and
+in H.265, and a browser takes the codec that costs its device less. Those for a
+tall one are there in H.265, which nearly every phone plays, and small in AV1 for
+the others. Whether the size of the window or a smaller one comes next follows
+from how fast files have come so far, how fast the device takes them apart and how
+fast the reader goes, not from the kind of the device or of its line
+(`film/line.js`):
 
 - Up to 2 Mbit/s only the small files come, and a reader who rests gets eight
   of them ahead.
-- Up to 4 Mbit/s a full file comes when there is much more time than it needs,
+- Up to 4 Mbit/s a larger file comes when there is much more time than it needs,
   and none follows a small one.
-- On a faster line the full files come at once, or take the place of the small
-  ones.
-- Only the small ones come where the browser says that the line is one of a
-  mobile network or that the device has little memory. Chromium says so. Safari
-  and Firefox do not, and there the speed alone decides. Where the reader rests,
-  the larger picture still comes.
+- On a faster line the files in the size of the window come at once, or take the
+  place of smaller ones. That is so for a fast reader, too, where a larger file
+  comes less than 0.09 seconds later than a small one. The time until the server
+  answers counts for itself: it is the same for all of them, and says nothing
+  about the line.
+- Only the small ones come where the browser has seen that the line is slow.
+  Chromium says so. Safari and Firefox do not, and there the speed alone decides.
+  Where the reader rests, the larger picture still comes.
+- The fine files come ahead only where the line needs at most 0.11 seconds for one
+  of them, and the device as well. A finger may start at any moment, and is through
+  a file in 0.17. Otherwise the full ones come ahead, and where the reader rests,
+  the fine one of the moment.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
+
+**All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
+has. A file brings a dozen pictures at once, and each frame of the screen takes one
+of them, the next one that is seen, and three while the decoder is busy, so that no
+frame is late (`film/reel.js`). A
+picture is kept on the graphics processor as its light in full and its color in a
+quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
+(`film/screen.js`).
+
+**Who flicks through it sees where the camera is.** A finger passes a file in 0.05
+seconds, and a device needs longer to take its twelve pictures apart. Then only the
+first picture of each file is taken apart, which is a whole one, and the way of the
+camera stands in for the others. Without that, the device gives up each file before
+a picture of it is seen. One picture is always there: the last one goes when another
+has come. `test-home-reel.mjs` flicks through the film without a browser, with a
+device that needs 6 ms for a picture.
 
 `test-home-line.mjs` goes the whole way on lines of different speed: at
 1.6 Mbit/s the picture of the moment is missing for at most 5% of the time when
 the page goes on by itself, and for at most 10% for a reader who goes through it
-in half a minute.
+in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
+the time.
 
 Nothing comes from another origin, and there is no library. The pictures are
 in the repository, but not in its source archives and tarballs
@@ -763,11 +847,12 @@ or wider, the words stand in the dark beside the machine, at the middle of its
 height. In every other window they stand below it, and the machine above them:
 the whole engine lies between the header and the title, and a scene between the
 header and its heading (`frameOf` in `film/plan.js`; `test-home-page.mjs` goes
-through the windows). A window that is 4:5 or taller gets the pictures for
-phones. In a window of another shape, a picture is cut at its sides, or ends in
-the dark inside the window. The whole way is as long as 13.3 windows. The page
-of parts is at most 7,000px high at 1440px and 5,500px at 402px. A press on a
-button moves nothing, at 100% and 200% text
+through the windows). A window whose width is at most 0.85 of its height gets
+the tall pictures: that of a phone, and that of a tablet that stands upright,
+also with the bars of its browser. In a window of another shape, a picture is cut
+at its sides, or ends in the dark inside the window. The whole way is as long as
+13.6 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
+402px. A press on a button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
@@ -1381,14 +1466,14 @@ journey, a guide, a reference and a v2 page, light and dark. The 2000px capture 
 2026-12-08 acceptance request; routine checks retain their two patterns.
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
-section. On the home page, look at the parts below each other first, then at the lights after
+section. On the home page, look at the parts below each other first, then at the first second after
 the load, at the page while it goes on by itself, and while one scrolls down and up again. Check the copy success state
 as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
-Run `npm run check:ci` on the committed head, and Japanese line checks in
-both Hiragino and Noto. Preserve meaningful coverage while replacing tests
+Run `npm run check:ci` on the committed head (`npm run check:home` for a change
+of the home pages alone), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
 for removed demos with static example, copy, no-JavaScript, link, alignment
 and full-width footer checks. Paragraph orphan checks supplement the
 existing heading tests. Record commands, commits, images and unresolved
@@ -1491,12 +1576,12 @@ separate evidence, and neither replaces the other.
 at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
 No other widths, browsers or font combinations are added. The one exception
 is the home page, whose words stand over a picture that fills the window:
-`check-home-interaction.mjs` measures it in nine more windows in both
+`check-home-interaction.mjs` measures it in ten more windows in both
 engines (a small phone, a phone without the bars of its browser, one on
-its side, a tablet both ways, a small window of a computer, half of a large
+its side, tablets both ways, a small window of a computer, half of a large
 screen and all of it), because a word that is in its place in one window can lie
 on the machine in another. `check-home-film.mjs` reads the contrast of its words
-in seven windows. The mobile
+in eight windows. The mobile
 pattern is 402px since the replacement of Starlight (#713). The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
@@ -1520,8 +1605,8 @@ layout patterns are the two defined above.
 content outline and evidence, reference observations, tested head, actual URLs
 and viewport sizes, contextual images, the reviewer's answers, issues resolved
 and checks not run. No CI job runs the browser checks: the run of `npm run
-check:ci` on the tested head, with its last lines, is the evidence of the
-automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
+check:ci`, or of `npm run check:home` where that is enough, on the tested head,
+with its last lines, is the evidence of the automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
 areas; do not repeat unchanged successful tests just to increase a count.
 Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
 and update HANDOFF's state. Do not mark the whole design complete while known

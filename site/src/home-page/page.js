@@ -1,6 +1,6 @@
 // The home pages: the paints, and whether the page is a film or its parts
-// stand below each other. The film (film/) is loaded when the lights of the
-// first screen are on or the reader starts to go down, and a page of parts
+// stand below each other. The film (film/) is loaded when the photograph of the
+// first screen is there or the reader starts to go down, and a page of parts
 // never loads it.
 import './ask.js';
 import { photo } from './photo.js';
@@ -130,22 +130,28 @@ home.isStarted = true;
 const isLate = !('homeScript' in dataset); // The page has given up waiting for this script (head.js).
 dataset.homeScript = '';
 const reason = isLate ? 'its script has come late' : reasonAgainst();
+if (location.hash === '#gauge') import('./gauge.js');
 if (reason) stayWithParts(reason);
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {
   // A link to the asks leads to the end of the film.
-  if (location.hash === '#agent') start().then(() => film?.player.goTo(TIMES.at(-1)));
+  if (location.hash === '#agent') start().then(() => {
+    film?.player.goTo(TIMES.at(-1));
+    // The browser could not go there itself, because the words were not there yet.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('#agent').focus({ preventScroll: true })));
+  });
   // The browser may have gone back to where the reader was.
   if (scrollY > 8) photo.finish();
   start();
   const early = ['wheel', 'touchstart', 'keydown', 'scroll'], now = () => {
     for (const sign of early) removeEventListener(sign, now);
-    clearTimeout(waiting);
     prepare();
   };
-  const waiting = setTimeout(now, scrollY > 8 ? 0 : 3200);
   for (const sign of early) addEventListener(sign, now, { passive: true });
   document.querySelector('.watch').addEventListener('pointerenter', now, { once: true });
+  // The photograph comes first. Its light has begun when the page gets busy with the film.
+  if (scrollY > 8) now();
+  else home.photograph.then(() => setTimeout(now, 120));
 } else {
   home.showStills();
   last ??= look();

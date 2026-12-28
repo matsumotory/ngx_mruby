@@ -33,7 +33,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
-import { ANSWER, ANSWERS, END, OFFERS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { mix } from '../src/home-page/film/curve.js';
+import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -50,11 +51,11 @@ for (let i = 2; i < process.argv.length; i += 2) {
 const view = (width, height, deviceScaleFactor = 1) => ({ viewport: { width, height }, deviceScaleFactor });
 const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
 // Windows whose words are below a wide picture: half of a large screen, and a small window
-const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024) };
+const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024), 'LARGE TABLET': view(1032, 1253) };
 const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
-const JOIN = { shift: 1, likeness: 0.5, light: 10 };
+const JOIN = { shift: 1, likeness: 0.5, light: 9 };
 const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
 const CONTRAST = 4.5;
 const LANG = 'ja', words = HOME[LANG];
@@ -66,7 +67,7 @@ const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['
 const notes = [];
 
 // ---- The page ----
-const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
+const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full|fine)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
 const numbers = (page) => page.evaluate(() => ({ draws: window.draws, frames: window.frames, time: Number(document.documentElement.dataset.time ?? 0), scroll: scrollY }));
 const timeOf = async (page) => (await numbers(page)).time;
 // The times of the larger pictures, which come over the film where it rests: pc-02850.avif is for 28.5
@@ -74,18 +75,25 @@ const sharps = path.join(site, 'src/home-page/film/rests'), SHARP = (fs.existsSy
 /** The middle of the widest gap between two of them in the wide film: there the reader sees the film itself, also at rest. */
 const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time).sort((a, b) => a - b).reduce(([middle, wide], time, i, all) => (i && time - all[i - 1] > wide ? [(time + all[i - 1]) / 2, time - all[i - 1]] : [middle, wide]), [28.2, 0])[0];
 let playsH265 = true; // Without it, a phone gets the small pictures only.
+/** The runs of a form that are there in the finest size: from which time, and to which */
+const FINE = Object.fromEntries(['pc', 'phone'].map((form) => {
+  const { times, runs, codecs } = JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')), fine = Object.values(codecs)[0][2];
+  return [form, runs.flatMap((first, i) => (fine?.sizes[first] ? [[times[first], times[runs[i + 1]] ?? Infinity, i]] : []))];
+}));
+/** The size of the pictures that a window gets on a fast line: a full one is shown up to 1.25 times as large as it is (index.js). */
+const sizeFor = (form, width, height, dpr, time) => (FINE[form].some(([from, to]) => time >= from && time < to) && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 896) ? 'fine' : 'full');
 /** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
 async function rests(page) {
-  const { width, height } = page.viewportSize(), form = width * 5 <= height * 4 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
-  const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : 'full';
+  const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
+  const isSmall = form === 'phone' && !(page.playsH265 ?? playsH265), dpr = await page.evaluate(() => devicePixelRatio);
   let before = -1, quiet = 0, now;
   for (let i = 0; i < 200; i++) {
-    now = await page.evaluate(([all, own]) => {
+    now = await page.evaluate(() => {
       const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
-      const best = film && all.some((time) => Math.abs(time - film.time) < 0.02) ? 'sharp' : own;
-      return { frames: window.frames, pending: window.pending, shown: film?.shown, best, isThere: film ? Math.abs(film.time - film.goal) < 0.5 && film.shown === best : !isFilm };
-    }, [times, large]);
-    quiet = now.frames === before && !now.pending && now.isThere ? quiet + 1 : 0;
+      return { frames: window.frames, pending: window.pending, shown: film?.shown, time: film?.time, isThere: film ? Math.abs(film.time - film.goal) < 0.5 : !isFilm };
+    });
+    const best = now.time === undefined || times.some((time) => Math.abs(time - now.time) < 0.02) ? 'sharp' : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    quiet = now.frames === before && !now.pending && now.isThere && (now.time === undefined || now.shown === best) ? quiet + 1 : 0;
     if (quiet === 2) return;
     before = now.frames;
     await page.waitForTimeout(120);
@@ -244,7 +252,7 @@ function shiftOf(a, b, reach = 5) {
 async function checkJoin(name, own) {
   const context = await browser.newContext(own), page = await open(context, { waits: true }), { width, height } = own.viewport;
   await start(page);
-  await goTo(page, 1.15); // The photograph has gone to its place in the film, and both are there.
+  await goTo(page, 1.4); // The photograph has gone to its place in the film, and both are there.
   const place = await page.evaluate((all) => {
     const { left, top, width: wide, height: high } = document.querySelector('.photo').getBoundingClientRect(), form = 'low' in document.documentElement.dataset ? 'low' : wide > high ? 'wide' : 'tall';
     return [left + all[form][0] * wide, top + all[form][1] * high];
@@ -263,6 +271,19 @@ async function checkJoin(name, own) {
   assert.ok(far <= JOIN.shift, `${name}: the film is ${far.toFixed(2)} px beside the photograph (${shift.x.toFixed(2)} across, ${shift.y.toFixed(2)} down), over ${JOIN.shift}`);
   assert.ok(shift.likeness >= JOIN.likeness, `${name}: the edges of the film are ${shift.likeness.toFixed(2)} like those of the photograph, under ${JOIN.likeness}`);
   assert.ok(light <= JOIN.light, `${name}: the light differs by ${light.toFixed(1)} of 255, over ${JOIN.light}`);
+  // On its way there, the photograph covers the film: who stops there sees one engine. It is smaller at the end, and what
+  // is beside it then is the film, not an edge in the dark.
+  await goTo(page, 0.9);
+  const twice = await differs(...await Promise.all([await pictureOf(page, `join-${name}-way`), await only('.photo', '.screen', 'way-photograph')].map((png) => sharp(png).extract(box).png().toBuffer())));
+  assert.ok(twice < 0.5, `${name}: on the way of the photograph, the film is seen through it, by ${twice.toFixed(1)} of 255`);
+  await goTo(page, 1.1);
+  const [left, right] = await page.evaluate(() => { const { left, right } = document.querySelector('.photo').getBoundingClientRect(); return [left, innerWidth - right]; });
+  const beside = [[0, Math.floor(left)], [Math.ceil(width - right), Math.floor(right)]].filter(([, wide]) => wide > 1);
+  const both = beside.length ? [await pictureOf(page, `join-${name}-end`), await only('.screen', '.photo', 'end-film')] : [];
+  for (const [from, wide] of beside) {
+    const dark = await differs(...await Promise.all(both.map((png) => sharp(png).extract({ left: from, top: Math.round(height * 0.1), width: wide, height: Math.round(height * 0.45) }).png().toBuffer())));
+    assert.ok(dark < 3, `${name}: ${wide} px beside the photograph differ from the film by ${dark.toFixed(1)} of 255: one sees its edge`);
+  }
   notes.push(`${name} ${far.toFixed(2)} px from the photograph, light ${light.toFixed(1)}`);
   await context.close();
 }
@@ -310,7 +331,7 @@ async function checkWay(name, own) {
 function momentsOf(part) {
   const [, isThere, goes] = WORDS[part], [first, last] = [isThere + 0.5, Math.min(END, goes) - 0.2], count = Math.max(1, Math.ceil((last - first) / 2.2));
   const way = Array.from({ length: count + 1 }, (_, k) => first + (last - first) * k / count), [from, to] = ANSWERS[part] ?? [-9, -9];
-  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : [])].map((time) => Math.min(last, time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
+  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : []), ...(READS[part] ? [READS[part][1] + 0.3] : [])].map((time) => Math.min(last, time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
 }
 /** Goes to a time, and waits until the film is about there with a picture of its own. */
 async function passBy(page, time) {
@@ -323,8 +344,8 @@ async function passBy(page, time) {
 async function checkWords(name, own) {
   const context = await browser.newContext(own), weak = [], count = {};
   let least = [Infinity];
-  const read = async (page, lang, place, { without = '', withOther = false } = {}) => {
-    const own = { least: 0.95, without }, lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .more), .home-header', ...own })).map((line) => ({ ...line, lang }));
+  const read = async (page, lang, place, { without = '', withOther = false, light = 0.95 } = {}) => {
+    const own = { least: light, without }, lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .more), .home-header', ...own })).map((line) => ({ ...line, lang }));
     if (withOther) {
       await page.evaluate(() => window.speak(true));
       lines.push(...(await page.evaluate(linesOf, { parts: '.part[data-shown] .words', ...own })).map((line) => ({ ...line, lang: 'en' })));
@@ -360,11 +381,13 @@ async function checkWords(name, own) {
           assert.equal(await partOf(page), part, `${name}: the words at ${time}`);
           const without = !ANSWERS[part] || time > ANSWERS[part][1] ? '' : '.answer', lines = `.phrase${without && `:not(${without})`}`;
           assert.ok(await areWhole(page, `.part[data-words="${part}"] :is(h2, .large)`, lines), `${name}: a part of what ${part} says is dark at ${time.toFixed(1)}`);
-          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true, without });
+          // While one reads the machine, the first line has stepped back, and can still be read.
+          const isBack = READS[part] && time > READS[part][0] && time < ANSWERS[part][1];
+          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true, without, ...(isBack ? { light: 0.5 } : {}) });
         }
       }
       // Between the parts the header alone is there.
-      for (const time of [16, 47.4, 73.4, 90.6, 104]) {
+      for (const time of [18.4, 47.4, 73.4, 90.6, 104]) {
         await passBy(page, time);
         await read(page, lang, `${time}, between the parts`);
       }
@@ -396,7 +419,9 @@ async function stops(page, when, before, most = 1) {
   await rests(page);
   assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
-  assert.ok(Math.abs(now - before) <= most, `${when}: the film goes from ${before} to ${now}`);
+  // Where one place dissolves into the next, nobody rests: both go on to the place before it (14.8) or after it (18.4). From
+  // 16.3 on it is the later one, and `before` is the moment before the press.
+  assert.ok(Math.abs(now - before) <= (before > 14.6 && before < 17.9 ? 2.6 : most), `${when}: the film goes from ${before} to ${now}`);
   assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
 }
 const STOPS = {
@@ -439,25 +464,53 @@ const inFilm = async (context, time, more) => { const page = await open(context,
 const CASES = {
   async 'the first screen comes without the film, and then come three bundles'(context) {
     const page = await open(context, { waits: false }), runs = () => [...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[4] ?? []))].map(Number).sort((a, b) => a - b);
-    await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
-    assert.deepEqual(page.asked.filter((url) => BUNDLE.test(url) || INDEX.test(url)), [], 'the first screen comes with something of the film');
-    // After some seconds they come on their own, and no more for a reader who does nothing.
+    // They come on their own, so that the first movement of a finger finds them, and no more for a reader who does nothing.
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    const files = await page.evaluate(() => performance.getEntriesByType('resource').map(({ name, startTime, responseEnd }) => ({ name, startTime, responseEnd })));
+    const { responseEnd: photograph } = files.find(({ name }) => /\/see-/.test(name)), first = Math.min(...files.filter(({ name }) => BUNDLE.test(name)).map(({ startTime }) => startTime));
+    assert.ok(first >= photograph, `a picture of the film is asked for ${Math.round(photograph - first)} ms before the photograph is there`);
+    assert.ok(first - photograph < 1500, `the first pictures of the film are asked for only ${Math.round(first - photograph)} ms after the photograph is there`);
     await page.waitForTimeout(3000);
     assert.deepEqual(runs(), [0, 1, 2], 'the bundles for a reader who does not go down');
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
     assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
   },
+  async 'between the title and the next words, it stays dark where they stand'(context) {
+    await context.close();
+    const other = await browser.newContext(PHONE), page = await inFilm(other, 1), { width, height } = PHONE.viewport;
+    // The floor shows the ruby once more here. The page stands still between two of its places only while the reader goes on, here by a pixel.
+    const { top, bottom } = await page.evaluate(() => { const { top, bottom } = document.querySelector('.scene .words').getBoundingClientRect(); return { top, bottom }; });
+    for (const time of [2.4, 2.9]) {
+      await page.evaluate((y) => {
+        clearInterval(window.finger);
+        let turn = 0;
+        window.finger = setInterval(() => scrollTo({ top: y + (turn++ % 2), behavior: 'instant' }), 40);
+      }, Math.round(scroll.inverse(time) * height));
+      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.05 && window.ngxHome.film.shown !== 'near', time, { timeout: 8000 });
+      const { channels } = await sharp(await page.screenshot({ clip: { x: 0, y: Math.floor(top), width, height: Math.ceil(bottom - top) } })).blur(3).stats(), most = Math.max(...channels.map(({ max }) => max));
+      assert.ok(most < 90, `at ${time} the light where the words stand is up to ${most} of 255`);
+    }
+    await other.close();
+  },
+  async 'the gauge says what the device does with the page, for who asks for it only'(context) {
+    const page = await open(context, { url: `${home}#gauge` }), said = () => page.locator('body > pre').textContent();
+    await page.waitForFunction(() => /full/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not come'));
+    const { width, height } = PC.viewport, { drawn } = await page.evaluate(() => { const { width: wide, height: high } = document.querySelector('.screen'); return { drawn: `${wide} x ${high}` }; });
+    for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
+    const other = await open(context, { waits: true });
+    assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
+  },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
-    const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
+    const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
     await start(page);
     await page.waitForTimeout(1500);
-    const { height } = PC.viewport, before = page.got.bytes;
+    const { height } = PC.viewport, before = page.asked.length, there = runs.findLastIndex((first) => times[first] <= 42);
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(42) * height));
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 41 && window.ngxHome.film.shown !== 'near', null, { timeout: 4000 }).catch(() => assert.fail('the picture of the scene does not come in four seconds'));
-    const bytes = page.got.bytes - before;
-    assert.ok(bytes < 1_200_000, `a jump to a scene loads ${(bytes / 1e6).toFixed(1)} MB before its picture is there`);
-    notes.push(`a jump with ${(bytes / 1e6).toFixed(1)} MB`);
+    const asked = [...new Set(page.asked.slice(before).flatMap((url) => BUNDLE.exec(url)?.[4] ?? []).map(Number))];
+    // First those of the scene. The film goes the last part of the way as it goes for who scrolls (LEAP in film/player.js).
+    assert.ok(asked[0] === there && asked.every((run) => run >= there - 9), `a jump to the bundle ${there} loads ${asked.join(', ')}`);
+    notes.push(`a jump asks for ${asked.length} bundles`);
   },
   async 'the pictures keep up with the reader on every line'(context) {
     await Promise.all([[1.6, 150, 0.12, 0], [50, 30, 0.03, 0.9]].map(async ([mbit, latency, near, full]) => {
@@ -484,15 +537,181 @@ const CASES = {
       notes.push(`at ${mbit} Mbit/s ${missing} % without the picture of the moment and ${whole} % full`);
     }));
   },
-  async 'the line of a mobile network gets the small pictures'(context) {
-    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ type: 'cellular', effectiveType: '4g', saveData: false }) }); }) });
-    await start(page);
-    for (const time of [21, 42]) {
-      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * PC.viewport.height));
-      await page.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && window.ngxHome.film.shown !== 'near', time, { timeout: 5000 });
-      await page.waitForTimeout(1200);
+  async 'a run that is stopped where one place dissolves into the next goes on to a clear one, and the page with it'(context) {
+    for (const [from, at, to] of [[13, 15.8, 14.8], [15, 16.8, 18.4]]) {
+      const page = await inFilm(context, from);
+      await rests(page);
+      await round(page).click();
+      // The press comes in the frame of that moment: at 16.3, a fifth of a second later, the way on leads to the other side.
+      await page.evaluate((time) => new Promise((resolve) => {
+        const look = () => {
+          if (window.ngxHome.film.time <= time) return requestAnimationFrame(look);
+          document.querySelector('.rounds [data-run]').click();
+          resolve();
+        };
+        look();
+      }), at);
+      await rests(page);
+      assert.equal(await timeOf(page), to, `a run from ${from} that is stopped at ${at}`);
+      assert.ok(Math.abs(scroll.at((await numbers(page)).scroll / PC.viewport.height) - to) < 0.1, 'the page is not where the film is');
+      await round(page).click();
+      await runs(page, `on from ${to}`);
+      await page.close();
     }
-    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[3] ?? []))], ['small'], 'the bundles for a mobile network');
+  },
+  async 'between two pictures, an edge is there once'(context) {
+    const page = await inFilm(context, 7.4), { times } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
+    /** How strong the edges are at a moment. Between two of its places the film stands still only while the reader goes on, here by a pixel. */
+    const edgesAt = async (time) => {
+      await page.evaluate((top) => {
+        clearInterval(window.finger);
+        let turn = 0;
+        window.finger = setInterval(() => scrollTo({ top: top + (turn++ % 2), behavior: 'instant' }), 40);
+      }, Math.round(scroll.inverse(time) * PC.viewport.height));
+      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.008 && window.ngxHome.film.shown === 'full', time, { timeout: 8000 }).catch(() => assert.fail(`the film does not come to ${time.toFixed(2)} in full`));
+      await page.waitForTimeout(200);
+      const gray = await sharp(await page.screenshot({ clip: { x: 500, y: 120, width: 900, height: 680 } })).greyscale().blur(0.6).png().toBuffer();
+      const lines = await sharp(gray).convolve({ width: 3, height: 3, kernel: [0, -1, 0, -1, 4, -1, 0, -1, 0], offset: 128 }).png().toBuffer();
+      return (await sharp(lines).stats()).channels[0].stdev;
+    };
+    // The camera goes fast here, so that each of these pictures lies far beside the next one.
+    for (const moment of [7.56, 98.88]) {
+      const i = times.findLastIndex((time) => time <= moment), at = (share) => edgesAt(mix(times[i], times[i + 1], share));
+      const first = await at(0), early = await at(0.25), middle = await at(0.5), late = await at(0.75), last = await at(1);
+      const shares = [early, middle, late].map((edges) => edges / ((first + last) / 2));
+      [0.92, 0.79, 0.92].forEach((least, n) => assert.ok(shares[n] >= least, `between ${times[i]} and ${times[i + 1]} the edges are ${shares.map((share) => share.toFixed(2)).join(', ')} as strong as those of the pictures, less than ${least}`));
+      notes.push(`edges between two pictures ${shares.map((share) => share.toFixed(2)).join(', ')}`);
+    }
+  },
+  async 'a quick finger on a fast line to a far server sees no small pictures, and rests at a clear one'(context) {
+    // The server needs 300 ms until it starts to answer. A latency of the browser's own would hold up the end of an answer, as a slow line does.
+    const page = await open(context, { prepare: (tab) => tab.route(BUNDLE, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 300); }); await route.continue(); }) });
+    await start(page);
+    await page.waitForTimeout(2500); // The reader looks at the first screen.
+    const got = await page.evaluate(([to, time]) => new Promise((resolve) => {
+      const seen = new Set(), from = performance.now();
+      let sharpAt = 0;
+      const step = () => {
+        const passed = performance.now() - from, { film } = window.ngxHome;
+        if (passed < time) scrollTo({ top: to * (1 - (1 - passed / time) ** 3), behavior: 'instant' }); // as after a movement of a finger
+        seen.add(film.shown);
+        if (!sharpAt && film.shown === 'sharp') sharpAt = passed - time;
+        if (passed < time + 4000) requestAnimationFrame(step);
+        else resolve({ seen: [...seen], rests: film.time, sharpAt });
+      };
+      step();
+    }), [scroll.inverse(16.9) * PC.viewport.height, 900]);
+    assert.ok(!got.seen.includes('small'), `the pictures on the way are ${got.seen.join(', ')}`);
+    assert.equal(got.rests, 18.4, 'the reader rests where one place dissolves into the next');
+    assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
+    notes.push(`sharp ${(got.sharpAt / 1000).toFixed(1)} s after a quick movement`);
+  },
+  async 'a line that the browser has seen as slow gets the small pictures, and that of a mobile network the same as others'(context) {
+    for (const [connection, size] of [[{ type: 'cellular', effectiveType: '3g', saveData: false }, 'small'], [{ type: 'cellular', effectiveType: '4g', saveData: false }, 'full']]) {
+      const page = await open(context, { prepare: (tab) => tab.addInitScript((value) => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => value }); }, connection) });
+      await start(page);
+      for (const time of [21, 42]) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * PC.viewport.height));
+        await page.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && window.ngxHome.film.shown !== 'near', time, { timeout: 5000 });
+        await page.waitForTimeout(1200);
+      }
+      const sizes = new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[3] ?? []));
+      assert.ok(sizes.has(size) && (size !== 'small' || sizes.size === 1), `the bundles for ${JSON.stringify(connection)} are ${[...sizes].join(', ')}`);
+      await page.close();
+    }
+  },
+  async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
+    await context.close();
+    for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
+      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
+      await start(page);
+      await goTo(page, width > height ? BETWEEN : 11.1); // where the film itself is seen, and in a tall window its finest pictures
+      const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
+      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor, await timeOf(page));
+      assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
+      // The first three bundles come before one knows how fast the line is.
+      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
+      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
+      assert.deepEqual(errorsOf(page), []);
+      await other.close();
+    }
+  },
+  async 'the heading steps back while one reads the line on the machine'(context) {
+    const page = await inFilm(context, 28.2), light = () => page.evaluate(() => [...document.querySelectorAll('[data-words="route"] h2 .phrase')].map((line) => Number(getComputedStyle(line).opacity)));
+    assert.deepEqual(await light(), [1, 1], 'the first line, before the camera comes near');
+    await goTo(page, 32);
+    assert.deepEqual(await light(), [0.6, 1], 'the first line, while the line on the machine is read');
+    await goTo(page, 36.8);
+    assert.deepEqual(await light(), [1, 1], 'both lines, when the second one has come');
+  },
+  async 'a reader who is ahead of the pictures sees one of the part whose words are there'(context) {
+    // No file of the way comes after the first three, and no larger picture: the last one that came is of the first part.
+    const TIMES = { route: 42.8, budget: 63, tools: 86.4, key: 95.6, name: 109.3, hand: 120 }, NOT = /\/_astro\/(pc|phone)-\d+\.[^/]*\.avif$/, small = async (png) => sharp(png).resize(120).blur(1).png().toBuffer();
+    await context.close();
+    await Promise.all(Object.entries({ pc: PC, phone: view(402, 874, 1) }).map(async ([form, own]) => {
+      const both = await browser.newContext(own), page = await inFilm(both, 6), other = await open(both, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) > 2 || NOT.test(url.pathname), () => {}) });
+      const signs = other.waitForResponse(new RegExp(`/_astro/${form}\\.[^/]*\\.avif$`), { timeout: 8000 }).catch(() => null), seen = {}, right = {};
+      await start(other);
+      await signs;
+      for (const [name, time] of Object.entries(TIMES)) {
+        await goTo(page, time, 3);
+        right[name] = await small(await pictureOf(page, `part-${form}-${name}`));
+        await other.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * own.viewport.height));
+        await other.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.5, time, { timeout: 5000 });
+        await other.waitForTimeout(300);
+        assert.equal(await partOf(other), name, `the words at ${time}`);
+        seen[name] = await small(await pictureOf(other, `part-${form}-${name}-late`));
+      }
+      for (const name of Object.keys(TIMES)) {
+        const far = await Promise.all(Object.values(right).map((png) => differs(seen[name], png))), nearest = Object.keys(right)[far.indexOf(Math.min(...far))];
+        assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
+      }
+      await both.close();
+    }));
+  },
+  async 'a picture that is late does not hold the film up'(context) {
+    // The files from one run on do not come. Then the last picture before it goes on as the camera does.
+    const { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), WHERE = 22.9, LATE = 3; // the camera moves there, and no larger picture is near
+    const run = runs.reduce((best, first, i) => (Math.abs(times[first] - WHERE) < Math.abs(times[runs[best]] - WHERE) ? i : best), 0), last = runs[run] - 1;
+    /** What the page shows at a picture, some frames after the reader has come there */
+    const at = async (page, i, name) => {
+      const top = Math.round(scroll.inverse(times[i]) * PC.viewport.height);
+      await page.evaluate(async (to) => { for (let n = 1; n <= 30; n++) { scrollTo({ top: scrollY + (to - scrollY) * n / 30, behavior: 'instant' }); await new Promise(requestAnimationFrame); } }, top);
+      await page.waitForFunction((time) => Math.abs(window.ngxHome.film.time - time) < 0.05, times[i], { timeout: 4000 });
+      await page.waitForTimeout(400);
+      return pictureOf(page, name);
+    };
+    const page = await inFilm(context, 21);
+    await rests(page);
+    const [before, want] = [await at(page, last, 'late-before'), await at(page, last + LATE, 'late-want')];
+    const other = await open(context, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) >= run, () => {}) }); // never answered
+    await start(other);
+    await goTo(other, 21, 3);
+    const got = await at(other, last + LATE, 'late-got'), { shown } = await other.evaluate(() => window.ngxHome.film);
+    assert.equal(shown, 'near', 'the picture is there, although its file is not');
+    const [still, moved] = [await differs(before, want), await differs(got, want)];
+    assert.ok(moved < 0.75 * still, `the picture that stands in for one ${LATE} later differs from it by ${moved.toFixed(1)}, and without its way by ${still.toFixed(1)}`);
+    notes.push(`a picture that is late: ${moved.toFixed(1)} from the right one, and ${still.toFixed(1)} without its way`);
+    await other.close();
+  },
+  async 'the pictures come one after the other, and not a dozen of them in one frame'(context) {
+    // How many pictures are given to the graphics processor in each frame of the screen
+    const page = await open(context, { waits: true, prepare: (tab) => tab.addInitScript(() => {
+      const { texImage2D } = WebGL2RenderingContext.prototype;
+      window.taken = [0];
+      WebGL2RenderingContext.prototype.texImage2D = function (...values) {
+        if (values.at(-1) instanceof VideoFrame) window.taken[window.taken.length - 1]++;
+        return texImage2D.apply(this, values);
+      };
+      const each = () => { window.taken.push(0); requestAnimationFrame(each); };
+      requestAnimationFrame(each);
+    }) });
+    await start(page);
+    await round(page).click();
+    await page.waitForTimeout(5000);
+    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b);
+    assert.ok(all > 60, `${all} pictures have come in five seconds`);
+    assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
   },
   async 'the play button from the start, and every way to stop it'(context) {
     const page = await open(context, { waits: true });
@@ -756,8 +975,8 @@ const CASES = {
       assert.ok(Math.abs(await timeOf(page) - 57.2) < 1, `the film goes to ${await timeOf(page)} at ${width}x${height}`);
       assert.ok(page.asked.some((url) => BUNDLE.exec(url)?.[1] === form), `the film for ${width}x${height} is loaded`);
     }
-    // Two runs of pictures and a part of a third one, at most, and never those of the other form
-    assert.ok(await textures() <= before + 24, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
+    // Two runs of pictures and a part of a third one, at most, and never those of the other form. A picture has two textures.
+    assert.ok(await textures() <= before + 48, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
     await turnTo(page, { width: 844, height: 390 });
     assert.ok(!await isFilm(page));
     await rests(page);
@@ -767,6 +986,41 @@ const CASES = {
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene when the film is back');
     assert.deepEqual(errorsOf(page), []);
+  },
+  async 'the bars of the browser on a tablet come and go while the reader scrolls'(context) {
+    await context.close();
+    for (const own of [view(1376, 1010), view(1032, 1320)]) {
+      const other = await browser.newContext(own), page = await inFilm(other, 30);
+      // Safari changes the height of the window by some 60 px and says so, and the units svh and lvh stay the same.
+      const moved = await page.evaluate(async () => {
+        const all = innerHeight, from = scrollY, wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); }), tell = (height) => {
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => height });
+          dispatchEvent(new Event('resize'));
+        };
+        const places = [];
+        for (const height of [all - 64, all, all - 64, all]) {
+          scrollTo({ top: scrollY + 220, behavior: 'instant' });
+          await wait(30);
+          tell(height);
+          await wait(30);
+          places.push(scrollY - from);
+        }
+        return places;
+      });
+      assert.deepEqual(moved, [220, 440, 660, 880], `at ${own.viewport.width}x${own.viewport.height}, the page goes back under the finger of the reader`);
+      // A bar that stays, such as that of the tabs, makes the window smaller. The reader stays at the moment.
+      await rests(page);
+      const before = await timeOf(page), top = await page.evaluate(() => scrollY);
+      await page.evaluate(() => {
+        const { pixels } = window.ngxHome;
+        window.ngxHome.pixels = (length) => pixels(length) - (length === '100svh' ? 36 : 0);
+        dispatchEvent(new Event('resize'));
+      });
+      await rests(page);
+      assert.ok(Math.abs(await timeOf(page) - before) < 0.05 && await page.evaluate(() => scrollY) < top, `with another bar, the film goes from ${before} to ${await timeOf(page)}`);
+      assert.deepEqual(errorsOf(page), []);
+      await other.close();
+    }
   },
   async 'a phone that was on its side'(context) {
     await context.close();
@@ -805,6 +1059,7 @@ const CASES = {
     await page.waitForFunction((end) => Number(document.documentElement.dataset.time) === end, END, { timeout: 15_000 }).catch(() => assert.fail('a link to the asks does not lead to the end of the film'));
     await rests(page);
     assert.equal(await partOf(page), 'hand');
+    await page.waitForFunction(() => document.activeElement?.id === 'agent', null, { timeout: 3000 }).catch(() => assert.fail('a link to the asks does not give them the focus'));
     const other = await open(context, { waits: true });
     await start(other);
     for (const key of ['Tab', 'Enter']) await other.keyboard.press(key);
@@ -942,7 +1197,7 @@ try {
     console.log(`check-home-film: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
-    const failures = [], ALONE = /play button|a finger|end of the film|a jump|keep up/; // They measure time.
+    const failures = [], ALONE = /play button|a finger|end of the film|a jump|one after the other|many pixels/; // They measure time.
     const inContext = (own, run) => async () => {
       const context = await browser.newContext(own);
       try {

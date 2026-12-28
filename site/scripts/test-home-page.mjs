@@ -11,11 +11,11 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
-import { FLOOR, OUTLET, intakePoint } from '../art/engine/model/engine.js';
+import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -97,6 +97,35 @@ for (const name of NAMES) {
     if (Math.abs(near - at) <= REACH) assert.ok(near >= offer[1] && near <= goes, `at ${at.toFixed(2)} the film rests at ${near}, where the button of ${name} is not there`);
   }
 }
+// One thing at a time: the line of Ruby can be read as it was, its letter turns, the new line is there alone, and then the
+// heading goes on. Two things that change at once are both missed. From 31.6 on, the camera is near enough to read the line.
+{
+  const [, from, to] = /\['lines'\] = dict\(\s*route=k\(t, \(([\d.]+), 0\), \(([\d.]+), 1\)\)/.exec(read('art/film/timeline.py')).map(Number);
+  const turned = (time) => smooth(0, 1, smooth(from, to, time)), at = (share) => steps(from, to, 1000).find((time) => turned(time) >= share); // set_line() in art/film/rig.py
+  const [turns, stands] = [at(0.1), at(0.9)], sec = (time) => play.inverse(time);
+  assert.ok(sec(turns) - sec(31.6) >= 1.4, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 1.4`);
+  assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
+  assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.9, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.9`);
+  // The camera is still while the heading goes on and is read, and leaves at 34.5.
+  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 1.1, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 1.1`);
+  // The first line of the heading can be read before it steps back for the line on the machine.
+  assert.ok(sec(READS.route[0]) - sec(WORDS.route[1]) >= 1 && READS.route[1] <= 31.6, `the heading steps back from ${READS.route.join(' to ')}`);
+}
+// A small picture stands for each part while the pictures of the way are late: one with the machine as it is where its words are.
+for (const [i, name] of NAMES.entries()) {
+  for (const time of steps(Math.max(0, WORDS[name][0]), Math.min(END, WORDS[name][3]), 50)) {
+    assert.equal(partAt(time), i, `${time.toFixed(1)} belongs to ${NAMES[partAt(time)]}, and not to ${name}, whose words are there`);
+    const sign = signAt(time);
+    assert.ok(name === 'see' ? sign === -1 : partAt(SIGNS[sign]) === i, `at ${time.toFixed(1)}, the picture of ${SIGNS[sign]} stands for ${name}`);
+  }
+}
+assert.ok(SIGNS.every((time) => RESTS.includes(time)), 'the small pictures are made from those at which the film rests (RESTS in art/film/times.py)');
+for (const [form, [across, down]] of Object.entries(SHEET)) {
+  assert.equal(across * down, SIGNS.length, `the file of ${form} has ${across} by ${down} pictures`);
+  const places = SIGNS.map((_, i) => placeOfSign(i, form)).map(([w, , x, , h, y]) => [x, y, x + w, y + h].map((at) => at.toFixed(4)).join());
+  assert.equal(new Set(places).size, SIGNS.length, `two pictures of ${form} have the same place in the file`);
+  assert.ok(places.every((place) => place.split(',').every((at) => at >= 0 && at <= 1)), `a picture of ${form} is beside the file`);
+}
 /** Whether the words are whole at a time */
 const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];
 assert.ok(isWhole('see', 0), 'the title is there at the start');
@@ -148,8 +177,8 @@ assert.deepEqual(fs.readdirSync(tables).sort(), SCHEMES.slice(1).map((name) => `
 for (const file of fs.readdirSync(tables)) assert.equal(fs.statSync(path.join(tables, file)).size, 3 * STEPS ** 3, `${file} is not a table of ${STEPS} steps`);
 
 // ---- The places on the photographs ----
-// The styles have the places of the lights as shares of the photograph, and
-// the photograph was rendered with the camera of the engine.
+// The styles have the place of the ruby and of its glow as shares of the
+// photograph, which was rendered with the camera of the engine.
 const styles = postcss.parse(read('src/home-page/home.css'));
 const mediaOf = (rule) => (rule.parent.type === 'atrule' ? rule.parent.params : '');
 /** The last value of a property in the rules with this selector, outside a media query or in this one */
@@ -162,32 +191,25 @@ function styleOf(selector, property, media = '') {
   assert.ok(value, `home.css has no ${property} for ${selector} ${media}`);
   return value;
 }
-const TALL = '(max-aspect-ratio: 4/5)';
+const TALL = '(max-aspect-ratio: 17/20)';
 for (const [name, media, before] of [['wide', '', ''], ['tall', TALL, ''], ['low', '', '[data-low] ']]) {
   const { width, height, axis, placeOf: shareOf } = PHOTOGRAPHS[name], at = (what) => `${name}: ${what}`;
   const own = (property) => Number(styleOf(`${before}.photo`, property, media));
   assert.deepEqual([own('--width'), own('--height')], [width, height], at('the size of the photograph in home.css'));
   /** Where a point of the engine is in the photograph, in percent */
   const placeOf = (p) => shareOf(p).map((share) => share * 100);
-  const compare = (selector, properties, p, what) => properties.forEach((property, i) => {
-    near(parseFloat(styleOf(selector, property, media)), placeOf(p)[i], 0.1, at(`${property} of ${selector} in home.css, ${what}`));
-  });
   near(own('--on-line') * 100, placeOf(OUTLET)[0], 0.02, at('the line of the red light'));
   near(own('--point'), axis, 0.001, at('the height of the axis'));
-  for (let k = 0; k < 4; k++) {
-    compare(`${before}.photo .n${k}`, ['--x', '--y'], intakePoint(k, 0.30), `where a request goes in at inlet ${k + 1}`);
-    compare(`${before}.photo .n${k}`, ['--mouth-x', '--mouth-y'], intakePoint(k, 0.26), `the mouth of inlet ${k + 1}`);
-  }
-  const lamp = (part) => `${before}[data-paint].photo .${part}`;
-  for (const [part, p, what] of [['spark', OUTLET, 'where the red light comes out'], ['spot', [OUTLET[0], FLOOR, OUTLET[2]], 'where it reaches the floor']]) {
-    const [top, side] = name === 'wide' ? styleOf(lamp(part), 'inset').split(' auto auto ') : ['top', 'left'].map((property) => styleOf(lamp(part), property, media));
-    near(parseFloat(top), placeOf(p)[1], 0.1, at(`the ${part} in home.css, ${what}`));
-    near(parseFloat(side), placeOf(p)[0], 0.1, at(`the ${part} in home.css, ${what}`));
-  }
+  // The glow is a square around the ruby.
+  const glow = `${before}[data-paint].photo .glow`, [top, left] = styleOf(glow, 'inset', media).split(' auto auto ').map(parseFloat), side = parseFloat(styleOf(glow, 'width', media));
+  const [across, down] = placeOf([0, 0, STONE.z]);
+  near(left + side / 2, across, 0.1, at('the middle of the glow in home.css, across'));
+  near(top + (side / 2) * (width / height), down, 0.1, at('the middle of the glow in home.css, down'));
 }
-// The photograph goes over into the film, whose first picture has the ruby at the same place and is held there.
+// The photograph goes over into the film, whose first picture has the ruby at the same place and is held there. The plan
+// has it as it was rendered, which is up to two pixels of a tablet beside it. check-home-film.mjs measures the rest.
 for (const [form, media] of [['pc', ''], ['phone', TALL]]) {
-  assert.deepEqual(PICTURE[form].first, ['--on-line', '--point'].map((property) => Number(styleOf('.photo', property, media))), `${form}: the first picture and the photograph have the ruby at different places`);
+  ['--on-line', '--point'].forEach((property, i) => near(PICTURE[form].first[i], Number(styleOf('.photo', property, media)), 0.002, `${form}: where the first picture and the photograph have the ruby`));
   assert.equal(heldAt(0, form), PICTURE[form].first[0], `${form}: the first picture is not held at the ruby`);
 }
 // The same length of the engine in both photographs, whatever it is, so that both get the size of the film
@@ -233,7 +255,7 @@ const moments = SCENES.flatMap((name) => WORDS[name].slice(1, 3)), counts = { be
 const piling = [56.4, 58.5, 60.6, 62];
 for (let width = 320; width <= 2560; width += 23) {
   for (let height = Math.max(560, Math.ceil(width / 3.2)); height <= Math.min(1600, width * 2.4); height += 27) {
-    const { isBeside, ...over } = wordsIn(width, height), { header, words, names } = over, form = width * 5 <= height * 4 ? 'phone' : 'pc', { shape, last } = PICTURE[form], where = `${width}x${height}`;
+    const { isBeside, ...over } = wordsIn(width, height), { header, words, names } = over, form = width * 20 <= height * 17 ? 'phone' : 'pc', { shape, last } = PICTURE[form], where = `${width}x${height}`;
     counts[isBeside ? 'beside' : 'below']++;
     if (isBeside) {
       // Beside the words the machine covers the window, and keeps its size.
@@ -305,20 +327,20 @@ try {
   const formOf = (src) => /\/[a-z]+\d?-([a-z]+)[-.]/.exec(src)[1];
   /** The form that a browser takes: the first source whose condition the window meets, or the image */
   const takes = ({ sources, img }, width, height, type) => {
-    const source = sources.find((one) => one.type === type && (!one.media || (one.media === TALL && width * 5 <= height * 4)));
+    const source = sources.find((one) => one.type === type && (!one.media || (one.media === TALL && width * 20 <= height * 17)));
     return formOf(source?.srcset ?? img.src);
   };
   const panels = Object.values(PANELS).flatMap((one) => Object.keys(one)).map((name) => `panel-*-${name}`);
-  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*', ...panels]) {
+  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'gem1-*', ...panels]) {
     const picture = pictureOf(name);
     for (const type of ['image/avif', 'image/webp']) {
-      for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [800, 1000, 'phone'], [801, 1000, 'pc'], [844, 390, 'pc']]) {
+      for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [1032, 1253, 'phone'], [850, 1000, 'phone'], [851, 1000, 'pc'], [844, 390, 'pc']]) {
         assert.equal(takes(picture, width, height, type), want, `${name} in a window of ${width}x${height}, as ${type}`);
       }
     }
     pictures++;
   }
-  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*']) {
+  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'gem1-*']) {
     for (const type of ['image/avif', 'image/webp']) assert.ok(['short', 'pc'].includes(takes(pictureOf(name, true), 390, 664, type)), `${name} in a low window`);
   }
   assert.equal(takes(pictureOf('see-*-midnight', true), 390, 664, 'image/avif'), 'short', 'a low window gets the photograph without its sides');
@@ -326,6 +348,36 @@ try {
 } finally {
   await vite.close();
   fs.rmSync(cacheDir, { recursive: true, force: true });
+}
+
+// ---- Between two pictures, both are moved to the same place (film/screen.js) ----
+{
+  const { between, carried } = await import('../src/home-page/film/screen.js');
+  const move = [1200, -300, 500, 100, 900, -700, 20, -10], wholeOf = (move) => [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + (move[i] ?? 0) / 1e5), whole = wholeOf(move);
+  const by = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
+  const isAt = (got, want, what) => assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 1e-9, `${what}: ${got}, not ${want}`);
+  for (const place of [[0, 0], [0.3, 0.7], [1, 0.4]]) {
+    for (const k of [0, 0.25, 0.5, 1]) {
+      const [toA, toB] = between(move, k);
+      isAt(by(whole, by(toA, place)), by(toB, place), `a place between two pictures, at ${k}`);
+    }
+    isAt(by(between(move, 0)[0], place), place, 'the first picture alone stays as it is');
+    isAt(by(between(move, 1)[1], place), place, 'the second picture alone stays as it is');
+    isAt(by(between([], 0.5)[1], place), place, 'pictures that do not move stay as they are');
+    // A picture that stands in for a later one, or for an earlier one, lies where the camera has taken it.
+    const moves = [move, [-800, 200, 900, 0, -500, 400, 0, 30], [300, 0, -600, -100, 700, 200, -20, 0]];
+    for (const k of [0, 0.4, 1]) {
+      isAt(by(carried(moves, 1, 1 + k), place), by(between(moves[1], k)[0], place), `the picture before a place, at ${k}`);
+      isAt(by(carried(moves, 2, 1 + k), place), by(between(moves[1], k)[1], place), `the picture after a place, at ${k}`);
+    }
+    isAt(by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), by(carried(moves, 0, 3), place)))), place, 'a picture for the third one after it');
+    isAt(by(carried(moves, 3, 0), place), by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), place))), 'a picture for the third one before it');
+    isAt(by(carried(moves, 3, 3), place), place, 'a picture for itself');
+  }
+  // It never goes so far that much of the window lies beside it.
+  const fast = Array(20).fill([0, 0, 3000, 0, 0, 0, 0, 0]), beside = (place) => -by(carried(fast, 0, place), [0, 0.5])[0];
+  assert.ok(Math.abs(beside(20) - 0.08) < 0.0005, `a picture that is late by twenty is looked for ${(100 * beside(20)).toFixed(1)} % beside its edge`);
+  for (const place of steps(0, 20, 400)) assert.ok(beside(place) >= beside(Math.max(0, place - 0.05)) - 2e-4, `a picture that is late goes back at ${place.toFixed(2)}`);
 }
 
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);

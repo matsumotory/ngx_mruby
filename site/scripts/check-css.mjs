@@ -20,14 +20,14 @@
 // - the one exception, the painted layers of the home pages (site/DESIGN.md,
 //   "The pictures of the home page"), whose rules name [data-paint] in every
 //   selector: gradients and masks, one picture that takes the place of
-//   another within 750 ms, and the lights after the load, which are
-//   animations of transform, opacity, clip-path and mask-position that run
-//   once and end within five seconds, on screens without reduced motion.
+//   another within 750 ms, and the light after the load, whose layers are
+//   animations of transform and opacity that run once and end within 2.5
+//   seconds, on screens without reduced motion. The mask that brings another
+//   paint may move too.
 //   check-home.mjs checks that such a layer holds no word and no control, and
-//   check-home-interaction.mjs the lights in the browsers;
-// - what the same light does to words, by name: it shows the title and what one
-//   can press below it, and the large lines of the film, whose letters have a
-//   mask that follows the scroll position;
+//   check-home-interaction.mjs the light in the browsers;
+// - what a light does to words, by name: it shows the large lines of the film,
+//   whose letters have a mask that follows the scroll position;
 // - and what moves on the home pages when a reader presses something, by name
 //   (MOVES; site/DESIGN.md, "The asks of the home page"): a card comes and
 //   goes, and what has been handed over goes into the ruby. Each has a longest
@@ -84,13 +84,11 @@ const EXEMPT = [
 // selector of a rule names the mark, so that this check needs no browser.
 const selectorsOf = (d) => (d.parent.type === 'rule' ? d.parent.selector : '').split(/,(?![^(]*\))/).map((selector) => selector.trim());
 const isPainted = (d) => selectorsOf(d).every((selector) => /\[data-paint\]/.test(selector));
-const LIGHTS = /^light-/, LIGHTS_END = 5000, DISSOLVE = 750;
-const LIGHTS_MOVE = new Set(['transform', 'opacity', 'clip-path', 'mask-position', '-webkit-mask-position']);
-// The words that a light shows: those of the first screen, and the letters of
-// the title and of the other large lines, which have a mask
-const LIT_WORDS = /^\[data-lights="?on"?\] \.see\S* \.words (h1 \.phrase|:is\(\.watch, ?\.schemes\))$/;
+const LIGHTS = /^light-/, LIGHTS_END = 2500, DISSOLVE = 750;
+// A mask that moves is painted again for every frame, so only the layer that brings another paint has one.
+const LIGHTS_MOVE = new Set(['transform', 'opacity']), MASK_MOVES = 'light-passes';
+// The letters of the title and of the other large lines, which a light shows with a mask
 const LETTERS = /\s(h1|:is\(h1, ?h2, ?\.large\)) \.phrase$/;
-const isLitWord = (d) => selectorsOf(d).every((selector) => LIT_WORDS.test(selector));
 const isLetterMask = (d) => /^(-webkit-)?mask(-image)?$/.test(d.prop) && selectorsOf(d).every((selector) => LETTERS.test(selector));
 /**
  * What moves when a reader presses something (src/home-page/home.css and
@@ -148,21 +146,27 @@ function main() {
   };
   for (const p of pages) {
     const html = fs.readFileSync(p, 'utf8');
-    const links = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)];
+    // The home pages have the text of their stylesheets, with the names of the files (settle-home.mjs).
+    const links = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>|<style data-from="[^"]*">/g)], addressOf = (tag) => /\b(?:href|data-from)="([^"]*)"/.exec(tag)?.[1];
     if (links.length) {
       const file = path.relative(opt.dist, p);
       const order = /<style>\s*@layer ([^;{}]+);\s*<\/style>/.exec(html);
       if (!order || order.index > links[0].index) problems.push(`${file}: no order of the cascade layers before the first stylesheet (src/own/Head.astro)`);
       else if (!layerOrders.has(order[1])) layerOrders.set(order[1], file);
       const version = file.startsWith(`v2${path.sep}`) ? 'v2' : 'v3';
-      const first = /\bhref="([^"]*)"/.exec(links.find(([tag]) => !/\bmedia="print"/.test(tag))?.[0] ?? '')?.[1];
+      const first = addressOf(links.find(([tag]) => !/\bmedia="print"/.test(tag))?.[0] ?? '');
       if (!firstSheets.has(version)) firstSheets.set(version, new Map());
       if (!firstSheets.get(version).has(first)) firstSheets.get(version).set(first, file);
       const wants = /<html\b[^>]*\sdata-home\b/.test(html);
-      const has = links.some(([tag]) => hasHomePalette(/\bhref="([^"]*)"/.exec(tag)[1])) || /<style\b[^>]*>[^<]*\[data-home\]/.test(html);
+      const has = links.some(([tag]) => hasHomePalette(addressOf(tag))) || /<style\b[^>]*>[^<]*\[data-home\]/.test(html);
       if (wants !== has) problems.push(`${file}: ${wants ? 'data-home without its palette: import src/styles/tokens.css?home in the document of the page' : 'the palette of data-home on a page without data-home'}`);
     }
-    for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) if (!inline.has(m[1])) inline.set(m[1], path.relative(opt.dist, p));
+    for (const [tag, css] of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+      const from = /^<style data-from="([^"]*)">/.exec(tag)?.[1];
+      if (!from) {
+        if (!inline.has(css)) inline.set(css, path.relative(opt.dist, p));
+      } else if (sheets.find(({ name }) => `/${name}` === from)?.css.trim() !== css) problems.push(`${path.relative(opt.dist, p)}: the styles of ${from} in the page are not those of the file`);
+    }
     if (/class="[^"]*\bis-terminal\b/.test(html)) problems.push(`${path.relative(opt.dist, p)}: an element with the class is-terminal (a terminal frame; site/DESIGN.md, "Components and interactions")`);
     for (const m of html.matchAll(/<link\b[^>]*>/g)) {
       const tag = m[0];
@@ -194,8 +198,8 @@ function main() {
     });
     root.walkAtRules(/keyframes$/, (r) => {
       r.walkDecls((d) => {
-        const isLight = LIGHTS.test(r.params);
-        if (isLight ? !LIGHTS_MOVE.has(d.prop) : /^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "${isLight ? 'The pictures of the home page' : 'Components and interactions'}")`);
+        const isLight = LIGHTS.test(r.params), mayMove = LIGHTS_MOVE.has(d.prop) || (r.params === MASK_MOVES && /^(-webkit-)?mask-position$/.test(d.prop));
+        if (isLight ? !mayMove : /^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "${isLight ? 'The pictures of the home page' : 'Components and interactions'}")`);
       });
     });
     root.walkDecls((d) => {
@@ -228,12 +232,12 @@ function main() {
           else if (!MOVING.has(prop)) report(`transition of ${prop}, not one of color, background color, border color, opacity and transform (site/DESIGN.md, "Components and interactions")`);
         }
       }
-      const isLight = (isPainted(d) || isLitWord(d)) && /^animation(-name)?$/.test(d.prop) && /\blight-/.test(d.value);
+      const isLight = isPainted(d) && /^animation(-name)?$/.test(d.prop) && /\blight-/.test(d.value);
       if (isLight) {
         // The time of an animation comes first and its delay second.
         lights++;
         const [length = 0, delay = 0] = times(d.value), media = mediaOf(d.parent);
-        if (length + delay > LIGHTS_END) report(`${length + delay} ms, over the ${LIGHTS_END} of the lights after the load (site/DESIGN.md, "The pictures of the home page")`);
+        if (length + delay > LIGHTS_END) report(`${length + delay} ms, over the ${LIGHTS_END} of the light after the load (site/DESIGN.md, "The pictures of the home page")`);
         if (/\b(infinite|alternate(-reverse)?)\b/.test(d.value) || (d.prop === 'animation' && /(?<![\w.(-])(?!1\b)\d+(\.\d+)?(?![\w.%)])/.test(d.value.replace(/\([^)]*\)/g, '')))) report('a light that runs more than once (site/DESIGN.md, "The pictures of the home page")');
         if (!/\bscreen\b/.test(media) || !/prefers-reduced-motion: ?no-preference/.test(media)) report('not inside @media screen and (prefers-reduced-motion: no-preference) (site/DESIGN.md, "The pictures of the home page")');
       } else if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
@@ -252,7 +256,7 @@ function main() {
   }
 
   // A minifier once dropped declarations of a motion that it did not know.
-  if (lights < 12) problems.push(`the built CSS has ${lights} lights of the first screen of the home pages, not the 12 of src/home-page/home.css`);
+  if (lights < 4) problems.push(`the built CSS has ${lights} layers that move with the light of the first screen of the home pages, not the 4 of src/home-page/home.css`);
   for (const [selector, { moving, still }] of moves) if (moving !== 1 || still !== 1) problems.push(`${selector} needs one transition, and none under prefers-reduced-motion: reduce (site/DESIGN.md, "The asks of the home page"); the built CSS has ${moving} and ${still}`);
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
@@ -274,7 +278,7 @@ function main() {
     console.log(`check-css: ${problems.length} problem(s); ${sheets.length} stylesheets and ${pages.length} pages checked`);
     process.exit(1);
   }
-  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt, ${lights} lights of the home pages go on after the load`);
+  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt, ${lights} layers of the first screen of the home pages move with its light`);
 }
 
 main();
