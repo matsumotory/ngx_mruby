@@ -465,8 +465,8 @@
 }
 /* What the ruby adds when it is brightest, where it is in the photograph */
 [data-paint].photo .glow {
-  inset: 31.259% auto auto 64.479%;
-  width: 13.472%;
+  inset: 31.25% auto auto 64.497%;
+  width: 13.455%;
   height: auto;
   aspect-ratio: 1;
   mix-blend-mode: plus-lighter;

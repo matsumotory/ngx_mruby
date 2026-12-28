@@ -15,7 +15,7 @@ import { FIRST_PAINT, VIEWS, onAxis, renderedSize, sizeOf } from './views.mjs';
 
 /** The widths of a photograph and the most kilobytes for each, and the width that there is as WebP as well */
 const PHOTOGRAPH = {
-  'see-pc': { widths: { 2880: 180, 2304: 130, 1536: 70 }, webp: 2304 },
+  'see-pc': { widths: { 4608: 400, 2880: 180, 2304: 130, 1536: 70 }, webp: 2304 },
   'see-phone': { widths: { 1206: 120, 804: 65 }, webp: 804 },
 };
 /** The quality of the pictures for a low window, which have no such limit, as AVIF and as WebP */
@@ -23,6 +23,7 @@ const SHORT = [60, 80];
 /** What a low window shows of the wide photograph, in CSS pixels of its window ([data-low] in home.css) */
 const LOW = { left: 600, width: 1200 };
 const MOST_FOR_GLOW = 14; // kilobytes
+const GLOW = { 'see-pc': 1.5, 'see-phone': 3 }; // pixels for one of CSS
 
 function readPicture(name, state) {
   const { buffer, byteOffset, length } = fs.readFileSync(work(`${name}.${state}.f32`));
@@ -52,8 +53,9 @@ async function encodeGlow(form, view, lit, bright) {
       for (let c = 0; c < 3; c++) glow[to + c] = added[from + c] * share;
     }
   }
-  await saveWithin(`gem1-${form}.avif`, imageOf(toWords(glow), [side, side]), MOST_FOR_GLOW);
-  await saveWithin(`gem1-${form}.webp`, imageOf(toBytes(glow), [side, side]), MOST_FOR_GLOW);
+  const own = Math.round(side * GLOW[view] / VIEWS[view].scale);
+  await saveWithin(`gem1-${form}.avif`, imageOf(toWords(glow), [side, side]).resize(own), MOST_FOR_GLOW);
+  await saveWithin(`gem1-${form}.webp`, imageOf(toBytes(glow), [side, side]).resize(own), MOST_FOR_GLOW);
   const share = (length, whole) => `${(100 * length / whole).toFixed(3)}%`;
   const place = `left ${share(left, width)}, top ${share(top, height)}, width ${share(side, width)}`;
   console.log(`gem1-${form} is at ${place} of the photograph (.glow in home.css)`);
@@ -75,7 +77,7 @@ export async function encodePhotograph(name, view, paint) {
   const low = areaOf(view, [LOW.left, 0, LOW.width, VIEWS[view].window[1]]);
   if (form === 'pc') {
     const short = large.clone().extract(low), [avif, asWebp] = SHORT;
-    await Promise.all([1800, 1440, 960].map((width) =>
+    await Promise.all([2880, 1800, 1440, 960].map((width) =>
       save(`see-short-${paint}-${width}.avif`, short.clone().resize(width), avif)));
     await save(`see-short-${paint}-1440.webp`, short.clone().resize(1440), asWebp);
   }

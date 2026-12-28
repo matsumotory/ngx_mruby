@@ -23,12 +23,13 @@ one in `source.json`.
   `npm ci --ignore-scripts` and `npx playwright install chromium`.
 - Blender 5.3. The pictures were made with 5.3.1, whose own encoders also
   write the files of the way.
-- A graphics processor that Cycles can use.
+- A graphics processor that Cycles can use, and 16 GB of memory that nothing else
+  needs. Make one form and one paint after the other.
 
 | Variable | What it is | Default |
 |---|---|---|
 | `BLENDER` | the program file of Blender | `blender` on `PATH`, then its usual place on macOS |
-| `WORK_DIR` | what one step leaves for the next one, up to 8 GB. It can be deleted afterwards. | `site/art/work` |
+| `WORK_DIR` | what one step leaves for the next one, up to 16 GB. It can be deleted afterwards. | `site/art/work` |
 | `STILLS_DIR` | where the photographs go | `site/src/home-page/stills` |
 | `FILM_DIR` | where the pictures of the way go | `site/src/home-page/film` |
 
@@ -74,8 +75,8 @@ to a scroll position, and when the words of a scene are there.
 | Step | Time for a form | Writes |
 |---|---|---|
 | `times` | 10 s | `film/times-FORM.json`: when a picture is taken. They are closer where more moves. |
-| `pictures` | 2 to 3 h | `film/FORM/`, about 1100 pictures. It goes on where it stopped. |
-| `sharp` | 20 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
+| `pictures` | 2 to 3 h | `film/FORM/`, about 1400 pictures. It goes on where it stopped. |
+| `sharp` | 20 to 40 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
 | `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |

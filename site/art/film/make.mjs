@@ -28,7 +28,7 @@ import { pack } from './pack.mjs';
  */
 const FORMS = {
   pc: { size: [1792, 896], paths: 14, kinds: { small: [896, 448], full: [1792, 896] }, sharp: [2560, 1280] },
-  phone: { size: [800, 1600], paths: 14, kinds: { small: [480, 960], full: [720, 1440] }, sharp: [1290, 2580] },
+  phone: { size: [800, 1600], paths: 14, kinds: { small: [480, 960], full: [720, 1440] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40;
 /**

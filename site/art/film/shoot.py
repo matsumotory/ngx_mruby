@@ -12,7 +12,8 @@ class Shooter:
         r, c = s.render, s.cycles
         r.resolution_x, r.resolution_y, r.resolution_percentage = width, height, 100
         r.film_transparent = False
-        r.use_persistent_data = True
+        r.use_persistent_data = False  # It takes no longer, and a large picture then needs 14 GB of memory, not 19.
+        r.compositor_denoise_final_quality = 'BALANCED'
         s.view_settings.view_transform = 'Raw'
         c.samples, c.use_adaptive_sampling, c.adaptive_threshold, c.use_denoising = samples, True, noise, False
         c.max_bounces, c.transmission_bounces, c.transparent_max_bounces, c.diffuse_bounces, c.glossy_bounces = (

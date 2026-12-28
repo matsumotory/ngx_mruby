@@ -1,10 +1,11 @@
-// Which files of the film come next, and in which of the two sizes. Every run
-// of pictures is there twice (reel.js): small, which is in time on a slow
-// line, and full. What decides is how fast files have come so far and how fast
-// the reader goes, and not the kind of the device.
+// Which files of the film come next, and in which size. Every run of pictures
+// is there small, which is in time on a slow line, full, and fine, with the
+// pixels of a large screen. What decides is how many pixels the window has, how
+// fast files have come so far, how fast the device takes them apart and how
+// fast the reader goes, and not the kind of the device or of its line.
 //
 // Times are in ms, and rates in bytes per ms: 1000 of them are 8 Mbit/s.
-export const SMALL = 1, FULL = 2;
+export const SMALL = 1, FULL = 2, FINE = 3;
 
 /**
  * How fast files come, over the time in which one was coming, and how long one
@@ -55,29 +56,38 @@ export function runsAhead({ here, way, pace, count, hasMoved, rate }) {
 }
 
 /**
- * The file to bring next: { run, size }, or null. `sizeOf(run)` is the size
- * that is there or on its way (0: none), `isComing(run)` whether one is on its
- * way, `bytesOf(run, size)` that of a file, `waiting` counts the bytes that are
- * on their way, and `wait` is the time until an answer starts.
+ * The file to bring next: { run, size }, or null. `most` is the largest size that this window can show, `sizeOf(run)`
+ * the size that is there or on its way (0: none), `isComing(run)` whether one is on its way, `bytesOf(run, size)` the
+ * bytes of a file (0: there is none), `workOf(size)` the time in which the device takes a run apart, `waiting` counts the
+ * bytes that are on their way, and `wait` is the time until an answer starts.
  */
-export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, waiting = 0, isThrifty = false, sizeOf, isComing, bytesOf }) {
+export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, waiting = 0, most, sizeOf, isComing, bytesOf, workOf = () => 0 }) {
   const runs = runsAhead({ here, way, pace, count, hasMoved, rate });
   const timeFor = (run, size) => (rate ? (waiting + bytesOf(run, size)) / rate : Infinity);
   // The reader goes through a run from the first of these times to the second one.
   const comes = (run) => Math.max(0, Math.abs(run - here) - 0.5) / pace, goes = (run) => (Math.abs(run - here) + 0.5) / pace;
-  // Every file waits for its answer, a small one as long as a full one. On a fast line the rest of the time is short for
-  // both, also for a reader who is fast. A reader who rests has the time.
-  const isHardlyLater = (run) => !isSlow(rate) && (bytesOf(run, FULL) - bytesOf(run, SMALL)) / rate < HARDLY;
-  const isInTime = (run) => !isThrifty && rate > SLOW[0] && (isHardlyLater(run) || timeFor(run, FULL) * spareAt(rate) < (isResting(pace) ? PATIENCE : comes(run) - wait));
+  // Every file waits for its answer, a small one as long as a large one. On a fast line the rest of the time is short for
+  // each of them, also for a reader who is fast. A reader who rests has the time.
+  const isHardlyLater = (run, size) => !isSlow(rate) && (bytesOf(run, size) - bytesOf(run, SMALL)) / rate < HARDLY;
+  const isInTime = (run, size) => rate > SLOW[0] && (isHardlyLater(run, size) || timeFor(run, size) * spareAt(rate) < (isResting(pace) ? PATIENCE : comes(run) - wait));
+  // The device has the time for the finest pictures. The full ones do not ask for it: a picture that comes late is better
+  // than a small one that a full one follows.
+  const isEasy = (size) => size < FINE || isResting(pace) || workOf(size) * 1.5 < 1 / pace;
+  /** The largest size that is there before the reader, or small */
+  const sizeFor = (run) => {
+    let size = most;
+    while (size > SMALL && !(bytesOf(run, size) && isEasy(size) && isInTime(run, size))) size--;
+    return size;
+  };
 
   // First something for every run. A reader who is faster than the line gets a run further on, instead of one that is
   // over when it comes.
   const missing = runs.filter((run) => !sizeOf(run));
   if (missing.length) {
     const run = isResting(pace) || !rate ? missing[0] : missing.find((run) => wait + timeFor(run, SMALL) < goes(run)) ?? missing.at(-1);
-    return { run, size: isInTime(run) ? FULL : SMALL };
+    return { run, size: sizeFor(run) };
   }
-  // Then the full size for the small ones that are there
-  const better = isSlow(rate) ? undefined : runs.find((run) => !isComing(run) && sizeOf(run) < FULL && isInTime(run));
-  return better === undefined ? null : { run: better, size: FULL };
+  // Then a larger one for those that are there smaller
+  const better = isSlow(rate) ? undefined : runs.find((run) => !isComing(run) && sizeOf(run) < sizeFor(run));
+  return better === undefined ? null : { run: better, size: sizeFor(better) };
 }

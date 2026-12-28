@@ -580,10 +580,10 @@ fits.
 - **The scroll position is the time.** The pictures follow it softly in both
   directions, one position always gives the same picture, and the page never
   holds the reader back. Where the reader rests, they go on to the nearest
-  place that was made for it, at most 0.4 of the time away, and a larger picture
-  comes there, which is on its way as soon as the reader has stopped. Nobody
-  rests where one place dissolves into the next (15.6 to 17.9): the pictures go on
-  to the place before it or after it.
+  place that was made for it, at most 0.4 of the time away, and a picture with more
+  light paths and less loss comes there, which is on its way as soon as the reader
+  has stopped. Nobody rests where one place dissolves into the next (15.6 to
+  17.9): the pictures go on to the place before it or after it.
 - **An edge is there once.** Between two pictures, the page moves both to the
   place between them: for each one it knows how it lies over the next
   (`art/film/moves.py`). One takes the place of the other in the middle half of the
@@ -625,17 +625,24 @@ the way and in both languages (`check-home-film.mjs`).
 
 ### The weight of the home page
 
+**As fine as the screen.** The pictures are what one comes for, so all pixels of
+the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
+low for its own sake. It only may not make anyone wait: the first screen weighs
+little and comes first, and the rest comes while one looks at what is before it. A
+reader who sees all of the way on a fast line loads 30 MB at most, for which
+4 Mbit/s are enough over its 62 seconds.
+
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
 
 | Part | At most |
 |---|---|
-| Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB |
-| All scripts for one window, with the names of the files with its pictures | 26 kB |
-| One file with pictures of the way | 260 kB |
-| All pictures of the way, for a reader on a slow line / on a fast one | 5.5 MB / 15 MB |
-| One of the larger pictures at which it rests | 160 kB |
-| One photograph, by its form and width | 50 kB (960px) to 182 kB (2880px) |
+| Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
+| All scripts for one window, with the names of the files with its pictures | 28 kB |
+| One file with pictures of the way, small / full | 90 kB / 260 kB |
+| All pictures of the way, small / full | 5.5 MB / 15 MB |
+| One of the larger pictures at which it rests | 200 kB |
+| One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
 | All photographs in the repository | 10 MB |
 
 **The first screen is there at once.** The first paint has the title, the button
@@ -663,31 +670,40 @@ movement of a finger finds them, and no more for a reader who stays there.
 
 **Two sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a wide window
-are there in AV1 and in H.265, and a browser takes the codec that costs its
-device less. Those for a phone are there in H.265, which nearly every phone
-plays, and small in AV1 for the others. Which size comes next follows from how
-fast files have come so far and how fast the reader goes, not from the kind of
-the device (`film/line.js`):
+are there in AV1 and in H.265, and a browser takes the codec that costs its device
+less. Those for a tall one are there in H.265, which nearly every phone plays, and
+small in AV1 for the others. Which one comes next follows from how fast files have
+come so far, how fast the device takes them apart and how fast the reader goes,
+not from the kind of the device or of its line (`film/line.js`):
 
 - Up to 2 Mbit/s only the small files come, and a reader who rests gets eight
   of them ahead.
-- Up to 4 Mbit/s a full file comes when there is much more time than it needs,
+- Up to 4 Mbit/s a larger file comes when there is much more time than it needs,
   and none follows a small one.
 - On a faster line the full files come at once, or take the place of the small
-  ones. That is so for a fast reader, too, where a full file comes less than 0.09
-  seconds later than a small one. The time until the server answers counts for
-  itself: it is the same for both, and says nothing about the line.
-- Only the small ones come where the browser says that the line is one of a
-  mobile network or that the device has little memory. Chromium says so. Safari
-  and Firefox do not, and there the speed alone decides. Where the reader rests,
-  the larger picture still comes.
+  ones. That is so for a fast reader, too, where a larger file
+  comes less than 0.09 seconds later than a small one. The time until the server
+  answers counts for itself: it is the same for all of them, and says nothing
+  about the line.
+- Only the small ones come where the browser has seen that the line is slow.
+  Chromium says so. Safari and Firefox do not, and there the speed alone decides.
+  Where the reader rests, the larger picture still comes.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
+
+**All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
+has. A file brings a dozen pictures at once, and each frame of the screen takes one
+of them, the next one that is seen, and three while the decoder is busy, so that no
+frame is late (`film/reel.js`). A
+picture is kept on the graphics processor as its light in full and its color in a
+quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
+(`film/screen.js`).
 
 `test-home-line.mjs` goes the whole way on lines of different speed: at
 1.6 Mbit/s the picture of the moment is missing for at most 5% of the time when
 the page goes on by itself, and for at most 10% for a reader who goes through it
-in half a minute.
+in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
+the time.
 
 Nothing comes from another origin, and there is no library. The pictures of
 the way are in the repository, but not in its source archives and tarballs
