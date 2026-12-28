@@ -21,8 +21,9 @@
 # not need it or fails here, in the review of that update, and its code
 # does not run.
 #
-# npm ci needs the npm registry (or npm's cache); npm run build needs no
-# network.
+# npm ci needs the npm registry (or npm's cache). npm run build needs the
+# network once, for the pictures of the home page, which have a repository of
+# their own (scripts/pictures.mjs).
 #
 # Exit status: 0 when the build succeeds and writes dist/index.html, 1 when
 # it fails, 2 on a usage error.

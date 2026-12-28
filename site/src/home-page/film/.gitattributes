@@ -4,3 +4,4 @@
 /reel/ export-ignore
 /rests/ export-ignore
 /reel/* -diff
+/reel/source.json diff

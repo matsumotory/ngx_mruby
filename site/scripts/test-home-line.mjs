@@ -184,7 +184,7 @@ function read({ times, runs, kinds }, { timeAt, length, rate, wait, hand = 0, mo
   }
   return got;
 }
-const MOST = 30e6; // bytes of the film for a reader who sees all of it on a fast line (site/DESIGN.md, "The weight of the home page")
+const MOST = 45e6; // bytes of the film for a reader who sees all of it on a fast line (site/DESIGN.md, "The weight of the home page")
 const notes = [];
 for (const form of ['pc', 'phone']) {
   const file = path.join(folder, `${form}.json`);

@@ -1403,7 +1403,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `player.js` is the only file that knows the time, and moves the words with
   the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
   pictures, of which a window loads its own. `reel.js` takes the files of
-  `reel/` apart with WebCodecs, and `line.js` decides which one comes next and
+  `reel/` apart with WebCodecs, and `host.js` says from which host each comes, `line.js` decides which one comes next and
   in which size; `screen.js` lays a picture on the canvas with WebGL 2;
   `remote.js` has the round buttons. A shader in `src/home-page/` is a template
   string marked `/* glsl */` in a `.js` file: the build takes its comments and
@@ -1411,7 +1411,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   without the mark.
   The programs that make all pictures from one model are in `site/art/`, whose
   `README.md` says when and how to run them. The build and the checks use the
-  committed pictures only, and the source archives and tarballs do without
+  finished pictures only, and the source archives and tarballs do without
   those of the film (`film/.gitattributes`). The photographs show the engine of
   `art/engine/model/`: after a change there, `check-home.mjs` fails until they
   are made again and `stills/source.json` names the new engine.
@@ -1423,7 +1423,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
   faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
   every window and the words (`test-home-page.mjs`), which files of the film
-  come on which line (`test-home-line.mjs`), and what a reader sees who flicks
+  come on which line (`test-home-line.mjs`) and from which host (`test-home-host.mjs`), what
+  `pictures.mjs` does with those that are there and those that come
+  (`test-pictures.mjs`), and what a reader sees who flicks
   through it (`test-home-reel.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
@@ -1463,7 +1465,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   and `(`, and after an underscore that four or more characters of the
   name follow, so that a heading or list item breaks there on a narrow
   screen.
-- `npm run build` needs no network after `npm ci`. It stops in a shallow
+- `npm run build` needs no network after `npm ci` and after the first run,
+  which brings the pictures of the way around the engine of the home pages
+  (`npm run pictures`): every clone of this repository would have all versions
+  of them, so they are on the host that `site/src/home-page/film/reel/source.json`
+  names, with the SHA-256 of their list. It stops in a shallow
   clone (the last-updated date of a page is the date of the last commit
   to its source), on a file of `docs/` without a heading or whose first
   heading, the page title, contains HTML, and on a relative link to a path

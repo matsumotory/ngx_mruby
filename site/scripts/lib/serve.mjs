@@ -25,8 +25,8 @@ const TYPES = {
   '.pagefind': 'application/octet-stream',
 };
 
-/** Starts the server; resolves to { url, close, requests }. */
-export function serve(dist) {
+/** Starts the server; resolves to { url, close, requests }. `headers` go with every file. */
+export function serve(dist, headers = {}) {
   const root = path.resolve(dist);
   const requests = [];
   const server = http.createServer((req, res) => {
@@ -42,7 +42,7 @@ export function serve(dist) {
       res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
       return;
     }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', ...headers });
     fs.createReadStream(file).pipe(res);
   });
   return new Promise((resolve) => {

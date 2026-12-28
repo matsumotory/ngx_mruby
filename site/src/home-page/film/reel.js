@@ -37,7 +37,7 @@ const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what 
  * known, and `most()` the largest size that the window can show. Nothing more is asked for while `isShown()` is false.
  * `onPicture` is called when a new picture is there, and `onError` once when the browser cannot go on.
  */
-export function createReel(indexes, screen, { guess, most, isShown, onPicture, onError }) {
+export function createReel(indexes, screen, { load = (...all) => fetch(...all), guess, most, isShown, onPicture, onError }) {
   const [{ times, runs }] = indexes, count = times.length, line = createLine(guess), indexOf = (size) => indexes[size - 1];
   const bytesOf = (run, size) => indexOf(size).runs[run].sizes.reduce((a, b) => a + b);
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
@@ -64,7 +64,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     const asked = performance.now();
     let got = 0, isComing = false;
     try {
-      const answer = await fetch(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === middle() ? 'high' : 'low' });
+      const answer = await load(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === middle() ? 'high' : 'low' }, bytesOf(run, size));
       if (!answer.ok) {
         refusedSince ||= performance.now();
         if (performance.now() - refusedSince > PATIENCE) return fail(new Error(`${answer.status} for a part of the film`));
