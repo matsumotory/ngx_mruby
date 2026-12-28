@@ -71,8 +71,6 @@ export function placeOfSign(i, form) {
   const [across, down] = SHEET[form];
   return [1 / across, 0, (i % across) / across, 0, 1 / down, Math.floor(i / across) / down, 0, 0, 1];
 }
-/** The ask that fits what the reader sees (asks.mjs) */
-export const askAt = (time) => (time < 21 ? 'docker' : time < 48 ? 'try-route' : time < 75 ? 'try-budget' : time < 101 ? 'try-tools' : 'docker');
 
 /** From the last scene to the last ruby */
 const TO_RUBY = [97, 105.6];
@@ -115,8 +113,9 @@ export function frameOf(form, { width, height, header, words, names }, time = 0)
   const room = words - header, high = (to - from) * most * MOST <= room + OVER ? most : Math.min(most, Math.max(least, (room - 2 * AIR) / (to - from) / MOST));
   // When the page has come nearer, that much more of the scene is above and below.
   const above = from * high - header - Math.min((AIR + (MOST - 1) * room / 2) / MOST, Math.max(0, (room - (to - from) * high) / 2));
-  const ring = Math.min(cover, Math.max(0.9 * width / shape, (names - header - 2 * AIR) / RING));
-  const scene = [high, isWide ? above : Math.max(0, above, barAt(time) * high - words)], ruby = isWide ? whole : [ring, Math.max(0, last[1] * ring - (header + names) / 2)];
+  // The ring around the last ruby: between the header and the names below it, or as wide as the window, with its lower edge above them.
+  const ring = Math.min(cover, Math.max(width / shape, (names - header - 2 * AIR) / RING)), middle = Math.min((header + names) / 2, names - AIR - RING * ring / 2);
+  const scene = [high, isWide ? above : Math.max(0, above, barAt(time) * high - words)], ruby = isWide ? whole : [ring, Math.max(0, last[1] * ring - middle)];
   return frame(mixed(mixed(whole, scene, roomAt(time)), ruby, smooth(...TO_RUBY, time)), (header + words) / 2);
 }
 

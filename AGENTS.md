@@ -44,8 +44,8 @@ on with the scroll position: an engine with a ruby at its center, in which
 requests of AI applications and agents pass a decision in Ruby on their way to
 model APIs and MCP servers. It holds the title, three uses, each with what the
 reader wants, the line of Ruby that decides it, what the next request gets and a
-button to try it, the versions, and the asks: texts that a reader hands to an
-agent, one for each thing to do. It explains nothing in sentences: capabilities, builds, configuration examples, limits and
+button that takes it to the reader's agent, the versions, and the asks: texts with
+which a reader talks something over with an agent, one for each topic. It explains nothing in sentences: capabilities, builds, configuration examples, limits and
 the planned uses are in the documentation, whose entry is the documentation
 index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/` on the
 site), and which agents read through `llms.txt`.
@@ -1375,7 +1375,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   the page, for whoever puts `#gauge` at the end of the address.
   `film/` shows pictures that were made before, and draws nothing itself.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
-  words are there, which ask fits, and where a picture lies in the window.
+  words are there, and where a picture lies in the window.
   `player.js` is the only file that knows the time, and moves the words with
   the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
   pictures, of which a window loads its own. `reel.js` takes the files of
@@ -1661,7 +1661,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     button goes through it by its timetable, whatever the reader does stops it
     and the reader goes on from there, a run ends where the film does and waits
     while a card is open, the button of a scene comes after its answer, the header
-    offers the ask of the scene,
+    offers all topics,
     the ruby answers and is as before, the pictures keep up with the reader on a
     slow line and are the full ones on a fast one, the page shows its parts at
     the same scene where the film cannot go on, a window that turns keeps the

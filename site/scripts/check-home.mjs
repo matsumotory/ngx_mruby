@@ -27,8 +27,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { ASKS, LIST, OWN, READ, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
-import { END, PICTURE, WINDOWS, askAt } from '../src/home-page/film/plan.js';
+import { ASKS, LIST, OWN, READ, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
+import { END, PICTURE, WINDOWS } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -65,9 +65,9 @@ const BUDGET = {
 };
 // Of the title, and of what a part of the film says in its two lines
 const MAX_HEADING = { ja: { h1: 24, h2: 22 }, en: { h1: 40, h2: 40 } };
-// Of an ask: a line of what one says, one of its rules, and the whole text as it
-// is copied, with its spaces
-const MAX_ASK = { ja: { line: 14, rule: 22, text: 180 }, en: { line: 24, rule: 50, text: 300 } };
+// Of an ask: its topic in the lists, what one wants to talk over, one of its
+// rules, and the whole text as it is copied, with its spaces
+const MAX_ASK = { ja: { topic: 13, want: 32, rule: 28, text: 200 }, en: { topic: 24, want: 60, rule: 60, text: 360 } };
 const RULES = [3, 5];
 const MAX_LINKS = 16;
 const MAX_RUBY = 36; // characters of a line of Ruby, which has to be read on the machine
@@ -146,11 +146,11 @@ function checkAsks(dist, repo, problem) {
   const shape = (lang) => [...Object.entries(ASKS[lang]).map(([id, { lines }]) => [id, lines]), ['the own words', OWN[lang]]].map(([id, lines]) => `${id} ${lines.length}`);
   if (shape('ja').join() !== shape('en').join()) problem(`the two languages have other asks, or an ask with another number of lines: ${shape('ja').join(', ')}, and ${shape('en').join(', ')}`);
   for (const lang of ['en', 'ja']) {
-    const texts = Object.entries(ASKS[lang]).map(([id, { say }]) => ({ id, say, text: askText(lang, id) }));
-    texts.push({ id: 'of the reader', say: [], text: askText(lang, 'words') });
-    for (const { id, say, text } of texts) {
-      const tell = (message) => problem(`the ask ${id} (${lang}) ${message}`), [, page, ...rest] = text.split('\n'), rules = rest.filter((line) => line.startsWith('- ')), isOwn = !say.length;
-      for (const [part, got] of [...say.map((line) => ['line', line]), ['text', text], ...rules.map((rule) => ['rule', rule.slice(2)])]) {
+    const texts = Object.entries(ASKS[lang]).map(([id, { topic }]) => ({ id, topic, text: askText(lang, id) }));
+    texts.push({ id: 'of the reader', topic: null, text: askText(lang, 'words') });
+    for (const { id, topic, text } of texts) {
+      const tell = (message) => problem(`the ask ${id} (${lang}) ${message}`), [want, page, ...rest] = text.split('\n'), rules = rest.filter((line) => line.startsWith('- ')), isOwn = topic === null;
+      for (const [part, got] of [...(isOwn ? [] : [['topic', topic]]), ['want', want], ['text', text], ...rules.map((rule) => ['rule', rule.slice(2)])]) {
         const most = MAX_ASK[lang][part], count = [...got].length;
         if (count > most) tell(`has ${count} characters in its ${part}, over ${most}: "${got.split('\n')[0]}"`);
       }
@@ -170,12 +170,11 @@ function checkAsks(dist, repo, problem) {
 const linesOf = (tree) => allOf(tree, 'phrase').map(textContent).join('|');
 const opensIn = (tree) => elements(tree).filter((e) => e.tagName === 'button' && e.properties.dataOpen !== undefined).map((e) => `${e.properties.dataOpen} "${textContent(e).trim()}"`);
 
-/** What the parts of the film say, and what their buttons hand over; and the end of the page, with what else one can ask for */
+/** What the parts of the film say, and what their buttons hand over; and the end of the page, with the topics that one can talk over */
 function checkParts(parts, lang, problem) {
-  const t = HOME[lang], between = lang === 'ja' ? '' : ' ', names = ['see', 'enter', ...Object.keys(t.scenes), 'name', 'hand'];
+  const t = HOME[lang], names = ['see', 'enter', ...Object.keys(t.scenes), 'name', 'hand'];
   if (parts.map((e) => e.properties.dataWords).join() !== names.join()) return problem(`the parts are ${parts.map((e) => e.properties.dataWords).join(', ')}, expected ${names.join(', ')} (WORDS in film/plan.js)`);
-  const says = { see: t.title, enter: t.enter, ...t.scenes, name: t.name, hand: ASKS[lang].docker.say }, most = (name) => MAX_HEADING[lang][name === 'see' ? 'h1' : 'h2'];
-  const opens = { ...SCENE_ASKS, hand: 'docker' };
+  const says = { see: t.title, enter: t.enter, ...t.scenes, name: t.name, hand: [t.ask] }, most = (name) => MAX_HEADING[lang][name === 'see' ? 'h1' : 'h2'];
   for (const part of parts) {
     const name = part.properties.dataWords, tell = (message) => problem(`the part ${name} ${message}`);
     const want = [...(name === 'name' ? ['ngx_mruby'] : []), ...says[name]].join('|');
@@ -184,19 +183,19 @@ function checkParts(parts, lang, problem) {
     const answers = allOf(part, 'answer').map(textContent), late = name === 'name' ? t.name : t.scenes[name]?.slice(1) ?? [];
     if (answers.join('|') !== late.join('|')) tell(`has the answer "${answers.join('|')}", expected "${late.join('|')}"`);
     if (size(says[name].join('')) > most(name)) tell(`says ${size(says[name].join(''))} characters, over ${most(name)}`);
-    const wantButtons = [...(opens[name] ? [`${opens[name]} "${t.tryIt}"`] : []), ...(name === 'hand' ? [`others "${t.others}"`] : [])];
+    const wantButtons = name === 'hand' ? TOPICS.map((topic) => `${topic} "${ASKS[lang][topic].topic}"`) : SCENE_ASKS[name] ? [`${SCENE_ASKS[name]} "${t.tryIt}"`] : [];
     if (opensIn(part).join() !== wantButtons.join()) tell(`has the buttons ${opensIn(part).join(', ') || 'none'}, expected ${wantButtons.join(', ') || 'none'} (data-open)`);
   }
   // Without scripts, a list opens the cards.
   const hand = parts.at(-1), list = elements(byClass(hand, 'ask-list') ?? NOTHING).filter((e) => e.tagName === 'button').map((e) => `${e.properties.popoverTarget} ${textContent(e).trim()}`);
-  const wantList = Object.entries(ASKS[lang]).map(([name, ask]) => `card-${name} ${ask.say.join(between)}`);
+  const wantList = Object.entries(ASKS[lang]).map(([name, { topic }]) => `card-${name} ${topic}`);
   if (list.join() !== wantList.join()) problem(`#agent: without scripts it lists ${list.join(', ')}, expected ${wantList.join(', ')}`);
 }
 
-/** The cards with the texts, one for each ask and one for the own words of the reader, and the one with the list of what else one can ask for */
+/** The cards with the texts, one for each ask and one for the own words of the reader, and the one with the list of all topics */
 function checkCards(tree, lang, problem) {
-  const t = HOME[lang], cards = allOf(tree, 'card'), between = lang === 'ja' ? '' : ' ';
-  const want = [...Object.entries(ASKS[lang]).map(([name, { say }]) => ({ name, title: say.join(between), text: askText(lang, name) })), { name: 'words', title: t.own, text: askText(lang, 'words') }];
+  const t = HOME[lang], cards = allOf(tree, 'card');
+  const want = [...Object.entries(ASKS[lang]).map(([name, { topic }]) => ({ name, title: topic, text: askText(lang, name) })), { name: 'words', title: t.own, text: askText(lang, 'words') }];
   if (cards.map((card) => card.properties.id).join() !== [...want.map(({ name }) => `card-${name}`), 'card-others'].join()) problem(`the cards are ${cards.map((card) => card.properties.id).join(', ')}, expected one for each ask, #card-words and #card-others`);
   // ask.js writes the text into these links (check-home-interaction.mjs).
   const APPS = [claudeLink(''), codexLink('')].join(' '), appsIn = (part) => elements(part).filter((e) => e.tagName === 'a' && !e.properties.href).map((a) => a.properties.dataApp).join(' ');
@@ -283,13 +282,13 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   }
   // No sentence, list or image: a painted layer holds the pictures, and a
   // description of each part is for screen readers only. What the parts say
-  // are large lines, and what this is and what it takes stands small at the
-  // end. The list is for a page without scripts.
+  // are large lines, and what this is stands small at the end. The lists are
+  // the topics there, and those of a page without scripts.
   const painted = inside(home, (e) => e.properties?.dataPaint !== undefined);
   const descriptions = nodes.filter((e) => e.tagName === 'p' && hasClass(e, 'sr-only'));
-  const listed = inside(home, (e) => hasClass(e, 'ask-list'));
-  const small = inside(home, (e) => hasClass(e, 'more')), isLine = (e) => ['large', 'says', 'note'].some((name) => hasClass(e, name));
-  const allowed = (e) => descriptions.includes(e) || listed.has(e) || (e.tagName === 'p' && (isLine(e) || small.has(e))) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
+  const listed = inside(home, (e) => hasClass(e, 'ask-list')), topics = inside(home, (e) => hasClass(e, 'topics'));
+  const small = inside(home, (e) => hasClass(e, 'more')), isLine = (e) => ['large', 'more'].some((name) => hasClass(e, name));
+  const allowed = (e) => descriptions.includes(e) || listed.has(e) || topics.has(e) || (e.tagName === 'p' && (isLine(e) || small.has(e))) || (e.tagName === 'img' && painted.has(e) && e.properties.alt === '');
   const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && !allowed(e));
   if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image (site/DESIGN.md, "The words of the home page")`);
   for (const e of nodes.filter((node) => node.properties?.dataPaint !== undefined)) {
@@ -328,12 +327,12 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
     const does = Object.keys(DOES).find((key) => e.properties[key] !== undefined);
     return `${DOES[does] ?? 'does something'} "${textContent(e).trim() || e.properties.ariaLabel}"`;
   });
-  const wantPressed = [`runs "${t.watch}"`, ...[...Object.keys(SCENE_ASKS), 'hand'].map(() => `opens "${t.tryIt}"`), `opens "${t.others}"`, `runs "${t.watch}"`, `goes back "${t.top}"`];
+  const wantPressed = [`runs "${t.watch}"`, ...Object.keys(SCENE_ASKS).map(() => `opens "${t.tryIt}"`), ...TOPICS.map((name) => `opens "${ASKS[lang][name].topic}"`), `runs "${t.watch}"`, `goes back "${t.top}"`];
   if (pressed.join() !== wantPressed.join()) problem(`the buttons are: ${pressed.join(', ')}; expected ${wantPressed.join(', ')}`);
   const round = nodes.find((e) => hasClass(e, 'round') && e.properties.dataRun !== undefined)?.properties ?? {};
   if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.watch, t.pause, t.replay].join()) problem('the round button does not know its three names');
   const offer = byClass(header, 'pill') ?? NOTHING;
-  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== askAt(0) || textContent(offer).trim() !== t.pill) problem(`the button of the header needs to open the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
+  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== 'others' || textContent(offer).trim() !== t.pill) problem('the button of the header needs to open the list of all topics, and to lead to #agent without scripts');
 
   // The links. check-built-links.mjs checks that they lead somewhere, and
   // check-project-badges.mjs those of the footer.
@@ -348,9 +347,6 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const attributes = linksIn(versions).map((a) => String(a.properties.dataPrerelease ?? a.properties.dataRelease));
   if (attributes.join() !== [developing && prerelease, release].filter(Boolean).join()) problem(`the versions have data-prerelease and data-release ${attributes.join(', ')}`);
   if (named.join() !== wantVersions.join()) problem(`the page names ${named.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
-
-  // What one tries is in development until v3.0.0 exists.
-  if (textContent(byClass(home, 'more') ?? NOTHING).includes(t.notes.version) !== developing) problem(`the end of the page ${developing ? 'does not say' : 'still says'} that v3 is in development`);
 
   // The pictures: for each part one with a tall and a wide form, whose files
   // have the same name but for the form. head.js takes the ones whose template

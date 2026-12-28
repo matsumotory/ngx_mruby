@@ -13,9 +13,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
-import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
+import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -133,13 +133,6 @@ for (const [form, [across, down]] of Object.entries(SHEET)) {
 const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];
 assert.ok(isWhole('see', 0), 'the title is there at the start');
 assert.ok(isWhole('hand', END) && isWhole('hand', ANSWER), 'the words at the end stay');
-// The ask of the header fits what one reads, and it is one of the asks in both languages.
-for (const time of steps(0, ANSWER, 5000)) {
-  const ask = askAt(time), part = SCENES.find((name) => time >= WORDS[name][0] && time <= WORDS[name].at(-1));
-  assert.ok(LANGS.every((lang) => ASKS[lang][ask]), `there is no ask ${ask}, which the header offers at ${time}`);
-  if (part) assert.equal(ask, SCENE_ASKS[part] ?? SCENE_ASKS.tools, `the header offers the ask ${ask} at ${time.toFixed(1)}, beside the heading of ${part}`);
-}
-assert.deepEqual([askAt(0), askAt(END)], ['docker', 'docker'], 'the header offers the trial at the start and at the end');
 // A window that changes between the two forms of the page keeps the part that the reader sees (page.js).
 {
   const [times, from] = ['TIMES', 'FROM'].map((name) => constantOf(name, 'src/home-page/page.js'));
@@ -250,7 +243,9 @@ function wordsIn(width, height) {
   const at = (selector, property) => valueIn(selector, property, width, height), long = (value) => lengthIn(value, width, height);
   const lines = 2 * long('var(--heading)') * Number(at('.home :is(h1, h2, .large, .says) .phrase', 'line-height')), isBeside = at('.words', 'bottom') === 'auto';
   const words = isBeside ? parseFloat(at('.words', 'top')) / 100 * height - lines / 2 : height - long(at('.words', 'bottom')) - lines;
-  return { width, height, isBeside, header: long('var(--bar)'), words, names: long(at('.more', 'top')) };
+  // In a narrow window the heading and the topics stand below the ruby, and end where their place starts.
+  const line = Number(at('.home :is(h1, h2, .large, .says) .phrase', 'line-height')), topics = () => long(at('.handover', 'top')) - long('var(--say)') * line - long(at('.topics', 'margin-top')) - TOPICS.length * (long('var(--row)') + 1);
+  return { width, height, isBeside, header: long('var(--bar)'), words, names: width < 600 ? topics() : long(at('.more', 'top')) };
 }
 const PLAN = 'src/home-page/film/plan.js', SCENE = constantOf('SCENE', PLAN), RING = constantOf('RING', PLAN);
 const moments = SCENES.flatMap((name) => WORDS[name].slice(1, 3)), counts = { beside: 0, below: 0 }, tight = [];
@@ -280,10 +275,11 @@ for (let width = 320; width <= 2560; width += 23) {
     }
     const { high, above } = frameOf(form, over, END), middle = last[1] * high - above;
     if (form === 'phone') {
-      // The last ruby is in the middle between the header and the names. What does not fit between them is as wide as the window.
+      // The last ruby is in the middle between the header and the names. One that does not fit between them is as wide as the window, and its lower edge is above them.
       const ring = RING * high;
-      assert.ok(above >= 0 && (above === 0 || Math.abs(middle - (header + names) / 2) < 1), `${where}: the last ruby is at ${middle.toFixed(0)}, not in the middle between ${header} and ${names.toFixed(0)}`);
-      assert.ok(ring <= names - header || Math.abs(ring - 0.9 * width) < 1, `${where}: the ring around the last ruby is ${ring.toFixed(0)} px high, with ${(names - header).toFixed(0)} px between the header and the names`);
+      const wanted = Math.min((header + names) / 2, names - 8 - ring / 2);
+      assert.ok(above >= 0 && (above === 0 || Math.abs(middle - wanted) < 1), `${where}: the last ruby is at ${middle.toFixed(0)}, not at ${wanted.toFixed(0)} between ${header} and ${names.toFixed(0)}`);
+      assert.ok(ring <= names - header || Math.abs(ring - width) < 1, `${where}: the ring around the last ruby is ${ring.toFixed(0)} px high, with ${(names - header).toFixed(0)} px between the header and the names`);
     } else {
       // The last picture covers the window, or shows most of its width with the same dark above and below it.
       const share = width / (high * shape);
@@ -307,16 +303,16 @@ for (const lang of LANGS) {
     assert.equal(largeLine(line, 'answer'), html.replace('class="phrase"', 'class="phrase answer"'), 'an answer is the same line');
   }
   for (const [name, lines] of Object.entries({ enter, ...scenes, name: end })) assert.equal(lines.length, 2, `the words of ${name} have two lines (${lang}): what it is about, and what happens`);
-  for (const [name, { say, lines }] of Object.entries(ASKS[lang])) {
+  for (const [name, { topic, lines }] of Object.entries(ASKS[lang])) {
     assert.equal(text(askLines(lines)), askText(lang, name));
-    assert.equal(say.length, 2, `what one says for ${name} has two lines (${lang})`);
-    assert.ok(askText(lang, name).startsWith(say.join(lang === 'ja' ? '' : ' ')), `the text of ${name} starts with what one says (${lang})`);
+    assert.ok(!/[。、.,|]/.test(topic), `the topic ${name} is a few words (${lang})`);
   }
   assert.equal(text(askLines(OWN[lang])), askText(lang, 'words'));
   assert.equal(askLines(OWN[lang]).match(/class="line goal"/g).length, 1, 'the own words of the reader have one line for what the reader wants');
 }
 assert.deepEqual(Object.keys(ASKS.ja), Object.keys(ASKS.en), 'the asks have another order in the other language');
-assert.deepEqual(['docker', ...Object.values(SCENE_ASKS), ...LIST.filter((name) => name !== 'words')], Object.keys(ASKS.en), 'every ask has one place: the button at the end of the page, that of a scene, or the list');
+assert.deepEqual(LIST.filter((name) => name !== 'words'), Object.keys(ASKS.en), 'the list of the header has every ask');
+assert.ok([...TOPICS, ...Object.values(SCENE_ASKS)].every((name) => LIST.includes(name)) && TOPICS[0] === 'use', 'the topics at the end and those of the scenes are in the list, and the first one is what the reader could use it for');
 assert.equal(LIST.at(-1), 'words', 'the list ends with the own words of the reader');
 assert.throws(() => largeLine('Xyz'), /does not know the space before X/, 'a line that would not start at the edge');
 assert.deepEqual(Object.keys(RUBY), ['file', ...SCENES], 'every scene has its Ruby (check-home.mjs compares the lines with the file)');

@@ -113,8 +113,8 @@ async function main() {
                     return [part.dataset.words, { x: 0, y: Math.floor(top + scrollY), width: innerWidth, height: Math.ceil(height) }];
                   }));
                   for (const [name, clip] of clips) await take(reviewDir, name, { fullPage: true, clip });
-                  // What a reader sees after a press: the card with the text, and the list of what else one can ask for
-                  for (const [name, press, sheet] of [['card', '.home-header .pill', 'docker'], ['list', '.more .link', 'others']]) {
+                  // What a reader sees after a press: the card with a text, and the list of all topics
+                  for (const [name, press, sheet] of [['card', '.topics button', 'use'], ['list', '.home-header .pill', 'others']]) {
                     await tab.evaluate((button) => document.querySelector(button).click(), press);
                     await tab.waitForFunction((id) => document.querySelector(`#card-${id}:popover-open`), sheet);
                     await take(reviewDir, name);
