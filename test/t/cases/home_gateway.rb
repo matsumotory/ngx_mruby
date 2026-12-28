@@ -266,12 +266,12 @@ begin
 
     fields, body = HomeGateway.question('writer', 'model-a', 25, 1)
     client = HomeGateway.connect
-    [[before, '12372', [1, 0]], [after, '12373', [1, 1]], [before, '12372', [2, 1]]].each do |script, port, requests|
+    [[before, 'api_a', '12372', [1, 0]], [after, 'api_b', '12373', [1, 1]], [before, 'api_a', '12372', [2, 1]]].each do |script, api, port, requests|
       HomeGateway.install(script)
       status, got, answer, = client.request('POST', '/v1/responses', fields, body)
       t.assert_equal [200, port, [25, 1], requests], [status, got['x-mock-port'], HomeGateway.tokens(answer), reached.call]
-      # the key of the client stays at the gateway
-      t.assert_nil got['x-mock-authorization']
+      # the key of the client stays at the gateway, and that of an API reaches this API only
+      t.assert_equal "Bearer <the key of #{api}>", got['x-mock-authorization']
     end
   ensure
     client&.close
@@ -287,12 +287,10 @@ begin
     t.assert_equal [before[0], before[1] + 1], reached.call
   end
 
-  t.assert('home gateway: route', 'the key in $api_key reaches the model API in place of the one of the client') do
-    line = 'Nginx::Var.new.upstream = models[model]'
-    key = "Bearer #{SecureRandom.hex(32)}"
-    HomeGateway.install(HomeGateway.script(line => "Nginx::Var.new.api_key = '#{key}'; #{line}")) do
-      status, got, = HomeGateway.post('writer', 'model-a', 25, 1)
-      t.assert_equal [200, key], [status, got['x-mock-authorization']]
+  t.assert('home gateway: route', 'each model API gets the key that belongs to it, in place of the one of the client') do
+    [['model-a', '12372', 'api_a'], ['model-b', '12373', 'api_b']].each do |model, port, api|
+      status, got, = HomeGateway.post('writer', model, 25, 1)
+      t.assert_equal [200, port, "Bearer <the key of #{api}>"], [status, got['x-mock-port'], got['x-mock-authorization']]
     end
   end
 
