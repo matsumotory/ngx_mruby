@@ -22,7 +22,8 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 - `examples/` (on `next`): examples that run with `docker compose`, each
   with a `README.md` whose commands and outputs the `examples` workflow
   checks (`examples/check_example.py`); `examples/start/` is the start
-  page of the site
+  page of the site, and `examples/gateway/` the guide that the home page
+  hands to an agent
 
 ## Presenting v3
 
@@ -41,10 +42,10 @@ and the existing order of work, with stability before new capabilities.
 The bilingual home page shows that direction on one machine, whose pictures go
 on with the scroll position: an engine with a ruby at its center, in which
 requests of AI applications and agents pass a decision in Ruby on their way to
-model APIs and MCP servers. It holds the title, three scenes in which a changed
-line of Ruby changes what the next request gets, the versions, and the asks:
-texts that a reader hands to an agent, one for each thing to do. It explains
-nothing in sentences: capabilities, builds, configuration examples, limits and
+model APIs and MCP servers. It holds the title, three uses, each with what the
+reader wants, the line of Ruby that decides it, what the next request gets and a
+button to try it, the versions, and the asks: texts that a reader hands to an
+agent, one for each thing to do. It explains nothing in sentences: capabilities, builds, configuration examples, limits and
 the planned uses are in the documentation, whose entry is the documentation
 index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/` on the
 site), and which agents read through `llms.txt`.
@@ -1285,13 +1286,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
   existing files into the four kinds of page of "Kinds of page and routes" in `site/README.md`
   (`docs/install/README.md` is `/guides/install/`,
   `docs/directives/README.md` `/reference/directives/`, and so on) and add
-  `examples/start/README.md` as `/start/`, `SECURITY.md` as `/security/`
+  `examples/start/README.md` as `/start/`, `examples/gateway/README.md` as
+  `/guides/gateway/`, `SECURITY.md` as `/security/`
   and `CONTRIBUTING.md` as `/contributing/`; a Japanese page takes the route
   of its English page under `/ja/`. The Japanese source of `docs/<path>.md`
   is `docs/ja/<path>.md` (of a release file, `docs/releases/<version>.ja.md`),
   and that of a page from outside `docs/` is `docs/ja/<route>/README.md`
-  (`docs/ja/start/README.md`, `docs/ja/security/README.md`,
-  `docs/ja/contributing/README.md`). Every page written by hand has one
+  (`docs/ja/start/README.md`, `docs/ja/guides/gateway/README.md`,
+  `docs/ja/security/README.md`, `docs/ja/contributing/README.md`). Every page written by hand has one
   ("Versions and languages" in `site/README.md`), except the generated reference of
   `GENERATED_REFERENCE` in `scripts/lib/site.mjs` (the directives and the
   Ruby classes and methods), which `/ja/` shows in English with a notice
@@ -1345,9 +1347,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
   out. `HomePage.astro` puts a header, a footer and the cards with the texts of
   the asks (`HomeHeader.astro`, `HomeFooter.astro`, `AskCards.astro`) around
   `Home.astro`, which is built from the words (`text.mjs`, set into lines by
-  `typeset.mjs`), the asks for an agent (`asks.mjs`, chosen in
-  `Handover.astro`, with `ask.js` and `ask.css`), the versions of the git tags
-  (`Versions.astro`) and the pictures (`stills/`, `stills.mjs`).
+  `typeset.mjs`), the asks for an agent (`asks.mjs`, whose cards the buttons of
+  the scenes and of `Handover.astro` open, with `ask.js` and `ask.css`), the
+  versions of the git tags (`Versions.astro`) and the pictures (`stills/`,
+  `stills.mjs`, `panels.mjs`).
   The rules are in [The home page](site/DESIGN.md#the-home-page).
   The page has two arrangements of the same HTML. `head.js`, which stands
   inline in the head, decides before the first paint whether its pictures go on
@@ -1485,11 +1488,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
     terminal frames and external fonts.
   - `node scripts/check-home.mjs`: the home page in both languages: the
     number of characters of the first screen and of the page, no sentence
-    besides the asks, at most 15 links, the versions of the git tags, the
+    besides the asks, at most 16 links, the versions of the git tags, the
     asks (the same ones in both languages, their size and
-    their URLs, one for each scene, each in the ruby and on a card), the lines of
+    their URLs, each on a card that a button opens, one for each use), the lines of
     Ruby of the scenes, which stand word for word in the script that a test runs
-    and in the program that makes the pictures, the
+    and in the program that makes the pictures, and the rules of
+    `examples/gateway/`, which are those of that script, the
     pictures of each part in the forms for every window with one
     description each, the index and the files of the film in both sizes and
     codecs with a larger picture for every place at which it rests, the weight of
@@ -1582,7 +1586,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     but in the painted layers of the home page (also
     with the search dialog open, while its results load and after,
     with the menu open, and on the home page, as the film and with its parts
-    below each other, with the ticket and with a card open), no border on one
+    below each other, with a card and with the list of the asks open), no border on one
     side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
     8, 999}, durations of its `motion` values, at most 90 characters per English line at
@@ -1624,10 +1628,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
     motion, in print, without JavaScript, when the script of the page does not
     come, without WebGL 2, without a decoder and
     for a reader who saves data, and nothing of the film loaded there; every
-    ask, from what is pressed
-    to the text on the clipboard, with the mouse and the keyboard, in the
-    reader's own words, changed on its card, with a refused clipboard, without
-    popovers and without JavaScript; a card as a step of the browser, which
+    ask, from what is pressed, the button of the header, of a scene or in the
+    ruby, or a line of the list, to its card and to the text on the clipboard,
+    with the mouse and the keyboard, changed on its card, with a refused
+    clipboard, without popovers and without JavaScript; a card as a step of the browser, which
     gives the place and the focus back; the contrast
     of the words with the pictures behind them; and the links
     of the page. It
@@ -1639,7 +1643,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     the photograph without a jump, a scroll position gives the same picture
     on the way down and up, nothing is drawn while nothing changes, the play
     button goes through it by its timetable, whatever the reader does stops it
-    and the reader goes on from there, a run ends where the film does, the header
+    and the reader goes on from there, a run ends where the film does and waits
+    while a card is open, the button of a scene comes after its answer, the header
     offers the ask of the scene,
     the ruby answers and is as before, the pictures keep up with the reader on a
     slow line and are the full ones on a fast one, the page shows its parts at
@@ -1688,7 +1693,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains the parts of the home page, its ticket and a card, its
+  `review/` contains the parts of the home page, a card and the list of the asks, its
   footer, on a graphics processor its film at thirteen moments in two windows,
   and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
