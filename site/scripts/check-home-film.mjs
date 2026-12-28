@@ -452,6 +452,31 @@ const CASES = {
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
     assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
   },
+  async 'between the title and the next words, it stays dark where they stand'(context) {
+    await context.close();
+    const other = await browser.newContext(PHONE), page = await inFilm(other, 1), { width, height } = PHONE.viewport;
+    // The floor shows the ruby once more here. The page stands still between two of its places only while the reader goes on, here by a pixel.
+    const { top, bottom } = await page.evaluate(() => { const { top, bottom } = document.querySelector('.scene .words').getBoundingClientRect(); return { top, bottom }; });
+    for (const time of [2.4, 2.9]) {
+      await page.evaluate((y) => {
+        clearInterval(window.finger);
+        let turn = 0;
+        window.finger = setInterval(() => scrollTo({ top: y + (turn++ % 2), behavior: 'instant' }), 40);
+      }, Math.round(scroll.inverse(time) * height));
+      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.05 && window.ngxHome.film.shown !== 'near', time, { timeout: 8000 });
+      const { channels } = await sharp(await page.screenshot({ clip: { x: 0, y: Math.floor(top), width, height: Math.ceil(bottom - top) } })).blur(3).stats(), most = Math.max(...channels.map(({ max }) => max));
+      assert.ok(most < 90, `at ${time} the light where the words stand is up to ${most} of 255`);
+    }
+    await other.close();
+  },
+  async 'the gauge says what the device does with the page, for who asks for it only'(context) {
+    const page = await open(context, { url: `${home}#gauge` }), said = () => page.locator('body > pre').textContent();
+    await page.waitForFunction(() => /full/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not come'));
+    const { width, height } = PC.viewport, { drawn } = await page.evaluate(() => { const { width: wide, height: high } = document.querySelector('.screen'); return { drawn: `${wide} x ${high}` }; });
+    for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
+    const other = await open(context, { waits: true });
+    assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
+  },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
     await start(page);

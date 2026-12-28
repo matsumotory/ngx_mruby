@@ -12,8 +12,9 @@ export const HOME = {
     // The versions, from the git tags: before v3.0.0 the newest pre-release
     // and the stable release, afterwards the stable release only
     inDevelopment: '(開発中)', stable: '(安定版)',
-    // Everything a reader does here is to ask an agent. The texts are in asks.mjs.
-    ask: 'エージェントに頼む',
+    // Everything a reader does here is to ask an agent. The texts are in asks.mjs. `pill` is the button of the header,
+    // which has the room for a short one only: the name beside the logo goes first where there is none.
+    ask: 'エージェントに頼む', pill: 'エージェントで試す',
     own: '自分の言葉で頼む',
     copy: '頼む文をコピー', copied: 'コピーしました', share: 'アプリに送る',
     select: 'コピーできません。選んだ文を写してください', close: '閉じる',
@@ -23,7 +24,7 @@ export const HOME = {
     watch: '約1分で見る', pause: '一時停止', replay: '最初から見る', top: '先頭へ戻る',
     scheme: '塗装', schemes: { midnight: 'ミッドナイト', gunmetal: 'ガンメタル', candy: 'キャンディ' },
     enter: ['AIエージェントの', 'リクエストが入る'],
-    scenes: { route: ['送り先を替えるなら', 'Rubyを1行書き換える'], budget: ['トークンを使いすぎたら', '次のリクエストを断る'], tools: ['許可のないMCPツールは', '呼び出しを断る'], key: ['許可のあるキーなら', '同じ呼び出しを通す'] },
+    scenes: { route: ['送り先を替えるなら', 'Rubyを1行書き換える'], budget: ['トークンを使いすぎたら', '次のリクエストを断る'], tools: ['許可のないキーなら', 'MCPの呼び出しを断る'], key: ['許可のあるキーなら', '同じ呼び出しを通す'] },
     name: ['送り先も上限も権限も', 'Rubyで決める'],
     // What the pictures show, for a screen reader
     engine: '暗いスタジオに置いた、全塗装のX型エンジン。中心にルビーが1つあり、赤い光がまっすぐ下へ出ている。',
@@ -38,7 +39,7 @@ export const HOME = {
     title: ['An AI gateway', 'inside nginx,', 'scripted in Ruby'],
     description: 'An AI gateway built on nginx. Ruby inside nginx routes by model, stops at the token budget and chooses which MCP tools pass.',
     inDevelopment: ' (dev)', stable: ' (stable)',
-    ask: 'Ask your agent',
+    ask: 'Ask your agent', pill: 'Ask your agent',
     own: 'Ask in my own words',
     copy: 'Copy the prompt', copied: 'Copied', share: 'Send to an app',
     select: 'Could not copy. Copy the selected text.', close: 'Close',
@@ -48,7 +49,7 @@ export const HOME = {
     watch: 'Watch in a minute', pause: 'Pause', replay: 'Watch again', top: 'Back to the start',
     scheme: 'Paint', schemes: { midnight: 'Midnight', gunmetal: 'Gunmetal', candy: 'Candy' },
     enter: ['Requests from AI agents', 'go in here'],
-    scenes: { route: ['To change the route,', 'edit one line of Ruby'], budget: ['Over the token limit,', 'the next call is refused'], tools: ['An MCP tool not allowed', 'is refused'], key: ['With an allowed key,', 'the same call passes'] },
+    scenes: { route: ['To change the route,', 'edit one line of Ruby'], budget: ['Over the token limit,', 'the next call is refused'], tools: ['Without access,', 'an MCP call is refused'], key: ['With an allowed key,', 'the same call passes'] },
     name: ['Routes, limits and access,', 'all decided in Ruby'],
     engine: 'An X-shaped engine, painted all over, in a dark studio. One ruby sits at its center, and a red light goes straight down from it.',
     shows: {

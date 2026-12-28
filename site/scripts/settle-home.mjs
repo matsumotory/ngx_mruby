@@ -24,7 +24,7 @@ function modulesOf(html, form) {
     found.add(href);
     namesIn(href, STATIC).forEach(take);
   };
-  for (const film of entries.flatMap((entry) => namesIn(entry, LATER))) {
+  for (const film of entries.flatMap((entry) => namesIn(entry, LATER)).filter((name) => /\/film\.[^/]*$/.test(name))) {
     take(film);
     namesIn(film, LATER).filter((name) => name.includes(`/files-${form}.`)).forEach(take);
   }

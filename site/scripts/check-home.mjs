@@ -326,7 +326,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const round = nodes.find((e) => hasClass(e, 'round') && e.properties.dataRun !== undefined)?.properties ?? {};
   if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.watch, t.pause, t.replay].join()) problem('the round button does not know its three names');
   const offer = byClass(header, 'pill') ?? NOTHING;
-  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== askAt(0) || textContent(offer).trim() !== t.ask) problem(`the button of the header needs to open the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
+  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== askAt(0) || textContent(offer).trim() !== t.pill) problem(`the button of the header needs to open the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
 
   // The links. check-built-links.mjs checks that they lead somewhere, and
   // check-project-badges.mjs those of the footer.
@@ -413,6 +413,7 @@ function weigh(html, dist) {
   };
   for (const [, href] of source.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/g)) follow(file(href), scripts);
   while (waiting.length) follow(waiting.shift(), later); // the film
+  for (const at of later) if (/\/gauge\.[^/]*$/.test(at)) later.delete(at); // for who asks for it with the address (gauge.js)
   // What the styles take from the folder of the page: the two weights of the
   // face, for a system without Hiragino Sans, and the samples of the paints
   const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');
