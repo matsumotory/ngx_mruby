@@ -30,7 +30,7 @@ class String
     self_len = self.bytesize
     sep_len = separator.bytesize
 
-    while (pointer = string.byteindex(separator, start))
+    while (pointer = string.__byteindex_unchecked(separator, start))
       pointer += sep_len
       pointer += 1 while paragraph_mode && string.getbyte(pointer) == 10 # 10 == \n
       yield(string.byteslice(start, pointer - start))
@@ -60,7 +60,7 @@ class String
     end
     offset = 0
     result = []
-    while found = self.byteindex(pattern, offset)
+    while found = self.__byteindex_unchecked(pattern, offset)
       result << self.byteslice(offset, found - offset)
       offset = found + plen
       result << if block
