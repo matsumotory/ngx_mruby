@@ -630,6 +630,31 @@ const CASES = {
       await other.close();
     }
   },
+  async 'a picture that is late does not hold the film up'(context) {
+    // The files from one run on do not come. Then the last picture before it goes on as the camera does.
+    const { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), WHERE = 22.9, LATE = 3; // the camera moves there, and no larger picture is near
+    const run = runs.reduce((best, first, i) => (Math.abs(times[first] - WHERE) < Math.abs(times[runs[best]] - WHERE) ? i : best), 0), last = runs[run] - 1;
+    /** What the page shows at a picture, some frames after the reader has come there */
+    const at = async (page, i, name) => {
+      const top = Math.round(scroll.inverse(times[i]) * PC.viewport.height);
+      await page.evaluate(async (to) => { for (let n = 1; n <= 30; n++) { scrollTo({ top: scrollY + (to - scrollY) * n / 30, behavior: 'instant' }); await new Promise(requestAnimationFrame); } }, top);
+      await page.waitForFunction((time) => Math.abs(window.ngxHome.film.time - time) < 0.05, times[i], { timeout: 4000 });
+      await page.waitForTimeout(400);
+      return pictureOf(page, name);
+    };
+    const page = await inFilm(context, 21);
+    await rests(page);
+    const [before, want] = [await at(page, last, 'late-before'), await at(page, last + LATE, 'late-want')];
+    const other = await open(context, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) >= run, () => {}) }); // never answered
+    await start(other);
+    await goTo(other, 21, 3);
+    const got = await at(other, last + LATE, 'late-got'), { shown } = await other.evaluate(() => window.ngxHome.film);
+    assert.equal(shown, 'near', 'the picture is there, although its file is not');
+    const [still, moved] = [await differs(before, want), await differs(got, want)];
+    assert.ok(moved < 0.75 * still, `the picture that stands in for one ${LATE} later differs from it by ${moved.toFixed(1)}, and without its way by ${still.toFixed(1)}`);
+    notes.push(`a picture that is late: ${moved.toFixed(1)} from the right one, and ${still.toFixed(1)} without its way`);
+    await other.close();
+  },
   async 'the pictures come one after the other, and not a dozen of them in one frame'(context) {
     // How many pictures are given to the graphics processor in each frame of the screen
     const page = await open(context, { waits: true, prepare: (tab) => tab.addInitScript(() => {
