@@ -3,8 +3,9 @@
 // scroll by itself, by a timetable of its own (plan.js), and a reader who
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
+import { FINE } from './line.js';
 import { FAR, between, carried } from './screen.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -21,7 +22,7 @@ const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, tim
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
   let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
-  let clear = 0, sharp = null, shownAsk = null, parked = null, hasSign = false; // a small picture stands for a part of the way
+  let clear = 0, sharp = null, parked = null, hasSign = false; // a small picture stands for a part of the way
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -42,7 +43,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
         shade.dataset.for = part.element.dataset.words;
       }
       // Its second line comes when it has happened, and then the button below it.
-      if (part.answer) style.setProperty('--a', smooth(...part.answer, time).toFixed(3));
+      // A reader who jumps over a part has never seen it, and its second line does not stay behind.
+      if (part.answer) style.setProperty('--a', shown ? smooth(...part.answer, time).toFixed(3) : 0);
       if (part.reads) style.setProperty('--d', (smooth(...part.reads, time) * (1 - smooth(...part.answer, time))).toFixed(2));
       if (part.offer) {
         const offered = smooth(...part.offer, time);
@@ -63,16 +65,15 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     }
     shade.style.opacity = most;
     shade.parentElement.style.setProperty('--names', words.at(-1).shown);
-    const ask = askAt(time);
-    if (ask !== shownAsk) remote.offer(shownAsk = ask);
     remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
   }
-  const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, names, behind] = ['.scene .words', '.more', '.see .behind'].map((part) => stage.querySelector(part));
+  const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, topics, license, behind] = ['.scene .words', '.handover', '.more', '.see .behind'].map((part) => stage.querySelector(part));
+  const isNarrow = matchMedia('(max-width: 37.4375em)'); // There the topics stand below the last ruby, and not in it (home.css).
   let view; // the sizes of this window (frameOf)
   /** Measures the window. The last ruby holds what one can ask for (home.css). */
   function measure() {
     const { top } = stage.getBoundingClientRect(), edgeOf = (part) => part.getBoundingClientRect().top - top;
-    view = { width: stage.clientWidth, height: stage.clientHeight, header: header.offsetHeight, words: edgeOf(heading), names: edgeOf(names) };
+    view = { width: stage.clientWidth, height: stage.clientHeight, header: header.offsetHeight, words: edgeOf(heading), names: edgeOf(isNarrow.matches ? topics : license) };
     const { high, above } = frameOf(film.form, view, END);
     stage.style.setProperty('--ruby-top', `${Math.round(PICTURE[film.form].last[1] * high - above)}px`);
     photo.measure();
@@ -123,11 +124,17 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   // ---- A sharp picture while the film rests ----
 
   /** Brings the one for the place at which the film rests, or will rest. */
-  async function sharpen(place) {
+  let doubt = 0;
+  async function sharpen(place, isNeeded = false) {
     const near = film?.stills.find(({ time: at }) => Math.abs(at - place) < 0.02);
     if (!near || mode !== 'hand' || sharp?.near === near) return;
     // Its way to the graphics processor holds the page up for some frames. A fine picture does without it, but for a slow line.
-    if (film.isWhole(near.time) && !film.reel.isSlow) return;
+    // Where that one has not come after a second, the larger one does.
+    if (!isNeeded && film.isWhole(near.time) && !film.reel.isSlow) {
+      clearTimeout(doubt);
+      doubt = setTimeout(() => { if (film && time === near.time && film.reel.sizeAt(film.reel.placeOf(time)) < FINE) sharpen(place, true); }, 1000);
+      return;
+    }
     const own = sharp = { near, texture: null };
     try {
       const answer = await fetch((film.isLarge() && near.large) || near.url);
@@ -224,6 +231,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
   function leave() {
     stop();
+    clearTimeout(doubt);
     film?.reel.leave();
     isWaiting = false;
     if (mode !== 'answer') return;

@@ -158,14 +158,16 @@ its nginx version, configuration and ABI need to match.
 ## 1. Downloading source from github.com
 
 ```sh
-git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+git clone --depth 1 --branch next https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
 ```
 
-`next` moves as development PRs merge; `git rev-parse HEAD` records the
-checkout used. To reproduce a recorded build, check out that exact commit
-before building. The repository includes its mruby source and the
+`--depth 1` leaves out the history, which is much larger than the source and
+not needed for a build. `next` moves as development PRs merge; `git rev-parse
+HEAD` records the checkout used. To reproduce a recorded build, fetch that exact
+commit with `git fetch --depth 1 origin <commit>` and check it out before
+building. The repository includes its mruby source and the
 third-party gem lock described below; the lock does not pin every external
 fetch and does not promise byte-for-byte reproducibility.
 

@@ -95,7 +95,7 @@ const isLetterMask = (d) => /^(-webkit-)?mask(-image)?$/.test(d.prop) && selecto
  * ask.css), and for how many milliseconds at most. A sheet that also moves when
  * it closes stays there and on top until then.
  */
-const MOVES = { '.card': 360, '.paper': 360, '.says': 420, '.handover .note': 420 };
+const MOVES = { '.card': 360, '.paper': 360, '.says': 420, '.topics': 420 };
 const STAYS = /^(display|overlay) [\d.]+m?s allow-discrete$/;
 /** The selectors of a declaration, with those in an :is() that is the whole selector */
 const eachOf = (d) => selectorsOf(d).flatMap((selector) => /^:is\((.*)\)$/.exec(selector)?.[1].split(',').map((one) => one.trim()) ?? [selector]);

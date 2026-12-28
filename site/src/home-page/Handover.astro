@@ -1,31 +1,29 @@
 ---
-// In the ruby at the end of the page: what the reader says to an agent, large,
-// and the button that opens the text of it on a card (AskCards.astro), as the
-// buttons of the scenes do. Below the ruby stands what else one can ask for.
-// Nothing is sent from here.
+// At the end of the page, in the ruby and in a tall window below it: what a
+// reader can talk over with an agent. Each topic opens its text on a card
+// (AskCards.astro), as the buttons of the scenes do, and the button of the
+// header opens the list with some more. Nothing is sent from here.
 //
 // Without scripts, a list opens the cards. head.js takes it out of its
 // noscript when the script of the page does not come.
-import { ASKS } from './asks.mjs';
+import { ASKS, TOPICS } from './asks.mjs';
+import { ICONS } from './icons.mjs';
 import { HOME } from './text.mjs';
-import { isDeveloping } from './versions.mjs';
 
 const { lang } = Astro.props;
 const t = HOME[lang], [before, open, after] = t.notes.license;
 ---
 
 <div class="handover">
-  <h2 id="agent-title" class="sr-only">{t.ask}</h2>
-  <p class="says">{ASKS[lang].docker.say.map((line, n) => <span class="phrase" style={`--line-number: ${n}`}>{line}</span>)}</p>
-  <button type="button" class="pill" data-open="docker">{t.tryIt}</button>
-  <p class="note">{t.notes.free}</p>
+  <i class="veil" data-paint aria-hidden="true"></i>
+  <h2 id="agent-title" class="says"><span class="phrase">{t.ask}</span></h2>
+  <ul class="topics">
+    {TOPICS.map((name) => <li><button type="button" data-open={name}>{ASKS[lang][name].topic}<Fragment set:html={ICONS.next} /></button></li>)}
+  </ul>
 </div>
-<div class="more">
-  <button type="button" class="link" data-open="others">{t.others}</button>
-  <p><span>{before}<a href="https://github.com/matsumotory/ngx_mruby">{open}</a>{after}</span>{isDeveloping && <> <span>{t.notes.version}</span></>}</p>
-</div>
+<p class="more"><span>{before}<a href="https://github.com/matsumotory/ngx_mruby">{open}</a>{after}</span></p>
 <noscript data-asks>
   <ul class="ask-list">
-    {Object.entries(ASKS[lang]).map(([name, { say }]) => <li><button type="button" popovertarget={`card-${name}`}>{say.join(lang === 'ja' ? '' : ' ')}</button></li>)}
+    {Object.entries(ASKS[lang]).map(([name, { topic }]) => <li><button type="button" popovertarget={`card-${name}`}>{topic}</button></li>)}
   </ul>
 </noscript>
