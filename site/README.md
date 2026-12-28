@@ -59,7 +59,7 @@ OpenResty, and no place for an introduction video until one exists
 
 | Path | One line | Built from |
 |---|---|---|
-| `/` | what it is, who it is for, the ways in | `src/content/docs/index.mdx` and `ja/index.mdx` |
+| `/` | what it is, who it is for, the ways in | `src/home-page/`, with every word, the title and the description in `text.mjs` |
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | `examples/start/README.md` |
 | `/guides/install/` | images and packages, dynamic module, build from source | [docs/install](../docs/install/README.md) |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP; a sample per page and per use case ([Samples](#samples)) | [docs/use_case](../docs/use_case/README.md), `docs/guides/`, `test/conf/` |
@@ -333,9 +333,11 @@ shows of a response is what CI compares, with the date of the last change
 to those files. Performance appears only as measurements of the perf lane
 with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
-no sample. It shows in pictures what `examples/agent-proxy` and
-`test/t/cases/mcp_tool_authorization.rb` do, and links to the guides ([The
-home page](DESIGN.md#the-home-page), since 2026-12-24); the
+no sample. It shows in pictures what one Ruby file of the test suite does,
+`test/html/home_gateway.rb` ([The pictures of the home
+page](DESIGN.md#the-pictures-of-the-home-page)), and hands over a text for an
+agent for each of its three uses ([The asks of the home
+page](DESIGN.md#the-asks-of-the-home-page)); the
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
@@ -378,11 +380,18 @@ push to `next`.
 ## Repository layout and the generator
 
 - `site/` on `next`: `package.json`, `package-lock.json`,
-  `astro.config.mjs`, the home pages `src/content/docs/index.mdx` and
-  `ja/index.mdx`, site-owned layouts and components, `src/styles/tokens.css`, `public/`
+  `astro.config.mjs`, the home pages in `src/home-page/` (their words, titles
+  and descriptions are in `text.mjs` there; `src/content/docs/index.mdx` and
+  `ja/index.mdx` only enter them among the pages),
+  site-owned layouts and components, `src/styles/tokens.css`, `public/`
   (logo, favicon, the verification file that
-  [Deployment and previews](#deployment-and-previews) keeps) and `scripts/`
-  (generator and checks).
+  [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
+  (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
+  make all pictures of the home pages; the build does not run them,
+  because the pictures are committed. Those that go on with the scroll position
+  (`src/home-page/film/reel/` and `rests/`) are tens of megabytes, so the
+  source archives and tarballs, from which one builds ngx_mruby, do without
+  them (`src/home-page/film/.gitattributes`).
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`
@@ -390,8 +399,8 @@ push to `next`.
 - **The generator** (`site/scripts/sync-docs.mjs`) runs before
   `astro build`. For each Markdown file under `docs/` except `proposals/`, it
   writes a page into `site/src/content/docs/`, at the folder of its route,
-  beside the committed home pages, which `.gitignore` keeps tracked while
-  it ignores the rest of the folder: the
+  beside the committed files of the home pages, which `.gitignore` keeps
+  tracked while it ignores the rest of the folder: the
   title from the first heading (a heading with HTML stops the build), `lastUpdated` from
   `git log -1 --format=%cs -- <file>` in the schema’s explicit date field, `README.md` as the folder index, relative
   links rewritten to site routes, links into `src/` or `test/` turned into

@@ -1,0 +1,132 @@
+---
+// The home pages / and /ja/ (site/DESIGN.md, "The home page"): one machine,
+// and a way around and through it that follows the scroll position (film/).
+// The first screen is a photograph of the engine with the title. Three times
+// the reader then sees what a line of Ruby changes, and at the end the ruby
+// fills the window, and in it stands what one can ask an agent for
+// (Handover.astro). A reader who presses the play button lets the page scroll
+// by itself.
+//
+// The pictures of the way are made before (site/art/film/). Without them, the
+// parts of the page stand below each other with one picture for before and one
+// for after (stills.mjs), and the page is complete that way: without scripts,
+// for a reader who wants less motion or saves data, in a low window, and in a
+// browser that cannot show them (head.js, page.js).
+//
+// Whatever has data-paint is part of a picture: it holds no word and no
+// control, and only there gradients, masks and blending are allowed
+// (scripts/check-css.mjs, check-styles.mjs).
+//
+// A picture waits in a template when a script decides whether and in which
+// form it is shown: nothing in a template is loaded.
+import Handover from './Handover.astro';
+import Still from './Still.astro';
+import { SCHEMES } from './film/schemes.mjs';
+import { ICONS } from './icons.mjs';
+import { inline } from './inline.mjs';
+import { HOME, RUBY } from './text.mjs';
+import { largeLine } from './typeset.mjs';
+import { WINDOWS } from './film/plan.js';
+import lights from './lights.js?raw';
+import './home.css';
+import './ask.css';
+
+const lang = Astro.props.lang === 'ja' ? 'ja' : 'en';
+const t = HOME[lang];
+const between = lang === 'ja' ? '' : ' '; // words of one title on several lines
+const [firstScheme, ...otherSchemes] = SCHEMES;
+const forms = [{ low: false, suffix: '' }, { low: true, suffix: '-low' }];
+const large = (lines) => lines.map(largeLine).join(between);
+---
+
+<div class="home" style={`--windows: ${WINDOWS}`}>
+  <div class="stage">
+    <div class="photo" data-paint aria-hidden="true">
+      {forms.map(({ low, suffix }) => (
+        <>
+          <template data-picture={`dark${suffix}`}><Still name="dark-*" class="dark" low={low} first /></template>
+          <template data-picture={`see-${firstScheme}${suffix}`}><Still name={`see-*-${firstScheme}`} low={low} first /></template>
+          <template data-picture={`lights${suffix}`}>
+            <div class="lit">
+              <Still name={`see-*-${firstScheme}`} low={low} first />
+              <Still name="gem0-*" class="patch ruby-off" low={low} first />
+              <Still name="beam0-*" class="patch beam-off" low={low} first />
+            </div>
+            <Still name="gem1-*" class="patch ruby-glow" low={low} first />
+            <i class="band"></i>
+            {[0, 1, 2, 3].map((n) => ['request', 'mouth', 'drawn-in'].map((part) => <i class={`${part} n${n}`}></i>))}
+            <i class="spark"></i>
+            <i class="spot"></i>
+          </template>
+        </>
+      ))}
+      <noscript><div class="lit"><Still name={`see-*-${firstScheme}`} first /></div></noscript>
+    </div>
+    <script is:inline set:html={inline(lights)} />
+    <canvas class="screen" data-paint aria-hidden="true"></canvas>
+    <i class="shade shade-words" data-paint aria-hidden="true"></i>
+    <i class="shade shade-names" data-paint aria-hidden="true"></i>
+    <i class="shade shade-floor" data-paint aria-hidden="true"></i>
+    <i class="shade shade-header" data-paint aria-hidden="true"></i>
+
+    <section class="part see" data-words="see" aria-labelledby="_top">
+      <p class="sr-only">{t.engine}</p>
+      <i class="behind" data-paint aria-hidden="true"></i>
+      <div class="words">
+        <h1 id="_top" set:html={large(t.title)} />
+        <button type="button" class="watch" data-run><Fragment set:html={ICONS.start} /><span>{t.watch}</span></button>
+        {/* Not a fieldset: WebKit gives its legend a line of its own. */}
+        <div class="schemes" role="radiogroup" aria-labelledby="schemes-name">
+          <span id="schemes-name" class="sr-only">{t.scheme}</span>
+          {SCHEMES.map((scheme, n) => (
+            <label title={t.schemes[scheme]}>
+              <input type="radio" name="scheme" value={scheme} checked={scheme === firstScheme} />
+              <span class="sr-only">{t.schemes[scheme]}</span>
+              <i data-paint aria-hidden="true" style={`--n: ${n}`}></i>
+            </label>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    {Object.keys(t.scenes).map((name) => (
+      <section class={`part scene scene-${name}`} data-words={name} aria-labelledby={`scene-${name}`}>
+        {['a', 'b'].map((moment) => (
+          <div class={`panel panel-${moment}`} data-paint aria-hidden="true">
+            <noscript><Still name={`panel-*-${name}-${moment}`} /></noscript>
+            <template data-still><Still name={`panel-*-${name}-${moment}`} /></template>
+          </div>
+        ))}
+        <div class="words">
+          <h2 id={`scene-${name}`} set:html={large(t.scenes[name])} />
+          <p class="sr-only">{t.shows[name]}</p>
+          {RUBY[name].map((line) => <code class="sr-only" lang="en">{line}</code>)}
+        </div>
+      </section>
+    ))}
+
+    <section class="part hand" data-words="hand" id="agent" aria-labelledby="agent-title" tabindex="-1">
+      <div class="panel" data-paint aria-hidden="true">
+        <noscript><Still name="panel-*-hand" /></noscript>
+        <template data-still><Still name="panel-*-hand" /></template>
+      </div>
+      <Handover lang={lang} />
+    </section>
+
+    <div class="rounds">
+      <button type="button" class="round" data-run data-idle={t.play} data-play={t.pause} data-end={t.replay} aria-label={t.play} title={t.play}>
+        <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" pathLength="1" /></svg>
+        <Fragment set:html={ICONS.start + ICONS.pause + ICONS.again} />
+      </button>
+      <button type="button" class="round" data-top aria-label={t.top} title={t.top}><Fragment set:html={ICONS.top} /></button>
+    </div>
+  </div>
+</div>
+{/* The other paints, for the reader who chooses one */}
+{otherSchemes.map((scheme) => forms.map(({ low, suffix }) => (
+  <template data-picture={`see-${scheme}${suffix}`}><Still name={`see-*-${scheme}`} low={low} first /></template>
+)))}
+
+<script>
+  import './page.js';
+</script>

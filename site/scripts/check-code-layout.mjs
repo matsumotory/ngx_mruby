@@ -24,7 +24,7 @@ import { examples } from './lib/proxy-examples.mjs';
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const dist = path.resolve(process.argv[2] || path.join(site, 'dist'));
 const allPages = fs.readdirSync(dist, { recursive: true }).filter(p => /(^|\/)index\.html$/.test(p)).map(p => '/' + p.replace(/index\.html$/, ''));
-const representatives = ['/', '/ja/', '/start/', '/ja/start/', '/guides/agent-proxy/', '/ja/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/v2/', '/v2/ja/', '/v2/reference/ruby/', '/v2/ja/reference/ruby/'];
+const representatives = ['/start/', '/ja/start/', '/guides/agent-proxy/', '/ja/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/v2/', '/v2/ja/', '/v2/reference/ruby/', '/v2/ja/reference/ruby/'];
 const {pages,stressPages} = codePageScope(allPages, representatives, scopedPages(dist), process.env.SITE_CI_VERSION);
 const failures = [];
 let count = 0;
@@ -40,7 +40,7 @@ const canonical = new Set(Object.values(examples).flatMap(example =>
 async function inspect(page, label, enlarged = false) {
   const result = await page.evaluate((enlarged) => {
     const errors = [];
-    for (const el of document.querySelectorAll('pre, .expressive-code .ec-line .code, .home code')) {
+    for (const el of document.querySelectorAll('pre, .expressive-code .ec-line .code')) {
       if (!el.getClientRects().length) continue;
       // Inline code can span lines; its parent owns the available width.
       if (getComputedStyle(el).display === 'inline') continue;
@@ -64,16 +64,6 @@ async function inspect(page, label, enlarged = false) {
         }
       } else if (el.scrollWidth > el.clientWidth + 1) errors.push(`${el.tagName}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
       if (el.scrollHeight > el.clientHeight + 1) errors.push(`${el.tagName}: vertical clipping`);
-    }
-    for (const code of document.querySelectorAll('.home-command code')) {
-      const frame = code.parentElement.getBoundingClientRect();
-      const button = code.parentElement.querySelector('button').getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      for (const line of range.getClientRects()) {
-        if (line.left < frame.left - 1 || line.right > frame.right + 1) errors.push('the command extends beyond its surface');
-        if (button.width && line.right > button.left + 1 && line.top < button.bottom && line.bottom > button.top) errors.push('the command runs under its copy button');
-      }
     }
     for (const header of document.querySelectorAll('.expressive-code .frame .header')) {
       if (!header.getClientRects().length) continue;
@@ -208,7 +198,7 @@ try {
         await page.evaluate(enlarged => {
           document.querySelectorAll('details').forEach(el => { el.open = true; });
           if (enlarged) {
-            const sizes = [...document.querySelectorAll('pre, pre > code, .home code')].map(el => [el, parseFloat(getComputedStyle(el).fontSize)]);
+            const sizes = [...document.querySelectorAll('pre, pre > code')].map(el => [el, parseFloat(getComputedStyle(el).fontSize)]);
             for (const [el, size] of sizes) el.style.fontSize = `${size * 2}px`;
             for (const [el, size] of sizes) if (Math.abs(parseFloat(getComputedStyle(el).fontSize) - size * 2) > 0.01) throw new Error('code text was not enlarged to 200%');
           }

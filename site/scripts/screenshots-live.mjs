@@ -14,6 +14,7 @@ import { livePagesFor } from './lib/live-pages.mjs';
 import { serve } from './lib/serve.mjs';
 import { readOnlyContext } from './lib/read-only-browser.mjs';
 import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
+import { PICTURES, loadPictures } from './lib/home-stills.mjs';
 
 // Right after a deploy, GitHub Pages answers some files of the site with
 // 503 for a short time. From 2026-10-29 to 2026-11-16, 8 of the 14 runs of
@@ -76,13 +77,22 @@ const retries = [];
 let browser;
 let complete = false;
 
+// A page at rest loads the code of its search. A browser reports an error of
+// the page when it is left in the middle of that.
+const atRest = page => page.waitForLoadState('networkidle');
+
 async function visitContext(engine, width, height, lang, pages) {
-  const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1 }, BADGE_FIXTURES);
+  // Less motion: the home page shows its parts below each other on every machine.
+  const { context, blocked, close } = await readOnlyContext(browser, origin, { viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 1, reducedMotion: 'reduce' }, BADGE_FIXTURES);
   const errors = [], issues = [], visited = [];
   let closing = false, htmlDiffers = null, closeFailed = false, closeError, failure;
   try {
     const page = await context.newPage();
-    page.on('pageerror', error => { errors.push(error.message); issues.push({ kind: 'pageerror' }); });
+    page.on('pageerror', error => {
+      if (closing) return;
+      errors.push(error.message);
+      issues.push({ kind: 'pageerror' });
+    });
     page.on('response', response => {
       if (response.status() < 400) return;
       errors.push(`HTTP ${response.status()} ${response.url()}`);
@@ -98,6 +108,7 @@ async function visitContext(engine, width, height, lang, pages) {
       assert.equal(response.status(), 200, route);
       if (!(await response.body()).equals(fs.readFileSync(path.join(dist, route.slice(1), 'index.html')))) {
         htmlDiffers = route;
+        await atRest(page);
         assert.fail(`${route}: live HTML differs from the verified artifact`);
       }
       await page.evaluate(() => document.fonts.ready);
@@ -114,14 +125,14 @@ async function visitContext(engine, width, height, lang, pages) {
         }, [selector, count]);
         await page.locator(selector).evaluateAll(images => Promise.all(images.map(image => image.decode())));
       }
+      if (id === 'home') assert.equal(await loadPictures(page), PICTURES, 'the home page has the pictures of all of its parts');
       await page.screenshot({ path: path.join(out, `${base}-first.png`) });
-      await page.locator('.site-footer').scrollIntoViewIfNeeded();
+      await page.locator(id === 'home' ? '.home-footer' : '.site-footer').scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        assert.equal(await page.locator('.home .art:visible').count(), 5, 'every picture of the home page is visible');
-        assert.equal(await page.locator('.home button[data-copy]:visible').count(), 3, 'the three copy buttons are visible');
-        await page.locator('#docker').screenshot({ path: path.join(out, `${base}-quickstart.png`) });
+        assert.equal(await page.locator('.handover > .pill:visible').count(), 1, 'the button that hands over an ask is visible');
+        await page.locator('#agent').screenshot({ path: path.join(out, `${base}-asks.png`) });
       }
       if (id === 'proxy-examples') {
         const snippets = page.locator('.site-markdown-content .expressive-code');
@@ -129,6 +140,7 @@ async function visitContext(engine, width, height, lang, pages) {
         assert.equal(await snippets.locator('pre:visible').count(), 6, 'all guide snippets are visible without disclosure');
         await snippets.first().screenshot({ path: path.join(out, `${base}-example.png`) });
       }
+      await atRest(page);
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');
       visited.push({ route, engine, width, height, html_matches_artifact: true, files: base });

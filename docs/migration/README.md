@@ -1554,6 +1554,19 @@ not enough, and show the change.
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.
+- [An `if` with a regular expression reads the empty variable of `mruby_set` as an empty value](../releases/v3.0.0.md#an-if-with-a-regular-expression-reads-the-empty-variable-of-mruby_set-as-an-empty-value):
+  look for `if` with `~`, `~*`, `!~` or `!~*` and a variable of `mruby_set` or
+  `mruby_set_code`. Up to v2.8.3, such an `if` answered 500 when the code
+  returned `nil` or raised, with PCRE1 and with a PCRE2 before 10.40; on
+  v3.0.0 it compares an empty value. v2.8.4 does the same. Where a request
+  must not go on without a value, put a test for it before the `if`, such as
+  `if ($user = "") { return 403; }`:
+
+  ```nginx
+  mruby_set_code $user 'Nginx::Request.new.headers_in["X-User"]';
+  if ($user ~ "^guest") { return 403; }   # without X-User   v2.8.3: 500   v3.0.0: the request goes on
+  ```
+
 - [`Nginx.redirect` with a local URI raises a `RuntimeError` in a log handler](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770):
   look for `Nginx.redirect` with a path in the code of `mruby_log_handler`
   and `mruby_log_handler_code`, and move the call to a rewrite, access or

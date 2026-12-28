@@ -254,6 +254,9 @@ MRuby::Build.new('test') do |conf|
   # as in the host build
   conf.gem './mrbgems/mruby-json'
 
+  # For the cases of test/t/cases/core_ext.rb that need a process of their own
+  conf.gem './mrbgems/core-ext'
+
   # The core gems listed at the top of this file (ENV comes from mruby-env),
   # without Process and Signal: the test client has never had Process, and
   # the cases that need it are CRuby helpers (test/t/cases/_*.rb).
