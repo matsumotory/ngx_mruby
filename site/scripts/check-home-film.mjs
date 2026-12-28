@@ -419,8 +419,9 @@ async function stops(page, when, before, most = 1) {
   await rests(page);
   assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
-  // Where one place dissolves into the next, nobody rests: both go on to the place before it or after it.
-  assert.ok(Math.abs(now - before) <= (before > 14.6 && before < 17.9 ? 2 : most), `${when}: the film goes from ${before} to ${now}`);
+  // Where one place dissolves into the next, nobody rests: both go on to the place before it (14.8) or after it (18.4). From
+  // 16.3 on it is the later one, and `before` is the moment before the press.
+  assert.ok(Math.abs(now - before) <= (before > 14.6 && before < 17.9 ? 2.6 : most), `${when}: the film goes from ${before} to ${now}`);
   assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
 }
 const STOPS = {
