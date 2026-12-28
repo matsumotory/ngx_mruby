@@ -21,7 +21,7 @@
 //   other side (site/DESIGN.md, "Color and typography"),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), with the menu open at 402 px, and on the home pages with
-//   the ticket and with a card open, at both widths;
+//   a card and with the list of the asks open, at both widths;
 // - margins, paddings, gaps from the set of "Layout" in site/DESIGN.md and radii from the set of
 //   site/DESIGN.md, "Components and interactions", {0, 4, 8, 999} (computed values
 //   through the CSS Typed OM, so that auto and percentages stay keywords);
@@ -101,11 +101,9 @@ const GUTTER_NARROW = 20;
 // the letters that a light shows, and what moves when a reader presses
 // something, for how many milliseconds (check-css.mjs has the same rules)
 const PAINTED = '.home [data-paint]';
-const LETTERS = '.home :is(h1, h2) .phrase';
+const LETTERS = '.home :is(h1, h2, .large) .phrase';
 const SMALL_HOME = 20; // px, the largest of the small words of a home page
-const MOVES = [['.ticket', 300], ['.card, .paper', 360], ['.says, .handover .ways, .names', 420]];
-// The second line of the heading of a scene, which is gray until it is lit
-const UNLIT = '[data-film] .scene h2 .phrase:last-child';
+const MOVES = [['.card, .paper', 360], ['.says, .handover .note', 420]];
 // site/DESIGN.md, "Components and interactions": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
 const RADII = [0, 4, 8, 999];
@@ -148,7 +146,7 @@ function inspect(cfg) {
   const sizes = new Set(Object.values(scale));
   const isHome = !!document.querySelector('.home');
   // The sizes of the home pages depend on the window (src/home-page/home.css).
-  const own = Object.fromEntries((isHome ? ['title', 'heading', 'say'] : []).map((size) => {
+  const own = Object.fromEntries((isHome ? ['title', 'heading', 'say', 'name', 'below-name'] : []).map((size) => {
     const probe = document.createElement('span');
     probe.style.cssText = `position: absolute; font-size: var(--${size})`;
     document.querySelector('.home').append(probe);
@@ -186,7 +184,6 @@ function inspect(cfg) {
   const checkColor = (el, prop, value, where = '') => {
     const c = hex(value);
     if (c.transparent) return;
-    if (prop === 'color' && !where && el.matches(cfg.unlit)) return;
     if (c.other) return fail(el, `${prop}${where} ${c.other} is not a token value`);
     const sharedSyntax = prop === 'color' && el.closest('.expressive-code') && cfg.syntax.includes(c.hex);
     if (!tokens.has(c.hex) && !sharedSyntax) fail(el, `${prop}${where} ${c.hex} is not a token value`);
@@ -344,8 +341,10 @@ function inspect(cfg) {
   };
   if (!isHome) role('h1#_top', scale.h1, 'the page title');
   role('.home h1 .phrase', own.title, 'the home page heading');
-  role('.home h2 .phrase', own.heading, 'the heading of a scene');
-  role('.says :is(.phrase, input)', own.say, 'what one says to an agent');
+  role('.home h2 .phrase, [data-words="enter"] .phrase', own.heading, 'what a part of the film says');
+  role('.brand .phrase', own.name, 'the name of the software');
+  role('.brand + .large .phrase', own['below-name'], 'what stands below the name');
+  role('.says .phrase', own.say, 'what one says to an agent');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p', scale.body, 'body text');
@@ -455,8 +454,8 @@ function inspect(cfg) {
     }
   }
   if (isHome && cfg.width > 0) {
-    const large = [...document.querySelectorAll('h1#_top, .scene h2, .says .now')];
-    if (large.length !== 5) fails.push(`the home page shows ${large.length} of its title, its three headings and what one says to an agent`);
+    const large = [...document.querySelectorAll('h1#_top, .scene h2, .says')];
+    if (large.length !== 6) fails.push(`the home page shows ${large.length} of its title, its four headings and what one says to an agent`);
     for (const el of large) {
       const n = lines(el).length, want = el.querySelectorAll('.phrase').length;
       if (!n || n !== want) fail(el, `the large words take ${n} lines at ${cfg.width} px, not their ${want}`);
@@ -721,7 +720,6 @@ async function main() {
               mono: monoFace,
               painted: PAINTED,
               letters: LETTERS,
-              unlit: UNLIT,
               moves: MOVES,
               smallHome: SMALL_HOME,
               counts: {},
@@ -743,8 +741,7 @@ async function main() {
               for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} ${what} open: ${f}`);
             };
             if (isHome) {
-              await tab.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
-              for (const [what, press, sheet] of [['ticket', '.home-header .pill', '.ticket'], ['card', '.ticket [data-read]', '.card']]) {
+              for (const [what, press, sheet] of [['card', '.home-header .pill', '#card-docker'], ['list', '.more .link', '#card-others']]) {
                 await tab.evaluate((q) => document.querySelector(q).click(), press);
                 await tab.waitForFunction((q) => document.querySelector(`${q}:popover-open`), sheet);
                 await look(what);
@@ -893,7 +890,7 @@ async function main() {
   // One line per distinct failure; the same element fails on many pages.
   const counted = new Map();
   for (const f of failures) {
-    const key = f.replace(/^\S+ \S+ \S+ \S+( reduced-motion)?( search open(, loading)?| (menu|ticket|card) open)?: /, '');
+    const key = f.replace(/^\S+ \S+ \S+ \S+( reduced-motion)?( search open(, loading)?| (menu|card|list) open)?: /, '');
     const e = counted.get(key) ?? { n: 0, first: f };
     e.n++;
     counted.set(key, e);
@@ -905,7 +902,7 @@ async function main() {
   }
   console.log(`check-styles: home page heading lines: ${headings.join(', ')}`);
   if (headerLoads) console.log(`check-styles: the items of the header on one line at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px: ${HEADER_PAGES.join(', ')}`);
-  console.log(`check-styles: ok; ${diagramLoads} page loads with a diagram; ${loads} page loads of ${opt.pages.length} pages in ${opt.engines.join(' and ')}, light and dark, ${opt.engines.flatMap(patternsFor).map((s) => `${s.width}x${s.height}`).join(' and ')}; ${searches} with the search dialog open (results loading and loaded), ${menus} with the menu open, ${sheets} with a ticket or a card of a home page open`);
+  console.log(`check-styles: ok; ${diagramLoads} page loads with a diagram; ${loads} page loads of ${opt.pages.length} pages in ${opt.engines.join(' and ')}, light and dark, ${opt.engines.flatMap(patternsFor).map((s) => `${s.width}x${s.height}`).join(' and ')}; ${searches} with the search dialog open (results loading and loaded), ${menus} with the menu open, ${sheets} with a card or the list of a home page open`);
 }
 
 main().catch((e) => {

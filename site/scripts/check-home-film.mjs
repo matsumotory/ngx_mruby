@@ -16,9 +16,9 @@
 //   does stops it, and the reader goes on from there, by hand or with the
 //   button. So does what takes the film away. The other button leads back to
 //   the start.
-// - The header offers the ask of the scene. At the end what one asks for stands
-//   in the middle of the ruby, which answers what is handed over, and is as
-//   before.
+// - The header offers the ask of the scene. While a card is open, the film
+//   waits, and goes on when it is closed. At the end what one asks for stands in
+//   the middle of the ruby, which answers what is handed over, and is as before.
 // - A link to the asks leads to the end of the film.
 // - Another paint, another window and a browser without one of the codecs show the
 //   same moment. Where the film cannot go on, the page shows its parts, and the
@@ -33,7 +33,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
-import { ANSWER, END, LIT, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -56,8 +56,7 @@ const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, R
 // edges (1: the same) and the greatest mean difference of the light (of 255)
 const JOIN = { shift: 1, likeness: 0.5, light: 10 };
 const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
-// Letters of 24px and more need 3. Here they get less than 4.5 only while they wait for their light.
-const CONTRAST = 4.5, UNLIT = 3;
+const CONTRAST = 4.5;
 const LANG = 'ja', words = HOME[LANG];
 const TOGETHER = 6; // pages at the same time, which wait for the film for most of it
 
@@ -304,16 +303,14 @@ async function checkWay(name, own) {
 }
 
 // ---- The words over what is behind them ----
-/** The second line of a heading is gray until what it says has happened: its color is mixed from that of the text and the dark. */
-const isGray = ({ color }) => Number(/^color\(srgb ([\d.]+)/.exec(color)?.[1] ?? 1) < 0.85;
-/** When a heading is looked at: as soon as it is there, all the way, on both sides of the light on its second line, and before it goes */
+/**
+ * When the words of a part are looked at: as soon as they are there, all the way, with the answer, with the button below
+ * it, and before they go. passBy() comes as near as 0.45, so none of them is nearer to the moment at which the answer comes.
+ */
 function momentsOf(part) {
-  const [from, to] = LIT[part], found = [[from - 0.3], [to + 0.9]], STEP = 2.2;
-  for (let i = 0; i < WORDS[part].length; i += 4) {
-    const [first, last] = [WORDS[part][i + 1] + 0.5, WORDS[part][i + 2] - 0.2], count = Math.ceil((last - first) / STEP);
-    for (let k = 0; k <= count; k++) found.push([first + (last - first) * k / count, k === 0 || k === count]);
-  }
-  return found.sort(([a], [b]) => a - b);
+  const [, isThere, goes] = WORDS[part], [first, last] = [isThere + 0.5, Math.min(END, goes) - 0.2], count = Math.max(1, Math.ceil((last - first) / 2.2));
+  const way = Array.from({ length: count + 1 }, (_, k) => first + (last - first) * k / count), [from, to] = ANSWERS[part] ?? [-9, -9];
+  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : [])].map((time) => (time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
 }
 /** Goes to a time, and waits until the film is about there with a picture of its own. */
 async function passBy(page, time) {
@@ -326,22 +323,22 @@ async function passBy(page, time) {
 async function checkWords(name, own) {
   const context = await browser.newContext(own), weak = [], count = {};
   let least = [Infinity];
-  const read = async (page, lang, place, { withHidden = false, withOther = false } = {}) => {
-    const lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .names), .home-header', least: 0.95, withHidden })).map((line) => ({ ...line, lang }));
+  const read = async (page, lang, place, { without = '', withOther = false } = {}) => {
+    const own = { least: 0.95, without }, lines = (await page.evaluate(linesOf, { parts: '.part[data-shown] :is(.words, .handover, .more), .home-header', ...own })).map((line) => ({ ...line, lang }));
     if (withOther) {
       await page.evaluate(() => window.speak(true));
-      lines.push(...(await page.evaluate(linesOf, { parts: '.scene[data-shown] .words', least: 0.95 })).map((line) => ({ ...line, lang: 'en' })));
+      lines.push(...(await page.evaluate(linesOf, { parts: '.part[data-shown] .words', ...own })).map((line) => ({ ...line, lang: 'en' })));
       await page.evaluate(() => window.speak(false));
     }
     // The words go, and what is behind them stays.
-    const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important } .icon, .ring { visibility: hidden !important }' });
+    const hidden = await page.addStyleTag({ content: 'body :not([data-paint], [data-paint] *) { color: transparent !important; text-decoration-color: transparent !important } .icon, .ring { visibility: hidden !important }' });
     const png = await page.screenshot();
     await hidden.evaluate((element) => element.remove());
     for (const line of lines) {
-      const [found] = await contrasts(png, [line]), isWaiting = line.size >= 24 && isGray(line);
+      const [found] = await contrasts(png, [line]);
       if (!found) continue; // outside the window
-      if (found.contrast < (isWaiting ? UNLIT : CONTRAST)) weak.push(`${found.contrast.toFixed(2)} for "${line.text}" at ${place}`);
-      if (!isWaiting && found.contrast < least[0]) least = [found.contrast, line.text, place];
+      if (found.contrast < CONTRAST) weak.push(`${found.contrast.toFixed(2)} for "${line.text}" at ${place}`);
+      if (found.contrast < least[0]) least = [found.contrast, line.text, place];
       count[line.lang] = (count[line.lang] ?? 0) + 1;
     }
   };
@@ -351,31 +348,29 @@ async function checkWords(name, own) {
     await page.addStyleTag({ content: '* { transition: none !important }' }); // Every color is the one of its place.
     await read(page, lang, 'the start');
     if (lang === LANG) {
-      // The headings of the other language stand at the same places over the same pictures.
+      // The words of the other language stand at the same places over the same pictures.
       await page.evaluate(async (url) => {
-        const other = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/html'), theirs = [...other.querySelectorAll('.scene h2')].map(({ innerHTML }) => innerHTML);
-        const all = [...document.querySelectorAll('.scene h2')].map((heading, i) => [heading, heading.innerHTML, theirs[i]]);
-        window.speak = (isOther) => { for (const [heading, words, others] of all) heading.innerHTML = isOther ? others : words; };
+        const WORDS_OF = '.part:not(.see, .hand) :is(h2, .large, .pill)', other = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/html');
+        const theirs = [...other.querySelectorAll(WORDS_OF)].map(({ innerHTML }) => innerHTML), all = [...document.querySelectorAll(WORDS_OF)].map((element, i) => [element, element.innerHTML, theirs[i]]);
+        window.speak = (isOther) => { for (const [element, own, others] of all) element.innerHTML = isOther ? others : own; };
       }, `${server.url}/`);
-      for (const part of Object.keys(LIT)) {
-        for (const [time, isEdge] of momentsOf(part)) {
+      for (const part of Object.keys(WORDS).slice(1, -1)) {
+        for (const time of momentsOf(part)) {
           await passBy(page, time);
           assert.equal(await partOf(page), part, `${name}: the words at ${time}`);
-          if (isEdge) assert.ok(await areWhole(page, `.part[data-words="${part}"] h2`), `${name}: a part of the heading of ${part} is dark at ${time.toFixed(1)}`);
-          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true });
+          const without = !ANSWERS[part] || time > ANSWERS[part][1] ? '' : '.answer', lines = `.phrase${without && `:not(${without})`}`;
+          assert.ok(await areWhole(page, `.part[data-words="${part}"] :is(h2, .large)`, lines), `${name}: a part of what ${part} says is dark at ${time.toFixed(1)}`);
+          await read(page, lang, `${time.toFixed(1)}, ${part}`, { withOther: true, without });
         }
       }
-      // Between the scenes the header alone is there.
-      for (const time of [9.6, 48, 74, 104]) {
+      // Between the parts the header alone is there.
+      for (const time of [16, 47.4, 73.4, 90.6, 104]) {
         await passBy(page, time);
-        await read(page, lang, `${time}, between the scenes`);
+        await read(page, lang, `${time}, between the parts`);
       }
     }
-    // At the end every ask stands at the same place, and the own words of the reader in a field of their own.
     await goTo(page, END);
-    await read(page, lang, 'the end, all asks', { withHidden: true });
-    await page.evaluate(() => document.querySelector('.names input[value="words"]').click());
-    await read(page, lang, 'the end, the own words');
+    await read(page, lang, 'the end');
   }
   assert.ok(Math.min(...Object.values(count)) > 60, `${name}: ${JSON.stringify(count)} lines of words are measured`);
   assert.deepEqual(weak, [], `${name}: the contrast of these words with what is behind them is too low`);
@@ -399,7 +394,7 @@ async function runs(page, when, seconds = 0.9) {
 /** The reader has taken over: the film stands where it was, but for how far the reader has gone, and the page with it. */
 async function stops(page, when, before, most = 1) {
   await rests(page);
-  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.play }, `${when}: the film is stopped`);
+  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
   assert.ok(Math.abs(now - before) <= most, `${when}: the film goes from ${before} to ${now}`);
   assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
@@ -432,6 +427,14 @@ async function showsParts(page, reason, part) {
   await isQuiet(page, 'on a page of parts');
 }
 const errorsOf = (page) => page.said.filter((line) => line.startsWith('error:'));
+/** Waits until the card of this ask is open with its text, or no card and the browser has left its step. */
+async function isOpen(page, name, when) {
+  await page.waitForFunction((id) => {
+    const card = document.querySelector('.card:popover-open');
+    return id ? card?.id === id && history.state?.card === id : !card && !history.state?.card;
+  }, name && `card-${name}`, { timeout: 3000 }).catch(() => assert.fail(`${when}: ${name ? `the card ${name} does not open` : 'the card does not close'}`));
+  if (name) assert.equal(await page.locator(`#card-${name} .ask-text`).textContent(), askText(LANG, name), `${when}: the text on the card`);
+}
 const inFilm = async (context, time, more) => { const page = await open(context, more); await start(page); await goTo(page, time, 3); return page; };
 const CASES = {
   async 'the first screen comes without the film, and then come three bundles'(context) {
@@ -608,20 +611,47 @@ const CASES = {
   },
   async 'the header offers the ask of the scene'(context) {
     const page = await open(context), pill = page.locator('.home-header .pill');
-    await page.evaluate(() => { navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; });
     await start(page);
-    for (const time of [0, 14.8, 35, 57.2, 72, 90.6, 104]) {
+    for (const time of [0, 14.8, 35, 57.2, 72, 90.6, 104, END]) {
       await goTo(page, time);
       const want = askAt(await timeOf(page));
-      assert.equal(await pill.getAttribute('data-ask'), want, `the ask at ${time}`);
       await pill.click();
-      await page.waitForFunction((text) => window.copied === text, askText(LANG, want), { timeout: 2000 }).catch(() => assert.fail(`the header does not copy the ask ${want} at ${time}`));
+      await isOpen(page, want, `the header at ${time}`);
       await page.keyboard.press('Escape');
+      await isOpen(page, null, `the header at ${time}, closed`);
     }
-    await goTo(page, END);
-    await page.locator('.names input[value="upgrade"]').check({ force: true });
-    await pill.click();
-    await page.waitForFunction((text) => window.copied === text, askText(LANG, 'upgrade'), { timeout: 2000 }).catch(() => assert.fail('at the end, the header does not copy what the reader has chosen'));
+  },
+  async 'a card while the page goes on by itself'(context) {
+    const page = await inFilm(context, 28.2), waits = async (what, name) => {
+      await isOpen(page, name, what);
+      await rests(page);
+      await isQuiet(page, `behind the card of ${what}`);
+      const before = await timeOf(page);
+      await page.keyboard.press('Escape');
+      await isOpen(page, null, `${what}, closed`);
+      await runs(page, `on after the card of ${what}`);
+      assert.ok(await timeOf(page) >= before, `after the card of ${what}, the film goes back`);
+    };
+    await round(page).click();
+    await runs(page, 'before a card');
+    await page.locator('.home-header .pill').click();
+    await waits('the header', 'try-route');
+    // The button below the answer comes when it has happened, and stays long enough to be pressed.
+    const button = page.locator('.scene-route[data-offers] .try');
+    assert.equal(await button.count(), 0, 'the button of a scene is there before the answer');
+    await button.waitFor({ timeout: 15_000 });
+    assert.ok(await timeOf(page) >= ANSWERS.route[1], 'the button of a scene is there before the answer');
+    await button.click();
+    await waits('a scene', 'try-route');
+    // Whoever has stopped the page by hand before the card is not taken along.
+    await page.keyboard.press('ArrowDown');
+    await rests(page);
+    await page.locator('.home-header .pill').click();
+    await isOpen(page, 'try-route', 'a card at rest');
+    await page.keyboard.press('Escape');
+    await isOpen(page, null, 'a card at rest, closed');
+    await rests(page);
+    assert.equal((await stateOf(page)).state, 'idle', 'a card starts the film');
   },
   async 'what one asks for stands in the middle of the ruby'(context) {
     await context.close();
@@ -644,6 +674,10 @@ const CASES = {
       const lightOf = async (png) => (await sharp(png).stats()).channels.slice(0, 3).reduce((sum, { mean }) => sum + mean, 0);
       const { scroll: top } = await numbers(page);
       await give.click();
+      await isOpen(page, 'docker', `${name}: the button in the ruby`);
+      await page.locator('#card-docker [data-copy]').click();
+      await isQuiet(page, 'behind a card whose text has been copied');
+      await page.locator('#card-docker .shut-card').click();
       await page.waitForFunction((time) => Number(document.documentElement.dataset.time) > time, END + 0.7, { timeout: 3000 }).catch(() => assert.fail(`${name}: the ruby does not answer`));
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.says')).pointerEvents !== 'x' && 'answers' in document.documentElement.dataset), true, `${name}: what is said does not go into the ruby`);
       const during = await pictureOf(page, `answer-${name}`);
@@ -795,13 +829,11 @@ const CASES = {
   },
   async 'a card on the way'(context) {
     const page = await inFilm(context, 57.2), before = await numbers(page);
-    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
     await page.locator('.home-header .pill').click();
-    await page.locator('.ticket [data-read]').click();
-    await page.waitForFunction(() => document.querySelector('#card-budget').matches(':popover-open'));
+    await isOpen(page, 'try-budget', 'the header');
     await isQuiet(page, 'behind a card');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('.card:popover-open') && !history.state);
+    await isOpen(page, null, 'the header, closed');
     await rests(page);
     const after = await numbers(page);
     assert.deepEqual([after.time, after.scroll], [before.time, before.scroll], 'the reader is at the same moment again');
@@ -824,14 +856,13 @@ const CASES = {
   },
   async 'the connection is lost, and comes back'(context) {
     const page = await inFilm(context, 28.2, { prepare: (tab) => tab.route(BUNDLE, (route) => (tab.isCut ? route.abort() : route.continue())) });
-    await page.evaluate(() => { navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; });
     page.isCut = true;
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(86.4) * PC.viewport.height));
     await page.waitForTimeout(7000);
     // The words and the asks go on without the line, and the page does not become another one.
     assert.deepEqual([await isFilm(page), await partOf(page)], [true, 'tools'], 'without a connection, the reader sees the words of the scene');
     await page.locator('.home-header .pill').click();
-    await page.waitForFunction((text) => window.copied === text, askText(LANG, 'tools'), { timeout: 2000 });
+    await isOpen(page, 'try-tools', 'the header without a connection');
     await page.keyboard.press('Escape');
     page.isCut = false;
     await page.waitForFunction(() => ['full', 'sharp'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));

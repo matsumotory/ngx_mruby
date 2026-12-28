@@ -26,13 +26,13 @@
 //   check-home.mjs checks that such a layer holds no word and no control, and
 //   check-home-interaction.mjs the lights in the browsers;
 // - what the same light does to words, by name: it shows the title and what one
-//   can press below it, and the headings of the scenes, whose letters have a
+//   can press below it, and the large lines of the film, whose letters have a
 //   mask that follows the scroll position;
 // - and what moves on the home pages when a reader presses something, by name
-//   (MOVES; site/DESIGN.md, "The asks of the home page"): the card and the
-//   ticket come and go, and what has been handed over goes into the ruby. Each
-//   has a longest time, moves by transform and opacity alone, and not at all
-//   under reduced motion;
+//   (MOVES; site/DESIGN.md, "The asks of the home page"): a card comes and
+//   goes, and what has been handed over goes into the ruby. Each has a longest
+//   time, moves by transform and opacity alone, and not at all under reduced
+//   motion;
 // - the order of the cascade in every page: the order of the layers stands
 //   before the first stylesheet and names every layer (src/own/Head.astro),
 //   and all pages of a version start with the same stylesheet, that of
@@ -87,9 +87,9 @@ const isPainted = (d) => selectorsOf(d).every((selector) => /\[data-paint\]/.tes
 const LIGHTS = /^light-/, LIGHTS_END = 5000, DISSOLVE = 750;
 const LIGHTS_MOVE = new Set(['transform', 'opacity', 'clip-path', 'mask-position', '-webkit-mask-position']);
 // The words that a light shows: those of the first screen, and the letters of
-// the title and of the headings, which have a mask
+// the title and of the other large lines, which have a mask
 const LIT_WORDS = /^\[data-lights="?on"?\] \.see\S* \.words (h1 \.phrase|:is\(\.watch, ?\.schemes\))$/;
-const LETTERS = /\s(h1|:is\(h1, ?h2\)) \.phrase$/;
+const LETTERS = /\s(h1|:is\(h1, ?h2, ?\.large\)) \.phrase$/;
 const isLitWord = (d) => selectorsOf(d).every((selector) => LIT_WORDS.test(selector));
 const isLetterMask = (d) => /^(-webkit-)?mask(-image)?$/.test(d.prop) && selectorsOf(d).every((selector) => LETTERS.test(selector));
 /**
@@ -97,7 +97,7 @@ const isLetterMask = (d) => /^(-webkit-)?mask(-image)?$/.test(d.prop) && selecto
  * ask.css), and for how many milliseconds at most. A sheet that also moves when
  * it closes stays there and on top until then.
  */
-const MOVES = { '.ticket': 300, '.card': 360, '.paper': 360, '.says': 420, '.handover .ways': 420, '.names': 420 };
+const MOVES = { '.card': 360, '.paper': 360, '.says': 420, '.handover .note': 420 };
 const STAYS = /^(display|overlay) [\d.]+m?s allow-discrete$/;
 /** The selectors of a declaration, with those in an :is() that is the whole selector */
 const eachOf = (d) => selectorsOf(d).flatMap((selector) => /^:is\((.*)\)$/.exec(selector)?.[1].split(',').map((one) => one.trim()) ?? [selector]);
@@ -214,7 +214,7 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.action-text|\.ask-text)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*(\.action-text|\.ask-text|\.other-asks)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
         if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the texts for an agent (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
