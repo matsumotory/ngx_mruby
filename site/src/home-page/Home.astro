@@ -24,6 +24,8 @@ import Still from './Still.astro';
 import { SCHEMES } from './film/schemes.mjs';
 import { ICONS } from './icons.mjs';
 import { inline } from './inline.mjs';
+import { SCENE_ASKS } from './asks.mjs';
+import { PANELS } from './panels.mjs';
 import { HOME, RUBY } from './text.mjs';
 import { largeLine } from './typeset.mjs';
 import { WINDOWS } from './film/plan.js';
@@ -36,7 +38,9 @@ const t = HOME[lang];
 const between = lang === 'ja' ? '' : ' '; // words of one title on several lines
 const [firstScheme, ...otherSchemes] = SCHEMES;
 const forms = [{ low: false, suffix: '' }, { low: true, suffix: '-low' }];
-const large = (lines) => lines.map(largeLine).join(between);
+const large = (lines) => lines.map((line) => largeLine(line)).join(between);
+/** The second line of a heading comes when it has happened (ANSWERS in film/plan.js). */
+const answered = ([first, ...others]) => [largeLine(first), ...others.map((line) => largeLine(line, 'answer'))].join(between);
 ---
 
 <div class="home" style={`--windows: ${WINDOWS}`}>
@@ -74,7 +78,7 @@ const large = (lines) => lines.map(largeLine).join(between);
       <i class="behind" data-paint aria-hidden="true"></i>
       <div class="words">
         <h1 id="_top" set:html={large(t.title)} />
-        <button type="button" class="watch" data-run><Fragment set:html={ICONS.start} /><span>{t.watch}</span></button>
+        <button type="button" class="pill watch" data-run><Fragment set:html={ICONS.start} /><span>{t.watch}</span></button>
         {/* Not a fieldset: WebKit gives its legend a line of its own. */}
         <div class="schemes" role="radiogroup" aria-labelledby="schemes-name">
           <span id="schemes-name" class="sr-only">{t.scheme}</span>
@@ -89,21 +93,33 @@ const large = (lines) => lines.map(largeLine).join(between);
       </div>
     </section>
 
+    <div class="part film-only" data-words="enter">
+      <p class="words large" set:html={large(t.enter)} />
+    </div>
+
     {Object.keys(t.scenes).map((name) => (
       <section class={`part scene scene-${name}`} data-words={name} aria-labelledby={`scene-${name}`}>
-        {['a', 'b'].map((moment) => (
-          <div class={`panel panel-${moment}`} data-paint aria-hidden="true">
-            <noscript><Still name={`panel-*-${name}-${moment}`} /></noscript>
-            <template data-still><Still name={`panel-*-${name}-${moment}`} /></template>
+        {Object.keys(PANELS[name]).map((panel, i, all) => (
+          <div class:list={['panel', { 'panel-words': i === all.length - 1 }]} data-paint aria-hidden="true">
+            <noscript><Still name={`panel-*-${panel}`} /></noscript>
+            <template data-still><Still name={`panel-*-${panel}`} /></template>
           </div>
         ))}
         <div class="words">
-          <h2 id={`scene-${name}`} set:html={large(t.scenes[name])} />
+          <h2 id={`scene-${name}`} set:html={answered(t.scenes[name])} />
           <p class="sr-only">{t.shows[name]}</p>
           {RUBY[name].map((line) => <code class="sr-only" lang="en">{line}</code>)}
+          {name in SCENE_ASKS && <button type="button" class="pill try" data-open={SCENE_ASKS[name]}>{t.tryIt}</button>}
         </div>
       </section>
     ))}
+
+    <div class="part film-only" data-words="name">
+      <div class="words">
+        <p class="large brand" translate="no" lang="en" set:html={largeLine('ngx_mruby')} />
+        <p class="large" set:html={t.name.map((line) => largeLine(line, 'answer')).join(between)} />
+      </div>
+    </div>
 
     <section class="part hand" data-words="hand" id="agent" aria-labelledby="agent-title" tabindex="-1">
       <div class="panel" data-paint aria-hidden="true">
@@ -114,7 +130,7 @@ const large = (lines) => lines.map(largeLine).join(between);
     </section>
 
     <div class="rounds">
-      <button type="button" class="round" data-run data-idle={t.play} data-play={t.pause} data-end={t.replay} aria-label={t.play} title={t.play}>
+      <button type="button" class="round" data-run data-idle={t.watch} data-play={t.pause} data-end={t.replay} aria-label={t.watch} title={t.watch}>
         <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" pathLength="1" /></svg>
         <Fragment set:html={ICONS.start + ICONS.pause + ICONS.again} />
       </button>

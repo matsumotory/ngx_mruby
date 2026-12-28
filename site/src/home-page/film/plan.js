@@ -15,36 +15,38 @@ const SCROLL = [
   [4.45, 54], [5.25, 62.0], [5.65, 65.0], [5.85, 66.6], [6.40, 78], [6.66, 82],
   [7.26, 88.4], [7.75, 92.4], [8.35, 97.4], [8.90, 106.2], [9.40, 108.6], [9.65, 110.6], [10.20, 117.4], [10.50, 120],
 ];
-/** [seconds, time of the film] */
+/** [seconds, time of the film]. Where something has happened, it nearly rests: the reader reads the answer and can press the button below it. */
 const PLAY = [
-  [0, 0], [1.4, 0.9], [2.4, 3.0], [5.2, 14.6], [5.9, 16.4], [6.8, 17.8], [8.8, 25],
-  [11.6, 31], [14.0, 34], [16.0, 38.6], [19.4, 45], [21.4, 50.4],
-  [23.6, 54], [28.8, 62.0], [30.6, 65.0], [31.9, 66.6], [34.3, 78], [35.7, 82],
-  [39.9, 88.4], [43.1, 92.4], [47.0, 97.4], [49.8, 106.2], [51.6, 108.6], [52.8, 110.6], [56.0, 117.4], [58.0, 120],
+  [0, 0], [1.8, 0.6], [2.6, 3.0], [5.2, 8.0], [6.4, 11.6], [7.2, 14.6], [7.9, 16.4], [8.6, 18.2], [9.8, 25], [11.4, 31],
+  [12.6, 33.4], [13.7, 36.4], [14.8, 40.6], [15.6, 42.6], [19.4, 43.9], [20.4, 48], [21.4, 51.2], [22.6, 54],
+  [26.0, 62.0], [27.3, 65.0], [28.1, 66.0], [32.4, 67.4], [33.6, 76], [34.8, 82], [36.4, 86.1], [37.2, 86.6], [41.2, 87.15], [42.2, 88.2],
+  [43.6, 92.0], [44.9, 94.8], [45.6, 95.6], [47.6, 96.4], [48.8, 98.6], [50.4, 105.6], [52.0, 108.4], [52.8, 109.6], [56.6, 111.1], [58.8, 117.4], [60.5, 120],
 ];
 export const scroll = through(SCROLL), play = through(PLAY);
 export const WINDOWS = scroll.last[0], SECONDS = play.last[0];
 
-/**
- * When the words of each part are there: they come from the first to the second time, and go from the third to the
- * fourth. Those of the tools make room while another plug flies past, and come back.
- */
+/** When the words of each part are there: they come from the first to the second time, and go from the third to the fourth. */
 export const WORDS = {
   see: [-2, -1, 0.3, 2.3],
-  route: [25.6, 27.6, 44.0, 45.8],
-  budget: [52.0, 53.8, 67.2, 69.2],
-  tools: [82.0, 83.8, 88.0, 88.9, 92.4, 93.5, 97.2, 98.9],
+  enter: [3.2, 4.6, 8.4, 10.2],
+  route: [21.4, 23.2, 44.0, 46.0],
+  budget: [48.8, 50.6, 67.4, 70],
+  tools: [77.4, 79.4, 88.0, 88.9],
+  key: [92.4, 93.4, 97.2, 98.9],
+  name: [109.0, 109.5, 111.3, 112.8],
   hand: [116.4, 119.0, 999, 1000],
 };
-/** When what a heading says has happened, and its second line is lit */
-export const LIT = { route: [41.6, 42.3], budget: [61.9, 62.5], tools: [94.6, 95.3] };
-/** The ask that fits what the reader sees (asks.mjs), or the one that is chosen at the end */
-export const askAt = (time) => (time < 24 ? 'docker' : time < 48 ? 'route' : time < 75 ? 'budget' : time < 101 ? 'tools' : time < 112 ? 'docker' : 'chosen');
+/** When what a part says happens: its second line comes at that moment, and not before */
+export const ANSWERS = { route: [33.0, 33.9], budget: [64.6, 65.3], tools: [86.05, 86.4], key: [94.6, 95.3], name: [109.7, 110.1] };
+/** When the button below it comes. It goes with the words. */
+export const OFFERS = { route: [42.4, 42.8], budget: [66.0, 66.3], tools: [86.62, 86.72] };
+/** The ask that fits what the reader sees (asks.mjs) */
+export const askAt = (time) => (time < 21 ? 'docker' : time < 48 ? 'try-route' : time < 75 ? 'try-budget' : time < 101 ? 'try-tools' : 'docker');
 
 /** From the last scene to the last ruby */
 const TO_RUBY = [97, 105.6];
 /** The same for the place of the words: it is there for the title, for the first two scenes, and for the third one. */
-const ROOM = [[-2, -1, 2.5, 8], [18, 25.6, 69.2, 75], [75, 82, 200, 201]];
+const ROOM = [[-2, -1, 2.5, 8], [15.6, 23, 67.4, 73], [73, 79.2, 200, 201]];
 const roomAt = (time) => Math.max(...ROOM.map(([from, on, off, to]) => smooth(from, on, time) * (1 - smooth(off, to, time))));
 /** The shape of the pictures of each form, across by down, and where the ruby is in the first one and in the last one */
 export const PICTURE = {
