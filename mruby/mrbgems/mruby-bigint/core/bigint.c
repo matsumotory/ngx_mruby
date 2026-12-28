@@ -6505,6 +6505,18 @@ mrb_bint_hash(mrb_state *mrb, mrb_value x)
   return mrb_int_value(mrb, hash);
 }
 
+/* The bytes of the magnitude of x as they are in memory, for the hash code of a
+   key in src/hash.c. They stay where they are as long as x does. */
+const uint8_t*
+mrb_bint_bytes(mrb_value x, size_t *lenp)
+{
+  mpz_t z;
+
+  bint_as_mpz(RBIGINT(x), &z);
+  *lenp = z.sz * sizeof(mp_limb);
+  return (const uint8_t*)z.p;
+}
+
 /* to be used only from mruby-sprintf */
 mrb_value
 mrb_bint_2comp(mrb_state *mrb, mrb_value x)

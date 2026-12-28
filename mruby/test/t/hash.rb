@@ -999,7 +999,9 @@ assert('Hash#rehash that raises leaves every key findable') do
   300.times { |i| h[i] = i }
   k1, k2 = key.new(h), key.new(h)
   h[k1] = 1; h[k2] = 2
-  k1.mode = :raise
+  # Where the numbers are differs from one run to the next. The second key is
+  # sure to meet an entry: the first one, which has the same hash code.
+  k2.mode = :raise
   assert_raise(RuntimeError) { h.rehash }
   assert_equal 303, h.size
   assert_equal h.size, h.keys.size
@@ -1136,7 +1138,10 @@ assert('Hash lookup with the matched entry vacated by an eql? callback') do
   # The indexed (HT) shape, and the AR shape with a leading hole: word boxing
   # reads an AR hash's first slot as the pointer the guard watches, so only a
   # hole ahead of that slot exposes the AR path the way HT is already exposed.
-  ht = lambda { h = {}; 20.times { |i| h[i] = i }; h }
+  # Where the numbers are differs from one run to the next, so the HT shape has
+  # an entry that the lookup is sure to meet: one with the same hash code.
+  met = Class.new { def hash; 42 end }.new
+  ht = lambda { h = {}; 20.times { |i| h[i] = i }; h[met] = 20; h }
   ar = lambda { h = {}; 12.times { |i| h[i] = i }; h.delete(0); h }
 
   [ht, ar].each do |build|

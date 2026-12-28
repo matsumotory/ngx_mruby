@@ -51,6 +51,9 @@ typedef struct {
   ngx_mrb_state_t *state;
   ngx_mrb_code_t *code;
   ngx_str_t target;
+  // of the variable in r->variables, or NGX_CONF_UNSET for one whose value is
+  // elsewhere, such as $args
+  ngx_int_t index;
 } ngx_http_mruby_set_var_data_t;
 #include <ndk.h>
 #endif
@@ -108,6 +111,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   // has no realip module, which changes the address
   ngx_uint_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
   ngx_uint_t address_variables;
+  // the configurations (void **) of the levels with an mruby body filter
+  // (ngx_http_mruby_range_init)
+  ngx_array_t *body_filter_confs;
 } ngx_http_mruby_main_conf_t;
 
 typedef struct ngx_http_mruby_loc_conf_t {

@@ -152,7 +152,7 @@ class StringIO
   end
 
   def readlines(*args)
-    chomp = __chomp_option(args)
+    chomp = __chomp_option(args, "readlines")
     lines = []
     while line = __line(args, chomp)
       lines << line
@@ -181,19 +181,13 @@ class StringIO
     raise IOError, "not modifiable string" unless !string.frozen?
     raise IOError, "not opened for reading" unless (@flags & READABLE) == READABLE
     raise TypeError, "expect String, got #{str.class}" unless str.is_a?(String)
-    raise "Unsupported: Please send PR" unless pos < string.length
-    s = pos - str.length
-    s = 0 if s < 0
-    len = pos
-    len = str.length if str.length < pos
-    self.pos = s
-    string[s, len] = str
-    nil
+    raise "Unsupported: Please send PR" unless pos < string.bytesize
+    ungetbyte(str)
   end
 
   def each(*args, &block)
     return to_enum(:each, *args) unless block
-    chomp = __chomp_option(args)
+    chomp = __chomp_option(args, "each_line")
     while line = __line(args, chomp)
       block.call(line)
     end
@@ -273,15 +267,24 @@ class StringIO
   def __line(args, chomp)
     line = __gets(*args)
     return line unless chomp && line
-    sep = (args.empty? || args[0].is_a?(Integer)) ? DEFAULT_RS : args[0]
+    sep = args.empty? ? DEFAULT_RS : args[0]
     return line if sep.nil?
+    sep = DEFAULT_RS unless sep.is_a?(String)   # a limit alone
     sep == DEFAULT_RS ? line.chomp : line.chomp(sep)
   end
 
-  # Takes the options Hash off the end of args: its chomp
-  def __chomp_option(args)
-    return false unless args.last.is_a?(Hash)
-    args.pop[:chomp] ? true : false
+  # Takes the options Hash off the end of args: its chomp. A method that
+  # reads line after line gives its name, and raises for the limit 0, with
+  # which no line would end its loop. For arguments that gets does not take,
+  # gets raises.
+  def __chomp_option(args, name = nil)
+    chomp = args.last.is_a?(Hash) && args.pop[:chomp] ? true : false
+    if name && args.last.is_a?(Numeric) && args.last.to_i == 0 &&
+       (args.size == 1 || (args.size == 2 && (args[0].nil? || args[0].is_a?(String))))
+      raise IOError, "not opened for reading" if closed_read?
+      raise ArgumentError, "invalid limit: 0 for #{name}"
+    end
+    chomp
   end
 
   # StringIO.open lets go of the string after its block

@@ -31,6 +31,7 @@ THE SOFTWARE.
 #include <mruby/variable.h>
 #include <mruby/array.h>
 #include <mruby/hash.h>
+#include <mruby/internal.h>
 #include <mruby/string.h>
 #include <mruby/data.h>
 #include <mruby/variable.h>
@@ -173,14 +174,19 @@ static struct mrb_data_type mrb_onig_region_type = {
   "OnigRegion", match_data_free
 };
 
+// The bytes of str from the byte position beg to beg + len, as a new String
+// that shares the memory of str when it is long: a method that takes the texts
+// before and after each match does not copy str each time.
 static mrb_value
 onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
 {
 #ifdef MRB_UTF8_STRING
-  /* Clamp beg and len to the string's range. A region that did not match
+  /* mrb_str_substr below counts characters in this build, so that it would
+     also go through str from its start each time.
+
+     Clamp beg and len to the string's range. A region that did not match
      leaves ONIG_REGION_NOTPOS (-1) in its beg/end; the clamp brings such an
-     index into range. The non-UTF-8 path below goes through mrb_str_substr,
-     which already clamps. */
+     index into range. mrb_str_substr clamps by itself. */
   mrb_int const slen = RSTRING_LEN(str);
   if (beg < 0) {
     beg = 0;
@@ -192,14 +198,20 @@ onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
   } else if (len > slen - beg) {
     len = slen - beg;
   }
-  if (len > 0) {
-    return mrb_str_new(mrb, RSTRING_PTR(str) + beg, len);
-  } else {
-    return mrb_str_new(mrb, NULL, 0);
-  }
+  mrb_value const part = mrb_str_byte_subseq(mrb, str, beg, len);
+  // The characters of a part are those of UTF-8, also when str is binary
+  // (String#b).
+  RSTR_ENCODING_SET(mrb_str_ptr(part), MRB_STR_ENCODING_DEFAULT);
+  return part;
 #else
   return mrb_str_substr(mrb, str, beg, len);
 #endif
+}
+
+// A String that shares its memory with a longer one has no NUL at its end.
+static mrb_bool str_has_char(mrb_value str, char c)
+{
+  return memchr(RSTRING_PTR(str), c, RSTRING_LEN(str)) != NULL;
 }
 
 static mrb_value
@@ -210,8 +222,7 @@ onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
   int cflag = 0;
   OnigEncoding enc = ONIG_ENCODING_UTF8;
   if(mrb_string_p(code)) {
-    char const* str_code = mrb_string_value_ptr(mrb, code);
-    if(strchr(str_code, 'n') || strchr(str_code, 'N')) {
+    if (str_has_char(code, 'n') || str_has_char(code, 'N')) {
       enc = ONIG_ENCODING_ASCII;
     }
   }
@@ -224,10 +235,15 @@ onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
     if(int_flags & 0x2) { cflag |= ONIG_OPTION_EXTEND; }
     if(int_flags & 0x4) { cflag |= ONIG_OPTION_MULTILINE; }
   } else if(mrb_string_p(flag)) {
-    char const* str_flags = mrb_string_value_ptr(mrb, flag);
-    if(strchr(str_flags, 'i')) { cflag |= ONIG_OPTION_IGNORECASE; }
-    if(strchr(str_flags, 'x')) { cflag |= ONIG_OPTION_EXTEND; }
-    if(strchr(str_flags, 'm')) { cflag |= ONIG_OPTION_MULTILINE; }
+    if (str_has_char(flag, 'i')) {
+      cflag |= ONIG_OPTION_IGNORECASE;
+    }
+    if (str_has_char(flag, 'x')) {
+      cflag |= ONIG_OPTION_EXTEND;
+    }
+    if (str_has_char(flag, 'm')) {
+      cflag |= ONIG_OPTION_MULTILINE;
+    }
   } else {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown regexp flag: %S", flag);
   }
@@ -342,6 +358,21 @@ onig_steps_for(mrb_state* mrb, mrb_value str) {
   return limit == 0 ? ~0ULL : (unsigned long long)limit + (unsigned long long)RSTRING_LEN(str) * ONIG_STEPS_PER_BYTE;
 }
 
+// true for the error of a search that took more steps than its limit
+static mrb_bool
+onig_is_limit_error(int result) {
+#ifdef ONIG_HAVE_SEARCH_WITH_STEP_LIMIT
+  if (result == ONIGERR_SEARCH_STEP_LIMIT_OVER) { return TRUE; }
+#endif
+#ifdef ONIGERR_RETRY_LIMIT_IN_SEARCH_OVER
+  if (result == ONIGERR_RETRY_LIMIT_IN_SEARCH_OVER) { return TRUE; }
+#endif
+#ifdef ONIGERR_RETRY_LIMIT_IN_MATCH_OVER
+  if (result == ONIGERR_RETRY_LIMIT_IN_MATCH_OVER) { return TRUE; }
+#endif
+  return FALSE;
+}
+
 // Searches str from the byte position pos, and subtracts the steps that the
 // search took from *steps. It sets region, and neither Regexp.last_match nor
 // the global variables.
@@ -364,7 +395,10 @@ onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigR
   if (result != ONIG_MISMATCH && result < 0) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
     onig_error_code_to_str((OnigUChar*)err, result);
-    mrb_raise(mrb, E_REGEXP_ERROR, err);
+    mrb_value const exc = mrb_exc_new(mrb, E_REGEXP_ERROR, err, strlen(err));
+    // for the end of an mruby_set handler (ngx_mrb_is_search_limit_error)
+    if (onig_is_limit_error(result)) { mrb_iv_set(mrb, exc, MRB_SYM(search_limit), mrb_true_value()); }
+    mrb_exc_raise(mrb, exc);
   }
   // When str ends inside of a character, onigmo can take the whole length of
   // the character and end a match after the end of str.
@@ -587,8 +621,12 @@ option_to_str(char str[4], int options) {
   return str;
 }
 
+// Adds the source of an expression to str, as the text of one. A backslash goes
+// with the character after it, so that "\/" stays as it is; a slash without one
+// gets it. With space, white space stays as it is too: with the option x, it is
+// no part of what the expression matches.
 static mrb_value
-regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len) {
+regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len, mrb_bool space) {
   const char *pend;
   char buf[5];
 
@@ -597,12 +635,22 @@ regexp_expr_str(mrb_state *mrb, mrb_value str, const char *p, int len) {
     unsigned char c, cc;
 
     c = *p;
+    if (c == '\\' && pend - p > 1) {
+      const char *start = p;
+      // written as \n and the like below, which has a backslash already
+      if (!space && p[1] != ' ' && ISSPACE((unsigned char)p[1])) continue;
+      p++;
+      // all the bytes of a character outside ASCII
+      while ((unsigned char)*p >= 0x80 && pend - p > 1 && ((unsigned char)p[1] & 0xc0) == 0x80) p++;
+      mrb_str_cat(mrb, str, start, p - start + 1);
+      continue;
+    }
     if (c == '/') {
       buf[0] = '\\'; buf[1] = c;
       mrb_str_cat(mrb, str, buf, 2);
       continue;
     }
-    if (ISPRINT(c)) {
+    if (ISPRINT(c) || (space && ISSPACE(c))) {
       buf[0] = c;
       mrb_str_cat(mrb, str, buf, 1);
       continue;
@@ -637,7 +685,7 @@ onig_regexp_inspect(mrb_state *mrb, mrb_value self) {
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
   mrb_value str = mrb_str_new_lit(mrb, "/");
   mrb_value src = mrb_iv_get(mrb, self, MRB_IVSYM(source));
-  regexp_expr_str(mrb, str, (const char *)RSTRING_PTR(src), RSTRING_LEN(src));
+  regexp_expr_str(mrb, str, (const char *)RSTRING_PTR(src), RSTRING_LEN(src), FALSE);
   mrb_str_cat_lit(mrb, str, "/");
   char opts[4];
   if (*option_to_str(opts, onig_get_options(reg))) {
@@ -649,12 +697,14 @@ onig_regexp_inspect(mrb_state *mrb, mrb_value self) {
   return str;
 }
 
+// The options of the expression, then its whole source as it is, also when the
+// source starts with options of its own: "(?-mix:(?i:a))" for /(?i:a)/. The
+// source can be a part of a longer String, which has no NUL at its end, and can
+// have a NUL in it.
 static mrb_value
 onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   int options;
   const int embeddable = ONIG_OPTION_MULTILINE|ONIG_OPTION_IGNORECASE|ONIG_OPTION_EXTEND;
-  long len;
-  const char* ptr;
   mrb_value str = mrb_str_new_lit(mrb, "(?");
   char optbuf[5];
 
@@ -662,50 +712,6 @@ onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
   options = onig_get_options(reg);
   mrb_value src = mrb_iv_get(mrb, self, MRB_IVSYM(source));
-  ptr = RSTRING_PTR(src);
-  len = RSTRING_LEN(src);
-
- again:
-  if (len >= 4 && ptr[0] == '(' && ptr[1] == '?') {
-    int err = 1;
-    ptr += 2;
-    if ((len -= 2) > 0) {
-      do {
-        if(strchr(ptr, 'i')) { options |= ONIG_OPTION_IGNORECASE; }
-        if(strchr(ptr, 'x')) { options |= ONIG_OPTION_EXTEND; }
-        if(strchr(ptr, 'm')) { options |= ONIG_OPTION_MULTILINE; }
-        ++ptr;
-      } while (--len > 0);
-    }
-    if (len > 1 && *ptr == '-') {
-      ++ptr;
-      --len;
-      do {
-        if(strchr(ptr, 'i')) { options &= ~ONIG_OPTION_IGNORECASE; }
-        if(strchr(ptr, 'x')) { options &= ~ONIG_OPTION_EXTEND; }
-        if(strchr(ptr, 'm')) { options &= ~ONIG_OPTION_MULTILINE; }
-        ++ptr;
-      } while (--len > 0);
-    }
-    if (*ptr == ')') {
-      --len;
-      ++ptr;
-      goto again;
-    }
-    if (*ptr == ':' && ptr[len-1] == ')') {
-      OnigRegex rp;
-      ++ptr;
-      len -= 2;
-      err = onig_new(&rp, (OnigUChar*)ptr, (OnigUChar*)ptr + len, ONIG_OPTION_DEFAULT,
-                     ONIG_ENCODING_UTF8, OnigDefaultSyntax, NULL);
-      onig_free(rp);
-    }
-    if (err) {
-      options = onig_get_options(reg);
-      ptr = RSTRING_PTR(src);
-      len = RSTRING_LEN(src);
-    }
-  }
 
   if (*option_to_str(optbuf, options)) mrb_str_cat_cstr(mrb, str, optbuf);
 
@@ -716,7 +722,7 @@ onig_regexp_to_s(mrb_state *mrb, mrb_value self) {
   }
 
   mrb_str_cat_cstr(mrb, str, ":");
-  regexp_expr_str(mrb, str, ptr, len);
+  regexp_expr_str(mrb, str, RSTRING_PTR(src), RSTRING_LEN(src), TRUE);
   mrb_str_cat_cstr(mrb, str, ")");
   return str;
 }
@@ -742,8 +748,8 @@ match_data_actual_index(mrb_state* mrb, mrb_value self, mrb_value idx_value) {
     name = mrb_sym2name_len(mrb, mrb_symbol(idx_value), &sym_len);
     name_end = name + sym_len;
   } else if(mrb_string_p(idx_value)) {
-    name = mrb_string_value_ptr(mrb, idx_value);
-    name_end = name + strlen(name);
+    name = RSTRING_PTR(idx_value);
+    name_end = name + RSTRING_LEN(idx_value);
   } else { mrb_assert(FALSE); }
   mrb_assert(name && name_end);
 

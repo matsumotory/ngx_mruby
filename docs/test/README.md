@@ -57,7 +57,8 @@ can live in files of its own:
   12388 are taken by the second nginx, and 12357 also by the mode
   `stream_init` of `test/t/cases/_workers.rb`, which runs at another time;
   12393-12396 belong to the independent
-  UDP session checks in `_udp_wait_session.rb`, including its echo upstream).
+  UDP session checks in `_udp_wait_session.rb` and `_udp_wait_reload.rb`,
+  including their upstreams; the two cases run one after the other).
   Every port of that range has a user on `master`, on `next` or in the
   performance comparison, so a new
   stream fragment takes a free port of the range of the `http {}` fragments,
@@ -86,7 +87,7 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_udp_wait_reload.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below). `_source_download.sh` is the shell script with
@@ -99,8 +100,12 @@ can live in files of its own:
   itself goes there, because the two builds of `build_config.rb` have the
   gem.
   `mruby_utf8_string.rb` does the same with `test/mruby_utf8_string.rb`, which
-  has the core gems of the default build and `mrbgems/mruby3-compat` and
-  defines `MRB_UTF8_STRING`, under `build/nginx/mruby_utf8_string/`.
+  has the core gems of the default build, `mrbgems/mruby3-compat` and
+  `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, under
+  `build/nginx/mruby_utf8_string/`. `_regexp_utf8.rb` is the script that the
+  case runs with this mruby for the regular expressions: it prints results,
+  and whether the time and the memory of each method stay in proportion to the
+  length of the text.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
@@ -851,7 +856,7 @@ sh test.sh
 
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
 `--with-http_ssl_module`, `--with-http_auth_request_module`,
-`--with-http_realip_module`, `--with-http_v2_module`,
+`--with-http_realip_module`, `--with-http_v2_module`, `--with-threads`,
 `--with-http_slice_module`, `--with-http_dav_module`,
 `--with-http_addition_module`, `--with-http_sub_module`,
 `--with-http_gunzip_module`, `--with-stream`,
@@ -863,7 +868,8 @@ nginx was first configured with: the Makefile configures nginx again only when
 `build/nginx-X.Y.Z/objs/Makefile` does not exist (`build_dynamic/...` for
 `BUILD_DYNAMIC_MODULE`). After these options change, remove that file and run
 `test.sh` once without `ONLY_BUILD_NGX_MRUBY`; otherwise nginx stops at the
-test configuration with an "unknown directive" error. After changing
+test configuration with an "unknown directive" error, or the nginx of a test
+does not start ("aio threads" is unsupported on this platform). After changing
 `nginx_version` or `BUILD_DYNAMIC_MODULE`, run `test.sh` once without
 `ONLY_BUILD_NGX_MRUBY` as well: it then uses another build directory
 (`build/nginx-X.Y.Z` of the new version, or `build_dynamic/`), and configures

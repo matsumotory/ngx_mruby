@@ -462,6 +462,188 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
   return header;
 }
 
+/* The request whose Range is out of its list of headers now, and the list with
+ * it (ngx_mrb_range_hide). */
+ngx_http_request_t *ngx_mrb_range_request;
+static struct {
+  ngx_list_t headers;
+  /* the list without it: its last part with the array of this, and how many headers it has */
+  ngx_list_part_t *last;
+  void *last_elts;
+  ngx_uint_t left;
+  ngx_list_part_t *spare; /* for the first header that is added when no other one is left */
+  unsigned multi_linked : 1;
+} ngx_mrb_range;
+
+static ngx_flag_t ngx_mrb_is_range_header(const ngx_table_elt_t *h)
+{
+  return h->key.len == sizeof("Range") - 1 && ngx_strncasecmp(h->key.data, (u_char *)"Range", sizeof("Range") - 1) == 0;
+}
+
+/* Takes Range out of the list from which the modules of nginx make the request
+ * to an upstream, until ngx_mrb_range_show puts it back. The other parts of
+ * nginx find the header as before: r->headers_in.range stays, and so does the
+ * variable (ngx_mrb_get_header_variable). The parts of the new list are pieces
+ * of the arrays of the old one, so no header has another address. */
+ngx_int_t ngx_mrb_range_hide(ngx_http_request_t *r)
+{
+  ngx_list_t *headers = &r->headers_in.headers;
+  ngx_list_part_t first, *part, *last, *new, *spare = NULL;
+  ngx_table_elt_t *header;
+  ngx_uint_t i, start, left = 0;
+
+  if (ngx_mrb_range_request != NULL) {
+    ngx_mrb_range_restore(ngx_mrb_range_request);
+  }
+
+  if (r->headers_in.range == NULL || headers->part.elts == NULL) {
+    return NGX_OK;
+  }
+
+  first.nelts = 0;
+  first.next = NULL;
+  last = &first;
+
+  for (part = &headers->part; part != NULL; part = part->next) {
+    header = part->elts;
+    for (i = 0, start = 0; i <= part->nelts; i++) {
+      if (i < part->nelts && !ngx_mrb_is_range_header(&header[i])) {
+        continue;
+      }
+      // the headers from start to the one before this
+      if (i > start) {
+        if (last->nelts != 0) {
+          new = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
+          if (new == NULL) {
+            return NGX_ERROR;
+          }
+          last->next = new;
+          last = new;
+        }
+        last->elts = &header[start];
+        last->nelts = i - start;
+        last->next = NULL;
+        left += last->nelts;
+      }
+      start = i + 1;
+    }
+  }
+
+  if (left == 0) {
+    // one that is added must not take the place of another header
+    spare = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
+    first.elts = ngx_palloc(r->pool, headers->size);
+    if (spare == NULL || first.elts == NULL) {
+      return NGX_ERROR;
+    }
+  }
+
+  ngx_mrb_range_request = r;
+  ngx_mrb_range.headers = *headers;
+  ngx_mrb_range.left = left;
+  ngx_mrb_range.spare = spare;
+#if (nginx_version >= 1023000)
+  ngx_mrb_range.multi_linked = r->headers_in.multi_linked;
+#endif
+
+  headers->part = first;
+  headers->last = last == &first ? &headers->part : last;
+  // a header that is added gets a new part
+  headers->nalloc = ngx_max(headers->last->nelts, 1);
+  ngx_mrb_range.last = headers->last;
+  ngx_mrb_range.last_elts = headers->last->elts;
+
+  return NGX_OK;
+}
+
+/* No module has removed a header since ngx_mrb_range_hide: the parts up to the
+ * last one have as many headers as they had. The first part, which can be the
+ * last one as well, can have another array when all its headers are gone. One
+ * that removes a header sets its hash to 0, and the pointer in r->headers_in to
+ * NULL. */
+static ngx_flag_t ngx_mrb_range_kept(ngx_http_request_t *r)
+{
+  ngx_http_headers_in_t *in = &r->headers_in;
+  ngx_list_part_t *part;
+  ngx_uint_t n = 0;
+
+  if (in->range == NULL || in->range->hash == 0) {
+    return 0;
+  }
+  if (ngx_mrb_range.left == 0) {
+    return 1;
+  }
+  for (part = &in->headers.part; part != NULL; part = part->next) {
+    n += part->nelts;
+    if (part == ngx_mrb_range.last) {
+      return n == ngx_mrb_range.left && part->elts == ngx_mrb_range.last_elts;
+    }
+  }
+
+  return 0;
+}
+
+/* Puts Range back. A module can have added headers to the list, or removed some,
+ * in the meantime, and the next location and its upstream have to find them as
+ * that module left them. */
+void ngx_mrb_range_restore(ngx_http_request_t *r)
+{
+  ngx_list_t *headers = &r->headers_in.headers;
+  ngx_list_part_t *part, *added, *last;
+  ngx_table_elt_t *header;
+  ngx_uint_t i, nalloc;
+
+  ngx_mrb_range_request = NULL;
+#if (nginx_version >= 1023000)
+  // nginx has linked the headers of one name without it
+  r->headers_in.multi_linked = ngx_mrb_range.multi_linked;
+#endif
+
+  if (ngx_mrb_range_kept(r)) {
+    last = headers->last;
+    nalloc = headers->nalloc;
+    added = ngx_mrb_range.last->next;
+    if (ngx_mrb_range.left == 0 && headers->part.nelts != 0) {
+      // the first part, which had no header, has the first one that was added
+      added = ngx_mrb_range.spare;
+      *added = headers->part;
+      if (last == &headers->part) {
+        last = added;
+      }
+    }
+    *headers = ngx_mrb_range.headers;
+    if (added != NULL) {
+      headers->last->next = added;
+      headers->last = last;
+      headers->nalloc = nalloc;
+    }
+    return;
+  }
+
+  // the list of the module stays, and Range goes to its end
+  if (r->headers_in.range == NULL) {
+    return;
+  }
+  for (part = &ngx_mrb_range.headers.part; part != NULL; part = part->next) {
+    header = part->elts;
+    for (i = 0; i < part->nelts; i++) {
+      if (!ngx_mrb_is_range_header(&header[i]) || header[i].hash == 0) {
+        continue;
+      }
+      last = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
+      if (last == NULL) {
+        return;
+      }
+      last->elts = &header[i];
+      last->nelts = 1;
+      last->next = NULL;
+      headers->last->next = last;
+      headers->last = last;
+      headers->nalloc = 1;
+    }
+  }
+}
+
 /* A variable whose value nginx takes from the request headers */
 typedef struct {
   ngx_http_get_variable_pt get_handler; /* that of the module that defines the variable, and its data */
@@ -476,6 +658,16 @@ typedef struct {
   ngx_str_t header;
 } ngx_mrb_header_name_t;
 
+/* The variable with this index is $http_range */
+static ngx_flag_t ngx_mrb_is_range_variable(ngx_http_request_t *r, ngx_uint_t index)
+{
+  ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
+  ngx_http_variable_t *variable = cmcf->variables.elts;
+  ngx_str_t *name = &variable[index].name;
+
+  return name->len == sizeof("http_range") - 1 && ngx_strncmp(name->data, "http_range", sizeof("http_range") - 1) == 0;
+}
+
 /* The get handler of these variables. nginx keeps the value in r->variables,
  * which a request shares with its subrequests, and no_cacheable stays set for a
  * header that they can have different values of (ngx_mrb_header_changed): each of
@@ -485,7 +677,20 @@ static ngx_int_t ngx_mrb_get_header_variable(ngx_http_request_t *r, ngx_http_var
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   ngx_mrb_header_variable_t *variable = mmcf->header_variables.elts;
   unsigned no_cacheable = v->no_cacheable;
-  ngx_int_t rc = variable[data].get_handler(r, v, variable[data].data);
+  ngx_flag_t hidden = ngx_mrb_range_request == r && ngx_mrb_is_range_variable(r, variable[data].index);
+  ngx_list_t headers;
+  ngx_int_t rc;
+
+  // the value is that of the client also while nginx makes a request without
+  // the header
+  if (hidden) {
+    headers = r->headers_in.headers;
+    r->headers_in.headers = ngx_mrb_range.headers;
+  }
+  rc = variable[data].get_handler(r, v, variable[data].data);
+  if (hidden) {
+    r->headers_in.headers = headers;
+  }
 
   if (no_cacheable) {
     v->no_cacheable = 1;
@@ -1432,6 +1637,131 @@ static ngx_int_t ngx_mrb_remove_request_headers(ngx_http_request_t *r, ngx_list_
     *field = NULL;
   }
   return NGX_OK;
+}
+
+/* Whether the field of the response is one of the list that begins with part: nginx
+ * copies a field of an upstream with the pointer to its name. */
+static ngx_flag_t ngx_mrb_is_listed_header(ngx_list_part_t *part, ngx_table_elt_t *header)
+{
+  ngx_table_elt_t *h;
+  ngx_uint_t i = 0;
+
+  while ((h = ngx_mrb_next_header(&part, &i)) != NULL) {
+    if (h->key.data == header->key.data) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+/* Takes the fields of the list that begins with listed out of the header of the
+ * response. */
+static void ngx_mrb_drop_listed_headers(ngx_http_request_t *r, ngx_list_part_t *listed)
+{
+  static u_char none[] = "";
+  ngx_http_headers_out_t *out = &r->headers_out;
+  ngx_list_part_t *part = &out->headers.part;
+  ngx_table_elt_t *header, **field;
+  ngx_uint_t i = 0;
+  size_t offset;
+
+  /* the fields that nginx knows, which are next to each other. One can point at a
+   * field that a script has taken out of the list. */
+  for (offset = offsetof(ngx_http_headers_out_t, server); offset <= offsetof(ngx_http_headers_out_t, etag);
+       offset += sizeof(ngx_table_elt_t *)) {
+    field = (ngx_table_elt_t **)((u_char *)out + offset);
+    if (*field != NULL && ngx_mrb_is_listed_header(listed, *field)) {
+      *field = NULL;
+    }
+  }
+  out->override_charset = NULL;
+  ngx_memzero(&out->cache_control, sizeof(out->cache_control));
+  ngx_memzero(&out->link, sizeof(out->link));
+
+  while ((header = ngx_mrb_next_header(&part, &i)) != NULL) {
+    if (ngx_mrb_is_listed_header(listed, header)) {
+      header->hash = 0;
+      header->key.len = 0;
+      header->key.data = none;
+    }
+  }
+  /* a field without a name does not go out, also when this fails */
+  (void)ngx_mrb_remove_request_headers(r, &out->headers, none, 0, NULL);
+}
+
+/*
+ * For a response that takes the place of the one of the upstream, or of the one
+ * that the cache has from it, whose header nginx has copied: the fields of the
+ * upstream go, and those that a script or nginx has added stay. nginx copies a
+ * field with the pointer to its name, also one whose value it changes
+ * (proxy_cookie_path), and a script that sets a field puts one with a name of its
+ * own in the place of the others.
+ */
+void ngx_mrb_drop_upstream_header(ngx_http_request_t *r)
+{
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_http_headers_out_t *out = &r->headers_out;
+  ngx_table_elt_t *h;
+  ngx_flag_t copied = u != NULL && u->header_sent;
+
+#if (NGX_HTTP_CACHE)
+  copied = copied || (u != NULL && r->cached);
+#endif
+  if (!copied) {
+    return;
+  }
+
+  ngx_mrb_drop_listed_headers(r, &u->headers_in.headers.part);
+
+  h = u->headers_in.content_type;
+  if (h != NULL && out->content_type.data == h->value.data) {
+    ngx_str_null(&out->content_type);
+    ngx_str_null(&out->charset);
+    out->content_type_len = 0;
+    out->content_type_hash = 0;
+    out->content_type_lowcase = NULL;
+  }
+  out->status_line.len = 0;
+  out->last_modified_time = -1;
+}
+
+/* The parts of the list are copied, and the fields in them stay where they are when a
+ * script changes the list. */
+ngx_int_t ngx_mrb_save_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved)
+{
+  *saved = r->headers_out;
+  return ngx_mrb_copy_list_parts(&saved->headers);
+}
+
+/*
+ * For a response that takes the place of another one, whose header nginx has made.
+ * As nginx does in this case (ngx_http_clean_header), this takes all fields away, also
+ * those that a script has set before that header.
+ */
+void ngx_mrb_drop_response_header(ngx_http_request_t *r, ngx_http_headers_out_t *saved)
+{
+  ngx_http_headers_out_t *out = &r->headers_out;
+
+  ngx_mrb_drop_listed_headers(r, &saved->headers.part);
+
+  out->trailers.part.nelts = 0;
+  out->trailers.part.next = NULL;
+  out->trailers.last = &out->trailers.part;
+
+  if (out->content_type.data == saved->content_type.data) {
+    ngx_str_null(&out->content_type);
+    out->content_type_len = 0;
+    out->content_type_hash = 0;
+    out->content_type_lowcase = NULL;
+  }
+  if (out->charset.data == saved->charset.data) {
+    ngx_str_null(&out->charset);
+  }
+  out->status_line.len = 0;
+  out->content_length_n = -1;
+  out->content_offset = 0;
+  out->last_modified_time = -1;
 }
 
 /* The first header of the list that says how long a body is, or NULL. */

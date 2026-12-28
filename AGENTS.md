@@ -828,7 +828,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts (12357 also to the mode
   `stream_init` of `test/t/cases/_workers.rb`, at another time), 12393-12396 to the independent nginx
-  and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
+  and upstreams of `test/t/cases/_udp_wait_session.rb` and
+  `test/t/cases/_udp_wait_reload.rb`, 18202 to 18204 to the nginx
   of `test/t/cases/_upstream_notify.rb` (18204 also to the upstream of the mode
   `upstream_exiting` of `test/t/cases/_workers.rb`, at another time), 18244 to the client server of
   `test/conf/conf.d/cert_verify.conf`, 18245 to 18247 and 18249 to 18250 to the
@@ -845,7 +846,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/t/cases/mruby3_compat.rb`, 18173 and 18174 to the nginx that
   `test/t/cases/auto_ssl.rb` starts, 18303 and 18304 to the nginx and the
   upstream that `test/t/cases/_filter_redirect.rb` starts, 18319 to the raw
-  upstream of `test/t/cases/_response_framing_client.rb`, 18341 and 18342 to the
+  upstream of `test/t/cases/_response_framing_client.rb` and the FastCGI, uwsgi
+  and SCGI server of `test/t/cases/_output_filter_range_client.rb`, 18341 and 18342 to the
   upstream servers of `test/t/cases/_upstream_server_request.rb`, 18351 and 18352
   to those of `test/t/cases/_upstream_server_session.rb`, 18369 to the nginx with
   a master process that `test/t/cases/_workers.rb` starts, 18370 to 18379 to the
@@ -959,8 +961,8 @@ sh test.sh
     commit of mruby/mruby that upstream has published, applied as it is,
     with the tests that it changes (`git apply --directory=mruby`), in a
     commit of its own that names the upstream commit, or a change of this
-    repository (the last entry of this list). Each upstream commit is in
-    this list with the files, the commit and the reason, and goes away at
+    repository (the last two entries of this list). Each upstream commit is
+    in this list with the files, the commit and the reason, and goes away at
     the next update of `mruby/` to a release of mruby that has it:
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
@@ -1056,12 +1058,23 @@ sh test.sh
       Infinity"). With 37bd24a48, long numbers reach the reader of mruby
       4.1.1, which stops to count the digits at 100000, so that an exponent
       could make a small number of a large one.
-    - Changes of this repository, in `include/mruby.h`, `include/mruby/gc.h`,
-      `include/mruby/internal.h`, `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`,
-      `src/state.c`, `src/string.c`, `src/symbol.c`, `src/vm.c`,
-      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of
-      its own, and `git log -- mruby/` shows them. Apply them again at an
-      update of `mruby/`.
+    - `src/hash.c`, `include/mruby/internal.h`,
+      `mrbgems/mruby-bigint/core/bigint.c` and two tests of `test/t/hash.rb`
+      that took the places of the numbers for fixed: a change of this
+      repository, which no commit of mruby/mruby has. The place of a number
+      in the table of a Hash, and in those of `Array#uniq` and of a large
+      Set, comes from the hash function with a random key that places the
+      String keys, so that the time does not depend on what the numbers are.
+      It builds on the changes of `src/hash.c` for String keys in the entry
+      below. After an update of `mruby/`, apply it again after them, and run
+      `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
+      it.
+    - Other changes of this repository, in `include/mruby.h`,
+      `include/mruby/gc.h`, `include/mruby/internal.h`, `src/fp_uscale.c`,
+      `src/gc.c`, `src/hash.c`, `src/state.c`, `src/string.c`,
+      `src/symbol.c`, `src/vm.c`, `mrbgems/mruby-set/src/set.c` and
+      `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
+      shows them. Apply them again at an update of `mruby/`.
   - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).

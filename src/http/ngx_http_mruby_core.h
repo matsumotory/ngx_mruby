@@ -43,6 +43,8 @@ typedef struct ngx_mrb_filter_redirect_t {
   // the status and the status line of the response at the call
   ngx_uint_t status;
   ngx_str_t status_line;
+  // set from ngx_mrb_filter_redirect_start until the redirect
+  ngx_flag_t pending;
   // what ngx_mrb_filter_redirect_start changes in r until the redirect
   ngx_flag_t header_only;
   ngx_http_post_subrequest_t *post_subrequest;
@@ -164,13 +166,19 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_http_mruby_handler_kind_t async_ended_kind;
   // the status with which a handler ended the request when a subrequest resumed
   // it, until nginx has finalized that subrequest
-  // (ngx_mrb_async_status_event_handler), and that of an mruby_set handler for
-  // which nginx waited
+  // (ngx_mrb_async_status_event_handler), that of an mruby_set handler for which
+  // nginx waited, and the value of nginx for a content handler that ends without a
+  // response (ngx_mrb_async_end_unanswered)
   ngx_int_t async_ended_status;
   // set when an mruby_set handler that nginx did not wait for has ended the
   // request (ngx_mrb_async_end_request): what the handlers of this context
   // still wait for does not resume them
   unsigned async_request_ended : 1;
+  // set with async_request_ended when the location has begun a response of which
+  // nothing has gone out, until it is taken back (ngx_mrb_async_take_back)
+  unsigned async_takes_back : 1;
+  // set when ngx_mrb_close_unanswered has changed r->keepalive
+  unsigned closes_unanswered : 1;
   // the write event handler of the request while
   // ngx_mrb_async_http_next_subrequest is in its place
   ngx_http_event_handler_pt async_write_event_handler;
@@ -199,6 +207,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // again when nginx has selected another location for the URI
   unsigned uri_outside_location : 1;
   unsigned uri_outside_changes : 4;
+  // the functions of nginx that ngx_http_mruby_upstream_content_handler and
+  // ngx_http_mruby_upstream_create_request call without Range
+  ngx_http_handler_pt content_handler;
+  ngx_int_t (*create_request)(ngx_http_request_t *r);
 } ngx_http_mruby_ctx_t;
 
 /*
@@ -286,6 +298,9 @@ static ngx_inline mrb_sym ngx_http_mruby_sym(mrb_state *mrb, ngx_http_mruby_sym_
 #define NGX_HTTP_MRUBY_SYM(mrb, id) ngx_http_mruby_sym((mrb), NGX_HTTP_MRUBY_SYM_##id)
 
 void ngx_mrb_raise_error(mrb_state *mrb, mrb_value obj, ngx_http_request_t *r);
+// true for the exception of a search with a regular expression that took more
+// steps than its limit (mrbgems/mruby-onig-regexp)
+ngx_flag_t ngx_mrb_is_search_limit_error(mrb_state *mrb, mrb_value exc);
 void ngx_mrb_raise_connection_error(mrb_state *mrb, mrb_value exc, ngx_connection_t *c);
 void ngx_mrb_raise_cycle_error(mrb_state *mrb, mrb_value obj, ngx_cycle_t *cycle);
 void ngx_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf);
@@ -295,11 +310,14 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 
 ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                         ngx_http_mruby_handler_kind_t kind);
+ngx_int_t ngx_mrb_filter_redirect_drop_header(ngx_http_request_t *r);
 ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in);
 
 // kind is the handler that ran: a content handler that ends without output
 // answers 500 there (see ngx_mrb_content_ends_without_response)
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind);
+void ngx_mrb_keep_unanswered(ngx_http_request_t *r);
+void ngx_mrb_close_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect);
 ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_request_t *r);

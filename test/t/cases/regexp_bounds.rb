@@ -53,6 +53,37 @@ t.assert('regexp bounds', 'an expression that ends inside of a character') do
   t.assert_equal [200, 'nil nil'], regexp_bounds('truncated-pattern')
 end
 
+t.assert('regexp bounds', 'the name of a group from a part of a String') do
+  t.assert_equal [200, '"b" 1 [1, 2] IndexError IndexError'], regexp_bounds('group-name')
+end
+
+t.assert('regexp bounds', 'the options of an expression from a part of a String') do
+  t.assert_equal [200, '0 1'], regexp_bounds('options')
+end
+
+t.assert('regexp bounds', 'an expression with an escaped slash or with white space inside another one') do
+  code, body = regexp_bounds('inside')
+  t.assert_equal 200, code
+  t.assert_equal <<~'TEXT'.split("\n"), body.to_s.split("\n")
+    [0, 0, nil, "(?-mix:\\Aa\\/b\\z)", "/\\Aa\\/b\\z/"]
+    [0, 0, 0, "(?-mix:[\\/]a\\/)", "/[\\/]a\\//"]
+    [0, 0, 0, "(?x-mi:a\tb\r\n c)", "/a\\tb\\r\\n c/x"]
+    [0, 0, 0, "(?x-mi:a # \\/\n b)", "/a # \\/\\n b/x"]
+    [0, 0, 0, "(?-mix:(?x: a\n b))", "/(?x: a\\n b)/"]
+    [0, 0, 0, "(?x-mi:a\\\nb\\ c)", "/a\\nb\\ c/x"]
+    [0, 0, 0, "(?-mix:a\n\tb)", "/a\\n\\tb/"]
+    [0, 0, 0, "(?-mix:\\U\\\\)", "/\\U\\\\/"]
+  TEXT
+end
+
+t.assert('regexp bounds', 'an expression whose source is a part of a String') do
+  code, body = regexp_bounds('source')
+  t.assert_equal 200, code
+  t.assert_equal ['["(?-mix:(?i:A))", "/(?i:A)/", true, 0, nil, nil]',
+                  '["(?-mix:(?i)A)", "/(?i)A/", true, 0, nil, nil]',
+                  '["(?-mix:(?i:A\\\\000b))", "/(?i:A\\\\000b)/", true, 0, nil, nil]'], body.to_s.split("\n")
+end
+
 t.assert('regexp bounds', 'a text with a part of a character, in a search without case') do
   t.assert_equal [200, "nil nil nil 2 0 1\nnil nil nil nil 0 1\nnil nil nil nil 0 1"], regexp_bounds('incomplete-character')
 end
@@ -78,6 +109,14 @@ end
 t.assert('regexp bounds', 'searches within the limit, and other limits') do
   t.assert_equal [200, '[20000, 220000, nil, 20000]'], regexp_bounds('within-the-limit')
   t.assert_equal [200, '["RegexpError", "nil", "ArgumentError", "TypeError", 100000000, 5, 100000000]'], regexp_bounds('step-limit')
+end
+
+t.assert('regexp bounds', 'a search in the code of mruby_set that takes more steps than the limit') do
+  got = ['aaa', 'aab', "#{'a' * 40}b"].map do |args|
+    res = HttpRequest.new.get base(18393) + '/set?' + args
+    res.code == 200 ? [200, res['body']] : res.code
+  end
+  t.assert_equal [[200, '[found]'], [200, '[none]'], 500], got
 end
 
 t.report

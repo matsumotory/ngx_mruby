@@ -20,9 +20,11 @@
 # The script prints one line "KEY=VALUE" for each exchange, KEY with "fast_" or
 # "slow_" in front, and the lines that private_nginx describes. VALUE has a part
 # for each request, joined with ", ": the status and the body of the response
-# ("200 file"), "closed" when nginx closed the connection without one, or "no
-# answer" when none came in WAIT seconds. That of "socket" is what came on the
-# connection, with " | " for the header after its first line. In a KEY with
+# ("200 file"), with "-" for the body of another status, except for that of a 412
+# which is not a page of nginx ("412 failed"), "closed" when nginx closed the
+# connection without a response, or "no answer" when none came in WAIT seconds.
+# That of "socket" is what came on the connection, with " | " for the header after
+# its first line. In a KEY with
 # "_last_" the request is the last one of the connection: the client says so with
 # "Connection: close", or with the end of what it sends.
 
@@ -80,7 +82,8 @@ class Client
 
     length = head[/^Content-Length: (\d+)/i, 1].to_i
     body = read { @data.slice!(0, length) if @data.bytesize >= length }
-    "#{status} #{status == '200' ? body : '-'}"
+    shown = status == '200' || (status == '412' && !body.to_s.start_with?('<html>'))
+    "#{status} #{shown ? body : '-'}"
   rescue Errno::EPIPE, Errno::ECONNRESET
     :closed
   end
@@ -188,6 +191,22 @@ def servers(speed, check)
             mruby_access_handler_code '#{WAITS}';
         }
 
+        # nginx answers 412 for the output of the handler when the condition of the
+        # request does not hold, and another location has the page for it
+        location /rewrite_output/ {
+            mruby_rewrite_handler_code 'Nginx::Async::HTTP.sub_request "/check"; Nginx.rputs "file"';
+            error_page 412 /failed;
+        }
+        location /access_output/ {
+            mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check"; Nginx.rputs "file"';
+            error_page 412 /failed;
+        }
+        location /content_output/ {
+            mruby_content_handler_code 'Nginx::Async::HTTP.sub_request "/check"; Nginx.rputs "file"';
+            error_page 412 /failed;
+        }
+        location = /failed { return 200 "failed"; }
+
         # the handler of the location that answers for the status waits as well
         location /error_page/ {
             mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check"; Nginx.return Nginx::HTTP_FORBIDDEN';
@@ -281,7 +300,7 @@ EXCHANGES = {}
   EXCHANGES["#{name}_head"] = [server, ['HEAD', path], ['GET', '/index.html']]
   EXCHANGES["#{name}_304"] = [server, ['GET', path, SINCE], ['GET', '/index.html']]
 end
-%w[rewrite access access_without_result rewrite_and_access].each do |name|
+%w[rewrite access access_without_result rewrite_and_access rewrite_output access_output content_output].each do |name|
   EXCHANGES["#{name}_412"] = ['locations', ['GET', "/#{name}/index.html", "If-Match: \"other\"\r\n"], ['GET', '/index.html']]
 end
 LAST = %w[rewrite_and_access rewrite_and_auth_request rewrite_and_refusal set_and_access three].freeze
@@ -352,6 +371,37 @@ def set_server(speed, check, later)
             auth_basic_user_file users;
             auth_delay 200ms;
             mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+        }
+
+        # the location answers while the subrequest runs, with 412 for a request whose
+        # condition does not hold
+        location /condition/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+        }
+        location /condition_page/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            error_page 412 /failed;
+        }
+        location = /failed { return 200 "failed"; }
+        location /condition_and_two/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+        }
+        # the response is in the cache after the first request
+        location /condition_cached/ {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            proxy_cache answers;
+            proxy_cache_key $host$uri;
+            proxy_cache_valid 200 1h;
+            proxy_pass http://127.0.0.1:18370/;
+        }
+        # so are its parts, from which nginx puts it together
+        location = /condition_parts {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            #{PARTS_FROM_CACHE}
         }
 
         # nginx reads the body of the request while the subrequest runs
@@ -470,6 +520,25 @@ end
   SET_EXCHANGES[name] = ['set', ['POST', "/#{name}", "Content-Length: 4\r\n", 'body'], %w[GET /index.html]]
 end
 
+# The conditions of a request for index.html
+FAILS = { 'match' => "If-Match: \"other\"\r\n", 'since' => "If-Unmodified-Since: Mon, 01 Jan 1990 00:00:00 GMT\r\n" }.freeze
+HOLDS = { 'match' => "If-Match: \"other\", \"#{MODIFIED.to_i.to_s(16)}-4\"\r\n", 'any' => "If-Match: *\r\n",
+          'since' => SINCE.sub('Modified', 'Unmodified') }.freeze
+%w[condition condition_page condition_and_two].product(%w[GET HEAD], FAILS.to_a) do |name, method, (key, header)|
+  SET_EXCHANGES["#{name}_#{method}_#{key}_fails"] = ['set', [method, "/#{name}/index.html", header], %w[GET /index.html]]
+end
+HOLDS.each do |key, header|
+  SET_EXCHANGES["condition_GET_#{key}_holds"] = ['set', ['GET', '/condition/index.html', header], %w[GET /index.html]]
+end
+SET_EXCHANGES['condition_cached'] = ['set', %w[GET /condition_cached/index.html],
+                                     ['GET', '/condition_cached/index.html', HOLDS['match']],
+                                     ['GET', '/condition_cached/index.html', FAILS['match']], %w[GET /index.html]]
+%w[GET HEAD].product(FAILS.to_a).each do |method, (key, header)|
+  SET_EXCHANGES["condition_parts_#{method}_#{key}_fails"] = ['set', %w[GET /condition_parts],
+                                                             ['GET', '/condition_parts', "If-Match: \"parts\"\r\n"],
+                                                             [method, '/condition_parts', header], %w[GET /index.html]]
+end
+
 def exchange_all(nginx, result, speed, all)
   # nginx has 64 connections
   all.each_slice(20) do |exchanges|
@@ -502,6 +571,8 @@ if ARGV[0] == 'set'
     http {
         default_type text/plain;
         limit_req_zone $server_name zone=delayed:64k rate=5r/s;
+        proxy_cache_path cache keys_zone=answers:128k;
+        proxy_cache_path parts keys_zone=parts:128k;
     #{set_server('fast', FAST, 100)}
     #{set_server('slow', SLOW, 150)}
     }
