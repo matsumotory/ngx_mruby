@@ -4,13 +4,13 @@
 // with the examples, and the not-found page. The film itself needs a graphics
 // processor: check-home-film.mjs. Its first screen is checked here.
 //
-// The asks ("The asks of the home page"): the button of the header and the one
-// in the ruby copy a text to the letter, the button says so, and nothing on the
-// page moves. The card shows the same text, and hands over what a reader has
-// changed in it. It is a step of the browser's history, and whatever closes it
-// brings the reader back to the same place and the focus to what was pressed.
-// All of it works with the keyboard alone, with a refused clipboard, in a
-// browser without popovers, and without scripts the asks open their cards.
+// The asks ("The asks of the home page"): every button that hands over an ask
+// opens its card, and the list of the other asks opens theirs. The card copies
+// its text to the letter, says so, and moves nothing; it hands over what a
+// reader has changed in it. It is a step of the browser's history, and whatever
+// closes it brings the reader back to the same place and the focus to what was
+// pressed. All of it works with the keyboard alone, with a refused clipboard, in
+// a browser without popovers, and without scripts a list opens the cards.
 //
 // The motion is checked against "The pictures of the home page": the lights
 // after the load are painted layers and the words of the first screen, run
@@ -33,9 +33,10 @@ import { themeColors } from './lib/tokens.mjs';
 import { claudeLink, codexLink } from './lib/page-actions.mjs';
 import { examples } from './lib/proxy-examples.mjs';
 import { SITE_URL } from './lib/site.mjs';
-import { ASKS, askText, ownText } from '../src/home-page/asks.mjs';
-import { END, WINDOWS, WORDS, askAt, scroll } from '../src/home-page/film/plan.js';
+import { ASKS, LIST, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
+import { ANSWERS, END, OFFERS, WINDOWS, WORDS, askAt, scroll } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
+import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME } from '../src/home-page/text.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
@@ -49,7 +50,7 @@ const engines = [chromium, webkit].filter((engine) => !options.engine || engine.
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
 // site/DESIGN.md, "The home page": the longest page whose parts stand below each other
-const HEIGHT = { pc: 7000, phone: 5400 };
+const HEIGHT = { pc: 7000, phone: 5500 };
 // What the film loads: its program, its index and its pictures
 const FILM = /\/_astro\/(film|files-(pc|phone)|(pc|phone)(-[\w-]+)?)\.[\w-]+\.(js|json|bin|avif)$/, PROGRAM = /\/_astro\/film\.[\w-]+\.js$/;
 const MOTION_END = 5000;
@@ -118,8 +119,8 @@ const measure = (page) => page.evaluate((rubies) => {
     title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), samples: shown('.schemes label').map(box),
     ruby: { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width },
     left: [...shown(':is(.home h1, .scene h2) .phrase').map((el) => [el.textContent, line(el).left]), ...shown('.home-header .site-title, .watch').map((el) => [el.className, box(el).left])],
-    parts: [...document.querySelectorAll('.part')].map((part) => ({
-      name: part.className, ...box(part),
+    parts: shown('.part').map((part) => ({
+      name: part.dataset.words, ...box(part),
       pictures: (part.matches('.see') ? shown('.photo .lit img') : shown(`.${part.className.split(' ').at(-1)} .panel img`)).map((image) => ({ ...box(image.closest('.panel, .photo')), isThere: image.complete && image.naturalWidth > 0 })),
     })),
     controls: shown(':is(.home, .home-header, .home-footer) :is(a, button, label, input:not(label input))').filter((el) => el.matches('a, button, label') || getComputedStyle(el).visibility !== 'hidden').map((el) => [el.textContent.trim() || el.getAttribute('aria-label') || el.className, Math.min(box(el).width, box(el).height)]),
@@ -164,13 +165,13 @@ async function checkLayout(page, phone, shouldBeFilm = false) {
   checkFirst(got, false);
   await checkSideways(page, '');
   for (const edge of ['left', 'right']) assert.ok(Math.abs(footer[edge] - header[edge]) <= 1, `the footer and the header share the ${edge} edge`);
-  assert.ok(got.left.length >= 8 + shouldBeFilm, 'the logo, the title and the headings are measured');
+  assert.ok(got.left.length >= 3 + 2 * SCENES.length + shouldBeFilm, 'the logo, the title and the headings are measured');
   for (const [name, left] of got.left) assert.ok(Math.abs(left - header.left) <= 1.5, `"${name}" starts at ${left.toFixed(1)}, not at the common left edge ${header.left}`);
   for (const [name, least] of got.controls) assert.ok(least >= 24, `"${name}": a target of ${least} px, under 24`);
   if (shouldBeFilm) return assert.equal(Math.round(got.height - (footer.bottom - footer.top)), Math.round((WINDOWS + 1) * viewport.height), `the film is as long as ${WINDOWS} windows, and stays in the window until then`);
   // Every part has its pictures, which cover it, and nothing is between two of them.
   for (const [i, { name, left, top, bottom, right, pictures }] of parts.entries()) {
-    assert.equal(pictures.length, i === 0 || i === parts.length - 1 ? 1 : 2, `${name} has its pictures: before and after of a scene, and one of the first screen and of the end`);
+    assert.equal(pictures.length, i ? Object.keys(PANELS[name]).length : 1, `${name} has its pictures (panels.mjs)`);
     for (const picture of pictures) assert.ok(picture.left <= left + 0.5 && picture.right >= right - 0.5, `the picture of ${name} does not go from edge to edge`);
     // The photograph of the first screen goes over into the dark where the window is not high enough for it (home.css).
     if (i) assert.ok(pictures[0].top <= top + 0.5 && pictures.at(-1).bottom >= bottom - 0.5, `the pictures of ${name} do not cover it`);
@@ -204,15 +205,21 @@ async function checkCuts(page, what, parts = '.home-header, .part, .home-footer'
   }, parts);
   assert.deepEqual(cut, [], `a word is cut ${what}`);
 }
-/** At the end, what one says to an agent, the names below it and the round buttons do not lie over each other. */
-async function checkEnd(page, what) {
-  const over = await page.evaluate(() => {
-    const shown = (q) => [...document.querySelectorAll(q)].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { name: el.textContent.trim().slice(0, 20) || el.className || el.name, left, right, top, bottom }; });
-    const boxes = shown('.says .now .phrase, .handover > .pill, .handover .ways > *, .names label, .rounds button'), found = [];
+/** What a part of the page says, what one can press there, the header and the round buttons do not lie over each other. */
+async function checkApart(page, name, what) {
+  const { over, count } = await page.evaluate((part) => {
+    const shown = (q) => [...document.querySelectorAll(q)].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((el) => {
+      const range = document.createRange(), isLine = el.matches('.phrase, p span');
+      range.selectNodeContents(el);
+      const { left, right, top, bottom } = (isLine ? range : el).getBoundingClientRect();
+      return { name: el.textContent.trim().slice(0, 24) || el.getAttribute('aria-label') || el.className, left, right, top, bottom };
+    });
+    const own = `.part[data-words="${part}"]`, boxes = shown(`${own} .phrase, ${own} :is(.pill, .link, .note), ${own} .more p > span, .rounds[data-away] button, .home-header > *`), found = [];
     boxes.forEach((a, i) => { for (const b of boxes.slice(i + 1)) if (a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) found.push(`${a.name} and ${b.name}`); });
-    return found;
-  });
-  assert.deepEqual(over, [], `at the end, these lie over each other ${what}`);
+    return { over: found, count: boxes.length };
+  }, name);
+  assert.ok(count >= 4, `${name} ${what} has ${count} things to compare`);
+  assert.deepEqual(over, [], `in ${name}, these lie over each other ${what}`);
 }
 
 /** The logo, the links and the button of the header stand beside each other, also when the root has a larger text. */
@@ -330,9 +337,9 @@ async function checkPictures(page) {
 async function checkPrint(page) {
   await page.emulateMedia({ media: 'print' });
   const got = await page.evaluate(() => {
-    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .says .now .phrase, .home-versions a, .home-footer nav a')];
+    const words = [...document.querySelectorAll('.home h1 .phrase, .scene h2 .phrase, .says .phrase, .home-versions a, .home-footer nav a')];
     return {
-      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .names, .card, .ticket, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
+      painted: [...document.querySelectorAll('.home [data-paint], .home :is(button, input, [data-app]), .schemes, .more, .card, .home-header .pill')].filter((el) => el.checkVisibility()).map((el) => el.className || el.tagName),
       count: words.length,
       lost: words.filter((el) => !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || getComputedStyle(el).maskImage !== 'none').map((el) => el.textContent),
       light: words.filter((el) => getComputedStyle(el).color !== 'rgb(0, 0, 0)').map((el) => el.textContent),
@@ -343,7 +350,7 @@ async function checkPrint(page) {
   assert.deepEqual(got.painted, [], 'a printed page has no picture and nothing to press');
   assert.ok(got.count >= 18, `the words of a printed page are looked at (${got.count})`);
   assert.deepEqual([got.lost, got.light], [[], []], 'a printed page has its words, dark on white');
-  assert.ok(got.height < 1500 && got.beyond === 0, `a printed page has no empty parts (${got.height} px), and no word beyond its edge`);
+  assert.ok(got.height < 1700 && got.beyond === 0, `a printed page has no empty parts (${got.height} px), and no word beyond its edge`);
 }
 
 /** Text of twice the size from the start, as a reader has set it in the browser */
@@ -357,7 +364,7 @@ async function checkForcedColors(page) {
   await page.emulateMedia({ forcedColors: 'active' });
   const got = await page.evaluate(() => {
     const edge = (q) => { const s = getComputedStyle(document.querySelector(q)); return ['borderTop', 'outline'].some((line) => parseFloat(s[`${line}Width`]) > 0 && s[`${line}Style`] !== 'none'); };
-    return { paints: [...document.querySelectorAll('.schemes i')].filter((el) => getComputedStyle(el).backgroundImage.includes('samples')).length, without: ['.paper', '.ticket', '.home-header .pill', '.handover > .pill'].filter((q) => !edge(q)) };
+    return { paints: [...document.querySelectorAll('.schemes i')].filter((el) => getComputedStyle(el).backgroundImage.includes('samples')).length, without: ['.paper', '.home-header .pill', '.handover > .pill', '.try'].filter((q) => !edge(q)) };
   });
   await page.emulateMedia({ forcedColors: 'none' });
   assert.equal(got.paints, SCHEMES.length, 'the samples of the paints are lost with forced colors');
@@ -372,17 +379,17 @@ async function checkForcedColors(page) {
 async function checkContrast(page, parts) {
   const { width, height } = page.viewportSize(), weak = [];
   for (const [part, edge] of parts) {
-    let left = (await page.evaluate(linesOf, { parts: part, withHidden: true })).map((_, i) => i);
+    let left = (await page.evaluate(linesOf, { parts: part })).map((_, i) => i);
     assert.ok(left.length >= 2, `${part} has ${left.length} lines of words`);
     while (left.length) {
-      const { text, top } = (await page.evaluate(linesOf, { parts: part, withHidden: true }))[left[0]];
+      const { text, top } = (await page.evaluate(linesOf, { parts: part }))[left[0]];
       await page.locator(part).first().evaluate((el, by) => { (el.closest('.card') ?? document.documentElement).scrollTop += by; }, Math.floor(top - edge));
       await rests(page);
-      const lines = await page.evaluate(linesOf, { parts: part, withHidden: true });
+      const lines = await page.evaluate(linesOf, { parts: part });
       const read = left.filter((i) => lines[i].top >= edge - 1 && lines[i].top + lines[i].height <= height);
       assert.ok(read.length, `${part}: "${text}" cannot be read whole in the window`);
       // Without scripts, addStyleTag waits for good.
-      const hidden = await page.evaluateHandle((content) => { const style = document.createElement('style'); style.textContent = content; document.head.append(style); return style; }, 'body :not([data-paint], [data-paint] *), ::placeholder { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }');
+      const hidden = await page.evaluateHandle((content) => { const style = document.createElement('style'); style.textContent = content; document.head.append(style); return style; }, 'body :not([data-paint], [data-paint] *) { color: transparent !important; text-decoration-color: transparent !important; transition: none !important } .icon, .ring { visibility: hidden !important }');
       const png = await page.screenshot({ scale: 'css' });
       await hidden.evaluate((element) => element.remove());
       const measured = await contrasts(png, read.map((i) => lines[i]));
@@ -396,13 +403,13 @@ async function checkContrast(page, parts) {
 
 // ---- The asks ----
 const OPEN = ':is(:popover-open, [data-open])'; // ask.js opens with an attribute where a browser has no popovers
-const GOAL = 'One <b>gateway</b> & 3 keys', TICKET_STAYS = 7000; // milliseconds
+const MORE = 'One <b>gateway</b> & 3 keys';
 const WAYS = ['click', 'Enter', 'Space'];
-/** Until everything stands where the last press has put it: the page scrolls in the next frame. */
-/** Two frames later. Without scripts, a page calls nothing back, so a short while has to do. */
+/** Two frames later: until everything stands where the last press has put it. Without scripts, a page calls nothing back, so a short while has to do. */
 const rests = (page) => Promise.race([page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); })), ...(page.hasNoScripts ? [page.waitForTimeout(150)] : [])]);
 const pillOf = (page) => page.locator('.home-header .pill');
-const choose = (page, name) => page.locator('.names label', { has: page.locator(`input[value="${name}"]`) }).click();
+const othersOf = (page) => page.locator('.more .link');
+const titleOf = (lang, name) => (name === 'words' ? HOME[lang].own : ASKS[lang][name].say.join(lang === 'ja' ? '' : ' '));
 // Notes what the page gives to the clipboard, which only Chromium lets a program read, and to another app.
 const noteCopies = (page) => page.evaluate(() => {
   const own = navigator.clipboard.writeText.bind(navigator.clipboard);
@@ -410,44 +417,41 @@ const noteCopies = (page) => page.evaluate(() => {
   if (navigator.share) navigator.share = ({ text }) => { window.shared = text; return Promise.resolve(); };
 });
 const refuse = (page) => page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
-// The places of everything on the page, which a copy must not move. In the film, what is said goes into the ruby for a
-// moment, and comes back to its place.
-const places = (page) => page.evaluate(() => {
-  const place = (el) => {
-    if (el.matches('.says')) return [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
-    const { left, top, width, height } = el.getBoundingClientRect();
-    return [left, top, width, height].map((x) => x.toFixed(1));
-  };
-  const parts = document.querySelectorAll('.home-header, .home-header > *, .part, .words > *, .handover, .handover > *, .names label, .rounds button, .home-footer');
+/** The places of everything on a card and of the page behind it, which a copy must not move */
+const places = (page) => page.evaluate((open) => {
+  const place = (el) => { const { left, top, width, height } = el.getBoundingClientRect(); return [left, top, width, height].map((x) => x.toFixed(1)); };
+  const parts = document.querySelectorAll(`.card${open} *, .home-header, .home-header > *, .part, .handover > *, .rounds button, .home-footer`);
   return JSON.stringify([scrollY, document.documentElement.scrollHeight, ...[...parts].filter((el) => el.checkVisibility()).map((el) => [el.className || el.tagName, ...place(el)])]);
-});
+}, OPEN);
+/** Presses a button with the mouse or with a key */
+async function press(page, button, way = 'click') {
+  if (way === 'click') return button.click();
+  await button.focus();
+  await page.keyboard.press(way);
+}
 
-/** One press on a button that hands over an ask: its text is copied to the letter, the button says so, and nothing moves. */
-async function checkHanded(page, engine, { button, way = 'click', text, lang, when }) {
-  const { copied } = HOME[lang];
-  await button.scrollIntoViewIfNeeded();
-  await rests(page);
+/** The button of a card: its text is copied to the letter, the button and a screen reader say so, and nothing moves. */
+async function checkCopied(page, engine, { card, way, text, lang, when }) {
+  const button = card.locator('[data-copy]'), { copied } = HOME[lang];
+  await page.waitForFunction(() => !document.getAnimations().length); // The card has come to its place.
   const before = await places(page);
   await alone(async () => {
     await page.evaluate(() => { window.copied = null; });
-    if (way === 'click') await button.click();
-    else {
-      await button.focus();
-      await page.keyboard.press(way);
-    }
+    await press(page, button, way);
     await page.waitForFunction(() => window.copied !== null, null, { timeout: 3000 }).catch(() => assert.fail(`${when}: nothing is copied`));
     assert.equal(await page.evaluate(() => window.copied), text, `${when}: the copied text`);
     if (engine === chromium) assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text, `${when}: the text on the clipboard`);
   });
   await page.waitForFunction(([el, label]) => el.textContent.trim() === label && document.getElementById('ask-status').textContent === label, [await button.elementHandle(), copied], { timeout: 3000 }).catch(() => assert.fail(`${when}: the button and the status do not say that the text is copied`));
-  assert.equal(await places(page), before, `${when}: a press moves something`);
+  const [was, is] = [before, await places(page)].map((all) => JSON.parse(all));
+  assert.deepEqual(is.filter((one, i) => JSON.stringify(one) !== JSON.stringify(was[i])), [], `${when}: a press moves something`);
 }
 /** The ways to go on with a text: the links to two apps on a computer, and the button that sends it to another app elsewhere */
-async function checkWays(page, scope, text, when) {
-  const ways = page.locator(scope), isComputer = await page.evaluate(() => matchMedia('(min-width: 641px) and (hover: hover)').matches);
-  assert.deepEqual(await ways.locator('[data-app]').evaluateAll((links) => links.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
-  assert.equal(await ways.locator('[data-app]:visible').count(), isComputer ? 2 : 0, `${when}: the links to an app are there on a computer only`);
-  const send = ways.locator('[data-share]:visible'), canSend = !isComputer && await page.evaluate(() => 'share' in navigator);
+async function checkWays(page, card, text, when) {
+  const isComputer = await page.evaluate(() => matchMedia('(min-width: 641px) and (hover: hover)').matches);
+  assert.deepEqual(await card.locator('[data-app]').evaluateAll((links) => links.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
+  assert.equal(await card.locator('[data-app]:visible').count(), isComputer ? 2 : 0, `${when}: the links to an app are there on a computer only`);
+  const send = card.locator('[data-share]:visible'), canSend = !isComputer && await page.evaluate(() => 'share' in navigator);
   assert.equal(await send.count(), canSend ? 1 : 0, `${when}: the button that sends the text is there where the browser can do it`);
   if (!canSend) return;
   await send.click();
@@ -456,14 +460,13 @@ async function checkWays(page, scope, text, when) {
 
 /** What is open, as the page and the browser's history have it, what cannot be reached, and where the reader is */
 const stateOf = (page) => page.evaluate((open) => ({
-  open: [...document.querySelectorAll('.card')].find((card) => card.matches(open))?.id.slice(5) ?? 'nothing',
+  open: [...document.querySelectorAll('.card')].filter((card) => card.matches(open)).map((card) => card.id.slice(5)).join() || 'nothing',
   step: history.state?.card?.slice(5) ?? 'nothing',
-  ticket: document.querySelector('.ticket').matches(open),
   behind: ['.site-skip-link', '.home-header', 'main', '.home-footer'].map((part) => Boolean(document.querySelector(part).closest('[inert]'))),
   scroll: Math.round(scrollY),
 }), OPEN);
 /** Waits until this card is open, or nothing, in the page and in its step of the browser's history, and nothing behind it can be reached. */
-async function expectOpen(page, what, when, scroll) {
+async function expectOpen(page, what, when, scrolled) {
   let state;
   for (let i = 0; i < 60; i++) {
     state = await stateOf(page);
@@ -475,7 +478,7 @@ async function expectOpen(page, what, when, scroll) {
   await rests(page);
   await rests(page);
   state = await stateOf(page);
-  if (scroll !== undefined) assert.ok(Math.abs(state.scroll - scroll) <= 1, `${when}: the page goes from ${scroll} to ${state.scroll} px`);
+  if (scrolled !== undefined) assert.ok(Math.abs(state.scroll - scrolled) <= 1, `${when}: the page goes from ${scrolled} to ${state.scroll} px`);
 }
 /** The ways to close a card */
 const CLOSE = {
@@ -489,96 +492,96 @@ const hasFocus = (page, locator, when) => locator.elementHandle()
   .then((element) => page.waitForFunction((el) => el === document.activeElement, element, { timeout: 2000 }))
   .catch(() => assert.fail(`${when}: the focus does not come back to what was pressed`));
 
-/** A card shows the text that is copied, and closes to where the reader was. `open` is pressed, and `back` has the focus afterwards. */
-async function checkCard(page, { open, back = open, name, text, close, when }) {
-  const { scroll } = await stateOf(page), card = page.locator(`#card-${name}`);
-  await open.click();
-  await expectOpen(page, name, `${when}: its card`, scroll);
-  assert.ok(!(await stateOf(page)).ticket, `${when}: the ticket is still there beside the card`);
+/**
+ * A button opens the card of its ask: the reader sees the text, copies it or goes on with it, and is where they were
+ * when the card closes. From the list, the card takes the place of the list, and the reader comes back to the page.
+ */
+async function checkCard(page, engine, { open, name, lang, way = 'click', close = CLOSES[0], text = askText(lang, name), isListed = false, when }) {
+  const card = page.locator(`#card-${name}`), back = isListed ? othersOf(page) : open;
+  if (isListed) await othersOf(page).scrollIntoViewIfNeeded();
+  else await open.scrollIntoViewIfNeeded();
+  await rests(page);
+  const { scroll: scrolled } = await stateOf(page);
+  if (isListed) {
+    await othersOf(page).click();
+    await expectOpen(page, 'others', `${when}: the list`, scrolled);
+  }
+  await press(page, open, way);
+  await expectOpen(page, name, `${when}: its card`, scrolled);
   assert.ok(await card.evaluate((el) => el.contains(document.activeElement)), `${when}: the focus is on the card`);
   assert.equal(await card.locator('.ask-text').textContent(), text, `${when}: the text on the card`);
-  await checkWays(page, `#card-${name} .card-actions`, text, `${when}, on its card`);
+  await checkCopied(page, engine, { card, way, text, lang, when });
+  await checkWays(page, card, text, when);
   await CLOSE[close](page);
-  await expectOpen(page, 'nothing', `${when}: its card, then ${close}`, scroll);
+  await expectOpen(page, 'nothing', `${when}: its card, then ${close}`, scrolled);
   await hasFocus(page, back, `${when}: its card, then ${close}`);
 }
 
-/** The button of the header offers the ask of the moment, and a ticket comes out with the ways to go on. */
-async function checkPill(page, engine, lang, name = FIRST) {
-  const button = pillOf(page), text = askText(lang, name);
-  assert.equal(await button.getAttribute('role'), 'button', 'with scripts, the link of the header is a button');
-  for (const [i, way] of WAYS.entries()) {
-    const when = `the button of the header with ${way}`;
-    await checkHanded(page, engine, { button, way, text, lang, when });
-    await page.waitForFunction((open) => document.querySelector('.ticket').matches(open) && !document.querySelector('.ticket').getAnimations().length, OPEN);
-    const [ticket, above] = await page.evaluate(() => ['.ticket', '.home-header .pill'].map((q) => { const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect(); return { left, right, top, bottom }; }));
-    assert.ok(ticket.top >= above.bottom && ticket.left >= 0 && ticket.right <= page.viewportSize().width, `${when}: the ticket stands below the button and inside the window`);
-    await checkWays(page, '.ticket', text, `${when}, on the ticket`);
-    if (i === 1) {
-      await page.keyboard.press('Escape');
-      await page.waitForFunction((open) => !document.querySelector('.ticket').matches(open), OPEN);
-    } else await checkCard(page, { open: page.locator('.ticket [data-read]'), back: button, name, text, close: CLOSES[i], when });
-  }
-  await page.waitForFunction(([el, label]) => el.textContent.trim() === label, [await button.elementHandle(), HOME[lang].ask], { timeout: 5000 }).catch(() => assert.fail('the button of the header does not get its words back'));
+/** The buttons that hand over an ask: that of the header, those below the answers of the scenes, and that in the ruby */
+async function checkButtons(page, engine, lang) {
+  assert.equal(await pillOf(page).getAttribute('role'), 'button', 'with scripts, the link of the header is a button');
+  for (const [i, way] of WAYS.entries()) await checkCard(page, engine, { open: pillOf(page), name: FIRST, lang, way, close: CLOSES[i], when: `the button of the header with ${way}` });
+  for (const [i, [scene, name]] of Object.entries(SCENE_ASKS).entries()) await checkCard(page, engine, { open: page.locator(`.scene-${scene} .try`), name, lang, way: WAYS[i], close: CLOSES[3 - i], when: `the button of ${scene}` });
+  await checkCard(page, engine, { open: page.locator('.handover > .pill'), name: 'docker', lang, close: 'Escape', when: 'the button in the ruby' });
 }
-
-/** Every ask in the ruby at the end: the reader sees what they say, and the button hands over the text of that ask. */
-async function checkHandover(page, engine, lang) {
-  const give = page.locator('.handover > .pill'), read = page.locator('.handover [data-read]');
-  for (const [i, name] of IDS.entries()) {
-    const text = askText(lang, name), when = `the ask ${name}`;
-    await choose(page, name);
-    const said = await page.evaluate(() => [...document.querySelectorAll('.says [data-say]')].filter((el) => getComputedStyle(el).visibility === 'visible').map((el) => [...el.querySelectorAll('.phrase')].map((line) => line.textContent).join('|')));
-    assert.deepEqual(said, [ASKS[lang][name].say.join('|')], `${when}: what stands in the ruby`);
-    await checkHanded(page, engine, { button: give, way: WAYS[i % 3], text, lang, when });
-    await checkWays(page, '.handover .ways', text, when);
-    if (i % 2 === 0) await checkCard(page, { open: read, name, text, close: CLOSES[(i / 2) % 4], when });
-  }
-}
-/** The reader's own words become the goal of the text. */
-async function checkOwn(page, engine, lang) {
-  const give = page.locator('.handover > .pill'), read = page.locator('.handover [data-read]'), field = page.locator('.says input');
-  await choose(page, 'words');
-  assert.ok(await field.evaluate((el) => el === document.activeElement), 'whoever chooses the own words can write them at once');
-  for (const [i, words] of [`  ${GOAL} `, `${GOAL} 2`, '   '].entries()) {
-    const text = ownText(lang, words.trim()), when = `the own words "${words}"`;
-    await field.fill(words);
-    await checkHanded(page, engine, { button: give, way: WAYS[i], text, lang, when });
-    await checkWays(page, '.handover .ways', text, when);
-    await checkCard(page, { open: read, name: 'words', text, close: CLOSES[i], when });
-  }
-  await field.fill(GOAL);
-  await alone(async () => {
-    await field.press('Enter');
-    await page.waitForFunction((text) => window.copied === text, ownText(lang, GOAL), { timeout: 3000 }).catch(() => assert.fail('the Enter key in the field does not hand over the own words'));
-  });
-}
-/** A reader changes the text on a card: what is copied, sent and opened in an app is the changed one, also after the card has closed. */
-async function checkChange(page, engine, lang) {
-  const name = 'debug', card = page.locator(`#card-${name}`), field = card.locator('.ask-text'), changed = `${askText(lang, name)}\nand one more thing`;
-  await choose(page, name);
-  await page.locator('.handover [data-read]').click();
-  await expectOpen(page, name, 'the card of a text to change');
-  await field.evaluate((el) => {
-    el.focus();
-    getSelection().selectAllChildren(el);
-    getSelection().collapseToEnd();
-  });
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('and one more thing');
-  await checkHanded(page, engine, { button: card.locator('.pill'), text: changed, lang, when: 'a changed text' });
-  await checkWays(page, `#card-${name} .card-actions`, changed, 'a changed text');
+/** The list of the other asks: each line says what one asks for, and opens its card. */
+async function checkList(page, engine, lang) {
+  await othersOf(page).click();
+  await expectOpen(page, 'others', 'the list');
+  const lines = page.locator('#card-others [data-open]');
+  assert.deepEqual(await lines.allTextContents(), LIST.map((name) => titleOf(lang, name)), 'the lines of the list');
+  assert.ok((await lines.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height))).every((height) => height >= 44), 'the lines of the list are high enough for a finger');
   await CLOSE.Escape(page);
-  await expectOpen(page, 'nothing', 'the card of a changed text');
-  await checkHanded(page, engine, { button: page.locator('.handover > .pill'), text: changed, lang, when: 'a changed text, from the ruby' });
-  await checkWays(page, '.handover .ways', changed, 'a changed text, from the ruby');
+  await expectOpen(page, 'nothing', 'the list, then Escape');
+  await hasFocus(page, othersOf(page), 'the list, then Escape');
+  for (const [i, name] of LIST.entries()) await checkCard(page, engine, { open: lines.nth(i), name, lang, isListed: true, way: WAYS[i % 3], close: CLOSES[i % 4], when: `the ask ${name} of the list` });
+}
+/** Opens the card of an ask from the list, whatever is on the screen */
+async function openFromList(page, name, when) {
+  await othersOf(page).click();
+  await expectOpen(page, 'others', `${when}: the list`);
+  await page.locator(`#card-others [data-open="${name}"]`).click();
+  await expectOpen(page, name, when);
+}
+/**
+ * A reader changes the text on a card: what is copied, sent and opened in an app is the changed one, also when the card is
+ * opened again. In the text of a fault, one line more at its end; in that for the reader's own words, the line for them,
+ * where the first press takes what stands there.
+ */
+async function checkChange(page, engine, lang) {
+  const lines = askText(lang, 'words').split('\n'), OWN = 2;
+  for (const [name, changed, write] of [
+    ['debug', `${askText(lang, 'debug')}\n${MORE}`, async (field) => {
+      await field.evaluate((el) => {
+        el.focus();
+        getSelection().selectAllChildren(el);
+        getSelection().collapseToEnd();
+      });
+      await page.keyboard.press('Enter');
+    }],
+    ['words', lines.with(OWN, MORE).join('\n'), async (field) => {
+      await field.locator('.goal').click();
+      assert.equal(await page.evaluate(() => getSelection().toString()), lines[OWN], 'a press on the line for the own words of the reader takes what stands there');
+    }],
+  ]) {
+    const card = page.locator(`#card-${name}`), when = `a changed text of ${name}`;
+    await openFromList(page, name, when);
+    await write(card.locator('.ask-text'));
+    await page.keyboard.type(MORE);
+    await checkCopied(page, engine, { card, text: changed, lang, when });
+    await checkWays(page, card, changed, when);
+    await CLOSE.Escape(page);
+    await expectOpen(page, 'nothing', `${when}, closed`);
+    await openFromList(page, name, `${when}, opened again`);
+    await checkCopied(page, engine, { card, text: changed, lang, when: `${when}, opened again` });
+    await CLOSE['the step back'](page);
+    await expectOpen(page, 'nothing', `${when}, closed again`);
+  }
 }
 /** The link to the page that an agent reads can be followed from a card, also where the text can be changed. */
 async function checkPageLink(page, lang) {
   await page.route(`${SITE_URL}/**`, (route) => route.fulfill({ contentType: 'text/plain', body: 'a page of the documentation' }));
-  await choose(page, 'route');
-  await page.locator('.handover [data-read]').click();
-  await expectOpen(page, 'route', 'the card with a link');
+  await openFromList(page, 'route', 'the card with a link');
   const link = page.locator('#card-route .page a'), href = await link.getAttribute('href');
   assert.ok(askText(lang, 'route').includes(href));
   const { x, y } = await link.evaluate((el) => { const { left, top, width, height } = [...el.getClientRects()].at(-1); return { x: left + width / 2, y: top + height / 2 }; });
@@ -586,57 +589,22 @@ async function checkPageLink(page, lang) {
   await page.waitForURL(href, { timeout: 3000 }).catch(() => assert.fail('a click on the link of a card does not open its page'));
 }
 
-/** A browser that refuses the clipboard: the card, with its text selected */
+/** A browser that refuses the clipboard: the text stays selected on the card, and a screen reader is told so. */
 async function checkRefused(page, lang) {
-  const { select } = HOME[lang], give = page.locator('.handover > .pill');
   await refuse(page);
-  const isSelected = async (name, text, when) => {
-    await expectOpen(page, name, when);
-    await rests(page);
-    // The lines may stand further apart than those of the text.
-    const [selected, want] = [await page.evaluate(() => getSelection().toString()), text].map((words) => words.replace(/\s/g, ''));
-    assert.equal(selected, want, `${when}: the text to copy by hand is selected`);
-    assert.equal(await page.locator('#ask-status').textContent(), select, `${when}: the status for a screen reader`);
-  };
-  for (const [name, button] of [[FIRST, pillOf(page)], [IDS[1], give], ['words', give]]) {
-    const text = name === 'words' ? ownText(lang, GOAL) : askText(lang, name), when = `a refused clipboard, ${name}`;
-    if (button === give) await choose(page, name);
-    if (name === 'words') await page.locator('.says input').fill(GOAL);
-    await button.click();
-    await isSelected(name, text, when);
-    await page.evaluate(() => getSelection().removeAllRanges());
-    await page.locator(`#card-${name} .pill`).click();
-    await page.waitForFunction(() => getSelection().toString(), null, { timeout: 3000 }).catch(() => {});
-    await isSelected(name, text, `${when}, on its card`);
-    await page.keyboard.press('Escape');
-    await expectOpen(page, 'nothing', when);
-    await hasFocus(page, button, when);
-  }
-}
-
-/** The ticket goes on its own, but not from under a hand that is about to press it. */
-async function checkTicket(page, url) {
-  await page.clock.install();
-  await page.goto(url);
-  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
-  const isThere = async () => (await stateOf(page)).ticket;
-  const press = async () => {
-    await pillOf(page).click();
-    await page.waitForFunction((open) => document.querySelector('.ticket').matches(open), OPEN);
-  };
-  await press();
-  await page.mouse.move(2, 200);
-  await page.clock.fastForward(TICKET_STAYS - 500);
-  assert.ok(await isThere(), `the ticket stays for ${TICKET_STAYS} ms`);
-  await page.clock.fastForward(1000);
-  assert.ok(!await isThere(), 'the ticket goes on its own');
-  await press();
-  await page.locator('.ticket [data-read]').hover();
-  await page.clock.fastForward(TICKET_STAYS + 500);
-  assert.ok(await isThere(), 'the ticket stays under a pointer');
-  await page.mouse.move(2, 200);
-  await page.clock.fastForward(TICKET_STAYS + 500);
-  assert.ok(!await isThere(), 'the ticket goes when the pointer has left it');
+  const name = FIRST, card = page.locator(`#card-${name}`), when = 'a refused clipboard';
+  await pillOf(page).click();
+  await expectOpen(page, name, when);
+  await card.locator('[data-copy]').click();
+  await page.waitForFunction(() => getSelection().toString(), null, { timeout: 3000 }).catch(() => assert.fail(`${when}: nothing is selected`));
+  // The lines may stand further apart than those of the text.
+  const [selected, want] = [await page.evaluate(() => getSelection().toString()), askText(lang, name)].map((words) => words.replace(/\s/g, ''));
+  assert.equal(selected, want, `${when}: the text to copy by hand is selected`);
+  assert.equal(await page.locator('#ask-status').textContent(), HOME[lang].select, `${when}: the status for a screen reader`);
+  assert.equal(await card.locator('[data-copy]').textContent(), HOME[lang].copy, `${when}: the button says that something has been copied`);
+  await page.keyboard.press('Escape');
+  await expectOpen(page, 'nothing', when);
+  await hasFocus(page, pillOf(page), when);
 }
 
 /**
@@ -646,8 +614,7 @@ async function checkTicket(page, url) {
  */
 async function checkSteps(page, start, url) {
   const goDown = async (top) => { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top); await rests(page); };
-  // The clipboard is refused, so the card comes at once.
-  const open = async () => { await refuse(page); await pillOf(page).click(); };
+  const open = () => pillOf(page).click();
   const reaches = {
     'a step forward': async () => { await CLOSE['its button'](page); await expectOpen(page, 'nothing', 'closed'); await page.goForward(); },
     'the page loaded again': () => page.reload(),
@@ -674,99 +641,89 @@ async function checkSteps(page, start, url) {
   }
 }
 
-/** From the first screen to a copied text, its card and back, with the keyboard alone */
+/** From the first screen to a copied text and back, and to one of the list, with the keyboard alone */
 async function checkKeyboard(page, engine, lang) {
   // WebKit goes to links with this key only.
   const next = () => page.keyboard.press(engine === webkit ? 'Alt+Tab' : 'Tab', { delay: 60 });
   const at = () => page.evaluate(() => {
     const el = document.activeElement;
-    return el === document.body ? 'nowhere' : el.matches('.home-header .pill') ? 'the button of the header' : el.matches('.handover > .pill') ? 'the button in the ruby' : el.closest('.ticket') ? 'the ticket'
-      : el.matches('.handover [data-read]') ? 'the button that opens the card' : el.closest('.names') ? 'the names' : el.closest('.card') ? 'the card' : el.className || el.tagName;
+    return el === document.body ? 'nowhere' : el.matches('.home-header .pill') ? 'the button of the header' : el.matches('.try') ? `the button of ${el.closest('.part').dataset.words}` : el.matches('.handover > .pill') ? 'the button in the ruby'
+      : el.matches('.more .link') ? 'the button of the list' : el.matches('.other-asks button') ? `the line ${el.dataset.open}` : el.matches('[data-copy]') ? 'the button that copies' : el.closest('.card') ? 'the card' : el.className || el.tagName;
   });
   const goTo = async (name, most = 25) => {
     for (let i = 0; i < most; i++) {
       await next();
       if (await at() === name) return;
     }
-    assert.fail(`the Tab key does not reach ${name}${most < 25 ? ' next' : ''}, but ${await at()}`);
+    assert.fail(`the Tab key does not reach ${name}, but ${await at()}`);
   };
   const copies = (key, name) => alone(async () => {
     await page.keyboard.press(key);
     await page.waitForFunction((text) => window.copied === text, askText(lang, name), { timeout: 3000 }).catch(() => assert.fail(`the keyboard does not copy the text of ${name}`));
   });
   await goTo('the button of the header');
-  await copies('Enter', FIRST);
-  // The ticket goes after some seconds, so it is the next thing after the button that has brought it.
-  await page.waitForFunction((open) => document.querySelector('.ticket').matches(open), OPEN);
-  await goTo('the ticket', 1);
-  await page.keyboard.press('Escape');
-  await hasFocus(page, pillOf(page), 'the Escape key on the ticket');
-  await goTo('the button in the ruby');
-  await goTo('the names');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  const chosen = () => page.evaluate(() => document.querySelector('.names :checked').value);
-  assert.equal(await chosen(), IDS[2], 'the arrow keys choose among the names');
-  // To the last name, the one for the reader's own words, which have a field, and back
-  for (const [key, last] of [['ArrowRight', 'words'], ['ArrowLeft', IDS[2]]]) {
-    for (let i = 2; i < IDS.length; i++) {
-      await page.keyboard.press(key);
-      assert.equal(await at(), 'the names', `an arrow key leaves the names at ${await chosen()}`);
-    }
-    assert.equal(await chosen(), last, 'the arrow keys go through all the names');
-  }
-  await page.locator('.handover > .pill').focus();
-  await copies('Space', IDS[2]);
-  await goTo('the button that opens the card');
   await page.keyboard.press('Enter');
-  await expectOpen(page, IDS[2], 'the Enter key on the button that opens the card');
+  await expectOpen(page, FIRST, 'the Enter key on the button of the header');
+  await goTo('the button that copies', 4);
+  await copies('Enter', FIRST);
   const stops = new Set();
   for (let i = 0; i < 12; i++) {
     await next();
     const name = await at();
-    assert.ok(['the card', 'nowhere'].includes(name), `the Tab key leaves the open card for ${name}`);
+    assert.ok(['the card', 'the button that copies', 'nowhere'].includes(name), `the Tab key leaves the open card for ${name}`);
     stops.add(await page.evaluate(() => document.activeElement.className || document.activeElement.tagName));
   }
   assert.ok(['shut-card', 'ask-text', 'pill'].every((name) => stops.has(name)), `the Tab key reaches everything on a card, not only ${[...stops].join(', ')}`);
   await page.keyboard.press('Escape');
   await expectOpen(page, 'nothing', 'the Escape key on the card');
-  await hasFocus(page, page.locator('.handover [data-read]'), 'the Escape key on the card');
+  await hasFocus(page, pillOf(page), 'the Escape key on the card');
+  for (const scene of Object.keys(SCENE_ASKS)) await goTo(`the button of ${scene}`);
+  await goTo('the button in the ruby');
+  await goTo('the button of the list');
+  await page.keyboard.press('Space');
+  await expectOpen(page, 'others', 'the Space key on the button of the list');
+  await goTo(`the line ${LIST[1]}`, 4);
+  await page.keyboard.press('Enter');
+  await expectOpen(page, LIST[1], 'the Enter key on a line of the list');
+  await goTo('the button that copies', 4);
+  await copies('Space', LIST[1]);
+  await page.keyboard.press('Escape');
+  await expectOpen(page, 'nothing', 'the Escape key on a card from the list');
+  await hasFocus(page, othersOf(page), 'the Escape key on a card from the list');
 }
 
-/** No word of a card or of the ticket is cut, and neither scrolls to the side. */
+/** No word of a card or of the list is cut, and neither scrolls to the side. */
 async function checkSheetsFit(page, what) {
-  const fits = async (sheet, scroller, parts) => {
+  const fits = async (name) => {
+    await expectOpen(page, name, `the card ${name} ${what}`);
     await rests(page);
-    await checkCuts(page, `on ${sheet} ${what}`, parts);
-    assert.ok(await page.evaluate((q) => { const el = document.querySelector(q); return el.scrollWidth <= el.clientWidth; }, scroller), `${sheet} scrolls sideways ${what}`);
+    await checkCuts(page, `on the card ${name} ${what}`, `#card-${name} .paper`);
+    assert.ok(await page.evaluate((q) => { const el = document.querySelector(q); return el.scrollWidth <= el.clientWidth; }, `#card-${name}`), `the card ${name} scrolls sideways ${what}`);
+    await CLOSE['its button'](page);
+    await expectOpen(page, 'nothing', `the card ${name} ${what}`);
   };
-  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
   await pillOf(page).click();
-  await page.waitForFunction((open) => document.querySelector('.ticket').matches(open), OPEN);
-  await fits('the ticket', '.ticket', '.ticket');
-  await page.locator('.ticket [data-read]').click();
-  await expectOpen(page, FIRST, `the card ${what}`);
-  await fits('the card', `#card-${FIRST}`, `#card-${FIRST} .paper`);
-  await CLOSE['its button'](page);
-  await expectOpen(page, 'nothing', `the card ${what}`);
+  await fits(FIRST);
+  await othersOf(page).evaluate((el) => el.click()); // Below the last ruby, whose place in a low window is another check
+  await fits('others');
 }
 
-/** The words on a card, against what is behind them */
-async function checkCardContrast(page, name) {
-  await page.evaluate((id) => {
-    document.querySelector(`.names input[value="${id}"]`).click();
-    document.querySelector('.handover [data-read]').click();
-  }, name);
-  await expectOpen(page, name, 'the card whose contrast is read');
-  await checkContrast(page, [[`#card-${name}`, 8]]);
-  await CLOSE.Escape(page);
-  await expectOpen(page, 'nothing', 'the card whose contrast is read');
+/** The words on the cards, against what is behind them */
+async function checkCardContrast(page) {
+  for (const name of ['others', 'tools']) {
+    if (name === 'others') await othersOf(page).click();
+    else await openFromList(page, name, 'the card whose contrast is read');
+    await expectOpen(page, name, 'the card whose contrast is read');
+    await checkContrast(page, [[`#card-${name}`, 8]]);
+    await CLOSE.Escape(page);
+    await expectOpen(page, 'nothing', 'the card whose contrast is read');
+  }
 }
 
 // ---- Browsers that can do less ----
 /** Without scripts, the page has all of its parts, and its asks open their cards. */
 async function checkNoScript(page, lang) {
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .names):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
+  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
   assert.deepEqual(await layers(page), FINISHED, 'without scripts, the first picture is finished');
   await page.emulateMedia({ reducedMotion: 'reduce' }); // The cards come and go at once.
   await pillOf(page).click();
@@ -788,7 +745,7 @@ async function checkNoScript(page, lang) {
 }
 /** A window that is turned shows the same part, where the parts stand below each other, too. */
 async function checkTurn(page, { width, height }) {
-  const inMiddle = () => page.evaluate(() => [...document.querySelectorAll('.part')].findLast((part) => part.getBoundingClientRect().top <= innerHeight / 2)?.dataset.words);
+  const inMiddle = () => page.evaluate(() => [...document.querySelectorAll('.part')].findLast((part) => part.checkVisibility() && part.getBoundingClientRect().top <= innerHeight / 2)?.dataset.words);
   for (const name of [SCENES[0], SCENES.at(-1), 'hand']) {
     await page.evaluate((part) => new Promise((resolve) => {
       dispatchEvent(new Event('wheel')); // It is the reader who goes there.
@@ -825,7 +782,7 @@ async function checkLateScript(page, lang, url) {
   const list = page.locator('.ask-list button'), card = page.locator(`#card-${IDS[1]}`);
   await list.first().waitFor({ timeout: 15_000 }).catch(() => assert.fail('when the script of the page does not come, there is no list of the asks'));
   assert.equal(await list.count(), IDS.length, 'the list has all asks');
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .names):visible').count(), 0, 'there is nothing to press that needs the script');
+  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'there is nothing to press that needs the script');
   assert.equal(await isFilm(page), false, 'without its script, the page has no film');
   await list.nth(1).click();
   await card.waitFor();
@@ -844,9 +801,12 @@ async function checkLateScript(page, lang, url) {
   await page.locator('.handover > .pill').waitFor({ timeout: 15_000 }).catch(() => assert.fail('a script that comes late does not give the page its buttons'));
   assert.deepEqual([await list.first().isVisible(), await isFilm(page)], [false, false], 'a script that comes late leaves the parts where they are');
   await noteCopies(page);
-  await choose(page, IDS[2]);
   await page.locator('.handover > .pill').click();
-  await page.waitForFunction((text) => window.copied === text, askText(lang, IDS[2]), { timeout: 3000 }).catch(() => assert.fail('a script that comes late does not copy an ask'));
+  await expectOpen(page, 'docker', 'the button in the ruby after a script that comes late');
+  await page.locator('#card-docker .pill').click();
+  await page.waitForFunction((text) => window.copied === text, askText(lang, 'docker'), { timeout: 3000 }).catch(() => assert.fail('a script that comes late does not copy an ask'));
+  await CLOSE.Escape(page);
+  await expectOpen(page, 'nothing', 'the card after a script that comes late');
   await checkPictures(page);
 }
 /** A browser without popovers: it knows neither their attributes, nor what a script does with them, nor :popover-open in a style. */
@@ -859,15 +819,10 @@ async function withoutPopovers(page) {
 }
 async function checkNoPopovers(page, engine, lang) {
   assert.ok(await page.evaluate(() => !('popover' in HTMLElement.prototype) && !document.querySelector('[popover]')), 'the browser of this check has no popovers');
-  assert.equal(await page.locator(':is(.card, .ticket):visible').count(), 0, 'without popovers, nothing is open at the start');
+  assert.equal(await page.locator('.card:visible').count(), 0, 'without popovers, nothing is open at the start');
   await noteCopies(page);
-  await checkPill(page, engine, lang);
-  const read = page.locator('.handover [data-read]');
-  for (const [i, close] of CLOSES.entries()) {
-    const name = IDS[i + 1];
-    await choose(page, name);
-    await checkCard(page, { open: read, name, text: askText(lang, name), close, when: `without popovers, the ask ${name}` });
-  }
+  await checkButtons(page, engine, lang);
+  await checkList(page, engine, lang);
 }
 
 /** What each of these browsers lacks, and that is why it gets the parts below each other. Nothing of the film is asked for, but for its program, which finds out about WebGL 2. */
@@ -1019,10 +974,19 @@ const open = async (page, url) => {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
 };
-const goToEnd = async (page) => {
-  await page.evaluate((windows) => scrollTo({ top: Math.ceil(windows * document.querySelector('.stage').clientHeight), behavior: 'instant' }), WINDOWS);
-  await page.waitForFunction(() => document.documentElement.dataset.time === '120.00', null, { timeout: 30_000 }).catch(() => assert.fail('the film does not come to its end'));
-};
+/** Goes to a moment of the film, and waits until it rests there, or at the nearest place that was made for it (film/player.js). */
+async function goToTime(page, time) {
+  await page.evaluate((windows) => scrollTo({ top: Math.ceil(windows * document.querySelector('.stage').clientHeight), behavior: 'instant' }), scroll.inverse(time));
+  const now = () => page.evaluate(() => Number(document.documentElement.dataset.time));
+  for (let i = 0, before = NaN, quiet = 0; i < 120; i++) {
+    const at = await now();
+    quiet = at === before && Math.abs(at - time) < 0.45 ? quiet + 1 : 0;
+    if (quiet === 2) return;
+    before = at;
+    await page.waitForTimeout(120);
+  }
+  assert.fail(`the film does not come to rest at ${time}, but at ${await now()}`);
+}
 
 async function checkRoute(browser, engine, route) {
   const jobs = [];
@@ -1041,14 +1005,16 @@ async function checkRoute(browser, engine, route) {
     assert.deepEqual(asked.filter((address) => /\/panel-/.test(address)), [], 'the film loads the pictures of the page of parts');
     await checkPaints(page);
     await noteCopies(page);
-    await checkHanded(page, engine, { button: pillOf(page), text: askText(lang, FIRST), lang, when: 'the button of the header' });
-    await checkWays(page, '.ticket', askText(lang, FIRST), 'the ticket');
-    await CLOSE.Escape(page);
-    await goToEnd(page);
-    await checkEnd(page, 'in the film');
-    await checkCuts(page, 'at the end of the film', '.home-header, .hand');
-    await choose(page, IDS[1]);
-    await checkHanded(page, engine, { button: page.locator('.handover > .pill'), text: askText(lang, IDS[1]), lang, when: 'the button in the ruby' });
+    await checkCard(page, engine, { open: pillOf(page), name: FIRST, lang, when: 'the button of the header' });
+    // What a scene offers, and with it the button of the header
+    for (const [i, scene] of Object.keys(SCENE_ASKS).entries()) {
+      await goToTime(page, OFFERS[scene][1] + 0.1);
+      const open = page.locator(`.scene-${scene} .try`), name = SCENE_ASKS[scene];
+      await checkCard(page, engine, { open, name, lang, close: CLOSES[i], when: `the button of ${scene}` });
+      assert.equal(await pillOf(page).getAttribute('data-open'), name, `beside the answer of ${scene}, the button of the header opens another ask`);
+    }
+    await goToTime(page, END);
+    await checkCard(page, engine, { open: page.locator('.handover > .pill'), name: 'docker', lang, when: 'the button in the ruby' });
     await page.waitForFunction(() => !('answers' in document.documentElement.dataset) && !document.getAnimations().length, null, { timeout: 10_000 });
     await checkPrint(page);
     assert.deepEqual(errors, [], 'no page exception');
@@ -1064,10 +1030,10 @@ async function checkRoute(browser, engine, route) {
     await checkLayout(page, phone);
     await checkParts(page, asked);
     await checkCuts(page, 'in the parts');
-    await checkEnd(page, 'in the parts');
+    for (const name of [...SCENES, 'hand']) await checkApart(page, name, 'in the parts');
     const bar = 72; // px, below the header
     await checkContrast(page, [['.home-header', 0], ['.see', bar], ...SCENES.map((name) => [`.scene-${name}`, bar]), ['.hand', bar], ['.home-footer', bar]]);
-    await checkCardContrast(page, 'tools');
+    await checkCardContrast(page);
     if (engine === chromium) await checkForcedColors(page);
     await checkPrint(page);
     assert.deepEqual(errors, [], 'no page exception');
@@ -1083,9 +1049,8 @@ async function checkRoute(browser, engine, route) {
     await checkKeyboard(page, engine, lang);
     await open(page, url);
     await noteCopies(page);
-    await checkPill(page, engine, lang);
-    await checkHandover(page, engine, lang);
-    await checkOwn(page, engine, lang);
+    await checkButtons(page, engine, lang);
+    await checkList(page, engine, lang);
     await checkChange(page, engine, lang);
     await checkRefused(page, lang);
     assert.deepEqual(errors, [], 'no page exception');
@@ -1108,17 +1073,19 @@ async function checkRoute(browser, engine, route) {
       await checkSideways(page, what);
       if (await isFilm(page)) {
         await checkCuts(page, what, '.home-header, .see');
-        for (const [name, [, isThere]] of Object.entries(WORDS).slice(1)) {
-          await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), scroll.inverse(Math.min(END, isThere)) * height);
-          await page.waitForFunction((time) => Number(document.documentElement.dataset.time) > time - 0.5, Math.min(END, isThere), { timeout: 30_000 });
-          await checkCuts(page, what, `.home-header, .${name === 'hand' ? name : `scene-${name}`}`);
+        for (const [name, [, isThere, goes]] of Object.entries(WORDS).slice(1)) {
+          // With its answer and its button, where it has them
+          await goToTime(page, Math.min(END, goes, Math.max(isThere, ANSWERS[name]?.[1] ?? 0, OFFERS[name]?.[1] ?? 0) + 0.1));
+          await checkCuts(page, what, `.home-header, [data-words="${name}"]`);
+          await checkApart(page, name, what);
         }
       } else await checkCuts(page, what);
       if (reducedMotion === 'reduce') {
-        await checkContrast(page, [['.see', 72]]);
+        // On a phone on its side, every part: there the words lie closest to the machine.
+        await checkContrast(page, [['.see', 72], ...(isLow ? [...SCENES.map((name) => [`.scene-${name}`, 72]), ['.hand', 72]] : [])]);
         await checkSheetsFit(page, what);
       }
-      await checkEnd(page, what);
+      if (!await isFilm(page)) for (const name of [...SCENES, 'hand']) await checkApart(page, name, what);
       counts.windows++;
     }, allowFilm));
   }

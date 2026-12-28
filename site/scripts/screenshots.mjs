@@ -39,8 +39,9 @@ const VIEWPORTS = [
   { engine: 'chromium', width: 2000, height: 1100, wide: true },
 ];
 
-// The film: the start, before and after of each scene, the ways between them, and the end
-const FILM = [0, 9.6, 21, 28.2, 42.8, 47, 57.2, 65.55, 72, 86.4, 95.6, 103.8, 120];
+// The film: the start, where a request goes in, each scene before and after its answer, and with its button, the ways
+// between them, the name, and the end
+const FILM = [0, 7, 16, 28.2, 43.2, 47, 57.2, 66.6, 72, 82, 87.2, 95.6, 103.8, 110.6, 120];
 
 function args() {
   const a = process.argv.slice(2);
@@ -107,16 +108,15 @@ async function main() {
                 }
                 if (page.id === 'home') {
                   // Every part of the page, from edge to edge
-                  const clips = await tab.evaluate(() => [...document.querySelectorAll('.part')].map((part) => {
+                  const clips = await tab.evaluate(() => [...document.querySelectorAll('.part')].filter((part) => part.checkVisibility()).map((part) => {
                     const { top, height } = part.getBoundingClientRect();
                     return [part.dataset.words, { x: 0, y: Math.floor(top + scrollY), width: innerWidth, height: Math.ceil(height) }];
                   }));
                   for (const [name, clip] of clips) await take(reviewDir, name, { fullPage: true, clip });
-                  // What a reader sees after a press: the ticket, and the card with the text
-                  await tab.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
-                  for (const [name, press] of [['ticket', '.home-header .pill'], ['card', '.ticket [data-read]']]) {
-                    await tab.locator(press).click();
-                    await tab.waitForFunction((sheet) => document.querySelector(`.${sheet}:popover-open`), name);
+                  // What a reader sees after a press: the card with the text, and the list of what else one can ask for
+                  for (const [name, press, sheet] of [['card', '.home-header .pill', 'docker'], ['list', '.more .link', 'others']]) {
+                    await tab.evaluate((button) => document.querySelector(button).click(), press);
+                    await tab.waitForFunction((id) => document.querySelector(`#card-${id}:popover-open`), sheet);
                     await take(reviewDir, name);
                   }
                   await tab.keyboard.press('Escape');

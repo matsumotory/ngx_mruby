@@ -10,7 +10,7 @@ import { SITE_URL } from './site.mjs';
 
 // The task that a page serves, by route without the /ja/ prefix. A page of
 // a new group stops the build until it has a kind here.
-const SETUP = ['start', 'guides/install', 'guides/agent-proxy', 'reference/build'];
+const SETUP = ['start', 'guides/install', 'guides/gateway', 'guides/agent-proxy', 'reference/build'];
 const GENERAL = ['', 'docs', 'glossary', 'security', 'contributing'];
 export function promptKind(route) {
   const page = route.replace(/^ja(\/|$)/, '');

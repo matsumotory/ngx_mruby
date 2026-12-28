@@ -7,6 +7,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 ## Try a working example
 
+- [Set the rules of an AI gateway in one Ruby file](../examples/gateway/README.md). An image and one file: change where a model goes, refuse a key over its token limit, and choose the MCP tools of a client.
 - [Try model routing in Docker](../examples/start/README.md#model-routing). Change the Ruby mapping and resend a request to see which upstream receives it.
 - [Install ngx_mruby in your nginx build](install/README.md). Check the requirements and choose a build method.
 

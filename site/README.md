@@ -63,6 +63,7 @@ OpenResty, and no place for an introduction video until one exists
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | `examples/start/README.md` |
 | `/guides/install/` | images and packages, dynamic module, build from source | [docs/install](../docs/install/README.md) |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP; a sample per page and per use case ([Samples](#samples)) | [docs/use_case](../docs/use_case/README.md), `docs/guides/`, `test/conf/` |
+| `/guides/gateway/` | the rules of the home page in Docker: the route of a model, the token limit of a key, the MCP tools of a client | `examples/gateway/README.md` |
 | `/guides/agent-proxy/` | what Ruby decides and what nginx relays for LLM agent traffic, with the three v3 diagrams and today's recipes as samples | `docs/guides/agent-proxy.md` |
 | `/reference/directives/` | syntax, context, phase and version per directive | [docs/directives](../docs/directives/README.md) |
 | `/reference/ruby/` | classes and methods | [docs/class_and_method](../docs/class_and_method/README.md) |
@@ -337,7 +338,8 @@ no sample. It shows in pictures what one Ruby file of the test suite does,
 `test/html/home_gateway.rb` ([The pictures of the home
 page](DESIGN.md#the-pictures-of-the-home-page)), and hands over a text for an
 agent for each of its three uses ([The asks of the home
-page](DESIGN.md#the-asks-of-the-home-page)); the
+page](DESIGN.md#the-asks-of-the-home-page)), with which the agent runs the same
+rules in Docker, from [`examples/gateway/`](../examples/gateway/README.md); the
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the

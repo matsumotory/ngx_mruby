@@ -43,8 +43,7 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       const hasSidebar = document.documentElement.hasAttribute('data-has-sidebar');
       const desktop = matchMedia('(min-width: 50em)');
       const reset = () => {
-        // On the home pages, a ticket and a card come above the menu, and a press there does not close it.
-        this.popover = hasSidebar && desktop.matches ? null : 'home' in document.documentElement.dataset ? 'manual' : 'auto';
+        this.popover = hasSidebar && desktop.matches ? null : 'auto';
       };
       reset();
       desktop.addEventListener('change', reset);

@@ -75,7 +75,7 @@ ROLES = {
 }
 # Only on a page with data-home
 HOME_ROLES = {
-    'sheet': ('--color-sheet', 'a card with the text of an ask, and the ticket'),
+    'sheet': ('--color-sheet', 'a card with the text of an ask or with the list of them'),
 }
 CODE_PREFIX = '--color-code-'
 NOT_SYNTAX = ('--color-code-mark',)  # a surface, not a syntax color

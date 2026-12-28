@@ -6,7 +6,7 @@ import './ask.js';
 import { photo } from './photo.js';
 
 const { dataset } = document.documentElement, home = window.ngxHome;
-const schemes = document.querySelector('.schemes'), parts = [...document.querySelectorAll('.part')];
+const schemes = document.querySelector('.schemes'), parts = [...document.querySelectorAll('.part:not(.film-only)')];
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
 const isFilm = () => 'film' in dataset;
 
@@ -60,7 +60,7 @@ async function prepare() {
  * Which part the reader sees, how far it is above the middle of the window, and in the film its time. TIMES has a good
  * time of each part, and FROM the one at which it begins.
  */
-const TIMES = [0, 28.2, 57.2, 86.4, 120], FROM = [0, 24, 48, 75, 108];
+const TIMES = [0, 42.8, 65.55, 86.4, 95.6, 120], FROM = [0, 21, 48, 75, 90, 108];
 function look() {
   if (isFilm()) {
     const time = film?.player.place ?? 0;

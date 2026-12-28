@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { blender, readJson, reel, still, work, writeJson } from '../lib/paths.mjs';
+import { PANELS } from '../../src/home-page/panels.mjs';
 import { pack } from './pack.mjs';
 
 /**
@@ -39,8 +40,8 @@ const CODECS = {
 };
 const RUN = 12; // pictures from one whole picture to the next
 const REST_QUALITY = 58;
-/** Before and after of each scene, for the page without the way around the engine */
-const PANELS = { 'route-a': 28.2, 'route-b': 42.8, 'budget-a': 57.2, 'budget-b': 65.55, 'tools-a': 86.4, 'tools-b': 95.6, hand: 120 };
+/** The moments of the pictures for the page without the way around the engine */
+const PANEL_TIMES = Object.assign({}, ...Object.values(PANELS));
 const PANEL_WIDTHS = { pc: [1280, 1920], phone: [800] };
 
 const [step, only] = process.argv.slice(2), forms = Object.keys(FORMS).filter((form) => form === (only ?? form));
@@ -117,7 +118,7 @@ const STEPS = {
       const picture = await sharp(fileOf(form, time, '-sharp')).removeAlpha().avif({ quality: REST_QUALITY, effort: 8, bitdepth: 10 }).toBuffer();
       fs.writeFileSync(reel(`rests/${nameOf(form, time)}.avif`), picture);
     }
-    for (const [name, time] of Object.entries(PANELS)) {
+    for (const [name, time] of Object.entries(PANEL_TIMES)) {
       const picture = sharp(fileOf(form, time, '-sharp')).removeAlpha(), [narrow] = PANEL_WIDTHS[form], panel = (width, type) => still(`panel-${form}-${name}-${width}.${type}`);
       for (const width of PANEL_WIDTHS[form]) await picture.clone().resize(width).avif({ quality: 56, effort: 8, bitdepth: 10 }).toFile(panel(width, 'avif'));
       await picture.clone().resize(narrow).webp({ quality: 78, effort: 6, smartSubsample: true }).toFile(panel(narrow, 'webp'));

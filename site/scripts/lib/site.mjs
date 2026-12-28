@@ -45,12 +45,13 @@ export const v2ManifestFile = path.join(siteDir, 'generated', 'pages-v2.json');
 // "Kinds of page and routes"). The
 // files stay where GitHub and the 2.x branch have them, and the page moves
 // on the site. A source outside docs/ is rendered only when it is listed
-// here: the README of examples/start/, which readers on GitHub read beside
-// the files of the example, and SECURITY.md and CONTRIBUTING.md, which
+// here: the README of examples/start/ and that of examples/gateway/, which
+// readers on GitHub read beside the files of the example, and SECURITY.md and CONTRIBUTING.md, which
 // GitHub shows from the top of the repository. A Japanese page (docs/ja/<path>) takes the
 // route of its English page under /ja/.
 export const SOURCE_ROUTES = {
   'examples/start/README.md': 'start',
+  'examples/gateway/README.md': 'guides/gateway',
   'SECURITY.md': 'security',
   'CONTRIBUTING.md': 'contributing',
   'docs/install/README.md': 'guides/install',
@@ -67,6 +68,7 @@ export const SOURCE_ROUTES = {
 // docs/ja/<path>.md for docs/<path>.md, docs/<path>.ja.md for the release
 // notes, and docs/ja/<route>/README.md for the pages from outside docs/
 // (docs/ja/start/README.md for examples/start/README.md,
+// docs/ja/guides/gateway/README.md for examples/gateway/README.md,
 // docs/ja/security/README.md for SECURITY.md, docs/ja/contributing/README.md
 // for CONTRIBUTING.md). The Japanese page takes the route of its English page
 // under /ja/.
@@ -107,32 +109,33 @@ export function japaneseNoticePages(pages) {
 // compares this order with the links of the built index: a guide added to
 // docs/README.md gets its place here.
 export const SIDEBAR_ORDER = {
-  'guides/install': 1,
-  'guides/agent-proxy': 2,
-  'guides/proxy-examples': 3,
-  'guides/event-filter': 4,
-  'guides/observability': 5,
-  'guides/access-control': 6,
-  'guides/rate-limit': 7,
-  'guides/signed-agents': 8,
-  'guides/tcp': 9,
-  'guides/certificate-lookup': 10,
-  'guides/routing': 11,
-  'guides/pattern-matching': 12,
-  'guides/upstream-headers': 13,
-  'guides/body-json': 14,
-  'guides/access-log': 15,
-  'guides/first-byte-deadline': 16,
-  'guides/subrequest': 17,
-  'guides/http-api': 18,
-  'guides/event-guardrail': 19,
-  'guides/body-filter': 20,
-  'guides/body-reader': 21,
-  'guides/mcp-gateway': 22,
-  'guides/mcp-tool-authorization': 23,
-  'guides/mcp-tool-profiles': 24,
-  'guides/verify-tokens': 25,
-  'guides/edge-control': 26,
+  'guides/gateway': 1,
+  'guides/install': 2,
+  'guides/agent-proxy': 3,
+  'guides/proxy-examples': 4,
+  'guides/event-filter': 5,
+  'guides/observability': 6,
+  'guides/access-control': 7,
+  'guides/rate-limit': 8,
+  'guides/signed-agents': 9,
+  'guides/tcp': 10,
+  'guides/certificate-lookup': 11,
+  'guides/routing': 12,
+  'guides/pattern-matching': 13,
+  'guides/upstream-headers': 14,
+  'guides/body-json': 15,
+  'guides/access-log': 16,
+  'guides/first-byte-deadline': 17,
+  'guides/subrequest': 18,
+  'guides/http-api': 19,
+  'guides/event-guardrail': 20,
+  'guides/body-filter': 21,
+  'guides/body-reader': 22,
+  'guides/mcp-gateway': 23,
+  'guides/mcp-tool-authorization': 24,
+  'guides/mcp-tool-profiles': 25,
+  'guides/verify-tokens': 26,
+  'guides/edge-control': 27,
   'guides/use-cases': 99,
   'reference/directives': 1,
   'reference/ruby': 2,

@@ -5,6 +5,7 @@
 # on 127.0.0.1:9001, 127.0.0.1:9002 and 127.0.0.1:9003, and are not
 # published. All four use the image of examples/start/Dockerfile, which
 # has Ruby for the build.
+name: ngx-mruby-agent-proxy
 services:
   nginx:
     build:

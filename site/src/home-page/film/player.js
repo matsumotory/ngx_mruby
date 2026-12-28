@@ -3,7 +3,7 @@
 // scroll by itself, by a timetable of its own (plan.js), and a reader who
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
-import { ANSWER, END, LIT, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, play, scroll } from './plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, play, scroll } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -12,8 +12,8 @@ const REACH = 0.42;   // the furthest way to a sharp picture, in its own time
 const STILL = 2.5;    // Until then all pictures are the same, and every moment is sharp.
 const PER_SECOND = 1.7; // of its own time, while the ruby answers
 
-/** How far something is there that comes from a to b and goes from c to d, once or again */
-const there = ([a, b, c, d, ...again], time) => (again.length && time > d ? there(again, time) : smooth(a, b, time) * (1 - smooth(c, d, time)));
+/** How far something is there that comes from a to b and goes from c to d */
+const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, time));
 
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
@@ -26,19 +26,29 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
 
   // ---- What is on the screen ----
 
-  const words = parts.map((element) => ({ element, at: WORDS[element.dataset.words], lit: LIT[element.dataset.words], shown: -1 }));
+  const words = parts.map((element) => {
+    const name = element.dataset.words;
+    return { element, at: WORDS[name], answer: ANSWERS[name], offer: OFFERS[name], isBeside: !['see', 'hand'].includes(name), shown: -1 };
+  });
   function showWords() {
     let most = 0;
     for (const part of words) {
       const shown = Math.round(there(part.at, time) * 200) / 200, { style } = part.element;
-      if (part.lit) {
+      if (part.isBeside && shown) {
         most = Math.max(most, shown);
-        style.setProperty('--lit', smooth(...part.lit, time).toFixed(2));
+        shade.dataset.for = part.element.dataset.words;
+      }
+      // Its second line comes when it has happened, and then the button below it.
+      if (part.answer) style.setProperty('--a', smooth(...part.answer, time).toFixed(3));
+      if (part.offer) {
+        const offered = smooth(...part.offer, time);
+        style.setProperty('--t', offered.toFixed(2));
+        part.element.toggleAttribute('data-offers', offered > 0.5 && shown > 0.5);
       }
       if (shown === part.shown) continue;
       part.shown = shown;
       style.setProperty('--k', shown);
-      part.element.toggleAttribute('data-goes', part.at.findLastIndex((from) => time > from) % 4 > 0);
+      part.element.toggleAttribute('data-goes', time > part.at[2]);
       part.element.toggleAttribute('data-shown', shown > 0.5);
     }
     shade.style.opacity = most;
@@ -49,7 +59,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (ask !== shownAsk) remote.offer(shownAsk = ask);
     remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
   }
-  const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, names, behind] = ['.scene .words', '.names', '.see .behind'].map((part) => stage.querySelector(part));
+  const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, names, behind] = ['.scene .words', '.more', '.see .behind'].map((part) => stage.querySelector(part));
   let view; // the sizes of this window (frameOf)
   /** Measures the window. The last ruby holds what one can ask for (home.css). */
   function measure() {
@@ -182,6 +192,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
   function leave() {
     stop();
+    isWaiting = false;
     if (mode !== 'answer') return;
     mode = 'hand';
     time = goal = END;
@@ -198,18 +209,33 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     remote.set('play');
     wake();
   }
+  // A card covers the page (ask.js): the film waits, and goes on when the card is closed.
+  let isWaiting = false;
+  document.addEventListener('ngx:card', ({ detail: isOpen }) => {
+    if (isOpen) {
+      isWaiting ||= mode === 'play';
+      stop();
+    } else if (isWaiting) {
+      isWaiting = false;
+      run();
+    }
+  });
+  const OWN = '[data-run], [data-open], .card'; // They say themselves what happens to the run.
   // Whatever the reader does with the page itself ends the run. The pointer may still be on the button that a wheel turns over.
   for (const sign of ['wheel', 'touchstart', 'pointerdown']) {
-    addEventListener(sign, ({ target }) => { if (mode === 'play' && (sign === 'wheel' || !target.closest?.('[data-run]'))) stop(); }, { passive: true, capture: true });
+    addEventListener(sign, ({ target }) => { if (mode === 'play' && (sign === 'wheel' || !target.closest?.(OWN))) stop(); }, { passive: true, capture: true });
   }
   addEventListener('keydown', ({ key, target }) => {
-    if (mode === 'play' && !(target.closest?.('[data-run]') && [' ', 'Enter'].includes(key)) && !['Shift', 'Meta', 'Control', 'Alt'].includes(key)) stop();
+    if (mode === 'play' && !(target.closest?.(OWN) && [' ', 'Enter'].includes(key)) && !['Shift', 'Meta', 'Control', 'Alt'].includes(key)) stop();
   }, { capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
-  // Whoever comes to a part with the keyboard sees it.
-  for (const { element, at } of words) {
-    element.addEventListener('focusin', () => { if ('film' in dataset && there(at, time) < 0.5 && mode !== 'play') goTo(at[1] < 0 ? 0 : at[1] > 100 ? END : at[1]); });
+  // Whoever comes to a part with the keyboard sees it, and the button of a scene with its answer.
+  for (const { element, at, offer } of words) {
+    element.addEventListener('focusin', () => {
+      if (!('film' in dataset) || mode === 'play' || (offer ? 'offers' in element.dataset : there(at, time) >= 0.5)) return;
+      goTo(offer ? offer[1] + 0.1 : at[1] < 0 ? 0 : at[1] > 100 ? END : at[1]);
+    });
   }
   function goTo(at) {
     scrollTo({ top: scrollOfTime(at), behavior: 'instant' });

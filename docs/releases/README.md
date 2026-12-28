@@ -343,6 +343,11 @@ stay). This counts as a correction. The check pull request that raises them
 is merged right before the tag, and the tag and the release are published
 right after it, so that the site names a version that does not exist yet only
 for a short time; if the tag is delayed, put the previous version back. The
+image of `examples/gateway/compose.yaml` is the exception: the `examples`
+workflow pulls it, and it is there only when `images.yml` has published the
+release. The pull request that records the release in `docs/HANDOFF.md` raises
+it, in the two pages that name it as well (`examples/gateway/README.md` and
+`docs/ja/guides/gateway/README.md`). The
 record of a validation run at the end of the guide is not such a command: it
 keeps the version and the date of that run until the walkthrough is run
 again.
