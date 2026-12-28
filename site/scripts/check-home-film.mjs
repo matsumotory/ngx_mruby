@@ -34,7 +34,7 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
 import { mix } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -650,6 +650,22 @@ const CASES = {
       await other.close();
     }
   },
+  async 'where the finest pictures do not come, a place at which the film rests gets its larger one'(context) {
+    await context.close();
+    const own = view(402, 874, 3), other = await browser.newContext(own), isFinest = (url) => { const [, , , size, run] = BUNDLE.exec(url.pathname) ?? []; return size === 'fine' && Number(run) > 2; };
+    const page = await open(other, { prepare: (tab) => tab.route(isFinest, () => {}) }), { time } = SHARP.find((one) => one.form === 'phone' && sizeFor('phone', 402, 874, 3, one.time) === 'fine');
+    await start(page);
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * own.viewport.height));
+    await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.02 && window.ngxHome.film.shown === 'sharp', time, { timeout: 8000 })
+      .catch(async () => assert.fail(`at ${time}, one sees a ${await page.evaluate(() => window.ngxHome.film.shown)} picture`));
+    await other.close();
+  },
+  async 'a jump over the scenes leaves none of their words at the end'(context) {
+    const page = await inFilm(context, 0);
+    await goTo(page, END);
+    const left = await page.evaluate(() => [...document.querySelectorAll('.part:not([data-shown])')].filter((part) => ['--k', '--a'].some((name) => Number(getComputedStyle(part).getPropertyValue(name)) > 0)).map((part) => part.dataset.words));
+    assert.deepEqual(left, [], 'the parts that are not shown, and whose words stand there (home.css)');
+  },
   async 'the heading steps back while one reads the line on the machine'(context) {
     const page = await inFilm(context, 28.2), light = () => page.evaluate(() => [...document.querySelectorAll('[data-words="route"] h2 .phrase')].map((line) => Number(getComputedStyle(line).opacity)));
     assert.deepEqual(await light(), [1, 1], 'the first line, before the camera comes near');
@@ -849,14 +865,13 @@ const CASES = {
     await page.clock.runFor(1500);
     assert.deepEqual([(await stateOf(page)).state, await page.evaluate(() => Math.round(scrollY))], ['end', Math.round(WINDOWS * height)], `the film is not at its end after ${SECONDS} seconds`);
   },
-  async 'the header offers the ask of the scene'(context) {
+  async 'the header offers all topics, wherever the reader is'(context) {
     const page = await open(context), pill = page.locator('.home-header .pill');
     await start(page);
-    for (const time of [0, 14.8, 35, 57.2, 72, 90.6, 104, END]) {
+    for (const time of [0, 35, 72, END]) {
       await goTo(page, time);
-      const want = askAt(await timeOf(page));
       await pill.click();
-      await isOpen(page, want, `the header at ${time}`);
+      await isOpen(page, 'others', `the header at ${time}`);
       await page.keyboard.press('Escape');
       await isOpen(page, null, `the header at ${time}, closed`);
     }
@@ -875,28 +890,34 @@ const CASES = {
     await round(page).click();
     await runs(page, 'before a card');
     await page.locator('.home-header .pill').click();
-    await waits('the header', 'try-route');
+    await waits('the header', 'others');
     // The button below the answer comes when it has happened, and stays long enough to be pressed.
     const button = page.locator('.scene-route[data-offers] .try');
     assert.equal(await button.count(), 0, 'the button of a scene is there before the answer');
     await button.waitFor({ timeout: 15_000 });
     assert.ok(await timeOf(page) >= ANSWERS.route[1], 'the button of a scene is there before the answer');
     await button.click();
-    await waits('a scene', 'try-route');
+    await waits('a scene', 'route');
     // Whoever has stopped the page by hand before the card is not taken along.
     await page.keyboard.press('ArrowDown');
     await rests(page);
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-route', 'a card at rest');
+    await isOpen(page, 'others', 'a card at rest');
     await page.keyboard.press('Escape');
     await isOpen(page, null, 'a card at rest, closed');
     await rests(page);
     assert.equal((await stateOf(page)).state, 'idle', 'a card starts the film');
   },
-  async 'what one asks for stands in the middle of the ruby'(context) {
+  async 'the topics stand in the middle of the ruby, or below it in a narrow window'(context) {
     await context.close();
     for (const [name, own] of Object.entries(READ)) {
       const other = await browser.newContext(own), page = await inFilm(other, END);
+      if (own.viewport.width < 600) { // The ring is as wide as the window there, and goes up behind the header (frameOf() in film/plan.js).
+        const [middle, top, header] = await page.evaluate(() => [parseFloat(document.querySelector('.stage').style.getPropertyValue('--ruby-top')), document.querySelector('.handover').getBoundingClientRect().top, document.querySelector('.home-header').getBoundingClientRect().bottom]), edge = middle + own.viewport.width / 2;
+        assert.ok(edge <= top + 1 && edge - header >= 0.4 * own.viewport.width, `${name}: the ring around the ruby ends at ${edge.toFixed(0)} px, between the header, which ends at ${header.toFixed(0)}, and the topics, which start at ${top.toFixed(0)}`);
+        await other.close();
+        continue;
+      }
       const words = await page.locator('.handover').evaluate((element) => { const { left, right, top, bottom } = element.getBoundingClientRect(); return [(left + right) / 2, (top + bottom) / 2]; });
       const ring = await ringOf(await pictureOf(page, `ruby-${name}`), words);
       assert.ok(ring?.points > 60, `${name}: the ring around the last ruby is not found`);
@@ -910,11 +931,11 @@ const CASES = {
     for (const [name, own] of Object.entries({ PC, PHONE })) {
       const other = await browser.newContext(own), page = await inFilm(other, END);
       await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
-      const before = await pictureOf(page, `answer-${name}-before`), give = page.locator('.handover > .pill');
+      const before = await pictureOf(page, `answer-${name}-before`), give = page.locator('.topics [data-open="docker"]');
       const lightOf = async (png) => (await sharp(png).stats()).channels.slice(0, 3).reduce((sum, { mean }) => sum + mean, 0);
       const { scroll: top } = await numbers(page);
       await give.click();
-      await isOpen(page, 'docker', `${name}: the button in the ruby`);
+      await isOpen(page, 'docker', `${name}: a topic at the end`);
       await page.locator('#card-docker [data-copy]').click();
       await isQuiet(page, 'behind a card whose text has been copied');
       await page.locator('#card-docker .shut-card').click();
@@ -1106,7 +1127,7 @@ const CASES = {
   async 'a card on the way'(context) {
     const page = await inFilm(context, 57.2), before = await numbers(page);
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-budget', 'the header');
+    await isOpen(page, 'others', 'the header');
     await isQuiet(page, 'behind a card');
     await page.keyboard.press('Escape');
     await isOpen(page, null, 'the header, closed');
@@ -1138,7 +1159,7 @@ const CASES = {
     // The words and the asks go on without the line, and the page does not become another one.
     assert.deepEqual([await isFilm(page), await partOf(page)], [true, 'tools'], 'without a connection, the reader sees the words of the scene');
     await page.locator('.home-header .pill').click();
-    await isOpen(page, 'try-tools', 'the header without a connection');
+    await isOpen(page, 'others', 'the header without a connection');
     await page.keyboard.press('Escape');
     page.isCut = false;
     await page.waitForFunction(() => ['full', 'sharp'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));

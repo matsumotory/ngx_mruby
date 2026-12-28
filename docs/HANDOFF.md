@@ -4625,6 +4625,23 @@ checking whether a decision fits the evidence and requirements.
   Written in "Review and merge" of `AGENTS.md` and in "Promoting v3 to
   master" of `docs/DEVELOPMENT.md`; #1086 writes it on `master`, whose
   pull requests read `CODEOWNERS` from there.
+- **2026-12-29, the asks of the home page talk something over.** Adopted: an ask
+  starts a conversation with the reader's agent. The agent asks how the system of
+  the reader is, compares ways to do it, shows the configuration and the Ruby of
+  the one that the reader has chosen, and runs and changes nothing before the
+  reader agrees. Six topics stand at the end of the page: the use for one's own
+  system, the routing to model APIs, a limit for tokens, limits for MCP tools, the
+  installation into one's own nginx, and the trial in Docker. The button of the
+  header opens the same list with some more, from everywhere, and that of a scene
+  the ask about what has been seen. Rationale: who meets the software here wants to
+  know what it could do for their system before they run a container, and what
+  else one could ask for stood behind a small link that nobody found.
+  Constraints: no agent or app of another maker stands in a heading, and what a
+  reader can press at the end has the same weight in every line. The text of an
+  ask can have 200 characters in Japanese and 360 in English; the page itself has
+  the same limits as before. It replaces, of the next decision, the trial as the
+  one thing that every button leads to, and the list behind a link. Written in "The
+  home page" of `site/DESIGN.md`.
 - **2026-12-28, a scene of the home page begins with what the reader wants and
   ends with one button.** Adopted: the first line of a scene says what the
   reader wants or has, the second one is the answer and comes when it has

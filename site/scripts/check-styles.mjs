@@ -103,7 +103,7 @@ const GUTTER_NARROW = 20;
 const PAINTED = '.home [data-paint]';
 const LETTERS = '.home :is(h1, h2, .large) .phrase';
 const SMALL_HOME = 20; // px, the largest of the small words of a home page
-const MOVES = [['.card, .paper', 360], ['.says, .handover .note', 420]];
+const MOVES = [['.card, .paper', 360], ['.says, .topics', 420]];
 // site/DESIGN.md, "Components and interactions": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
 const RADII = [0, 4, 8, 999];
@@ -344,7 +344,7 @@ function inspect(cfg) {
   role('.home h2 .phrase, [data-words="enter"] .phrase', own.heading, 'what a part of the film says');
   role('.brand .phrase', own.name, 'the name of the software');
   role('.brand + .large .phrase', own['below-name'], 'what stands below the name');
-  role('.says .phrase', own.say, 'what one says to an agent');
+  role('.says .phrase', own.say, 'the heading of the topics');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p', scale.body, 'body text');
@@ -741,7 +741,7 @@ async function main() {
               for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} ${what} open: ${f}`);
             };
             if (isHome) {
-              for (const [what, press, sheet] of [['card', '.home-header .pill', '#card-docker'], ['list', '.more .link', '#card-others']]) {
+              for (const [what, press, sheet] of [['card', '.topics button', '#card-use'], ['list', '.home-header .pill', '#card-others']]) {
                 await tab.evaluate((q) => document.querySelector(q).click(), press);
                 await tab.waitForFunction((q) => document.querySelector(`${q}:popover-open`), sheet);
                 await look(what);

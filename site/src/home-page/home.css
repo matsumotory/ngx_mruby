@@ -51,13 +51,14 @@
   --title-fit: 12.1;
   --heading: min(2.125rem, var(--name-wide) / var(--heading-fit));
   --heading-fit: 11.8;
-  --say: min(1.5rem, 5.6vw);
+  --say: min(1.75rem, 7.4vw);
   /* The name of the software near the end, and the two lines below it */
   --name: calc(1.36 * var(--heading));
   --below-name: calc(0.74 * var(--heading));
   /* In a low window, the height of the title gives the engine its size. */
   --name-high: calc(var(--title) * 2.8);
   --below-title: 6.5rem;
+  --row: 44px;  /* a topic at the end */
   /* The middle of the ruby at the end, in shares of the stage */
   --ruby-top: 42.5%;
   /* Below the words of a part, from the lower edge of the window: the line of the round buttons, in which the button
@@ -87,6 +88,7 @@
     --name-wide: 34rem;
     --heading: min(2.75rem, var(--name-wide) / var(--heading-fit));
     --say: 2.25rem;
+    --row: clamp(34px, 5.1svh, 48px);
   }
 }
 @media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
@@ -97,7 +99,7 @@
     --floor: calc(36px + env(safe-area-inset-bottom, 0px));
     --title: min(3.75vw, 6.5svh);
     --heading: min(2.9vw, 5.1svh);
-    --say: min(2.5vw, 4.1svh);
+    --say: min(2.4vw, 3.3svh);
     --ruby-top: 45%;
   }
 }
@@ -118,7 +120,7 @@
   :root[data-home] {
     --title: min(var(--name-wide) / var(--title-fit), 6.5svh);
     --heading: min(2.75rem, 5.4svh);
-    --say: min(3.3vw, 4.1svh);
+    --say: min(2.6vw, 3.3svh);
     --ruby-top: 45%;
   }
 }
@@ -126,22 +128,10 @@
   --title-fit: 9.4;
   --heading-fit: 14.3;
   --name-high: calc(var(--title) * 4.05);
-  --say: min(1.125rem, 4vw);
-}
-@media (min-width: 37.5em) {
-  :root[data-home][lang="en"] {
-    --say: min(1.875rem, 4vw);
-  }
-}
-@media (min-width: 37.5em) and (max-width: 53.7375em) and (min-aspect-ratio: 17/20) {
-  :root[data-home][lang="en"] {
-    --say: min(2.6vw, 3.2svh);
-  }
 }
 @media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
   :root[data-home][lang="en"] {
     --heading: min(2.6vw, 4.6svh);
-    --say: min(1.95vw, 3.2svh);
   }
 }
 :root[data-home][data-film] {
@@ -827,17 +817,17 @@
   display: none;
 }
 
-/* ---- In the ruby ---- */
+/* ---- At the end: what one can talk over with an agent ----
+   In the ruby. In a narrow window, whose ruby is too small for them, the topics stand below it: the ruby goes up behind
+   the header, and one sees its lower half (frameOf() in film/plan.js). */
 
 .handover {
   position: absolute;
   z-index: 1;
   top: var(--ruby-top);
   left: 50%;
-  display: grid;
-  justify-items: center;
-  width: max-content;
-  max-width: calc(100vw - var(--edge) - var(--edge-end));
+  width: max-content;  /* The topics are as wide as the heading. */
+  min-width: clamp(15rem, 34svh, 21rem);
   transform: translate(-50%, -50%);
 }
 [data-film] .hand > :is(.handover, .more) {
@@ -847,109 +837,104 @@
   margin: 0;
 }
 .home .says .phrase {
-  margin-inline: auto;
   font-size: var(--say);
   font-weight: var(--weight-title);
   letter-spacing: 0.01em;
-  text-align: center;
 }
-.handover .pill {
-  min-height: 52px;
-  margin-top: 24px;
-  padding-inline: 30px;
-  font-size: 1rem;
+.topics {
+  margin: min(1.4svh, 12px) 0 0;
+  padding: 0;
+  list-style: none;
 }
-.handover .note {
-  margin: 12px 0 0;
-  text-align: center;
-  font-size: 0.9375rem;
-  color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
+.topics li {
+  border-top: 1px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
 }
-@media (max-width: 22.4375em) {
-  .handover .pill {
-    min-height: 46px;
-    margin-top: 16px;
-    padding-inline: 22px;
-    font-size: 0.9375rem;
-  }
-  .handover .note {
-    margin-top: 8px;
-    font-size: 0.875rem;
-  }
-}
-/* What has been handed over goes into the ruby, which answers (film/player.js). */
-.says,
-.handover .note {
-  transition: opacity 260ms, transform 420ms cubic-bezier(0.5, 0, 0.8, 0.4);
-}
-@media (prefers-reduced-motion: reduce) {
-  .says,
-  .handover .note {
-    transition: none;
-  }
-}
-[data-answers] .says {
-  opacity: 0;
-  transform: translateY(1.2em) scale(0.4);
-}
-[data-answers] .handover .note {
-  opacity: 0;
-}
-/* What else one can ask for, and what this is, below the ruby */
-.more {
-  position: absolute;
-  z-index: 1;
-  top: calc(max(100svh, 35rem) - var(--floor) - 48px - 116px);
-  left: var(--edge);
-  right: var(--edge-end);
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-.more p {
-  margin: 0;
-  line-height: 1.7;
-}
-.more span {
-  display: inline-block;
-}
-.more :is(.link, a) {
-  color: inherit;
-  text-decoration: underline 1px;
-  text-underline-offset: 0.36em;
-}
-.more a {
-  padding-block: 5px;
-}
-.more .link {
-  min-height: 44px;
-  padding: 0 12px;
+.topics button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: var(--row);
+  padding: 0 2px;
   border: 0;
   background: none;
   color: var(--color-text-primary);
   font: inherit;
-  font-size: 1rem;
+  font-size: clamp(0.9375rem, 1.85svh, 1.0625rem);
+  text-align: start;
   cursor: pointer;
+}
+.topics .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.72;
+}
+.topics button:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
+}
+/* What this is, in the line of the round buttons */
+.more {
+  position: absolute;
+  z-index: 1;
+  top: calc(max(100svh, 35rem) - var(--floor) - 48px);
+  left: var(--edge);
+  right: calc(var(--edge-end) + 130px);
+  display: grid;
+  align-items: center;
+  height: 48px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.more a {
+  color: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.36em;
 }
 .more a:hover {
   color: var(--color-text-primary);
 }
-@media (min-width: 53.75em) and (min-aspect-ratio: 17/20) {
-  .more {
-    top: calc(max(100svh, 35rem) - var(--floor) - 46px);
-    right: calc(var(--edge-end) + 130px);  /* beside the round buttons */
-    grid-template-columns: max-content minmax(0, max-content);
-    justify-content: start;
-    align-items: center;
-    gap: 0 28px;
-    text-align: start;
+@media (max-width: 37.4375em) {
+  .handover {
+    top: calc(max(100svh, 35rem) - var(--floor) - 48px - 10px - 6 * var(--row) - 54px);
+    left: var(--edge);
+    right: var(--edge-end);
+    width: auto;
+    transform: none;
   }
-  .more .link {
-    padding: 0;
+  /* The ground of the topics: the lower edge of the ruby ends in the dark. */
+  [data-film] .veil[data-paint] {
+    position: absolute;
+    z-index: -1;
+    inset: -12px calc(-1 * var(--edge-end)) -100vh calc(-1 * var(--edge));
+    background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg-primary) 88%, transparent) 56px);
   }
+  .topics {
+    margin-top: 12px;
+  }
+  .topics button {
+    font-size: 1rem;
+  }
+}
+/* What has been handed over goes into the ruby, which answers (film/player.js). */
+.says,
+.topics {
+  transition: opacity 260ms, transform 420ms cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .says,
+  .topics {
+    transition: none;
+  }
+}
+[data-answers] :is(.says, .topics) {
+  opacity: 0;
+}
+[data-answers] .topics {
+  transform: translateY(-4rem) scale(0.4);
 }
 
 /* ---- The parts below each other ---- */
@@ -993,7 +978,7 @@
 }
 :root:not([data-film]) .more {
   top: auto;
-  bottom: 24px;
+  bottom: var(--floor);
 }
 :root:not([data-film]) .scene .words {
   top: auto;
@@ -1014,6 +999,26 @@
 /* The heading and the button of a scene stand higher than what is below the last ruby. */
 [data-paint].panel-words::after {
   background: linear-gradient(transparent 42%, color-mix(in srgb, var(--color-bg-primary) 86%, transparent) 70%);
+}
+/* In a narrow window, the topics stand below the last picture, which ends with the lower half of the ring. */
+@media (max-width: 37.4375em) {
+  .hand .panel {
+    height: 64vw;
+  }
+  .hand .panel img {
+    object-position: 50% 56.5%;
+  }
+  .hand [data-paint].panel::after {
+    background: linear-gradient(transparent 80%, var(--color-bg-primary));
+  }
+  :root:not([data-film]) .hand > :is(.handover, .more) {
+    position: relative;
+    inset: auto;
+    margin: 0 var(--edge-end) 0 var(--edge);
+  }
+  :root:not([data-film]) .hand > .more {
+    margin-block: 16px var(--floor);
+  }
 }
 /* Without scripts, the list of the asks stands over the last picture, which is as high as the list. */
 :root:not([data-home-script]) .hand {
@@ -1086,9 +1091,6 @@
   }
   .panel {
     height: 24rem;
-  }
-  .hand .panel {
-    height: 30rem;
   }
 }
 

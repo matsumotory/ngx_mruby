@@ -1,7 +1,7 @@
 ---
 // The header of the home pages, which stays in the window: the logo, which
 // leads back to the start, the documentation, the other language, and the
-// button that opens the ask for what the page shows at that moment (ask.js).
+// button that opens the list of what one can talk over with an agent (ask.js).
 // Without scripts it leads to the end of the page.
 import LanguageLink from '../components/LanguageLink.astro';
 import { sectionLinks, strings } from '../site-nav.mjs';
@@ -18,5 +18,5 @@ const docs = sectionLinks(lang).find(({ key }) => key === 'docs');
   </a>
   <a class="docs-link print:hidden" href={docs.href}>{docs.label}</a>
   <LanguageLink class="print:hidden" />
-  <a class="pill print:hidden" href="#agent" data-open="docker">{HOME[lang].pill}</a>
+  <a class="pill print:hidden" href="#agent" data-open="others">{HOME[lang].pill}</a>
 </header>

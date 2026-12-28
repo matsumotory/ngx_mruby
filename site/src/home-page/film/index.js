@@ -87,7 +87,7 @@ const WHOLE = 1.1;   // A picture that is shown so much larger than it is has al
  */
 export function createFilm({ windowHeight, isTurning, onFail }) {
   const stage = document.querySelector('.stage'), canvas = stage.querySelector('.screen'), photo = createPhotoWay(stage.querySelector('.photo'), formOf);
-  const remote = createRemote(document.querySelector('.rounds'), document.querySelector('.home-header .pill'));
+  const remote = createRemote(document.querySelector('.rounds'));
   const player = createPlayer({
     canvas, photo, remote, windowHeight, isTurning, formOf,
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
