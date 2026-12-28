@@ -221,14 +221,16 @@ function checkCards(tree, lang, problem) {
   if (status.role !== 'status' || status.dataCopied !== t.copied || status.dataSelect !== t.select) problem('#ask-status, which tells a screen reader what has happened, does not have its words');
 }
 
-/** The example that the asks lead to has the rules that the test runs: only its keys and its first lines are its own. */
+/** The example that the asks lead to has the rules that the test runs, and counts the tokens in the same way: only its keys, its first lines and its comments are its own. */
 function checkExample(repo, file, problem) {
+  const read = (from) => { const at = path.join(repo, from); return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : ''; };
   const own = 'examples/gateway/gateway.rb', CLIENTS = /(?:^#[^\n]*\n)+^clients = \{\n[^}]*\}\n/m;
-  const [rules, wanted] = [own, file].map((from) => {
-    const at = path.join(repo, from), source = fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : '';
-    return source.slice(source.indexOf('# Model =>')).split(CLIENTS);
-  });
+  const [rules, wanted] = [own, file].map((from) => { const source = read(from); return source.slice(source.indexOf('# Model =>')).split(CLIENTS); });
   if (rules.length !== 2 || rules.join('') !== wanted.join('')) problem(`the rules of ${own} are not those of ${file}`);
+  // The Ruby of nginx.conf that counts: in the event filter, the body reader and the log handler
+  const COUNT = /^ *(mruby_(?:output_event_filter|output_body_reader|log_handler)_code) '([^']*)'([^;]*);/gm;
+  const [counts, tested] = ['examples/gateway/nginx.conf', 'test/conf/conf.d/165-home-gateway.conf'].map((from) => [...read(from).matchAll(COUNT)].map(([, name, code, options]) => `${name} ${code} ${options}`.replace(/^ *#.*$/gm, '').replace(/\s+/g, ' ').trim()));
+  if (counts.length !== 3 || counts.join('\n') !== tested.join('\n')) problem('examples/gateway/nginx.conf does not count the tokens as test/conf/conf.d/165-home-gateway.conf does');
 }
 
 function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, problem) {
@@ -339,6 +341,9 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const attributes = linksIn(versions).map((a) => String(a.properties.dataPrerelease ?? a.properties.dataRelease));
   if (attributes.join() !== [developing && prerelease, release].filter(Boolean).join()) problem(`the versions have data-prerelease and data-release ${attributes.join(', ')}`);
   if (named.join() !== wantVersions.join()) problem(`the page names ${named.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
+
+  // What one tries is in development until v3.0.0 exists.
+  if (textContent(byClass(home, 'more') ?? NOTHING).includes(t.notes.version) !== developing) problem(`the end of the page ${developing ? 'does not say' : 'still says'} that v3 is in development`);
 
   // The pictures: for each part one with a tall and a wide form, whose files
   // have the same name but for the form. head.js takes the ones whose template

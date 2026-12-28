@@ -72,6 +72,7 @@ const SCENES = Object.keys(HOME.en.scenes), PARTS = ['see', ...SCENES, 'hand'], 
 assert.deepEqual(Object.keys(WORDS), NAMES, 'the words of the film are those of the parts of the page, in their order');
 assert.deepEqual(Object.keys(ANSWERS), [...SCENES, 'name'], 'what every scene and the name of the software say has its moment');
 assert.deepEqual(Object.keys(OFFERS), Object.keys(SCENE_ASKS), 'the button of every scene that has one comes at a moment');
+const RESTS = JSON.parse(`[${/^RESTS = \[([^\]]*?),?\s*\]/m.exec(read('art/film/times.py'))[1]}]`), REACH = constantOf('REACH', 'src/home-page/film/player.js');
 let gone = -Infinity;
 for (const name of NAMES) {
   const [comes, isThere, goes, isGone] = WORDS[name], answer = ANSWERS[name], offer = OFFERS[name];
@@ -82,11 +83,19 @@ for (const name of NAMES) {
   // First what one asks, then what has happened, then the button to try it
   if (answer) assert.ok(isThere <= answer[0] && answer[0] < answer[1] && answer[1] <= goes, `the answer of ${name} comes from ${answer.join(' to ')}, not while its first line is there`);
   if (offer) assert.ok(answer[1] <= offer[0] && offer[0] < offer[1] && offer[1] <= goes, `the button of ${name} comes from ${offer.join(' to ')}, not after the answer`);
-  // The reader who lets the page scroll by itself has the time to read each of them.
-  const seconds = (from, to) => play.inverse(to) - play.inverse(from);
-  if (SCENES.includes(name)) assert.ok(seconds(comes, answer[0]) >= 1, `the first line of ${name} stands there for ${seconds(comes, answer[0]).toFixed(1)} seconds`);
-  if (answer) assert.ok(seconds(answer[1], goes) >= 2.8, `the answer of ${name} stands there for ${seconds(answer[1], goes).toFixed(1)} seconds`);
-  if (offer) assert.ok(seconds(offer[1], goes) >= 3.5, `the button of ${name} is there for ${seconds(offer[1], goes).toFixed(1)} seconds`);
+  // The reader who lets the page scroll by itself has the time to read each of them, and the one who scrolls does not pass
+  // by them: a step of the wheel or of a finger is about half a window.
+  for (const [table, unit, least] of [[play, 'seconds', { first: 1, both: 1.9, answer: 2.8, button: 3.5 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.5, button: 0.6 }]]) {
+    const for_ = (from, to) => table.inverse(Math.min(END, to)) - table.inverse(from), tell = (what, long, most) => assert.ok(long >= most, `${what} of ${name} for ${long.toFixed(2)} ${unit}, under ${most}`);
+    if (SCENES.includes(name)) tell('one sees the first line alone', for_(comes, answer[0]), least.first);
+    if (name !== 'see' && name !== 'hand') tell('one sees both lines', for_(answer?.[1] ?? isThere, goes), answer ? least.answer : least.both);
+    if (offer) tell('one sees the button', for_(offer[1], goes), least.button);
+  }
+  // Where the film rests, it goes to a larger picture nearby. The answer and the button are there in that one, too.
+  for (const at of offer ? steps(offer[1], goes, 200) : []) {
+    const near = RESTS.reduce((best, time) => (Math.abs(time - at) < Math.abs(best - at) ? time : best), Infinity);
+    if (Math.abs(near - at) <= REACH) assert.ok(near >= offer[1] && near <= goes, `at ${at.toFixed(2)} the film rests at ${near}, where the button of ${name} is not there`);
+  }
 }
 /** Whether the words are whole at a time */
 const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];

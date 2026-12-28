@@ -310,7 +310,7 @@ async function checkWay(name, own) {
 function momentsOf(part) {
   const [, isThere, goes] = WORDS[part], [first, last] = [isThere + 0.5, Math.min(END, goes) - 0.2], count = Math.max(1, Math.ceil((last - first) / 2.2));
   const way = Array.from({ length: count + 1 }, (_, k) => first + (last - first) * k / count), [from, to] = ANSWERS[part] ?? [-9, -9];
-  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : [])].map((time) => (time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
+  return [...way, ...(OFFERS[part] ? [OFFERS[part][1] + 0.5] : [])].map((time) => Math.min(last, time > from - 0.5 && time < to + 0.5 ? to + 0.5 : time)).sort((a, b) => a - b).filter((time, i, all) => !i || time - all[i - 1] > 0.01);
 }
 /** Goes to a time, and waits until the film is about there with a picture of its own. */
 async function passBy(page, time) {
