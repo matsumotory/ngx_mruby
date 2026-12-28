@@ -46,6 +46,7 @@ const spareAt = (rate) => (isSlow(rate) ? 2.5 : 1.4);
 const PATIENCE = 500;  // the time for a full file while the reader rests
 const HARDLY = 90;     // A full file that comes so much later than a small one takes its place.
 const NET = 14;        // runs, about as many as a flick goes through
+const QUICKLY = 250;   // bytes per ms for each of them, so that all are there after less than 0.2 seconds
 const isResting = (pace) => pace < 1e-5;
 
 /** The runs that the reader may need, the next one first. `pace` is in runs per ms. A slow line uses the time of a rest. */
@@ -62,7 +63,7 @@ export function runsAhead({ here, way, pace, count, hasMoved, rate }) {
  */
 export function netAhead({ here, way, count, hasMoved, hasFlicked, rate }) {
   if ((hasMoved && !hasFlicked) || isSlow(rate)) return [];
-  return Array.from({ length: NET }, (_, n) => here + way * (n + 1)).filter((run) => run >= 0 && run < count);
+  return Array.from({ length: Math.min(NET, Math.floor(rate / QUICKLY)) }, (_, n) => here + way * (n + 1)).filter((run) => run >= 0 && run < count);
 }
 
 /**

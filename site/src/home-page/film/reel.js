@@ -227,7 +227,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     const here = Math.min(runs.length - 1, Math.max(0, middle() + lead())), run = [here, target, here + way].find((run) => files.get(run)?.size && !waits(files.get(run)) && !isDone(run, files.get(run)));
     if (run === undefined || (busy?.run === run && busy.size === files.get(run).size)) return;
     if (busy) {
-      if (run !== here || busy.run === here || busy.count === 1) return; // It first ends what it does, unless the playhead has gone elsewhere.
+      // It first ends what it does, unless that is behind the reader, or further on than what will be seen.
+      if (run !== here || busy.count === 1 || ((busy.run - middle()) * way >= 0 && (here - busy.run) * way >= 0)) return;
       decoders[busy.size].close();
       const { run: old } = busy;
       busy = null;

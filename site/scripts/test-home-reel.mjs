@@ -2,8 +2,8 @@
 //
 // How the film of the home pages takes its pictures apart for a reader who flicks through it (src/home-page/film/reel.js),
 // without a browser: with a clock, a line, a decoder and a graphics processor that are made up, and the files that the
-// page really has. The device needs 10 ms before the first picture of a file and 3 ms for a fine one, 46 ms for a file. That
-// is half as fast as a phone with a screen of 1206 by 2622, which has the twelve pictures of a fine file after 20 to 22 ms.
+// page really has. One device is as fast as a phone with a screen of 1206 by 2622, which has the twelve pictures of a fine
+// file after 20 to 22 ms, and one is half as fast. Both need 10 ms before the first picture of a file.
 //
 //   node scripts/test-home-reel.mjs
 //
@@ -16,7 +16,7 @@ import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
 
 const { createReel } = await import('../src/home-page/film/reel.js');
 const { FAR } = await import('../src/home-page/film/screen.js');
-const FRAME = 1000 / 60, START = 10, MS = { small: 1, full: 2, fine: 3 };
+const FRAME = 1000 / 60, START = 10, MS = {};
 
 // ---- The world around the reel ----
 let now = 0, jobs = [], lineFree = 0, open = 0;
@@ -111,7 +111,10 @@ async function flick(rate, wait, far, ms, pause) {
   return { away, landings };
 }
 const shares = [];
-for (const [name, rate, wait, least, late] of [['50 Mbit/s', 6250, 30, 0.92, 50], ['20 Mbit/s', 2500, 60, 0.87, 100]]) {
+/** The devices, by the ms for a picture of each size: the second one has the twelve of a fine file after 22 ms, as a phone does */
+const SLOW = { small: 1, full: 2, fine: 3 }, PHONE = { small: 0.4, full: 0.7, fine: 1 };
+for (const [name, device, rate, wait, least, late] of [['50 Mbit/s', SLOW, 6250, 30, 0.94, 50], ['20 Mbit/s', SLOW, 2500, 60, 0.81, 100], ['50 Mbit/s, as fast as a phone', PHONE, 6250, 30, 0.96, 50], ['20 Mbit/s, as fast as a phone', PHONE, 2500, 60, 0.84, 100]]) {
+  Object.assign(MS, device);
   const away = [], landings = [];
   for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0], [2.4, 700, 500]]) {
     const seen = await flick(rate, wait, far, ms, pause);

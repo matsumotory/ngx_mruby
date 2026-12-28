@@ -730,10 +730,11 @@ fast the reader goes, not from the kind of the device or of its line
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
 - Whoever has flicked through a part of the way will do it again, and is through all
-  that is there in no time. So on a fast line, the small files of the next fourteen
-  runs come then, right after the next two. While somebody flicks, no fine file is
-  asked for, and none that would come when its run is over. The device takes that
-  picture apart first which will be seen when it is ready, 30 ms later.
+  that is there in no time. So on a fast line, the small files of the next runs come
+  then, right after the next two: up to fourteen, as many as come in 0.2 seconds.
+  While somebody flicks, no fine file is asked for, and none that would come when its
+  run is over. The device takes that picture apart first which will be seen when it is
+  ready, 30 ms later.
 - A small picture beside larger ones is seen as a blur. While a larger file of its run
   is on its way, and a larger picture is at most twelve away, that one goes on as the
   camera does.
