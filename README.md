@@ -67,8 +67,8 @@ v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0
 If you do not want anything to change, build from `v2.x` or from the latest `v2.*` release tag instead of `master`, and switch now:
 
 ```sh
-git clone -b v2.x https://github.com/matsumotory/ngx_mruby.git     # the 2.x branch
-git clone -b vX.Y.Z https://github.com/matsumotory/ngx_mruby.git   # or the latest v2.* release tag
+git clone --depth 1 -b v2.x https://github.com/matsumotory/ngx_mruby.git     # the 2.x branch
+git clone --depth 1 -b vX.Y.Z https://github.com/matsumotory/ngx_mruby.git   # or the latest v2.* release tag
 ```
 
 A release tag does not receive fixes. If you pin one, move to each new 2.x release, because only the latest 2.x release is supported (see [SECURITY.md](SECURITY.md#supported-versions)), or pin `v2.x`, which receives the 2.x fixes as they are merged.

@@ -42,7 +42,7 @@ first.
 ## 1. Downloading source from github.com
 
 ```sh
-git clone --branch v2.8.4 https://github.com/matsumotory/ngx_mruby.git
+git clone --depth 1 --branch v2.8.4 https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
 ```
