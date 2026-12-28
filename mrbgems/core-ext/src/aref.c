@@ -107,6 +107,21 @@ static mrb_bool called_by_core_index_p(mrb_state *mrb)
           pc[-2] < irep->slen && irep->syms[pc[-2]] == MRB_OPSYM(aref));
 }
 
+/* Continues the call of the running C function with the Ruby method p, whose
+   name is mid: a super in the method looks up this name. What alias makes of a
+   Ruby method is a proc without code, which holds the name and the proc of that
+   method. mrb_exec_irep takes such a proc only when Ruby code made the call,
+   and mruby calls the hooks from C. */
+static mrb_value run_method(mrb_state *mrb, mrb_value self, mrb_sym mid, const struct RProc *p)
+{
+  while (MRB_PROC_ALIAS_P(p)) {
+    mid = p->body.mid;
+    p = p->upper;
+  }
+  mrb->c->ci->mid = mid;
+  return mrb_exec_irep(mrb, self, p);
+}
+
 /* Takes the place of the [] of a script, which is the first value of its env */
 static mrb_value core_ext_aref(mrb_state *mrb, mrb_value self)
 {
@@ -119,8 +134,7 @@ static mrb_value core_ext_aref(mrb_state *mrb, mrb_value self)
       return core(mrb, self);
     }
   }
-  mrb->c->ci->mid = MRB_OPSYM(aref); /* the name for super, also when an alias is called */
-  return mrb_exec_irep(mrb, self, mrb_proc_ptr(method));
+  return run_method(mrb, self, MRB_OPSYM(aref), mrb_proc_ptr(method));
 }
 
 /* Puts func in the place of the method mid that the objects of the class c
@@ -209,12 +223,12 @@ static mrb_value call_next_method(mrb_state *mrb, mrb_value self, mrb_sym mid)
   if (MRB_METHOD_UNDEF_P(m)) {
     return mrb_nil_value();
   }
-  ci->mid = mid; /* the name for super, also when an alias is called */
   mrb_vm_ci_target_class_set(ci, c);
   if (MRB_METHOD_FUNC_P(m)) {
+    ci->mid = mid;
     return MRB_METHOD_FUNC(m)(mrb, self);
   }
-  return mrb_exec_irep(mrb, self, MRB_METHOD_PROC(m));
+  return run_method(mrb, self, mid, MRB_METHOD_PROC(m));
 }
 
 /* method_added of Array, Hash, String and their subclasses */
@@ -234,8 +248,7 @@ static mrb_value core_ext_own_method_added(mrb_state *mrb, mrb_value self)
   if (first_arg_p(mrb, MRB_OPSYM(aref))) {
     guard_instances(mrb, self);
   }
-  mrb->c->ci->mid = MRB_SYM(method_added);
-  return mrb_exec_irep(mrb, self, mrb_proc_ptr(method));
+  return run_method(mrb, self, MRB_SYM(method_added), mrb_proc_ptr(method));
 }
 
 /* singleton_method_added of these classes */
