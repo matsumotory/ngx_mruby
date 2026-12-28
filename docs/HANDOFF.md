@@ -1,27 +1,38 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-27 (01:37 JST)
+## State as of 2026-12-28 (14:50 JST)
 
-- Heads: `master` and `v2.x` are `ef639aa59`, the merge of
-  [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079): the test
-  harness, for the cells of CI that failed after v2.8.3 (below). Before it,
-  `fe8a4db1f`, the merge of
-  [#1077](https://github.com/matsumotory/ngx_mruby/pull/1077) (the
-  installation guide of v2 installs v2.8.3, and the notes of v2.8.3 link the
-  published advisories), and `6170e7c70`, the fixes of v2.8.3. `next` was
-  at `1799d3b33` when the pull request that brings this text was made: the
-  merge of
-  [#1080](https://github.com/matsumotory/ngx_mruby/pull/1080) (2026-12-26
-  14:33 JST), which brings the change of #1079 to `next` and merges `master`
-  at `ef639aa59`; the runs of `test.yml`, `codeql.yml` and `site.yml` on its
-  push passed. No other pull request is open. Before it, `a28157af9`, the
-  merge of
-  [#1078](https://github.com/matsumotory/ngx_mruby/pull/1078) (the notes of
-  v3.0.0 link the published advisories), `c50f3fd94`, the merge of
-  [#1076](https://github.com/matsumotory/ngx_mruby/pull/1076) (the
-  installation guides install v3.0.0-rc.5), and `24ea4f3c7`, the fixes of
-  v3.0.0-rc.5. The fixes of both releases were merged on 2026-12-26 at 02:07
-  JST from the private fork of an advisory.
+- Heads: `master` and `v2.x` are `a6fb0e092`, the merge of
+  [#1086](https://github.com/matsumotory/ngx_mruby/pull/1086) (2026-12-27
+  16:19 JST): whose approval a pull request needs. Before it, `ef639aa59`, the
+  merge of [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079) (the
+  test harness, for the cells of CI that failed after v2.8.3, below), and
+  `6170e7c70`, the fixes of v2.8.3. `next` was at `44c781d7e` when the pull
+  request that brings this text was made: the merge of
+  [#1091](https://github.com/matsumotory/ngx_mruby/pull/1091) (2026-12-28
+  07:02 JST), the home page on which the reader goes around one machine; the
+  run of `site.yml` on its push deployed it. Since `1799d3b33` (#1080),
+  `next` also has the earlier forms of that page
+  ([#1081](https://github.com/matsumotory/ngx_mruby/pull/1081),
+  [#1082](https://github.com/matsumotory/ngx_mruby/pull/1082),
+  [#1084](https://github.com/matsumotory/ngx_mruby/pull/1084),
+  [#1085](https://github.com/matsumotory/ngx_mruby/pull/1085),
+  [#1087](https://github.com/matsumotory/ngx_mruby/pull/1087) and
+  [#1088](https://github.com/matsumotory/ngx_mruby/pull/1088)), the rule of
+  #1086 ([#1083](https://github.com/matsumotory/ngx_mruby/pull/1083)), the
+  cells under valgrind as three jobs
+  ([#1090](https://github.com/matsumotory/ngx_mruby/pull/1090)) and the
+  gateway whose rules are in one Ruby file
+  ([#1089](https://github.com/matsumotory/ngx_mruby/pull/1089)). `next` has
+  `master` at `ef639aa59`. Before these, `24ea4f3c7`, the fixes of
+  v3.0.0-rc.5. The fixes of v2.8.3 and v3.0.0-rc.5 were merged on 2026-12-26
+  at 02:07 JST from the private fork of an advisory.
+- Open pull requests:
+  [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) with the fixes
+  for v2.8.4 (base `master`), and
+  [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093), which brings
+  this text, with the corrections for v3.0.0-rc.6 (base `next`). Both are
+  ready for review, and their checks and reviews are recorded there.
 - v2.8.3 is the latest stable release: the tag `v2.8.3` is on `6170e7c70`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.3)
@@ -124,9 +135,11 @@
     seconds, which the cells under valgrind set to 180; and valgrind keeps
     the names of the functions of an unloaded module
     (`--keep-debuginfo=yes`), which the two entries for Vedis in
-    `test/valgrind.supp` of `master` need. The first nightly runs after the
-    two merges, which had not run on 2026-12-26 at 18:46 JST, show whether
-    every cell passes.
+    `test/valgrind.supp` of `master` need. The nightly runs of 2026-12-27
+    (18:26 UTC) passed in every cell, on `master` at `a6fb0e092`
+    ([run 52152237175](https://github.com/matsumotory/ngx_mruby/actions/runs/52152237175))
+    and on `next` at `03a0e5cd4`
+    ([run 52152227225](https://github.com/matsumotory/ngx_mruby/actions/runs/52152227225)).
 - Code scanning: no alert is open, of CodeQL or of OpenSSF Scorecard. The
   alerts that stay as they are were dismissed with their reason. The newest
   of Scorecard is Pinned-Dependencies for `mruby/Dockerfile` (alert 86),
@@ -174,23 +187,11 @@
 - Since 2026-12-26, the settings of the repository require a full commit SHA
   for every action that a workflow uses ("Static analysis of the workflows"
   in `docs/test/README.md`).
-- The home page. On `next` since
-  [#1085](https://github.com/matsumotory/ngx_mruby/pull/1085) (2026-12-27
-  15:57 JST, `cf5eaee0a`), everything that can be pressed for a task gives a
-  text for an agent (the decision of 2026-12-27 under "Decisions"). The pull
-  request that brings this text changes on top of it:
-  - What scrolls in the menu goes below its upper edge, because on a phone
-    the ruby of the field came next to the button that closes the menu.
-  - With forced colors, the rubies and the lamps of the rows stay. They are
-    background pictures, which the browser took away.
-  - On the moving page, a menu that closes leaves the scroll position as it
-    was, and going back with the keyboard from the cover leads to a scene
-    that is seen, also while the motion is stopped.
-  - The steel frame and the program that rendered it are gone: no plate of
-    the page has it.
-  - The checks read the contrast of the words on the plates from the pixels,
-    because `contrast.py` knows the colors of the tokens only, and look at
-    the open menu with the keyboard, forced colors and screenshots.
+- The home page. Since #1091, it goes around one machine as the reader
+  scrolls, or plays, and everything that can be pressed for a task gives a
+  text for an agent (the decisions of 2026-12-27 under "Decisions").
+  [The home page](../site/DESIGN.md#the-home-page) in `site/DESIGN.md` has
+  its rules, and `site/art/README.md` how its pictures are made.
 - The cells under valgrind. In the run of a pull request on 2026-12-27, the
   first of the two jobs of the cell reached its limit of 60 minutes
   ([run 52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)),
@@ -6025,9 +6026,9 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Candidate for v2.8.4: a v2 build takes fixed commits of the gems that it clones. `master` commits no gem lock, so a build takes the head of the default branch of each gem on the day of the build: two builds of one tag can differ, and a change of a gem reaches every later build of a released version without a release here. The default build clones mruby-redis, mruby-vedis, mruby-localmemcache, mruby-userdata, mruby-uname, mruby-mutex, mruby-secure-random, mruby-pointer (for mruby-redis), mruby-stringio (for `mrbgems/rack-based-api`), and mruby-forwardable and mruby-base64 (for `mrbgems/mruby-acme-client`); the `test` build also clones mruby-uname and mruby-simpletest, and mruby its list of gems (`mruby/mgem-list`). To do: name a commit for each, by a lock as on `next` or by a copy under `mrbgems/`, keep a `build_config.rb` of the users working, and rewrite the sentences of "Other repositories" in `AGENTS.md` and of the guides that say that a build takes the head | `master` | In preparation: a table of commits in `mrbgems/v2-build.rb` for the gems of matsumotory, and copies under `mrbgems/` for the others |
-| `v3.0.0-rc.6`: the check of "Before the tag" in `docs/releases/README.md`, the release, and then the installation guides and the pages that name the newest pre-release | `next` | The merge of the pull request that brings this text (the state above) |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `ef639aa59` (#1079) |
+| Candidate for v2.8.4: a v2 build takes fixed commits of the gems that it clones. `master` commits no gem lock, so a build takes the head of the default branch of each gem on the day of the build: two builds of one tag can differ, and a change of a gem reaches every later build of a released version without a release here. The default build clones mruby-redis, mruby-vedis, mruby-localmemcache, mruby-userdata, mruby-uname, mruby-mutex, mruby-secure-random, mruby-pointer (for mruby-redis), mruby-stringio (for `mrbgems/rack-based-api`), and mruby-forwardable and mruby-base64 (for `mrbgems/mruby-acme-client`); the `test` build also clones mruby-uname and mruby-simpletest, and mruby its list of gems (`mruby/mgem-list`). To do: name a commit for each, by a lock as on `next` or by a copy under `mrbgems/`, keep a `build_config.rb` of the users working, and rewrite the sentences of "Other repositories" in `AGENTS.md` and of the guides that say that a build takes the head | `master` | The merge of [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092), which has a table of commits in `mrbgems/v2-build.rb` for the gems of matsumotory, and copies under `mrbgems/` for the others |
+| `v3.0.0-rc.6`: the check of "Before the tag" in `docs/releases/README.md`, the release, and then the installation guides and the pages that name the newest pre-release | `next` | The merge of #1093 |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of #1092 and the tag `v2.8.4`: `next` has `master` at `ef639aa59` (#1079) and the content of #1086 through #1083 |
 | The time of the job `perf` of `test.yml`: 32 minutes and 47 seconds in the run of [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071) ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)), of the 40 of its `timeout-minutes`: 4.5 minutes for the two builds and 28 for the scenarios, 8 of them for `event_change_pass_50` and `event_change_data_50`. These two measure a tenth of `PERF_N` now, as the `jwt_*` scenarios do, which by estimate leaves about 25 minutes. Ways to make it shorter, before a new scenario brings it near the limit again: measure the base and the head at the same time (the runner has four CPUs, and the counts are instructions, not times; the scenarios with an upstream vary with when its response arrives, so compare two such runs of one build first), or run the scenarios in two jobs | `next` | Ready to start |
 | A case of `test/t/cases/event_change.rb` in which the client leaves while changed events wait to be written (the list `busy` of the event filter). When the C code is changed so that it does not free these blocks at the end of a request, the suite passes, also with the sanitizers | `next` | Ready to start |
 | The time of the cases that run after `hash_many_names.rb` in the same nginx: under valgrind, `mcp_checks.rb` took 650 seconds in the part without that case and 1249 in the part with it. A likely cause: in an mruby 4.1.1 alone with 2,500 live objects, the heap has 3,072 slots before `test/html/hash_equal_keys.rb` runs and 23,552 after it, and every later full collection goes through them | `next` | Ready to start |

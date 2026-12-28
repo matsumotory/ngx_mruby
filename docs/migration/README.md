@@ -800,6 +800,9 @@ not enough, and show the change.
   nothing to change. `\1` and `\k<name>` in the replacement of `String#sub`
   and `#gsub` give the group that matched. v2.8.3 does the same.
 
+- [In a build with mruby-encoding or `MRB_UTF8_STRING`, `String#sub` and `#gsub` with a Hash replace the text that matched by its own value](../releases/v3.0.0.md#in-a-build-with-mruby-encoding-or-mrb_utf8_string-stringsub-and-gsub-with-a-hash-replace-the-text-that-matched-by-its-own-value):
+  nothing to change. The default build is not affected. v2.8.4 does the same.
+
 - [The last match and `$?` belong to the run of a handler](../releases/v3.0.0.md#the-last-match-and--belong-to-the-run-of-a-handler):
   look for handlers that read `$~`, `$1`, `$&`, `Regexp.last_match` or `$?`
   without a match or a child process of their own, such as a content handler
@@ -1487,6 +1490,19 @@ not enough, and show the change.
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.
+- [An `if` with a regular expression reads the empty variable of `mruby_set` as an empty value](../releases/v3.0.0.md#an-if-with-a-regular-expression-reads-the-empty-variable-of-mruby_set-as-an-empty-value):
+  look for `if` with `~`, `~*`, `!~` or `!~*` and a variable of `mruby_set` or
+  `mruby_set_code`. Up to v2.8.3, such an `if` answered 500 when the code
+  returned `nil` or raised, with PCRE1 and PCRE2 10.39; on v3.0.0 it compares
+  an empty value. v2.8.4 does the same. Where a request must not go on without
+  a value, put a test for it before the `if`, such as
+  `if ($user = "") { return 403; }`:
+
+  ```nginx
+  mruby_set_code $user 'Nginx::Request.new.headers_in["X-User"]';
+  if ($user ~ "^guest") { return 403; }   # without X-User   v2.8.3: 500   v3.0.0: the request goes on
+  ```
+
 - [`Nginx.redirect` with a local URI raises a `RuntimeError` in a log handler](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770):
   look for `Nginx.redirect` with a path in the code of `mruby_log_handler`
   and `mruby_log_handler_code`, and move the call to a rewrite, access or
