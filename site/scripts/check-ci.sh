@@ -9,6 +9,11 @@
 #   npm run check:ci        # in site/: everything below
 #   npm run check:browser   # in site/: the browser checks only, on the
 #                           # dist/ of an earlier build (with dist/v2/)
+#   npm run check:home      # in site/: for a pull request that changes only
+#                           # what the home pages alone use: every check that
+#                           # needs no browser, and the browser checks of the
+#                           # home pages. It stops when another file differs
+#                           # from origin/next.
 #
 # The 2.x pages under /v2/ are built from a work tree of master:
 # NGX_MRUBY_V2_TREE names one. Without it, the script makes a clone of
@@ -45,8 +50,26 @@ mode=all
 case "${1-}" in
     '') ;;
     --browser) mode=browser ;;
-    *) echo "usage: sh scripts/check-ci.sh [--browser]" >&2; exit 2 ;;
+    --home) mode=home ;;
+    *) echo "usage: sh scripts/check-ci.sh [--browser | --home]" >&2; exit 2 ;;
 esac
+
+if [ "$mode" = home ]; then
+    # What no other page uses, and the records of the work. A file that goes
+    # into the folder counts with its old name, too, and the work tree counts
+    # with what is not committed.
+    base=$(git -C "$repo" merge-base origin/next HEAD) || {
+        echo "check:home: no origin/next in $repo: run git fetch origin next" >&2
+        exit 2
+    }
+    changed=$(git -C "$repo" diff --no-renames --name-only "$base"; git -C "$repo" ls-files --others --exclude-standard)
+    others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$)' || true)
+    if [ -n "$others" ]; then
+        echo "check:home: these files are not only of the home pages. Run npm run check:ci:" >&2
+        echo "$others" >&2
+        exit 2
+    fi
+fi
 
 started=$(date +%s)
 head=$(git -C "$repo" rev-parse HEAD)
@@ -116,16 +139,27 @@ static_checks() {
     run node scripts/check-v2.mjs --no-browser
 }
 
-# Every check that the browser lanes of site.yml ran until 2026-11-02, on
-# every page.
-browser_checks() {
-    run node scripts/check-styles.mjs --ja-face noto
-    run node scripts/check-japanese-lines.mjs --ja-face noto
-    run node scripts/check-japanese-lines.mjs --ja-face noto --pages /v2/ja/
-    run node scripts/check-copy-idle.mjs
-    run node scripts/check-home-interaction.mjs
-    # The film needs a graphics processor. Without one the check exits with
-    # 77, and the last lines say that nobody has looked at it.
+# Runs the checks of its input, one in each line, at the same time: as many as
+# SITE_CI_TOGETHER says, 3 without it, and 1 on a machine with little memory.
+# The output of each follows as a whole. It ends with the first failure.
+together() {
+    logs=$(mktemp -d)
+    grep . > "$logs/list"
+    xargs -P "${SITE_CI_TOGETHER:-3}" -I '{}' sh -c '
+        name=$(printf %s "$2" | tr -c "a-zA-Z0-9" -)
+        if $2 > "$1/$name.log" 2>&1; then end=ok; else end=failed; fi
+        { echo; echo "== check:ci: $2"; cat "$1/$name.log"; } > "$1/$name.$end"
+        cat "$1/$name.$end"
+        [ "$end" = ok ]
+    ' sh "$logs" '{}' < "$logs/list" && status=0 || status=1
+    failed=$(find "$logs" -name '*.failed')
+    rm -rf "$logs"
+    [ "$status" = 0 ] && [ -z "$failed" ] || { echo "check:ci: failed" >&2; exit 1; }
+}
+# The film of the home pages measures time, so it runs alone. It needs a
+# graphics processor. Without one the check exits with 77, and the last lines
+# say that nobody has looked at it.
+film_check() {
     echo
     echo "== check:ci: node scripts/check-home-film.mjs"
     status=0
@@ -135,25 +169,50 @@ browser_checks() {
         77) skip "check-home-film.mjs: no graphics processor here, so the film of the home pages was not looked at" ;;
         *) exit "$status" ;;
     esac
-    run node scripts/check-cta-edges.mjs
-    run node scripts/check-code-layout.mjs
-    run node scripts/check-focus.mjs
-    run node scripts/check-page-actions.mjs --browser
-    run node scripts/check-language-links.mjs
-    run node scripts/check-lighthouse.mjs
-    run node scripts/check-project-badges.mjs --browser
-    run node scripts/check-search-identifiers.mjs
-    run node scripts/check-v2.mjs
-    run node scripts/test-read-only-browser.mjs
-    run node scripts/screenshots.mjs --out build-screenshots
-    run node scripts/screenshots-live.mjs --local --out build-screenshots/predeploy-smoke
-    run node scripts/test-screenshots-live.mjs
 }
 
-if [ "$mode" = all ]; then
-    static_checks
-fi
-browser_checks
+# Every check that the browser lanes of site.yml ran until 2026-11-02, on
+# every page.
+browser_checks() {
+    film_check
+    together <<'LIST'
+node scripts/check-styles.mjs --ja-face noto
+node scripts/check-page-actions.mjs --browser
+node scripts/screenshots.mjs --out build-screenshots
+node scripts/check-japanese-lines.mjs --ja-face noto
+node scripts/check-home-interaction.mjs
+node scripts/check-japanese-lines.mjs --ja-face noto --pages /v2/ja/
+node scripts/check-copy-idle.mjs
+node scripts/check-cta-edges.mjs
+node scripts/check-code-layout.mjs
+node scripts/check-focus.mjs
+node scripts/check-language-links.mjs
+node scripts/check-lighthouse.mjs
+node scripts/check-project-badges.mjs --browser
+node scripts/check-search-identifiers.mjs
+node scripts/check-v2.mjs
+node scripts/test-read-only-browser.mjs
+node scripts/screenshots-live.mjs --local --out build-screenshots/predeploy-smoke
+node scripts/test-screenshots-live.mjs
+LIST
+}
+# Those of the home pages alone. After a deployment, the published site is
+# looked at with Lighthouse and with screenshots-live.mjs, so both are here.
+home_checks() {
+    film_check
+    together <<'LIST'
+node scripts/check-styles.mjs --ja-face noto --pages /,/ja/
+node scripts/check-home-interaction.mjs
+node scripts/check-focus.mjs
+node scripts/check-cta-edges.mjs
+node scripts/check-lighthouse.mjs --page / --page /ja/
+node scripts/check-language-links.mjs
+node scripts/screenshots-live.mjs --local --out build-screenshots/predeploy-smoke
+LIST
+}
+
+[ "$mode" = browser ] || static_checks
+if [ "$mode" = home ]; then home_checks; else browser_checks; fi
 
 echo
 echo "check:ci: passed in $(( $(date +%s) - started )) s ($mode) on $head, work tree $tree_state"
