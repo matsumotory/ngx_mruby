@@ -478,4 +478,16 @@ def grade(t, form):
         keys(t, (108.55, 0), (108.72, 1, 'line'), (110.6, 0)),
         0.5 * keys(t, (120.05, 0), (120.22, 1, 'line'), (121.8, 0)),
     )
-    return dict(studio=studio, ruby=ruby + 1.5 * burst, light=1.0, flash=flash, glow=burst)
+    ruby += 1.5 * burst
+    # In the photograph, with which the way begins, the ruby is dark inside and hardly lights up its seat and the engine
+    # (`lit` in ../engine/finish.mjs). It gets its light when the camera comes near.
+    calm = 1 - keys(t, (2.5, 0), (8.0, 1))
+    return dict(
+        studio=studio,
+        ruby=mix(ruby, 1.0, calm),
+        cup=mix(ruby, 0.09, calm),
+        fire=mix(ruby, 0.405, calm),
+        light=1.0,
+        flash=flash,
+        glow=burst,
+    )

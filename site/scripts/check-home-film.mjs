@@ -55,7 +55,7 @@ const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), '
 const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
-const JOIN = { shift: 1, likeness: 0.5, light: 11 };
+const JOIN = { shift: 1, likeness: 0.5, light: 9 };
 const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
 const CONTRAST = 4.5;
 const LANG = 'ja', words = HOME[LANG];

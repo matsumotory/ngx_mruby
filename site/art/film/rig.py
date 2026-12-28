@@ -163,8 +163,8 @@ class Rig:
         for o in self.scene.objects:
             if o.lightgroup in {l['name'] for l in look.LAMPS} | {'wall'}:
                 o.lightgroup = 'studio'
-            elif o.lightgroup in ('room', 'lamp', 'cup', 'fire', 'beam'):
-                o.lightgroup = 'ruby'
+            elif o.lightgroup in ('room', 'lamp', 'beam'):
+                o.lightgroup = 'ruby'  # `cup` and `fire`, what it lights up when it is bright, stay for themselves (grade() in timeline.py)
         self.scene.world.lightgroup = 'studio'
         self.dimmers = {'front': [], 'rear': [], 'beam': [], 'round': []}
         for o in self.scene.objects:

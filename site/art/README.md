@@ -78,6 +78,7 @@ to a scroll position, and when the words of a scene are there.
 | `pictures` | 2 to 3 h | `film/FORM/`, about 1400 pictures. It goes on where it stopped. |
 | `sharp` | 20 to 40 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
+| `first` | 1 min | `film/FORM-first/`, the first pictures with the ruby of the photograph, until the camera moves |
 | `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
 | `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
