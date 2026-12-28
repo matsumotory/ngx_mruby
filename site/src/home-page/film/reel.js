@@ -25,7 +25,7 @@ const configOf = ({ codec, description, width, height }) => ({
 const TOGETHER = 3; // files on their way at the same time
 const PATIENCE = 6000; // ms in which the server has none of the files: then the page does without the film
 const MISHAPS = 2;     // of the browser's decoder in a row
-const JUMP = 1 / 30;   // runs per ms: whoever is faster has gone to another place, and stays there
+const JUMP = 1 / 12;   // runs per ms, nine windows in a second: whoever is faster has gone to another place, and stays there
 
 /**
  * `indexes` has that of the small pictures and those of the larger ones. `guess` is the rate of the line as far as it is
@@ -46,6 +46,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
   let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
+  const middle = () => (isJump ? target : runOf(head)); // the run that matters most
 
   // ---- The files ----
 
@@ -57,7 +58,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     const asked = performance.now();
     let got = 0, isComing = false;
     try {
-      const answer = await fetch(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === runOf(head) ? 'high' : 'low' });
+      const answer = await fetch(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === middle() ? 'high' : 'low' });
       if (!answer.ok) {
         refusedSince ||= performance.now();
         if (performance.now() - refusedSince > PATIENCE) return fail(new Error(`${answer.status} for a part of the film`));
@@ -82,7 +83,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   /** Brings what the reader needs next. */
   function ask() {
     if (isBroken || !isShown()) return;
-    const now = performance.now(), here = isJump ? target : runOf(head), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
+    const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
     const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state)]);
     let under = 0, waiting = 0;
     for (const [run, file] of files) {
@@ -197,7 +198,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   /** Takes apart the most important run that is there, but not on the graphics processor. */
   function next() {
     if (isBroken || !isShown()) return;
-    const here = runOf(head), run = [here, target, here + way].find((run) => files.get(run)?.size && !isWhole(run, files.get(run).size));
+    const here = middle(), run = [here, target, here + way].find((run) => files.get(run)?.size && !isWhole(run, files.get(run).size));
     if (run === undefined || (busy?.run === run && busy.size === files.get(run).size)) return;
     if (busy) {
       if (run !== here || busy.run === here) return; // It first ends what it does, unless the playhead has gone elsewhere.

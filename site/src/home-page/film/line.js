@@ -70,7 +70,9 @@ export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, wai
   // each of them, also for a reader who is fast. A reader who rests has the time.
   const isHardlyLater = (run, size) => !isSlow(rate) && (bytesOf(run, size) - bytesOf(run, SMALL)) / rate < HARDLY;
   const isInTime = (run, size) => rate > SLOW[0] && (isHardlyLater(run, size) || timeFor(run, size) * spareAt(rate) < (isResting(pace) ? PATIENCE : comes(run) - wait));
-  const isEasy = (size) => isResting(pace) || workOf(size) * 1.5 < 1 / pace;
+  // The device has the time for the finest pictures. The full ones do not ask for it: a picture that comes late is better
+  // than a small one that a full one follows.
+  const isEasy = (size) => size < FINE || isResting(pace) || workOf(size) * 1.5 < 1 / pace;
   /** The largest size that is there before the reader, or small */
   const sizeFor = (run) => {
     let size = most;

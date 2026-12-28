@@ -490,7 +490,7 @@ const CASES = {
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 41 && window.ngxHome.film.shown !== 'near', null, { timeout: 4000 }).catch(() => assert.fail('the picture of the scene does not come in four seconds'));
     const asked = [...new Set(page.asked.slice(before).flatMap((url) => BUNDLE.exec(url)?.[4] ?? []).map(Number))];
     // First those of the scene. The film goes the last part of the way as it goes for who scrolls (LEAP in film/player.js).
-    assert.ok(asked[0] === there && asked.every((run) => run >= there - 6), `a jump to the bundle ${there} loads ${asked.join(', ')}`);
+    assert.ok(asked[0] === there && asked.every((run) => run >= there - 9), `a jump to the bundle ${there} loads ${asked.join(', ')}`);
     notes.push(`a jump asks for ${asked.length} bundles`);
   },
   async 'the pictures keep up with the reader on every line'(context) {

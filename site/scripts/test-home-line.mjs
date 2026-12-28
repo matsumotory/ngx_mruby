@@ -93,6 +93,8 @@ assert.deepEqual(filesFor({ most: FULL }), ['20f', '21f', '22f', '19f', '23f', '
   assert.ok(filesFor({ workOf, pace: 1 / 300, rate: mbit(1000) }).every((file) => !file.endsWith('x')), 'a device that does not keep up gets fine files on the way');
   assert.ok(filesFor({ workOf, pace: 1 / 2000, rate: mbit(1000) }).some((file) => file.endsWith('x')), 'a slow reader gets no fine files');
   assert.ok(filesFor({ workOf }).every((file) => file.endsWith('x')), 'a reader who rests gets no fine files');
+  // The full ones do not wait for the device: a reader who goes through a run in 80 ms gets them, and no small ones first.
+  assert.ok(filesFor({ workOf, pace: 1 / 80, rate: mbit(1000), most: FULL }).every((file) => file.endsWith('f')), 'a fast reader gets small files on a fast line');
 }
 {
   // On a slow line there is first something for everything around the reader. A full file would take 0.75 seconds.
