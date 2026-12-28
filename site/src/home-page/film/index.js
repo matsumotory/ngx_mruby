@@ -79,6 +79,7 @@ function guessRate() {
 const largestHere = () => (/2g|3g/.test(navigator.connection?.effectiveType) ? SMALL : navigator.deviceMemory < 4 ? FULL : FINE);
 const LARGER = 1.25; // A picture may be shown so much larger than it is.
 const LARGE = 1500;  // From so many pixels on, the larger ones of the sharp pictures come.
+const WHOLE = 1.1;   // A picture that is shown so much larger than it is has all that one sees.
 
 /**
  * `windowHeight` gives the height of the window with the bars of a phone's browser. While `isTurning()`, the page has not
@@ -151,7 +152,9 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
         player.wake();
       };
       reel = createReel(found.indexes, screen, { guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
-      player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE });
+      player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE,
+        // The pictures of the way have the pixels of the screen themselves at this time.
+        isWhole: (time) => found.indexes[FINE - 1]?.height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });
       if (scheme) paint(scheme);
     } catch (error) {
       if (form === wanted) onFail(error.message);

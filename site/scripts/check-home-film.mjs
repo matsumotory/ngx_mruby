@@ -93,7 +93,10 @@ async function rests(page) {
       const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
       return { frames: window.frames, pending: window.pending, shown: film?.shown, time: film?.time, isThere: film ? Math.abs(film.time - film.goal) < 0.5 : !isFilm };
     });
-    const best = now.time === undefined || times.some((time) => Math.abs(time - now.time) < 0.02) ? 'sharp' : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    const own = now.time === undefined ? null : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
+    // A fine picture that has the pixels of the screen has no larger one over it (WHOLE in index.js).
+    const isWhole = own === 'fine' && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr <= 1.1 * (form === 'phone' ? 2432 : 1920);
+    const best = own === null || (!isWhole && times.some((time) => Math.abs(time - now.time) < 0.02)) ? 'sharp' : own;
     quiet = now.frames === before && !now.pending && now.isThere && (now.time === undefined || now.shown === best) ? quiet + 1 : 0;
     if (quiet === 2) return;
     before = now.frames;
