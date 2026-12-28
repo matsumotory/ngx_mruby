@@ -584,13 +584,14 @@ fits.
   holds the reader back. Where the reader rests, they go on to the nearest
   place that was made for it, at most 0.4 of the time away, and a picture with more
   light paths and less loss comes there, which is on its way as soon as the reader
-  has stopped. Nobody rests where one place dissolves into the next (15.6 to
+  has stopped. It does not where the pictures of the way are fine and have the pixels
+  of the screen: one sees no difference, and it holds a phone up for 50 ms. Nobody rests where one place dissolves into the next (15.6 to
   17.9): the pictures go on to the place before it or after it.
 - **An edge is there once.** Between two pictures, the page moves both to the
   place between them: for each one it knows how it lies over the next
-  (`art/film/moves.py`). One takes the place of the other in the middle half of the
+  (`art/film/moves.py`). One takes the place of the other in the middle fifth of the
   way only, because what is nearer or farther than the rest still lies a little
-  beside itself (`film/screen.js`).
+  beside itself, and is a blur while both are there (`film/screen.js`).
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the nearest picture that is there goes on as the camera does,
   by the same matrices and for at most twelve pictures. A picture that stands still
@@ -695,7 +696,9 @@ loads it.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
-movement of a finger finds them, and no more for a reader who stays there.
+movement of a finger finds them, and on a fast line the small ones of the next
+twelve, because the first movement may be a flick. No more come for a reader who
+stays there.
 
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
@@ -729,6 +732,15 @@ fast the reader goes, not from the kind of the device or of its line
   the fine one of the moment.
 - A reader who is faster than the line gets files further on, and what the
   reader has passed is not waited for.
+- Whoever has flicked through a part of the way will do it again, and is through all
+  that is there in no time. So on a fast line, the small files of the next runs come
+  then, right after the next two: up to fourteen, as many as come in 0.2 seconds.
+  While somebody flicks, no fine file is asked for, and none that would come when its
+  run is over. The device takes that picture apart first which will be seen when it is
+  ready, 30 ms later.
+- A small picture beside larger ones is seen as a blur. While a larger file of its run
+  is on its way, and a larger picture is at most twelve away, that one goes on as the
+  camera does.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
 has. A file brings a dozen pictures at once, and each frame of the screen takes one

@@ -4,8 +4,8 @@
 // sent, and no other reader loads this file.
 const { film } = window.ngxHome, box = document.createElement('pre'), isJapanese = document.documentElement.lang === 'ja';
 const words = isJapanese
-  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', ready: '動く準備' }
-  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', ready: 'ready' };
+  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
+  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre;';
 box.setAttribute('aria-hidden', 'true');
 document.body.append(box);
@@ -22,7 +22,22 @@ let last = 0, shownAt = 0, before = 0;
 // time to one, those without the picture of the moment, those with a fine one, and what the page itself needed for each
 let moved = 0, late = 0, longest = 0, missing = 0, fine = 0;
 const busy = [], after = new MessageChannel(); // what is sent in a frame arrives when the page has done its part of it
-after.port1.onmessage = ({ data }) => { busy.push(performance.now() - data); };
+let heaviest = '-'; // what the longest of these frames has given to the graphics processor
+after.port1.onmessage = ({ data }) => {
+  const took = performance.now() - data;
+  if (took > Math.max(0, ...busy)) heaviest = given.join(' + ') || '-';
+  busy.push(took);
+};
+// The pictures of the film (a frame of a video) and the larger ones at which it rests (a bitmap), with the ms for each
+const uploads = { VideoFrame: [], ImageBitmap: [] }, { prototype } = WebGL2RenderingContext, { texImage2D } = prototype;
+let given = [];
+prototype.texImage2D = function (...all) {
+  const from = performance.now(), kind = all.at(-1)?.constructor.name;
+  texImage2D.apply(this, all);
+  if (!uploads[kind]) return;
+  uploads[kind].push(performance.now() - from);
+  given.push(`${kind === 'VideoFrame' ? (isJapanese ? '絵' : 'picture') : (isJapanese ? '止め絵' : 'still')} ${Math.round(uploads[kind].at(-1))}`);
+};
 // No frame comes while the page is not seen, and none of them is late.
 document.addEventListener('visibilitychange', () => { last = 0; });
 function look(now) {
@@ -37,6 +52,7 @@ function look(now) {
   if (player && player.time !== before) {
     moved++;
     after.port2.postMessage(now);
+    given = [];
     if (last) longest = Math.max(longest, now - last);
     if (last && now - last > 25) late++;
     if (player.shown === 'near') missing++;
@@ -58,10 +74,13 @@ function look(now) {
       missing: `${Math.round((100 * missing) / Math.max(1, moved))} %`,
       fine: `${Math.round((100 * fine) / Math.max(1, moved))} %`,
       busy: `${Math.round(busy.toSorted((a, b) => a - b)[busy.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...busy))} ms`,
+      upload: Object.values(uploads).map((all) => `${Math.round(all.toSorted((a, b) => a - b)[all.length >> 1] ?? 0)} / ${Math.round(Math.max(0, ...all))} ms`).join(', '),
+      heaviest,
       work: Object.entries(player?.work ?? {}).map(([size, ms]) => `${['', 'small', 'full', 'fine'][size]} ${Math.round(ms)} ms`).join(', ') || '-',
       loaded: `${(files().reduce((sum, { transferSize }) => sum + transferSize, 0) / 1e6).toFixed(1)} MB, ${files().length}`,
       paint: seconds(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),
       photograph: seconds(times.photograph),
+      first: (({ startTime, responseEnd } = {}) => `${seconds(startTime)} - ${seconds(responseEnd)}`)(files().find(({ name }) => /-(small|full|fine)-\d+\./.test(name))),
       ready: seconds(times.ready),
     }).map(([name, value]) => `${words[name]}  ${value}`).join('\n');
   }
