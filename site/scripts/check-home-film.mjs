@@ -53,6 +53,7 @@ const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
 // Windows whose words are below a wide picture: half of a large screen, and a small window
 const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024), 'LARGE TABLET': view(1032, 1253) };
 const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820), FLAT: view(1440, 760), HIGH: view(1366, 920) }, READ = { ...OTHERS, SMALL: view(320, 640) };
+const NET = 14; // the runs after the first one of which small files come before the first move (NET in film/line.js)
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
 const JOIN = { shift: 1, likeness: 0.5, light: 9 };
@@ -462,16 +463,17 @@ async function isOpen(page, name, when) {
 }
 const inFilm = async (context, time, more) => { const page = await open(context, more); await start(page); await goTo(page, time, 3); return page; };
 const CASES = {
-  async 'the first screen comes without the film, and then come three bundles'(context) {
+  async 'the first screen comes without the film, and then come its first files'(context) {
     const page = await open(context, { waits: false }), runs = () => [...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[4] ?? []))].map(Number).sort((a, b) => a - b);
-    // They come on their own, so that the first movement of a finger finds them, and no more for a reader who does nothing.
+    // They come on their own, so that the first movement of a finger finds them, and the small ones as far as a flick goes. No more come for a reader who does nothing.
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
     const files = await page.evaluate(() => performance.getEntriesByType('resource').map(({ name, startTime, responseEnd }) => ({ name, startTime, responseEnd })));
     const { responseEnd: photograph } = files.find(({ name }) => /\/see-/.test(name)), first = Math.min(...files.filter(({ name }) => BUNDLE.test(name)).map(({ startTime }) => startTime));
     assert.ok(first >= photograph, `a picture of the film is asked for ${Math.round(photograph - first)} ms before the photograph is there`);
     assert.ok(first - photograph < 1500, `the first pictures of the film are asked for only ${Math.round(first - photograph)} ms after the photograph is there`);
     await page.waitForTimeout(3000);
-    assert.deepEqual(runs(), [0, 1, 2], 'the bundles for a reader who does not go down');
+    assert.deepEqual(runs(), Array.from({ length: NET + 1 }, (_, n) => n), 'the bundles for a reader who does not go down');
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return run > 2 ? [size] : []; }))], ['small'], 'the size of those after the first three');
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
     assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
   },
@@ -629,8 +631,8 @@ const CASES = {
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
       const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor, await timeOf(page));
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
-      // The first three bundles come before one knows how fast the line is.
-      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
+      // The first three bundles come before one knows how fast the line is, and after them the small ones for the first flick.
+      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
       assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();
