@@ -333,8 +333,8 @@ try {
 
 // ---- Between two pictures, both are moved to the same place (film/screen.js) ----
 {
-  const { between } = await import('../src/home-page/film/screen.js');
-  const move = [1200, -300, 500, 100, 900, -700, 20, -10], whole = [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + (move[i] ?? 0) / 1e5);
+  const { between, carried } = await import('../src/home-page/film/screen.js');
+  const move = [1200, -300, 500, 100, 900, -700, 20, -10], wholeOf = (move) => [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + (move[i] ?? 0) / 1e5), whole = wholeOf(move);
   const by = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
   const isAt = (got, want, what) => assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 1e-9, `${what}: ${got}, not ${want}`);
   for (const place of [[0, 0], [0.3, 0.7], [1, 0.4]]) {
@@ -345,7 +345,20 @@ try {
     isAt(by(between(move, 0)[0], place), place, 'the first picture alone stays as it is');
     isAt(by(between(move, 1)[1], place), place, 'the second picture alone stays as it is');
     isAt(by(between([], 0.5)[1], place), place, 'pictures that do not move stay as they are');
+    // A picture that stands in for a later one, or for an earlier one, lies where the camera has taken it.
+    const moves = [move, [-800, 200, 900, 0, -500, 400, 0, 30], [300, 0, -600, -100, 700, 200, -20, 0]];
+    for (const k of [0, 0.4, 1]) {
+      isAt(by(carried(moves, 1, 1 + k), place), by(between(moves[1], k)[0], place), `the picture before a place, at ${k}`);
+      isAt(by(carried(moves, 2, 1 + k), place), by(between(moves[1], k)[1], place), `the picture after a place, at ${k}`);
+    }
+    isAt(by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), by(carried(moves, 0, 3), place)))), place, 'a picture for the third one after it');
+    isAt(by(carried(moves, 3, 0), place), by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), place))), 'a picture for the third one before it');
+    isAt(by(carried(moves, 3, 3), place), place, 'a picture for itself');
   }
+  // It never goes so far that much of the window lies beside it.
+  const fast = Array(20).fill([0, 0, 3000, 0, 0, 0, 0, 0]), beside = (place) => -by(carried(fast, 0, place), [0, 0.5])[0];
+  assert.ok(Math.abs(beside(20) - 0.08) < 0.0005, `a picture that is late by twenty is looked for ${(100 * beside(20)).toFixed(1)} % beside its edge`);
+  for (const place of steps(0, 20, 400)) assert.ok(beside(place) >= beside(Math.max(0, place - 0.05)) - 2e-4, `a picture that is late goes back at ${place.toFixed(2)}`);
 }
 
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);
