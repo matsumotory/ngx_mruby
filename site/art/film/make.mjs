@@ -13,6 +13,8 @@
 //   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
 //   signs      a small picture of each part, all in one file: src/home-page/film/signs/
 //   paints     the tables that give all pictures another paint: src/home-page/film/paints/
+//   shots      the few large pictures of the draft in art/draft/ (shots.json): WORK_DIR/film/FORM-shots/
+//   depth      how near each point of them is: WORK_DIR/film/FORM-depth/
 //
 // FORM is `pc` for a wide window or `phone` for a tall one; without it, both. The steps need what
 // `node site/art/engine/make.mjs export` leaves in WORK_DIR. lib/paths.mjs has the folders.
@@ -36,6 +38,8 @@ const FORMS = {
   phone: { size: [1536, 3072], paths: 6, kinds: { small: [480, 960], full: [720, 1440], fine: [1216, 2432] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40;
+/** The size of a picture of shots.json, which has the pixels of a screen of 3840 x 2160, and that of how near its points are */
+const SHOTS = { pc: { size: [4320, 2160], near: [640, 320] }, phone: { size: [1536, 3072], near: [320, 640] } }, SHOT_PATHS = 48;
 /**
  * The kinds of files, the better one first, and the loss that is allowed in the pictures of each size (src/home-page/film/
  * index.js). Nearly every phone plays H.265: the others get the small pictures only.
@@ -82,6 +86,8 @@ const STEPS = {
     writeJson(times, rests());
     blender(script('pictures.py'), [form, ...FORMS[form].sharp, SHARP_PATHS, times, work(`film/${form}-sharp`)]);
   },
+  shots: (form) => blender(script('shots.py'), [form, ...SHOTS[form].size, SHOT_PATHS, script('shots.json'), work(`film/${form}-shots`)]),
+  depth: (form) => blender(script('depth.py'), [form, ...SHOTS[form].near, script('shots.json'), work(`film/${form}-depth`)]),
   async check(form) {
     for (const [times, kind, [width, height]] of [[timesOf(form), '', FORMS[form].size], [rests(), '-sharp', FORMS[form].sharp]]) {
       for (const time of times) {

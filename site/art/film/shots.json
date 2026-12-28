@@ -1,0 +1,20 @@
+[
+  { "name": "enter", "state": 12.6, "camera": 12.6 },
+  { "name": "route-1", "state": 28.2, "camera": 42.8 },
+  { "name": "route-2", "state": 33.6, "camera": 33.6 },
+  { "name": "route-3", "state": 36.8, "camera": 42.8 },
+  { "name": "route-4", "state": 42.8, "camera": 42.8 },
+  { "name": "budget-1", "state": 51.8, "camera": 57.2 },
+  { "name": "budget-2", "state": 54, "camera": 57.2 },
+  { "name": "budget-3", "state": 57.2, "camera": 57.2 },
+  { "name": "budget-4", "state": 60.6, "camera": 57.2 },
+  { "name": "budget-5", "state": 65.55, "camera": 65.55 },
+  { "name": "tools-1", "state": 83, "camera": 86.4 },
+  { "name": "tools-2", "state": 86.4, "camera": 86.4 },
+  { "name": "key-1", "state": 90.6, "camera": 90.6 },
+  { "name": "key-2", "state": 93.4, "camera": 95.6 },
+  { "name": "key-3", "state": 95.6, "camera": 95.6 },
+  { "name": "name-1", "state": 107.6, "camera": 109.3 },
+  { "name": "name-2", "state": 109.3, "camera": 109.3 },
+  { "name": "hand", "state": 120, "camera": 120 }
+]

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ngx_mruby: draft of the home page</title>
+<style>
+:root { --edge: clamp(20px, 5.8vw, 112px); color-scheme: dark; }
+* { box-sizing: border-box; }
+html { background: #050608; }
+body { margin: 0; color: #f4f2ec; font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; inset: 0; height: 100lvh; overflow: hidden; background: #050608; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 6 8 / .72), rgb(5 6 8 / 0) 52%), linear-gradient(0deg, rgb(5 6 8 / .55), rgb(5 6 8 / 0) 26%); transition: opacity .7s; }
+header { position: fixed; z-index: 3; top: 0; left: var(--edge); right: var(--edge); height: 80px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+header b { font: 600 1.05rem ui-monospace, Menlo, monospace; }
+.pill { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 99px; background: #f4f2ec; color: #0b0c10; font-weight: 700; font-size: .95rem; text-decoration: none; border: 0; }
+header .pill { min-height: 40px; background: none; color: inherit; border: 1px solid rgb(244 242 236 / .6); font-size: .85rem; }
+.part { position: fixed; z-index: 2; left: var(--edge); top: 50%; translate: 0 -50%; pointer-events: none; }
+.part p { margin: 0; font-weight: 700; font-size: clamp(1.7rem, 3.3vw, 4rem); line-height: 1.42; letter-spacing: .01em; }
+.part.title p { font-size: clamp(2rem, 4.1vw, 5rem); line-height: 1.32; }
+.part p, .part .pill { opacity: 0; transform: translateY(14px); transition: opacity .28s, transform .28s; }
+.part.on p.on, .part.on .pill.on { opacity: 1; transform: none; transition: opacity .7s .28s cubic-bezier(.2, .7, .2, 1), transform .7s .28s cubic-bezier(.2, .7, .2, 1); }
+.part.on .pill.on { transition-delay: .62s; pointer-events: auto; }
+.part .pill { margin-top: 26px; }
+.part.end { left: 50%; translate: -50% -50%; width: min(21rem, 80vw); }
+.part.end p { font-size: 1.85rem; }
+.part.end li { list-style: none; border-top: 1px solid rgb(244 242 236 / .24); padding: 12px 2px; font-weight: 600; }
+.part.end ul { margin: 10px 0 0; padding: 0; opacity: 0; transition: opacity .7s .5s; }
+.part.end.on ul { opacity: 1; }
+#rounds { position: fixed; z-index: 3; right: var(--edge); bottom: calc(32px + env(safe-area-inset-bottom)); display: flex; gap: 12px; }
+#rounds button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgb(244 242 236 / .7); background: rgb(5 6 8 / .3); color: inherit; font-size: 1rem; }
+#note { position: fixed; z-index: 3; left: var(--edge); bottom: 36px; margin: 0; font: 12px/1.5 ui-monospace, Menlo, monospace; color: rgb(244 242 236 / .6); }
+@media (max-aspect-ratio: 17/20) {
+  #shade { background: linear-gradient(0deg, rgb(5 6 8 / .92) 12%, rgb(5 6 8 / 0) 48%), linear-gradient(180deg, rgb(5 6 8 / .5), rgb(5 6 8 / 0) 18%); }
+  header { height: 64px; }
+  .part { top: auto; bottom: calc(100px + env(safe-area-inset-bottom)); translate: none; right: 20px; }
+  .part p { font-size: 1.9rem; }
+  .part.title p { font-size: min(1.8rem, 7.1vw); }
+  .part.end { left: 20px; translate: none; width: auto; bottom: 88px; }
+  .part.end li { padding: 10px 2px; }
+  #note { bottom: 16px; font-size: 9px; }
+}
+</style>
+<div id="stage"><canvas></canvas><div id="shade"></div></div>
+<header><b>ngx_mruby</b><a class="pill" href="#">エージェントと相談</a></header>
+<div class="part title" data-part="see"><p>Rubyとnginxで制御する<br>AIゲートウェイ</p></div>
+<div class="part" data-part="enter"><p>AIエージェントの<br>リクエストが入る</p></div>
+<div class="part" data-part="route"><p>送り先を替えるなら</p><p class="answer">Rubyを1行書き換える</p><a class="pill">エージェントと相談</a></div>
+<div class="part" data-part="budget"><p>トークンを使いすぎたら</p><p class="answer">次のリクエストを断る</p><a class="pill">エージェントと相談</a></div>
+<div class="part" data-part="tools"><p>許可のないキーなら</p><p class="answer">MCPの呼び出しを断る</p><a class="pill">エージェントと相談</a></div>
+<div class="part" data-part="key"><p>許可のあるキーなら</p><p class="answer">同じ呼び出しを通す</p></div>
+<div class="part" data-part="name"><p>ngx_mruby</p><p>送り先も上限も権限も<br>Rubyで決める</p></div>
+<div class="part end" data-part="hand"><p>エージェントと相談する</p><ul><li>自分のシステムでの使い方<li>モデルAPIの使い分け<li>トークンの使いすぎ対策<li>MCPツールの制限<li>いまのnginxへの導入<li>Dockerでの動作確認</ul></div>
+<div id="rounds"><button id="run" aria-label="自動で見る">▶</button><button id="top" aria-label="先頭へ">↑</button></div>
+<p id="note"></p>
+<div id="way"></div>
+<script type="module" src="way.js"></script>
+</html>

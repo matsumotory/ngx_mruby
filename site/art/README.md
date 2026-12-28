@@ -10,6 +10,7 @@ lamp or the way changes.
 |---|---|---|
 | `engine/` | the photographs of the first screen: `see-*`, `gem1-*`, `seed-see-*`, `source.json` | `src/home-page/stills/` |
 | `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
+| `draft/` | a draft of the page that moves a few large pictures instead ([its guide](draft/README.md)) | nowhere yet |
 | `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
 
 All of them show the engine of `engine/model/`: its shapes, decals, paints
@@ -83,6 +84,8 @@ to a scroll position, and when the words of a scene are there.
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
 | `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
 | `signs` | a few seconds | a small picture of each part of the way, all in one file |
+| `shots` | 25 min | `film/FORM-shots/`, the 18 large pictures of the draft: a state of the machine from the camera of another time (`shots.json`) |
+| `depth` | 2 min | `film/FORM-depth/`, how near each point of them is |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
 The files of `runs` are not committed here, because a clone would have every

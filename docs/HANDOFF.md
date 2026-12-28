@@ -6017,8 +6017,30 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
-Nothing outside the open pull requests named in the state above and the
-rows of the queue below.
+- **The pictures of the home page** (state of 2026-12-29). On `next` with
+  [#1120](https://github.com/matsumotory/ngx_mruby/pull/1120): the pictures that
+  go on with the scroll position come from `https://ngx-mruby-site-media.pages.dev`
+  (`site/src/home-page/film/reel/source.json`, `film/host.js`,
+  `site/scripts/pictures.mjs`), and a phone has fine ones up to time 74.0. What
+  is wrong with it: on a computer they are 1792 x 896, 1.8 to 2.4 times too small
+  for its screen, and where a scene rests, only 2 to 9 of them come a second,
+  which looks like dropped frames. The branch `claude/home-few-pictures` has a
+  draft that moves 19 large pictures in the browser instead, how it is made, what
+  was measured, and what is open: `site/art/draft/README.md` there. Next step:
+  decide between that draft and the present motion with larger pictures, then
+  build the one that is chosen into `site/src/home-page/film/`. No picture is
+  being rendered for the present motion any more.
+- Two small corrections are on the same branch, before the draft: the name beside
+  the logo has its lower edge with a larger text, and the gauge (`#gauge`) counts
+  what the host of the pictures sends.
+- [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121) (Strings with
+  multibyte characters): reviewed by nobody yet. Its comparison has `headers` at
+  `WARN` (+3.27%), from a place of the method cache of mruby that two methods
+  share in that run; measured alone, the same builds differ by -0.25%. It needs the
+  acceptance that "Design principles" in `AGENTS.md` asks for.
+- To do after it: a line in `test/forbidden_paths.txt` for
+  `^site/src/home-page/film/reel/.*\.bin$`, in a pull request whose commits merge
+  no older `next` (the check reads each commit of the branch).
 
 ## Queue
 
