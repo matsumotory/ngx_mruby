@@ -326,7 +326,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const round = nodes.find((e) => hasClass(e, 'round') && e.properties.dataRun !== undefined)?.properties ?? {};
   if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.watch, t.pause, t.replay].join()) problem('the round button does not know its three names');
   const offer = byClass(header, 'pill') ?? NOTHING;
-  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== askAt(0) || textContent(offer).trim() !== t.ask) problem(`the button of the header needs to open the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
+  if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== askAt(0) || textContent(offer).trim() !== t.pill) problem(`the button of the header needs to open the ask ${askAt(0)} at first, and to lead to #agent without scripts`);
 
   // The links. check-built-links.mjs checks that they lead somewhere, and
   // check-project-badges.mjs those of the footer.
