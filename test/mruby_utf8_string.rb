@@ -26,6 +26,7 @@ MRuby::Build.new('utf8_string') do |conf|
   conf.mrbcfile = File.join(MRUBY_ROOT, 'build/host/bin/mrbc')
   conf.gem core: 'mruby-bin-mruby'
   conf.gem core: 'mruby-os-memsize'
+  conf.gem core: 'mruby-sprintf'
   conf.gem core: 'mruby-string-ext'
   conf.gem core: 'mruby-time'
   conf.gem '../mrbgems/mruby-onig-regexp'
