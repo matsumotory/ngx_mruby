@@ -192,6 +192,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
   function leave() {
     stop();
+    isWaiting = false;
     if (mode !== 'answer') return;
     mode = 'hand';
     time = goal = END;

@@ -8,6 +8,7 @@
 // noscript when the script of the page does not come.
 import { ASKS } from './asks.mjs';
 import { HOME } from './text.mjs';
+import { isDeveloping } from './versions.mjs';
 
 const { lang } = Astro.props;
 const t = HOME[lang], [before, open, after] = t.notes.license;
@@ -21,7 +22,7 @@ const t = HOME[lang], [before, open, after] = t.notes.license;
 </div>
 <div class="more">
   <button type="button" class="link" data-open="others">{t.others}</button>
-  <p><span>{before}<a href="https://github.com/matsumotory/ngx_mruby">{open}</a>{after}</span> <span>{t.notes.version}</span></p>
+  <p><span>{before}<a href="https://github.com/matsumotory/ngx_mruby">{open}</a>{after}</span>{isDeveloping && <> <span>{t.notes.version}</span></>}</p>
 </div>
 <noscript data-asks>
   <ul class="ask-list">

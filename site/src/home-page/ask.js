@@ -147,7 +147,7 @@ for (const card of cards) {
   card.addEventListener('click', ({ target }) => { if (target === card || (!canPop && target.closest('.shut-card'))) turn(card, false); });
 }
 addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || !here()) return;
+  if (event.key !== 'Escape' || event.isComposing || !here()) return; // An input method takes its own words back with it.
   event.preventDefault();
   turn(here(), false);
 });

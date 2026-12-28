@@ -273,7 +273,7 @@
 .round {
   border: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
   border-radius: var(--radius-pill);
-  background-color: color-mix(in srgb, var(--color-bg-primary) 56%, transparent);
+  background-color: color-mix(in srgb, var(--color-bg-primary) 76%, transparent);
   color: var(--color-text-primary);
   cursor: pointer;
 }
@@ -924,7 +924,7 @@
 }
 @media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
   [data-paint].shade-words {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--color-bg-primary) 64%, transparent), color-mix(in srgb, var(--color-bg-primary) 64%, transparent) 36%, transparent 54%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-bg-primary) 74%, transparent), color-mix(in srgb, var(--color-bg-primary) 74%, transparent) 38%, transparent 56%);
   }
 }
 

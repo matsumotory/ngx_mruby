@@ -23,7 +23,7 @@ export const HOME = {
     watch: '約1分で見る', pause: '一時停止', replay: '最初から見る', top: '先頭へ戻る',
     scheme: '塗装', schemes: { midnight: 'ミッドナイト', gunmetal: 'ガンメタル', candy: 'キャンディ' },
     enter: ['AIエージェントの', 'リクエストが入る'],
-    scenes: { route: ['送り先を替えるなら', 'Rubyを1行書き換える'], budget: ['トークンを使いすぎたら', '次のリクエストを断る'], tools: ['許可のないMCPツールは', '呼び出しを断る'], key: ['許可のある鍵なら', '同じ呼び出しを通す'] },
+    scenes: { route: ['送り先を替えるなら', 'Rubyを1行書き換える'], budget: ['トークンを使いすぎたら', '次のリクエストを断る'], tools: ['許可のないMCPツールは', '呼び出しを断る'], key: ['許可のあるキーなら', '同じ呼び出しを通す'] },
     name: ['送り先も上限も権限も', 'Rubyで決める'],
     // What the pictures show, for a screen reader
     engine: '暗いスタジオに置いた、全塗装のX型エンジン。中心にルビーが1つあり、赤い光がまっすぐ下へ出ている。',
@@ -48,7 +48,7 @@ export const HOME = {
     watch: 'Watch in a minute', pause: 'Pause', replay: 'Watch again', top: 'Back to the start',
     scheme: 'Paint', schemes: { midnight: 'Midnight', gunmetal: 'Gunmetal', candy: 'Candy' },
     enter: ['Requests from AI agents', 'go in here'],
-    scenes: { route: ['To change the route,', 'edit one line of Ruby'], budget: ['Over the token limit,', 'the next call is refused'], tools: ['An MCP tool not allowed', 'is refused'], key: ['With a key that may,', 'the same call passes'] },
+    scenes: { route: ['To change the route,', 'edit one line of Ruby'], budget: ['Over the token limit,', 'the next call is refused'], tools: ['An MCP tool not allowed', 'is refused'], key: ['With an allowed key,', 'the same call passes'] },
     name: ['Routes, limits and access,', 'all decided in Ruby'],
     engine: 'An X-shaped engine, painted all over, in a dark studio. One ruby sits at its center, and a red light goes straight down from it.',
     shows: {

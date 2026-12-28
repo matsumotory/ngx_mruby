@@ -109,7 +109,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
           <h2 id={`scene-${name}`} set:html={answered(t.scenes[name])} />
           <p class="sr-only">{t.shows[name]}</p>
           {RUBY[name].map((line) => <code class="sr-only" lang="en">{line}</code>)}
-          {name in SCENE_ASKS && <button type="button" class="pill try" data-open={SCENE_ASKS[name]}>{t.tryIt}</button>}
+          {name in SCENE_ASKS && <button type="button" class="pill try" data-open={SCENE_ASKS[name]} aria-describedby={`scene-${name}`}>{t.tryIt}</button>}
         </div>
       </section>
     ))}
