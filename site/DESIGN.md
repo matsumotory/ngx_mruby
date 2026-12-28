@@ -75,7 +75,7 @@ typography:
       fontSize: min(2.9vw, 5.1svh)
       fontWeight: 700
     say:
-      fontSize: min(2.5vw, 4.1svh)
+      fontSize: min(2.4vw, 3.3svh)
       fontWeight: 700
   en:
     h1:
