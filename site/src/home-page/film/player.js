@@ -102,9 +102,10 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     const { x, y, scale } = photo.wayTo(start.high, [across * start.wide - start.left, down * start.high - start.above]);
     photo.element.toggleAttribute('data-moves', way > 0);
     photo.element.style.transform = way ? `translate(${mix(0, x, way)}px, ${mix(0, y, way)}px) scale(${mix(1, scale, way)})` : '';
-    // The film comes when the photograph is there, or who stops on the way sees the engine twice, one beside the other.
-    canvas.style.opacity = smooth(1.1, 1.7, time).toFixed(3);
-    photo.element.style.opacity = (1 - smooth(1.7, 2.1, time)).toFixed(3); // The film may end inside the window.
+    // The film lies below it, and is seen where the photograph ends. When that is there, it goes: who stops on the way sees
+    // one engine, and not two beside each other.
+    canvas.style.opacity = smooth(0, 0.5, time).toFixed(3);
+    photo.element.style.opacity = (1 - smooth(1.1, 1.7, time)).toFixed(3);
     behind.style.opacity = (1 - smooth(1.5, 2.3, time)).toFixed(3); // It hides the lower edge of the photograph.
   }
 
