@@ -15,6 +15,7 @@ const { userAgent } = navigator, partOf = (name) => new RegExp(`${name}/([\\d.]+
 const names = { EdgiOS: 'Edge', EdgA: 'Edge', Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CriOS: 'Chrome', FxiOS: 'Firefox', Firefox: 'Firefox', Chrome: 'Chrome', Version: 'Safari' };
 const own = Object.keys(names).find(partOf), browser = `${names[own] ?? '-'} ${partOf(own) ?? ''}, ${/\(([^;)]*)/.exec(userAgent)?.[1] ?? '-'}`;
 
+const FILM = /-(small|full|fine)-\d+\./; // the names of its files
 const files = () => performance.getEntriesByType('resource'), whenCame = (pattern) => files().find(({ name }) => pattern.test(name))?.responseEnd;
 const gaps = [], times = {}, seconds = (ms) => (ms === undefined ? '-' : `${(ms / 1000).toFixed(2)} s`);
 let last = 0, shownAt = 0, before = 0;
@@ -78,10 +79,10 @@ function look(now) {
       upload: Object.values(uploads).map((all) => `${Math.round(all.toSorted((a, b) => a - b)[all.length >> 1] ?? 0)} / ${Math.round(Math.max(0, ...all))} ms`).join(', '),
       heaviest,
       work: Object.entries(player?.work ?? {}).map(([size, ms]) => `${['', 'small', 'full', 'fine'][size]} ${Math.round(ms)} ms`).join(', ') || '-',
-      loaded: `${(files().reduce((sum, { transferSize }) => sum + transferSize, 0) / 1e6).toFixed(1)} MB, ${files().length}`,
+      loaded: `${((files().filter(({ name }) => !FILM.test(name)).reduce((sum, { transferSize }) => sum + transferSize, 0) + (player?.taken ?? 0)) / 1e6).toFixed(1)} MB, ${files().length}`,
       paint: seconds(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),
       photograph: seconds(times.photograph),
-      first: (({ startTime, responseEnd } = {}) => `${seconds(startTime)} - ${seconds(responseEnd)}`)(files().find(({ name }) => /-(small|full|fine)-\d+\./.test(name))),
+      first: (({ startTime, responseEnd } = {}) => `${seconds(startTime)} - ${seconds(responseEnd)}`)(files().find(({ name }) => FILM.test(name))),
       ready: seconds(times.ready),
     }).map(([name, value]) => `${words[name]}  ${value}`).join('\n');
   }
