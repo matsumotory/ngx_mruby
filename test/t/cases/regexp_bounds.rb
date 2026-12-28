@@ -32,6 +32,19 @@ t.assert('regexp bounds', 'the end of a String that ends inside of a character')
   t.assert_equal [200, '40 40 40 40 40'], regexp_bounds('last-character')
 end
 
+t.assert('regexp bounds', 'String#match and #match? with a String') do
+  code, body = regexp_bounds('string-pattern')
+  t.assert_equal 200, code
+  t.assert_equal ['["order-42", "order", "42"]', '"2"', '[6, "42"]', '["42", "order-"]', 'nil', 'RegexpError',
+                  'true', 'false', 'true', 'RegexpError', 'TypeError'], body.to_s.split("\n")
+end
+
+# With mruby-encoding, or with MRB_UTF8_STRING, in the build_config.rb of the
+# suite, this tests the positions of such a build.
+t.assert('regexp bounds', 'String#sub and #gsub with a Hash, after characters of several bytes') do
+  t.assert_equal [200, '"1<3>2<3>1" "2" "<0><0><0>"'], regexp_bounds('hash-replacement')
+end
+
 t.assert('regexp bounds', 'String#split of a String with a NUL') do
   t.assert_equal [200, '[[97, 0, 98], [99, 0]] 3'], regexp_bounds('nul')
 end

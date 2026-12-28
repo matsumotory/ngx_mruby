@@ -85,6 +85,10 @@ defaults:
     shell: bash
 
 env:
+  # The OpenSSL of the cells of the build job. Every cell builds this version,
+  # except the cell of the full matrix that sets OPENSSL_SRC_VERSION, which
+  # builds 3.5, the LTS release; the steps that read the version take the
+  # cell's value when it has one.
   OPENSSL_SRC_VERSION: 1.1.1w
 
 jobs:
@@ -148,7 +152,13 @@ jobs:
           # the job "build (1.31.11)") and the sanitizer cell: nginx, ngx_mruby
           # and mruby built with AddressSanitizer (LeakSanitizer included) and
           # UndefinedBehaviorSanitizer, which runs nginx directly, because
-          # valgrind does not work with ASan. standard: four cells that
+          # valgrind does not work with ASan. OPENSSL_SRC_VERSION has the one
+          # value "" in the combinations, which build the version of the
+          # workflow's env (1.1.1w), so that the include that sets it to
+          # 3.5.10 makes a cell of its own instead of changing the cell of
+          # 1.31.11 with the static module and --with-openssl-src: it builds
+          # OpenSSL 3.5.10, installs it and builds it into nginx. The standard
+          # cells do not build 3.5.10. standard: four cells that
           # build both link modes and both nginx lines once, with both
           # memory checks: nginx 1.31.11 with the static module and
           # --with-openssl-src (the cell under valgrind builds 1.31.11 static
@@ -161,9 +171,11 @@ jobs:
             "BUILD_DYNAMIC_MODULE": ["", "TRUE"],
             "BUILD_WITH_OPENSSL_SRC": ["", "TRUE"],
             "SANITIZER": [""],
+            "OPENSSL_SRC_VERSION": [""],
             "include": [
               {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
-              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": "", "OPENSSL_SRC_VERSION": "3.5.10"}
             ]
           }
           JSON
@@ -345,11 +357,13 @@ jobs:
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
         run: |
           echo $NGINX_VERSION
           echo $BUILD_DYNAMIC_MODULE
           echo $BUILD_WITH_OPENSSL_SRC
           echo $SANITIZER
+          echo "$OPENSSL_SRC_VERSION"
       - name: before_install
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
@@ -378,6 +392,8 @@ jobs:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
+          # The cell's version, or the workflow's (see the top of this file).
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
         run: |
           # The download fails now and then (HTTP errors; exit code 22 in run
           # 46582244580). Each attempt has an upper bound, curl retries on any
@@ -387,9 +403,15 @@ jobs:
           mkdir openssl-${OPENSSL_SRC_VERSION} && tar -xzf openssl-${OPENSSL_SRC_VERSION}.tar.gz -C openssl-${OPENSSL_SRC_VERSION} --strip-components 1
           rm openssl-${OPENSSL_SRC_VERSION}.tar.gz
           cd openssl-${OPENSSL_SRC_VERSION}
-          ./config --prefix=/usr/local --shared zlib -fPIC >> /dev/null 2>&1
-          make >> /dev/null 2>&1
-          sudo make install >> /dev/null 2>&1
+          # --libdir=lib: OpenSSL 3 puts the libraries of x86_64 into lib64,
+          # which neither ldconfig below nor -L/usr/local/lib of Makefile.in
+          # reads. no-tests leaves out OpenSSL's own test programs and
+          # install_sw the manual pages, which nothing here uses;
+          # install_ssldirs installs /usr/local/ssl/openssl.cnf, which the
+          # openssl req of test.sh reads.
+          ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >> /dev/null 2>&1
+          make -j"$(nproc)" >> /dev/null 2>&1
+          sudo make install_sw install_ssldirs >> /dev/null 2>&1
           sudo ldconfig /usr/local/lib
           cd -
           openssl version
@@ -411,7 +433,10 @@ jobs:
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
-          NUM_THREADS_ENV: 1
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
+          # The CPUs of the runner: a cell with --with-openssl-src compiles
+          # OpenSSL twice more here, for mruby and for nginx.
+          NUM_THREADS_ENV: 4
           VALGRIND: ${{ matrix.SANITIZER == '' && (matrix.VALGRIND_ON_EVERY_RUN != '' || inputs.valgrind) && 'TRUE' || '' }}
         run: |
           if [ -n "${VALGRIND}" ]; then
@@ -431,11 +456,12 @@ jobs:
             mkdir -p "${RUNNER_TEMP}/valgrind"
             export NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=${PWD}/test/valgrind.supp --log-file=${RUNNER_TEMP}/valgrind/valgrind.%p.log"
             # The upper bound, in seconds, of the wait for nginx to listen, of
-            # the waits of test/t/cases/_workers.rb and of a request of
-            # test/t/cases/_tcp_client.rb. Each ends as soon as nginx listens
-            # or answers. The other cells keep the default of 60: the longest
-            # request (512000 digits in number_strings.rb) takes from 45 to 85
-            # seconds under valgrind here.
+            # the waits of test/t/cases/_workers.rb and _udp_wait_session.rb
+            # and of a request of test/t/cases/_tcp_client.rb. Each ends as
+            # soon as nginx listens, answers or ends. The other cells keep the
+            # default of 60: the longest request (512000 digits in
+            # number_strings.rb) takes from 45 to 85 seconds under valgrind
+            # here.
             export NGINX_HEATTIME=180
           else
             export NGINX_RUNNER=exec
@@ -445,7 +471,7 @@ jobs:
           echo "NGINX_SRC_MINOR=$(echo $NGINX_VERSION | cut -d '.' -f 2)" >> nginx_version
           echo "NGINX_SRC_PATCH=$(echo $NGINX_VERSION | cut -d '.' -f 3)" >> nginx_version
           echo "NGINX_SRC_VER=nginx-${NGINX_VERSION}" >> nginx_version
-          if [ "${BUILD_WITH_OPENSSL_SRC}" == "TRUE" ]; then build_opts="--with-openssl-src=${PWD}/openssl-${OPENSSL_SRC_VERSION}"; fi
+          if [ "${BUILD_WITH_OPENSSL_SRC}" == "TRUE" ]; then build_opts="--with-openssl-src=${PWD}/openssl-${OPENSSL_SRC_VERSION} --with-openssl-opt=no-tests"; fi
           if [ -n "${SANITIZER}" ]; then
             # ASan's shadow memory layout fails with the high mmap ASLR entropy
             # of some runner kernels; 28 bits is what ASan expects.

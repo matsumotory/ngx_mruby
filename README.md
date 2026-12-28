@@ -32,11 +32,11 @@ ngx_mruby has three long-lived code branches: `master`, `next` and `v2.x`. Their
                                                   |
 next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  - - ?
                                                  \
-master  -*v2.7.0--*v2.7.x-- ... -----------o------M------*------*--- ... --> 3.x
+master  -*v2.7.0--*v2.x.y-- ... -----------o------M------*------*--- ... --> 3.x
          :        :                        :
-v2.x    -*v2.7.0--*v2.7.x-- ... -----------o----------*------*------ ... --] 2.x
+v2.x    -*v2.7.0--*v2.x.y-- ... -----------o----------*------*------ ... --] 2.x
 
-*  a release tag (v2.*, v3.*) or a pre-release tag (v3.0.0-*); v2.7.x stands
+*  a release tag (v2.*, v3.*) or a pre-release tag (v3.0.0-*); v2.x.y stands
    for the 2.x releases after v2.7.0
 o  the last 2.x commit on master
 :  the same commit on both branches

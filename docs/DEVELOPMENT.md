@@ -78,7 +78,8 @@ context, not prerequisites for continuing work.
    They build against the OpenSSL of Ubuntu 22.04 and skip the auto-ssl
    case, where the cells of
    [.github/workflows/test.yml](../.github/workflows/test.yml) build
-   OpenSSL 1.1.1w from source and run that case ("valgrind in CI" in
+   OpenSSL from source (1.1.1w, and 3.5.10 in one cell of the full matrix) and
+   run that case ("valgrind in CI" in
    [docs/test/README.md](test/README.md)). The root Dockerfile is a runtime
    image, not that test environment.
 
@@ -253,6 +254,31 @@ drops, compare the value of the expression, the values next to it (as in
 to the cases.
 
 After the update, remove `mruby/build` and build with `sh test.sh`.
+
+## Moving a gem of the default build
+
+The list in [mrbgems/v2-build.rb](../mrbgems/v2-build.rb) has the commit of
+each gem of matsumotory that the default build clones. The gems of other owners
+are copies under `mrbgems/`, whose `README.md` names the repository, the commit
+and what the copy changes. The weekly report
+([Heads of the GitHub gems](test/README.md#heads-of-the-github-gems)) names the
+gems whose repository has later commits. A change of a gem reaches a build only
+with a pull request that takes these steps:
+
+1. Read the commits between the two versions. The 2.x line takes fixes that keep
+   what configurations, scripts and builds rely on ("Branches and pull requests"
+   in [AGENTS.md](../AGENTS.md)).
+2. For a gem of the list, write the full commit into `mrbgems/v2-build.rb`. For
+   a copy, take over the files of the new commit, keep the changes of this
+   repository, and write the commit into its `README.md`.
+3. Run `sh test/gem_commits_test.sh` and `bash test/gem_heads.sh`. Remove
+   `mruby/build`, and run the suite and the other checks of a change of
+   `mrbgems/`.
+4. Add what the gem changes to the release notes of the next version
+   ([docs/releases](releases/README.md)), in the same pull request.
+
+A new gem in `build_config.rb`, or a new dependency of one, needs a commit in
+the list or a copy as well: `test/gem_heads.sh` fails without it.
 
 ## Updating ngx_devel_kit
 
@@ -447,9 +473,9 @@ requires them to be decided before step 1.
   that `master` stays the released 3.x line that users of the default branch
   build, as it is the released 2.x line today. The other choice is to retire
   `next` and develop 3.1 on `master`.
-- **How long the last release candidate stays out before v3.0.0.**
-  Recommendation: at least two weeks without a new report that blocks the
-  release.
+- **How long the last release candidate stays out before v3.0.0.** No date
+  and no period is set. When v3.0.0 is released is decided at that time, from
+  the state of the last release candidate and the reports against it.
 - **How a fix that both lines need travels after the promotion.**
   Recommendation: fix `master` first and backport the fix to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.

@@ -403,7 +403,7 @@ If the code raises after such a call returned, the request gets 500 and the outp
 
 Since 2.8.2, when the variable is `$args`, a value that contains a CR, an LF or a NUL is rejected as `Nginx::Request#args=` rejects it, because `$args` writes the request arguments that nginx sends on the request line to an upstream. ngx_mruby logs the exception and does not store the value. Without a wait, the request goes on without arguments: `$args` is empty, the arguments that the client sent are gone, and `Nginx::Var#args` returns nil. After `Nginx::Async.sleep`, the request gets 500. Another variable keeps such a value.
 
-In 2.x, if the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value, and when the code returns the value, the request ends without a response (no status line is sent, and nginx closes the connection), unless an earlier handler of the request had returned `Nginx::DECLINED`; only then does the request go on to the next handler, with the variable set. If the code has to wait, use 3.0.0, which fixed this ([release notes of 3.0.0](https://github.com/matsumotory/ngx_mruby/blob/next/docs/releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)), or wait in a rewrite or access handler instead and set the variable there with `Nginx::Var#set`.
+In 2.x, if the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. A `return`, or a `rewrite` that redirects, among them sends its response at once, with the value that the variable had before (empty when nothing had set it). Otherwise, when the code returns the value, the request ends without a response (no status line is sent, and nginx closes the connection), unless an earlier handler of the request had returned `Nginx::DECLINED`; only then does the request go on to the next handler, with the variable set. If the code has to wait, use 3.0.0, which fixed this ([release notes of 3.0.0](https://github.com/matsumotory/ngx_mruby/blob/next/docs/releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)), or wait in a rewrite or access handler instead and set the variable there with `Nginx::Var#set`.
 A later `mruby_set` or `mruby_set_code` of the same script also starts while the code of an earlier one sleeps, and each sets its own variable (since 2.8.3; up to 2.8.2 the value of code that had slept went into the variable of the last one). When several of them sleep, the first that ends moves the request on, and a later phase can run before the others have set their variables; 3.0.0 waits for all of them. An exception, a status such as `Nginx::HTTP_FORBIDDEN` or text of `Nginx.rputs` from one of the others then does what it does after a subrequest of an `mruby_set*` handler (see [Nginx::Async::HTTP#sub_request](../class_and_method/README.md#nginxasynchttpsub_requestlocation-string_or_hashnil)).
 
 ## mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code
@@ -455,6 +455,9 @@ Up to 2.8.2, the filter ran for each part on its own, and a response of more tha
 
 A body filter runs when it has the whole body, and the header of the response waits for it.
 When the upstream ends the response before its `Content-Length`, the filter does not run, and nginx closes the connection of the client without a response. Since 2.8.3 it does so at once; up to 2.8.2 the client waited for `send_timeout`. With `fastcgi_pass`, up to 2.8.2 the filter could also run on the part of the body that had arrived, with NUL bytes after it up to the `Content-Length`, and the client got the result as a whole response (see [the 2.8.3 release notes](../releases/v2.8.3.md)).
+
+A filter of nginx can answer with a status instead of sending the header, as `image_filter` does with 415 for an image larger than `image_filter_buffer` when nginx knows the length of the response: a file, a response of an upstream with `Content-Length`, or a body written with `Nginx.rputs`. The client then gets the response for that status, which `error_page` can replace, and the output filters of the location run once more, on that response (since 2.8.4); up to 2.8.3, nginx closed the connection without a response in a location with a body filter.
+When nginx does not know the length, as with a chunked response of an upstream, `image_filter` measures the image while it reads the body. The client gets 415 there with or without a body filter, in earlier versions as well. The connection does not stay for the next request then, and a page that `error_page` takes from an upstream does not reach the client.
 
 A response whose length nginx does not know when it sends the header, such as a chunked response of an upstream or one that ends when the upstream closes the connection, reaches the client without running the body filter, and `error.log` gets `body filter don't support chunked response` at the `notice` level.
 Do not rely on a body filter to hide a value in such a response.
@@ -581,6 +584,7 @@ Since nginx 1.29.7, nginx's own `keepalive 32 local` is on by default and does n
 Before 2.7.17, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 2.7.17 it was kept and reused for a later request.
+A worker that is ending, after a reload or `nginx -s quit`, keeps no connection either (since 2.8.4). Up to 2.8.3 it kept the connection of a response that it finished then, and `error.log` got `open socket #... left in connection ...` at the `alert` level when the worker ended.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 2.7.17, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 # Stream module directives
@@ -679,10 +683,11 @@ stream {
 }
 ```
 
-The code of `mruby_stream_init` and `mruby_stream_init_code` runs once for each configuration, in the master process, after nginx has read the configuration and opened its ports, and before it starts the workers.
-An exception that the code does not rescue ends nginx, also in a reload: the master process exits with the status 1, and does not go on with the configuration from before the reload as it does after an exception in `mruby_init`.
-The workers from before the reload still answer, but nothing starts a new worker when one of them ends, and `nginx -s` does not reach them.
-`nginx -t` runs the code, and exits with 1 when it raises; `nginx -s reload` does not find the exception. Run `nginx -t` before each reload.
+The code of `mruby_stream_init` and `mruby_stream_init_code` runs once for each configuration, in the master process, when nginx has read the `stream` block: before nginx opens its ports and the log files of the configuration, and before it starts the workers.
+An exception that the code does not rescue refuses the configuration, as one in `mruby_init` does. nginx does not start with it, and in a reload the master process and its workers go on with the configuration that they have. The line `mrb_run failed. error: ...` names the exception and the line of the configuration where the `stream` block ends.
+In a reload, `error.log` has that line; `nginx -s reload` does not find the exception. `nginx -t` runs the code, and exits with 1 when it raises. Run `nginx -t` before each reload.
+When nginx refuses a configuration for a reason that it finds after the `stream` block, for example a port that it cannot open, the code has already run, and what it changed outside nginx stays changed.
+Before v2.8.4, the code ran after nginx had opened its ports, and an exception in a reload ended the master process.
 
 *TODO*
 

@@ -7,6 +7,7 @@
 #include "compat.h"
 #include <mruby/array.h>
 #include <mruby/hash.h>
+#include <mruby/internal.h>
 #include <mruby/string.h>
 
 static mrb_func_t core_sprintf, core_strip, core_lstrip, core_strip_bang, core_lstrip_bang;
@@ -45,19 +46,28 @@ static mrb_bool space_p(char c)
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
 
-/* The number of leading white space characters when a NUL byte follows them,
-   and -1 when mruby 4.1 gives the same result. */
-static mrb_int nul_offset(mrb_value str)
+/* The number of leading white space characters */
+static mrb_int space_len(const char *p, mrb_int len)
 {
-  const char *p = RSTRING_PTR(str);
-  mrb_int i = 0, len = RSTRING_LEN(str);
+  mrb_int i = 0;
 
   while (i < len && space_p(p[i])) {
     i++;
   }
+  return i;
+}
+
+/* The same when a NUL byte follows them, and -1 when mruby 4.1 gives the same
+   result. */
+static mrb_int nul_offset(mrb_value str)
+{
+  const char *p = RSTRING_PTR(str);
+  mrb_int len = RSTRING_LEN(str), i = space_len(p, len);
+
   return i < len && p[i] == '\0' ? i : -1;
 }
 
+/* The offsets are in bytes, also with MRB_UTF8_STRING. */
 static mrb_value strip_from(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_bool right)
 {
   mrb_int end = RSTRING_LEN(str);
@@ -67,7 +77,7 @@ static mrb_value strip_from(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_bool
       end--;
     }
   }
-  return mrb_str_new(mrb, RSTRING_PTR(str) + beg, end - beg);
+  return mrb_str_byte_subseq(mrb, str, beg, end - beg);
 }
 
 static mrb_value strip_bang(mrb_state *mrb, mrb_value self, mrb_func_t core, mrb_bool right)
@@ -86,12 +96,27 @@ static mrb_value strip_bang(mrb_state *mrb, mrb_value self, mrb_func_t core, mrb
   return mrb_funcall_argv(mrb, self, MRB_SYM(replace), 1, &str);
 }
 
+#ifdef MRB_UTF8_STRING
+/* strip and rstrip remove all the white space at the end of a String with
+   multibyte characters */
+
+static mrb_value compat_strip(mrb_state *mrb, mrb_value self)
+{
+  return strip_from(mrb, self, space_len(RSTRING_PTR(self), RSTRING_LEN(self)), TRUE);
+}
+
+static mrb_value compat_rstrip(mrb_state *mrb, mrb_value self)
+{
+  return strip_from(mrb, self, 0, TRUE);
+}
+#else
 static mrb_value compat_strip(mrb_state *mrb, mrb_value self)
 {
   mrb_int beg = nul_offset(self);
 
   return beg < 0 ? core_strip(mrb, self) : strip_from(mrb, self, beg, TRUE);
 }
+#endif
 
 static mrb_value compat_lstrip(mrb_state *mrb, mrb_value self)
 {
@@ -166,6 +191,12 @@ static void replace_string_method(mrb_state *mrb, mrb_sym mid, mrb_func_t *core,
 
 void ngx_mruby_compat_init_string(mrb_state *mrb)
 {
+#ifdef MRB_UTF8_STRING
+  mrb_func_t core_rstrip;
+
+  replace_string_method(mrb, MRB_SYM(rstrip), &core_rstrip, compat_rstrip);
+#endif
+
   core_sprintf = ngx_mruby_compat_func(mrb, mrb->kernel_module, MRB_SYM(sprintf));
   if (core_sprintf) {
     mrb_define_module_function_id(mrb, mrb->kernel_module, MRB_SYM(sprintf), compat_sprintf, MRB_ARGS_ANY());

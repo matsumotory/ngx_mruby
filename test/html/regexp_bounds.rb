@@ -63,6 +63,28 @@ value =
     [/[^a]\z/, /[^a]$/, /[^a]\Z/, /(?:[^a]|b)+\z/, /[^a](?<=[^a])\z/].map do |regexp|
       regexp_raised { text =~ regexp }
     end.join(' ')
+  when 'string-pattern'
+    # String#match and #match? take a String as the source of an expression
+    text = 'order-42'
+    [regexp_raised { text.match('(\w+)-(\d+)').to_a },
+     regexp_raised { text.match('\d', 7)[0] },
+     regexp_raised { text.match('(\d+)') { |m| [m.begin(0), m[1]] } },
+     regexp_raised { text.match('\d+') && [$~[0], $~.pre_match] },
+     regexp_raised { text.match('\d\s') },
+     regexp_raised { text.match('(') },
+     regexp_raised { text.match?('-\d+\z') },
+     regexp_raised { text.match?('r', 5) },
+     regexp_raised { text.match?('.42') },
+     regexp_raised { text.match?('(') },
+     regexp_raised { text.match?(42) }].join("\n")
+  when 'hash-replacement'
+    # Each key is the text of the match. The Strings of a build with
+    # MRB_UTF8_STRING count characters, and the positions of a match are bytes.
+    table = Hash.new { |_, key| "<#{key.bytesize}>" }
+    table['a'] = '1'
+    table['b'] = '2'
+    [regexp_raised { "a\u3042b\u3044a".gsub(/./, table) }, regexp_raised { "\u3042\u3044b".sub(/b/, table)[-1] },
+     regexp_raised { "\u3042b".gsub(/z*/, table).delete("\u3042b") }].join(' ')
   when 'nul'
     [regexp_raised { "a\0b,c\0".split(/,/).map(&:bytes) }, regexp_raised { "a\0b".split('').size }].join(' ')
   when 'truncated-pattern'

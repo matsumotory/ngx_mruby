@@ -410,6 +410,12 @@ Restart nginx after the upgrade: `nginx -s reload` keeps running the old module 
 更新した後は、nginxを再起動してください。`nginx -s reload`では、前のモジュールが動き続けます。手順は[Upgrading](https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/install/README.md#upgrading)にあります。
 ```
 
+When the two copies of the section together are longer than GitHub accepts for
+a release body (125,000 characters), the body lists the headings of the
+section in each language instead, each linked to its entry in the file at the
+tag (`https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/releases/vX.Y.Z.md#<anchor>`,
+and `vX.Y.Z.ja.md` for the Japanese headings). This holds for every release.
+
 The body does not copy the
 list of pull requests that GitHub generates; the release notes name the pull
 requests. A pre-release on `next` copies, from both files, the

@@ -192,6 +192,67 @@ class String
     ary.each(&block)
     self
   end
+
+  # With MRB_UTF8_STRING, size and [] count characters.
+  if "\u3042".size == 1
+    # The index is one of a character.
+    def insert(index, str)
+      return self << str if index == -1
+
+      index += 1 if index < 0
+      self[index, 0] = str
+      self
+    end
+
+    # All positions are in bytes, and an empty pattern matches between two
+    # characters.
+    def __gsub(*args, &block)
+      pattern, replace = args
+      return __core_gsub(*args, &block) unless String === pattern && (args.size == 2 || (block && args.size == 1))
+
+      block = nil if args.size == 2
+      result = []
+      offset = 0
+      while (found = byteindex(pattern, offset))
+        result << byteslice(offset, found - offset)
+        offset = found + pattern.bytesize
+        result << (block ? block.call(pattern).to_s : __sub_replace(replace, pattern, found))
+        next unless pattern.empty?
+        break if offset == bytesize
+
+        char = byteslice(offset, 4)[0]
+        result << char
+        offset += char.bytesize
+      end
+      result << byteslice(offset, bytesize - offset) if offset < bytesize
+      result.join
+    end
+
+    def __sub(*args, &block)
+      pattern, replace = args
+      return __core_sub(*args, &block) unless String === pattern && (args.size == 2 || (block && args.size == 1))
+
+      found = byteindex(pattern)
+      return dup unless found
+
+      block = nil if args.size == 2
+      result = [byteslice(0, found)]
+      offset = found + pattern.bytesize
+      result << (block ? block.call(pattern).to_s : __sub_replace(replace, pattern, found))
+      result << byteslice(offset, bytesize - offset) if offset < bytesize
+      result.join
+    end
+
+    # mruby-onig-regexp keeps the methods for a pattern that is a String under
+    # the names string_gsub and string_sub, when the build names it before this
+    # gem.
+    [:gsub, :sub].each do |name|
+      kept = :"string_#{name}"
+      kept = name unless instance_methods(false).include?(kept)
+      alias_method :"__core_#{name}", kept
+      alias_method kept, :"__#{name}"
+    end
+  end
 end
 
 if Object.const_defined?(:File) && File.respond_to?(:expand_path)

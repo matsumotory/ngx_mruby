@@ -45,5 +45,9 @@ value =
   when 'same-names'
     # the last value of a name counts, at the place of the first
     JSON.parse('{"a":1,"b":{"x":1,"x":[2]},"a":{"y":3},"c":4,"a":5}').to_a.map { |k, v| [k, v.is_a?(Hash) ? v.to_a : v] }.inspect
+  when 'large-integers'
+    # an Integer of mruby-bigint from 2**63 on
+    [JSON.generate([2**62, 2**63 - 1, 2**63, -(2**63), -(2**63) - 1, 2**70]), JSON.generate({ 'id' => 2**64 }),
+     (2**64).to_json, JSON.pretty_generate(2**64), JSON.generate({ 2**64 => (2**64).to_s })].join(' ')
   end
 Nginx.rputs value

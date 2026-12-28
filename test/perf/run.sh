@@ -18,9 +18,9 @@
 # without the soak build's NGX_MRUBY_DEBUG_STATS and MRB_USE_MALLOC_TRIM,
 # which change the code under measurement. NGX_MRUBY_CFLAGS from the
 # environment still reaches mruby, as with test.sh. The third-party gems are
-# built at the commits of the build_config.rb.lock of SOURCE_DIR, the default
-# of test/build_release.sh; RELEASE_GEM_LOCK in the environment names another
-# lock.
+# built at the commits of SOURCE_DIR (mrbgems/v2-build.rb, and its
+# build_config.rb.lock, the default of test/build_release.sh);
+# RELEASE_GEM_LOCK in the environment names another lock.
 
 set -e
 

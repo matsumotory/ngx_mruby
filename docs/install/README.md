@@ -55,10 +55,17 @@ commit of the tag, which must be the commit that `git rev-parse HEAD` printed:
 gh release verify v2.8.3 -R matsumotory/ngx_mruby
 ```
 
-The tag selects ngx_mruby's source and its vendored mruby. It does not pin
-all external mrbgems: 2.x does not commit `build_config.rb.lock`; fresh builds
-can fetch newer gem commits. Keep the generated lock and build log with your
-own build record. This is not a promise of byte-for-byte reproducibility.
+The tag selects ngx_mruby's source, its vendored mruby and, since 2.8.4, the
+mrbgems of the default build: some are in the repository, and the build clones
+the others at the commits that
+[mrbgems/v2-build.rb](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/v2-build.rb)
+names. So a version has the same mrbgems whenever you build it, and a change of
+one of them comes with a release. A build of 2.8.3 or earlier takes the newest
+commits of the day. An mrbgem that you add to `build_config.rb` yourself is
+cloned at the head of its branch, unless you give it a commit
+([below](#the-version-of-an-mrbgem)). Keep the build log, and the
+`build_config.rb.lock` that the build writes, with your own build record. This
+is not a promise of byte-for-byte reproducibility.
 
 ## 2. Configuring mrbgems
 
@@ -86,7 +93,7 @@ Here is the list of the mrbgems that the default build_config.rb builds.
 - mruby-uname: https://github.com/matsumotory/mruby-uname
 - mruby-mutex: https://github.com/matsumotory/mruby-mutex
 - mruby-localmemcache: https://github.com/matsumotory/mruby-localmemcache
-- mruby-secure-random: https://github.com/monochromegane/mruby-secure-random
+- mruby-secure-random: https://github.com/monochromegane/mruby-secure-random, from its copy in [mrbgems/mruby-secure-random](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/mruby-secure-random)
 - the mrbgems of ngx_mruby itself: mrbgems/ngx_mruby_mrblib, mrbgems/rack-based-api and mrbgems/auto-ssl (its `Nginx::SSL::ACME::Client` speaks ACMEv1, which Let's Encrypt fully turned off on 1 June 2021, see [the class and method reference](../class_and_method/README.md#auto-ssl-mrbgem))
 
 build_config.rb also has lines for mrbgems that are not built by default.
@@ -113,6 +120,58 @@ conf.gem './mrbgems/v2-compat'
 
 Without the mruby3-compat line, scripts get the behavior of mruby 4.1.1. After
 a change of the gems, remove `mruby/build` before the next build.
+
+### The version of an mrbgem
+
+Since 2.8.4, the build takes the mrbgems of matsumotory in the list above, and
+mruby-pointer and mruby-simpletest, at the commits of `mrbgems/v2-build.rb`, also
+when a `build_config.rb` of your own names them. To build another version, write
+its commit or its branch after the name:
+
+```ruby
+conf.gem github: 'matsumotory/mruby-redis', checksum_hash: '<commit>'
+conf.gem github: 'matsumotory/mruby-vedis', branch: 'master'
+```
+
+Both also work for ksss/mruby-stringio, mattn/mruby-base64,
+monochromegane/mruby-secure-random and takahashim/mruby-forwardable, whose copies
+in `mrbgems/` the build takes otherwise. A fork under another owner is built as
+the `build_config.rb` names it.
+
+The build writes the commits of the mrbgems that it cloned to
+`build_config.rb.lock`, and the next build takes an mrbgem without a commit at
+the one in this file. For the mrbgems above, the commit of `mrbgems/v2-build.rb`
+comes first. When the file has another one, the build prints a line that starts
+with `ngx_mruby: build_config.rb`, with both commits and the line of
+`build_config.rb` that builds the other. Write it in place of the line that
+names the mrbgem now.
+
+An mrbgem with `branch:` has the head of the branch at the first build, and
+stays at that commit as long as `branch:` names the same branch. When you name
+another branch for one of the mrbgems above, the next build fetches it and takes
+its head. For every other mrbgem, the build keeps the commit of
+`build_config.rb.lock` also after a change of `branch:`. An mrbgem also stays at
+its commit when you add `branch: 'master'` after a build that took the commit of
+`mrbgems/v2-build.rb`; for the mrbgems above, the build then prints a line that
+says so.
+
+To take the head of the branch, remove both the clones (`rm -rf mruby/build`)
+and the entry of the mrbgem in `build_config.rb.lock` (or the whole file), and
+build again. With only one of them removed, the mrbgem stays at its commit.
+
+Name each mrbgem in one line of `build_config.rb`. When two lines name the same
+one:
+
+- With `canonical: true` in the first line, the build takes the first line and
+  ignores the second, also when the second line names a fork, and also for the
+  four mrbgems with a copy in `mrbgems/`.
+- Without it, for these four, the line with `checksum_hash:` or `branch:` counts
+  when the other line has neither. When the first line names a fork and the second
+  has neither, the build takes the fork.
+- Otherwise, the build stops with `Conflicting gem definitions` when the second
+  line names another version or a fork. Two lines with the same `branch:` pass in
+  the first build and stop in the next one. So do `branch: 'master'` and then a
+  line without a version, for an mrbgem without a copy.
 
 ## 3. Building a binary
 
@@ -331,7 +390,15 @@ load_module /absolute/path/to/ngx_mruby/build_dynamic/nginx/modules/ngx_http_mru
 ```
 
 Use the nginx binary built with this module, and check with `nginx -t`
-before starting it. To adapt the trial below, set `NGX_BIN` to that binary
+before starting it.
+
+When you add the `load_module` line to the configuration of a running nginx for
+the first time, check the configuration with `nginx -t` before the reload. If
+that reload fails all the same, correct the configuration and restart nginx
+instead of reloading it again, because nginx unloads the module when the reload
+fails.
+
+To adapt the trial below, set `NGX_BIN` to that binary
 and add the absolute `load_module` line to its configuration. With a custom
 nginx build, the corresponding steps are `--enable-dynamic-module` for
 ngx_mruby's configure, `make generate_gems_config_dynamic`, and
@@ -466,9 +533,12 @@ nginx binary and the dynamic module that it started with, and its new workers
 run the same code. Stop nginx and start it again:
 
 1. Build the new release and put its files in place. In a source tree that
-   holds an earlier build, run `rm -rf mruby/build build_config.rb.lock`
-   first: the lock names the commits of the mrbgems of the earlier build, and
-   with it the new build takes the same commits again. `make install` renames
+   holds an earlier build, run `rm -rf mruby/build` first. The
+   `build_config.rb.lock` of the earlier build can stay when the new release is
+   2.8.4 or later: the mrbgems of the default build have the versions of the
+   release, and the file keeps the commits of the mrbgems that you added
+   yourself. For 2.8.3 or earlier, remove it as well, because a build with it
+   takes every mrbgem at the commit of the earlier build. `make install` renames
    the old binary and module to `*.old` first. When you copy a module
    yourself, give it another name and rename it with `mv`. Do not copy it over
    the old file: that changes the code of the running workers, and they crash.

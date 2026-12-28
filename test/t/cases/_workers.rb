@@ -4,7 +4,7 @@
 # is a single process (master_process off), so a case runs this file as a
 # process of its own, as other cases run test/t/cases/_second_instance.rb.
 #
-# Usage: ruby test/t/cases/_workers.rb failed_reload
+# Usage: ruby test/t/cases/_workers.rb failed_reload|upstream_exiting|stream_init
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -20,15 +20,42 @@
 #   error, ends the worker with SIGTERM, and sends the requests of
 #   FAILED_RELOAD_REQUESTS to the worker that the master starts in its place
 #   for the configuration that it keeps.
+# upstream_exiting: one worker. The script is the upstream of a block with
+#   mruby_upstream_keepalive. It answers two requests, sends SIGQUIT to the
+#   master when it has the third one, answers that once the worker is ending,
+#   and keeps its connection open until nginx closes it.
+# stream_init: one worker. The code of mruby_stream_init_code logs a line with
+#   the generation of its configuration. For each configuration of
+#   STREAM_INIT_RELOADS, which nginx cannot take, the script does the same as
+#   for failed_reload, with a stream session in place of the requests. Then it
+#   writes a configuration that nginx takes, reloads nginx with
+#   "nginx -s reload", and opens a session of the new worker.
 #
 # The script prints one "key=value" line for each observation. The keys:
 #   workers         the pids of the workers after the start, joined by ","
 #   response STAGE NAME  failed_reload: what nginx sent for the request NAME,
 #                   encoded as hex. STAGE is "start" or the name of the
 #                   configuration that the last reload could not take
-#   worker STAGE    failed_reload: the pid of the worker that answered
-#   reload_error    failed_reload: the first line that each failed reload
-#                   wrote to the error log at the level error or above
+#   worker STAGE    failed_reload and stream_init: the pid of the worker that
+#                   answered
+#   reload_error    failed_reload and stream_init: the first line that each
+#                   failed reload wrote to the error log at the level error or
+#                   above
+#   session STAGE   stream_init: the bytes of a stream session. STAGE is
+#                   "start", the name of the configuration that the last
+#                   reload could not take, or "taken"
+#   session_init STAGE  stream_init: the generation that the code of the
+#                   session read from the state that the init code left
+#   init_runs       stream_init: the generations whose init code ran, in
+#                   order, joined by ","
+#   signal          stream_init: the exit status and the output of
+#                   "nginx -s reload", joined by "|"
+#   connection      upstream_exiting: for each request before SIGQUIT, on
+#                   which connection of nginx it came: "1" for the first one
+#   response        upstream_exiting: what nginx sent for the third request,
+#                   encoded as hex
+#   alert           upstream_exiting: each line of the error log at the level
+#                   alert
 #   exit            how the stop went: "master exited N; M of K workers
 #                   ended", K counting the workers of every generation
 #   sanitizer       the first sanitizer line of the error log or of the
@@ -51,6 +78,8 @@ LIMIT = Float(ENV['NGINX_HEATTIME'] || 60)
 
 MODES = {
   'failed_reload' => { workers: 1, http: [18369], stream: [] },
+  'upstream_exiting' => { workers: 1, http: [18369], stream: [] },
+  'stream_init' => { workers: 1, http: [18369], stream: [12357] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -118,7 +147,7 @@ def processes
 end
 
 class WorkersNginx
-  attr_reader :pid
+  attr_reader :pid, :template
 
   def initialize(mode)
     @spec = MODES.fetch(mode)
@@ -142,6 +171,7 @@ class WorkersNginx
   # or another one.
   def write_conf(generation, template = @template)
     body = template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
+    body = body.gsub('__NGINX_KEEPALIVE_OFF__') { nginx_keepalive_off }
     mruby = File.join(@install, 'modules', 'ngx_http_mruby_module.so')
     File.write(@conf, [
       File.exist?(mruby) ? "load_module #{mruby};" : '',
@@ -156,6 +186,13 @@ class WorkersNginx
       "events { worker_connections #{@spec[:connections] || 64}; }",
       body,
     ].join("\n"))
+  end
+
+  # nginx 1.29.7 and later keep the connections to an upstream themselves unless
+  # the block has "keepalive 0", which the versions before it do not accept.
+  def nginx_keepalive_off
+    version = `#{File.join(@install, 'sbin', 'nginx')} -v 2>&1`[%r{nginx/([\d.]+)}, 1]
+    Gem::Version.new(version) >= Gem::Version.new('1.29.7') ? 'keepalive 0;' : ''
   end
 
   # Starts nginx and waits until it listens on the http ports and the master
@@ -228,6 +265,32 @@ class WorkersNginx
     Process.kill(:HUP, master)
   end
 
+  # Reloads nginx with the configuration of the generation as an operator does,
+  # with another nginx process that sends the signal. It returns the exit
+  # status and the output of that process. The process exits without freeing
+  # what it allocated, so in a build with AddressSanitizer the leak detection
+  # is off for it, as nginx_t in _prelude.rb does.
+  def reload_by_command(generation)
+    write_conf(generation)
+    env = { 'ASAN_OPTIONS' => [ENV['ASAN_OPTIONS'], 'detect_leaks=0'].compact.join(':') }
+    command = [File.join(@install, 'sbin', 'nginx'), '-p', @prefix, '-c', @conf, '-e', @error_log, '-s', 'reload']
+    output = IO.popen(env, command, err: %i[child out], &:read)
+    "#{$?.exitstatus}|#{output.strip}"
+  end
+
+  # Ends the workers and waits for those that the master starts in their place:
+  # it starts another worker for one that ends without being told to by the
+  # master, whatever its exit status is, except 2.
+  def replace_workers(what)
+    old = workers
+    old.each { |pid| kill(:TERM, pid) }
+    wait_until("the worker after #{what}") do
+      check_running
+      current = workers
+      current.size == @spec[:workers] && (current & old).empty?
+    end
+  end
+
   def kill(signal, pid)
     Process.kill(signal, pid)
   rescue Errno::ESRCH
@@ -251,9 +314,13 @@ class WorkersNginx
   # command to terminate and collects them before it exits. It waits for
   # signals with sigsuspend(), so a signal cannot arrive unseen, as it can
   # for a single process ("Stopping nginx" in docs/test/README.md). After
-  # LIMIT seconds the master and the workers that still run get SIGKILL.
+  # LIMIT seconds the master and the workers that still run get SIGKILL, and
+  # so do the workers of a master that ended without a signal of this script.
   def stop
-    return "nginx had ended: #{describe(@status)}" if @status
+    if @status
+      workers_ended(now)
+      return "nginx had ended: #{describe(@status)}"
+    end
 
     workers
     kill(:TERM, master)
@@ -360,17 +427,97 @@ def run_failed_reload(nginx)
     before = nginx.log.grep(ERROR_LEVEL).size
     nginx.reload(i + 2, template)
     out 'reload_error', wait_until("the reload #{name} to fail") { nginx.log.grep(ERROR_LEVEL)[before] }
-    # The master starts another worker for one that ends without being told to
-    # by the master, whatever its exit status is, except 2.
-    old = nginx.workers
-    old.each { |pid| nginx.kill(:TERM, pid) }
-    wait_until("the worker after the reload #{name}") do
-      nginx.check_running
-      current = nginx.workers
-      current.size == workers.size && (current & old).empty?
-    end
+    nginx.replace_workers("the reload #{name}")
     answers.call(name)
   end
+end
+
+# The head of the next request that nginx sends on a connection to the helper.
+def read_request(sock)
+  data = ''.b
+  until data.include?("\r\n\r\n")
+    raise "no request from nginx within #{LIMIT} seconds" unless IO.select([sock], nil, nil, LIMIT)
+
+    data << sock.readpartial(4096)
+  end
+end
+
+def run_upstream_exiting(nginx)
+  port = MODES['upstream_exiting'][:http][0]
+  request = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+  answer = "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nupstream"
+  server = TCPServer.new('127.0.0.1', 18204)
+  out 'workers', nginx.start.join(',')
+
+  connections = []
+  receive = lambda do
+    raise "no request from nginx within #{LIMIT} seconds" unless IO.select([server] + connections, nil, nil, LIMIT)
+
+    new = server.accept_nonblock(exception: false)
+    connections << new unless new == :wait_readable
+    read_request(connections.last)
+  end
+
+  2.times do
+    client = Thread.new { exchange(port, request) }
+    receive.call
+    out 'connection', connections.size
+    connections.last.write(answer)
+    client.value
+  end
+
+  client = Thread.new { exchange(port, request) }
+  receive.call
+  nginx.kill(:QUIT, nginx.master)
+  # nginx writes the line and sets ngx_exiting before it waits for events again
+  wait_until('the worker to end') { nginx.log.grep(/: gracefully shutting down$/).any? }
+  connections.last.write(answer)
+  out 'response', client.value.unpack1('H*')
+  read_until_close(connections.last)
+  wait_until('the end of the worker') { nginx.log.grep(/: worker process \d+ exited/).any? }
+  nginx.log.grep(/\[alert\]/).each { |line| out 'alert', line }
+end
+
+# The configurations that a reload cannot take, made from the one that the
+# nginx started with.
+STREAM_INIT_RELOADS = {
+  # the init code raises
+  'init_raises' => lambda do |template|
+    template.sub('$stream_init_generation = ', 'raise "no stream init"; $stream_init_generation = ')
+  end,
+  # nginx has read the stream {} block when it finds the error
+  'after_stream' => ->(template) { "#{template}\nno_such_directive on;\n" },
+}.freeze
+
+def run_stream_init(nginx)
+  port = MODES['stream_init'][:stream][0]
+  session = lambda do |stage|
+    out "worker #{stage}", nginx.workers.join(',')
+    out "session #{stage}", exchange(port)
+    out "session_init #{stage}", nginx.log.map { |l| l[/stream session: generation (\d*);/, 1] }.compact.last
+  end
+
+  out 'workers', nginx.start.join(',')
+  session.call('start')
+
+  STREAM_INIT_RELOADS.each_with_index do |(name, change), i|
+    before = nginx.log.grep(ERROR_LEVEL).size
+    nginx.reload(i + 2, change.call(nginx.template))
+    out 'reload_error', wait_until("the reload #{name} to fail") { nginx.log.grep(ERROR_LEVEL)[before] }
+    nginx.replace_workers("the reload #{name}")
+    session.call(name)
+  end
+
+  old = nginx.workers
+  out 'signal', nginx.reload_by_command(STREAM_INIT_RELOADS.size + 2)
+  wait_until('the worker of the configuration that nginx takes') do
+    nginx.check_running
+    current = nginx.workers
+    current.size == 1 && (current & old).empty?
+  end
+  session.call('taken')
+ensure
+  out 'init_runs', nginx.log.map { |l| l[/#\d+: stream init ran: generation (\d+);$/, 1] }.compact.join(',')
 end
 
 mode = ARGV[0]
@@ -384,6 +531,8 @@ nginx = WorkersNginx.new(mode)
 begin
   case mode
   when 'failed_reload' then run_failed_reload(nginx)
+  when 'upstream_exiting' then run_upstream_exiting(nginx)
+  when 'stream_init' then run_stream_init(nginx)
   end
 rescue StandardError => e
   out 'error', "#{e.class}: #{e.message}"

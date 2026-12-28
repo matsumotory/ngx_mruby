@@ -371,6 +371,11 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
     goto invalid;
   }
 
+  /* a worker that is ending accepts no new connection */
+  if (ngx_terminate || ngx_exiting) {
+    goto invalid;
+  }
+
 #if (NGX_SSL || NGX_COMPAT) && !(NGX_HTTP_SSL)
   /*
    * The field c->ssl exists under NGX_SSL || NGX_COMPAT, but

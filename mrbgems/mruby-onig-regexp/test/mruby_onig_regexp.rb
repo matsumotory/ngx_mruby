@@ -356,6 +356,8 @@ assert('String#onig_regexp_gsub with hash') do
   assert_equal('a[\&]c', 'abc'.gsub(/b/, "b" => '[\&]'))
   assert_equal('aBcaBc', 'abcabc'.gsub(/b/, Hash.new {|h, k| h[k] = k.upcase }))
   assert_equal('aBcDEf', 'abcdef'.gsub(/de|b/, "b" => "B", "de" => "DE"))
+  assert_equal("X\u3042Y\u3044X", "a\u3042b\u3044a".gsub(/[ab]/, "a" => "X", "b" => "Y"))
+  assert_equal("\u3042Y", "\u3042b".sub(/b/, "b" => "Y"))
 end
 
 assert('String#onig_regexp_scan') do
@@ -619,6 +621,18 @@ assert('String#match?') do
   assert_equal false, 'abc'.onig_regexp_match?(OnigRegexp.new('^[123]+$'))
   assert_equal true, '321'.onig_regexp_match?(OnigRegexp.new('^[123]+$'))
   assert_true 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8'.onig_regexp_match?(OnigRegexp.new('webp'))
+end
+
+assert('String#match and String#match? with a String') do
+  assert_equal ['b1', '1'], 'ab1'.match('b(\d)').to_a
+  assert_equal '2', '1-2'.match('\d', 1)[0]
+  assert_equal 2, 'ab1'.match('\d') { |m| m.begin(0) }
+  assert_nil 'ab1'.match('c')
+  assert_true 'ab1'.match?('b\d')
+  assert_false 'ab1'.match?('a', 1)
+  assert_raise(RegexpError) { 'ab1'.match('(') }
+  assert_raise(RegexpError) { 'ab1'.match?('(') }
+  assert_raise(TypeError) { 'ab1'.match?(1) }
 end
 
 assert('String#[]=') do
