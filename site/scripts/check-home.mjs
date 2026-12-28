@@ -78,7 +78,7 @@ const WEIGHT = {
   large: 600_000,       // the same where the window takes the largest photograph: a laptop with two pixels for one of CSS, 3840 x 2160, or a tablet
   scripts: 28_000,      // all JavaScript for one window, with the names of the files of the film in its form
   bundle: { small: 90_000, full: 260_000, fine: 520_000 },             // one bundle of the film
-  film: { small: 5_500_000, full: 15_000_000, fine: 28_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
+  film: { small: 5_500_000, full: 15_000_000, fine: 42_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
   sharp: { '': 200_000, '-large': 360_000 },                           // one of the larger pictures at which the film rests
   signs: 160_000,       // the small pictures of all parts of the film, in one file
   pictures: 10_000_000, // src/home-page/stills/, of which a reader loads a small part
@@ -96,7 +96,7 @@ const KINDS = ['small', 'full', 'fine'], CODECS = { av1: /^av01\./, h265: /^hvc1
 /** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
 const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 3', 'av1 1'] };
 /** How many of the runs of a form are there in the finest size, from the first one on. The others follow. */
-const FINE_RUNS = { pc: 0, phone: 47 };
+const FINE_RUNS = { pc: 0, phone: 77 };
 /** The larger pictures of each form at which it rests: a wide window with few pixels gets smaller ones */
 const SHARP = { pc: [''], phone: [''] };
 
