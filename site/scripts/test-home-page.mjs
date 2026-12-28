@@ -11,7 +11,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
-import { FLOOR, OUTLET, intakePoint } from '../art/engine/model/engine.js';
+import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
@@ -148,8 +148,8 @@ assert.deepEqual(fs.readdirSync(tables).sort(), SCHEMES.slice(1).map((name) => `
 for (const file of fs.readdirSync(tables)) assert.equal(fs.statSync(path.join(tables, file)).size, 3 * STEPS ** 3, `${file} is not a table of ${STEPS} steps`);
 
 // ---- The places on the photographs ----
-// The styles have the places of the lights as shares of the photograph, and
-// the photograph was rendered with the camera of the engine.
+// The styles have the place of the ruby and of its glow as shares of the
+// photograph, which was rendered with the camera of the engine.
 const styles = postcss.parse(read('src/home-page/home.css'));
 const mediaOf = (rule) => (rule.parent.type === 'atrule' ? rule.parent.params : '');
 /** The last value of a property in the rules with this selector, outside a media query or in this one */
@@ -169,21 +169,13 @@ for (const [name, media, before] of [['wide', '', ''], ['tall', TALL, ''], ['low
   assert.deepEqual([own('--width'), own('--height')], [width, height], at('the size of the photograph in home.css'));
   /** Where a point of the engine is in the photograph, in percent */
   const placeOf = (p) => shareOf(p).map((share) => share * 100);
-  const compare = (selector, properties, p, what) => properties.forEach((property, i) => {
-    near(parseFloat(styleOf(selector, property, media)), placeOf(p)[i], 0.1, at(`${property} of ${selector} in home.css, ${what}`));
-  });
   near(own('--on-line') * 100, placeOf(OUTLET)[0], 0.02, at('the line of the red light'));
   near(own('--point'), axis, 0.001, at('the height of the axis'));
-  for (let k = 0; k < 4; k++) {
-    compare(`${before}.photo .n${k}`, ['--x', '--y'], intakePoint(k, 0.30), `where a request goes in at inlet ${k + 1}`);
-    compare(`${before}.photo .n${k}`, ['--mouth-x', '--mouth-y'], intakePoint(k, 0.26), `the mouth of inlet ${k + 1}`);
-  }
-  const lamp = (part) => `${before}[data-paint].photo .${part}`;
-  for (const [part, p, what] of [['spark', OUTLET, 'where the red light comes out'], ['spot', [OUTLET[0], FLOOR, OUTLET[2]], 'where it reaches the floor']]) {
-    const [top, side] = name === 'wide' ? styleOf(lamp(part), 'inset').split(' auto auto ') : ['top', 'left'].map((property) => styleOf(lamp(part), property, media));
-    near(parseFloat(top), placeOf(p)[1], 0.1, at(`the ${part} in home.css, ${what}`));
-    near(parseFloat(side), placeOf(p)[0], 0.1, at(`the ${part} in home.css, ${what}`));
-  }
+  // The glow is a square around the ruby.
+  const glow = `${before}[data-paint].photo .glow`, [top, left] = styleOf(glow, 'inset', media).split(' auto auto ').map(parseFloat), side = parseFloat(styleOf(glow, 'width', media));
+  const [across, down] = placeOf([0, 0, STONE.z]);
+  near(left + side / 2, across, 0.1, at('the middle of the glow in home.css, across'));
+  near(top + (side / 2) * (width / height), down, 0.1, at('the middle of the glow in home.css, down'));
 }
 // The photograph goes over into the film, whose first picture has the ruby at the same place and is held there. The plan
 // has it as it was rendered, which is up to two pixels of a tablet beside it. check-home-film.mjs measures the rest.
@@ -310,7 +302,7 @@ try {
     return formOf(source?.srcset ?? img.src);
   };
   const panels = Object.values(PANELS).flatMap((one) => Object.keys(one)).map((name) => `panel-*-${name}`);
-  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*', ...panels]) {
+  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'gem1-*', ...panels]) {
     const picture = pictureOf(name);
     for (const type of ['image/avif', 'image/webp']) {
       for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [1032, 1253, 'phone'], [850, 1000, 'phone'], [851, 1000, 'pc'], [844, 390, 'pc']]) {
@@ -319,7 +311,7 @@ try {
     }
     pictures++;
   }
-  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*']) {
+  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'gem1-*']) {
     for (const type of ['image/avif', 'image/webp']) assert.ok(['short', 'pc'].includes(takes(pictureOf(name, true), 390, 664, type)), `${name} in a low window`);
   }
   assert.equal(takes(pictureOf('see-*-midnight', true), 390, 664, 'image/avif'), 'short', 'a low window gets the photograph without its sides');

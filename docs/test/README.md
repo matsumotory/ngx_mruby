@@ -4811,8 +4811,8 @@ quotes under "How was this tested". It runs:
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
    (the copy buttons of the code blocks, on the start page),
-   `check-home-interaction.mjs` (the first screen of the home page and the
-   lights after the load, its parts below each other, its asks, their cards
+   `check-home-interaction.mjs` (the first screen of the home page from its first paint and the
+   light after the load, its parts below each other, its asks, their cards
    and its links), `check-home-film.mjs` (its pictures as they go on with the
    scroll position, in Chromium with a graphics processor; without one it
    checks nothing, and the script lists it as skipped), `check-cta-edges.mjs`

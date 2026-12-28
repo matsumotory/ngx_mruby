@@ -8,19 +8,16 @@ const isSeen = () => new Promise((resolve) => requestAnimationFrame(() => reques
 
 export const photo = {
   scheme: dataset.scheme,
-  /** The lit photograph is there, and not only the dark or the small blurred one. */
-  get isThere() { return box.dataset.came === 'lit'; },
   /** Shows the end of the lights at once. */
   finish() {
     dataset.lights = 'done';
-    home.light?.();
   },
   /** Leaves the film: only the photograph stays, where the styles have it. */
   settle() {
     photo.finish();
     for (const part of [box, document.querySelector('.see .behind')]) part.removeAttribute('style');
     box.removeAttribute('data-moves');
-    for (const layer of box.querySelectorAll(`${photo.isThere ? '.dark, ' : ''}.patch, .lit ~ i`)) layer.remove();
+    for (const layer of box.querySelectorAll('.glow, .lit ~ i')) layer.remove();
   },
   /**
    * Another paint, or the same one in another form (`isAgain`), when the

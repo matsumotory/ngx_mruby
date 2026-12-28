@@ -8,22 +8,18 @@ import { openExr } from '../lib/exr.mjs';
 import { readJson, work } from '../lib/paths.mjs';
 import { VIEWS } from './views.mjs';
 
-/** What is on in each picture: the lamps, the light in the ruby, its red light, and how far a request lights it up */
+/** What is on in each picture besides the lamps: the light in the ruby, its red light, and how far a request lights it up */
 const STATES = {
-  lit: { load: 1, fire: 0.3, beam: 1 },
-  dark: { load: 0, fire: 0, beam: 0 },                    // before the lights go on
-  bare: { load: 1, fire: 0, beam: 0 },                    // the lamps alone
-  bright: { load: 1, fire: 1.25, beam: 1, pulse: 0.5 },   // the ruby at its brightest
+  lit: { fire: 0.3, beam: 1 },
+  bright: { fire: 1.25, beam: 1, pulse: 0.5 },   // the ruby at its brightest
 };
 
 /** How strong each group of lights is (GROUPS in blender/render.py) */
-function strengths({ load, fire, beam }) {
-  const groups = (names, strength) => Object.fromEntries(names.map((name) => [name, strength]));
+function strengths({ fire, beam }) {
+  const lamps = ['sky', 'wall', 'room', 'top', 'front', 'fill', 'edge', 'low', 'card', 'left', 'right', 'back', 'kick', 'gear'];
   return {
-    sky: 1, wall: mix(0.55, 1, load), room: mix(0.05, 1, load),
+    ...Object.fromEntries(lamps.map((name) => [name, 1])),
     lamp: 2.2 * fire ** 0.75 + 2.4 * fire ** 2, cup: fire ** 2, fire: fire ** 0.75, beam,
-    ...groups(['top', 'front', 'fill', 'edge', 'low', 'card'], load),
-    ...groups(['left', 'right', 'back', 'kick', 'gear'], mix(0.62, 1, load)), // They draw an outline in the dark.
   };
 }
 
