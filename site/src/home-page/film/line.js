@@ -59,9 +59,10 @@ export function runsAhead({ here, way, pace, count, hasMoved, rate }) {
  * The file to bring next: { run, size }, or null. `most` is the largest size that this window can show, `sizeOf(run)`
  * the size that is there or on its way (0: none), `isComing(run)` whether one is on its way, `bytesOf(run, size)` the
  * bytes of a file (0: there is none), `workOf(size)` the time in which the device takes a run apart, `waiting` counts the
- * bytes that are on their way, and `wait` is the time until an answer starts.
+ * bytes that are on their way, `wait` is the time until an answer starts, and `hand` the pace that a finger may have the
+ * next moment (0: the page goes on by itself).
  */
-export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, waiting = 0, most, sizeOf, isComing, bytesOf, workOf = () => 0 }) {
+export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, waiting = 0, hand = 0, most, sizeOf, isComing, bytesOf, workOf = () => 0 }) {
   const runs = runsAhead({ here, way, pace, count, hasMoved, rate });
   const timeFor = (run, size) => (rate ? (waiting + bytesOf(run, size)) / rate : Infinity);
   // The reader goes through a run from the first of these times to the second one.
@@ -70,13 +71,15 @@ export function nextFile({ here, way, pace, count, hasMoved, rate, wait = 0, wai
   // each of them, also for a reader who is fast. A reader who rests has the time.
   const isHardlyLater = (run, size) => !isSlow(rate) && (bytesOf(run, size) - bytesOf(run, SMALL)) / rate < HARDLY;
   const isInTime = (run, size) => rate > SLOW[0] && (isHardlyLater(run, size) || timeFor(run, size) * spareAt(rate) < (isResting(pace) ? PATIENCE : comes(run) - wait));
-  // The device has the time for the finest pictures. The full ones do not ask for it: a picture that comes late is better
-  // than a small one that a full one follows.
-  const isEasy = (size) => size < FINE || isResting(pace) || workOf(size) * 1.5 < 1 / pace;
+  // The finest pictures come where they do not hold a finger up: a run of them has to be loaded and taken apart before the
+  // reader is through it. A finger may start at any moment, so the pace that it may have (`hand`) counts, too. Where the
+  // reader rests, the run of the moment comes in any case. The full ones do not ask for that: a picture that comes late is
+  // better than a small one that a full one follows.
+  const isEasy = (size, run) => size < FINE || (hasMoved && run === here && isResting(pace)) || Math.max(workOf(size), bytesOf(run, size) / rate) * 1.5 < 1 / Math.max(pace, hand);
   /** The largest size that is there before the reader, or small */
   const sizeFor = (run) => {
     let size = most;
-    while (size > SMALL && !(bytesOf(run, size) && isEasy(size) && isInTime(run, size))) size--;
+    while (size > SMALL && !(bytesOf(run, size) && isEasy(size, run) && isInTime(run, size))) size--;
     return size;
   };
 

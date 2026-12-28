@@ -175,7 +175,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     const isStill = isDone && sharp?.texture && Math.abs(sharp.near.time - time) < 0.02;
     clear = clamp(clear + (isStill ? passed / 260 : -passed / 90));
     if (!isStill && clear === 0 && sharp?.texture && sharp.near.time !== restsAt) sharp = null; // One that has come before the film is there stays.
-    film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before));
+    film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
     draw();
     showWords();
     dataset.time = time.toFixed(2);
@@ -287,6 +287,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       if (clear > 0.5) return 'sharp';
       return ['near', 'small', 'full', 'fine'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
     },
+    /** How long this device takes for a run of each size, in ms, for the gauge */
+    get work() { return film?.reel.work ?? {}; },
     /** The film has been loaded: { reel, screen, stills, moves, form }, and whether the window has the pixels for the larger stills */
     give(loaded) {
       film = loaded;

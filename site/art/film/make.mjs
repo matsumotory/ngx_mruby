@@ -23,21 +23,22 @@ import { PANELS } from '../../src/home-page/panels.mjs';
 import { pack } from './pack.mjs';
 
 /**
- * The size of the pictures, and how many light paths a pixel of each gets; the two sizes in which the page has them,
- * `small` for a slow line; and that of the larger ones for the places at which the film rests
+ * The size of the pictures, and how many light paths a pixel of each gets; the sizes in which the page has them, `small`
+ * for a slow line and `fine` for a screen with many pixels; and that of the larger ones for the places at which the film
+ * rests
  */
 const FORMS = {
   pc: { size: [1792, 896], paths: 14, kinds: { small: [896, 448], full: [1792, 896] }, sharp: [2560, 1280] },
-  phone: { size: [800, 1600], paths: 14, kinds: { small: [480, 960], full: [720, 1440] }, sharp: [1536, 3072] },
+  phone: { size: [1536, 3072], paths: 6, kinds: { small: [480, 960], full: [720, 1440], fine: [1216, 2432] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40;
 /**
- * The kinds of files, the better one first, and the loss that is allowed in the small pictures and in the full ones
- * (src/home-page/film/index.js). Nearly every phone plays H.265: the others get the small pictures only.
+ * The kinds of files, the better one first, and the loss that is allowed in the pictures of each size (src/home-page/film/
+ * index.js). Nearly every phone plays H.265: the others get the small pictures only.
  */
 const CODECS = {
   pc: { AV1: { small: 46, full: 38 }, H265: { small: 33, full: 30 } },
-  phone: { H265: { small: 33, full: 30 }, AV1: { small: 46 } },
+  phone: { H265: { small: 33, full: 30, fine: 28 }, AV1: { small: 46 } },
 };
 const RUN = 12; // pictures from one whole picture to the next
 const REST_QUALITY = 58;

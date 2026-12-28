@@ -95,6 +95,13 @@ assert.deepEqual(filesFor({ most: FULL }), ['20f', '21f', '22f', '19f', '23f', '
   assert.ok(filesFor({ workOf }).every((file) => file.endsWith('x')), 'a reader who rests gets no fine files');
   // The full ones do not wait for the device: a reader who goes through a run in 80 ms gets them, and no small ones first.
   assert.ok(filesFor({ workOf, pace: 1 / 80, rate: mbit(1000), most: FULL }).every((file) => file.endsWith('f')), 'a fast reader gets small files on a fast line');
+  // Where a finger may start at any moment, only the run at which the reader rests comes fine, if the device or the line
+  // needs too long for the next ones.
+  const hand = 0.006, quick = (size) => ({ [SMALL]: 10, [FULL]: 30, [FINE]: 60 })[size];
+  assert.deepEqual(filesFor({ workOf: quick, hand }), ['20x', '21x', '22x', '19x', '23x', '24x'], 'a quick device on a fast line gets the fine files ahead');
+  assert.deepEqual(filesFor({ workOf, hand }), ['20x', '21f', '22f', '19f', '23f', '24f'], 'a slow device gets fine files ahead');
+  assert.deepEqual(filesFor({ workOf: quick, hand, rate: mbit(12) }), ['20x', '21f', '22f', '19f', '23f', '24f'], 'on a line of 12 Mbit/s the fine files come ahead');
+  assert.ok(filesFor({ workOf, hand, hasMoved: false }).every((file) => file.endsWith('f')), 'the first screen of a slow device loads fine files');
 }
 {
   // On a slow line there is first something for everything around the reader. A full file would take 0.75 seconds.
@@ -120,15 +127,17 @@ assert.equal(nextFile({ here, way: 1, pace: REST, count, hasMoved: true, rate: m
 assert.equal(nextFile({ here, way: 1, pace: REST, count, hasMoved: true, rate: mbit(50), most: FINE, sizeOf: () => SMALL, isComing: () => true, bytesOf }), null, 'a run of which a file is on its way waits for it');
 
 // ---- A reader on a line ----
-const TOGETHER = Number(/\bTOGETHER = (\d+);/.exec(fs.readFileSync(new URL('../src/home-page/film/reel.js', import.meta.url), 'utf8'))[1]);
+const [TOGETHER, HAND] = ['TOGETHER', 'HAND'].map((name) => Number(new RegExp(`\\b${name} = ([\\d.]+);`).exec(fs.readFileSync(new URL('../src/home-page/film/reel.js', import.meta.url), 'utf8'))[1]));
 /**
  * A reader goes through the film. `timeAt(ms)` is where the film is, `rate` the line in bytes per ms, and `wait` the
  * time until an answer starts. The files on their way share the line. Gives for how much of the time the pictures of the
- * moment were there, small, full or fine, and what has been loaded.
+ * moment were there, small, full or fine, and in the best size that there is, and what has been loaded.
  */
-function read({ times, runs, kinds }, { timeAt, length, rate, wait, most = kinds.length }) {
+function read({ times, runs, kinds }, { timeAt, length, rate, wait, hand = 0, most = kinds.length }) {
   const sizeIn = (run, size) => kinds[size - 1].sizes.slice(runs[run], runs[run + 1]).reduce((a, b) => a + b), all = runs.map((_, run) => [0, ...kinds.map((_, i) => sizeIn(run, i + 1))]);
-  const line = createLine(), there = new Map(), coming = new Map(), STEP = 20, got = { small: 0, full: 0, fine: 0, near: 0, bytes: 0 };
+  const line = createLine(), there = new Map(), coming = new Map(), STEP = 20, got = { small: 0, full: 0, fine: 0, near: 0, best: 0, bytes: 0 };
+  /** The largest size in which a run is there: the finest has some of the runs only. */
+  const bestOf = (run) => all[run].findLastIndex((bytes, size) => bytes && size <= most);
   /** The picture of a time, with a fraction */
   const pictureAt = (time) => { const i = Math.max(0, times.findLastIndex((at) => at <= time)); return i + (i + 1 < times.length ? (time - times[i]) / (times[i + 1] - times[i]) : 0); };
   let pace = 0, seen = 0, seenAt = 0;
@@ -154,13 +163,14 @@ function read({ times, runs, kinds }, { timeAt, length, rate, wait, most = kinds
     for (const [run, file] of coming) if (!wanted.has(run)) { coming.delete(run); if (file.isThere) line.end(now, 0); got.bytes += all[run][file.size] - file.left; }
     while (coming.size < TOGETHER) {
       const next = nextFile({
-        ...state, most, waiting: [...coming].reduce((sum, [run, { size }]) => sum + all[run][size], 0),
+        ...state, hand, most, waiting: [...coming].reduce((sum, [run, { size }]) => sum + all[run][size], 0),
         sizeOf: (run) => Math.max(there.get(run) ?? 0, coming.get(run)?.size ?? 0), isComing: (run) => coming.has(run), bytesOf: (run, size) => all[run][size],
       });
       if (!next) break;
       coming.set(next.run, { size: next.size, left: all[next.run][next.size], from: now });
     }
     got[['near', 'small', 'full', 'fine'][there.get(own) ?? 0]] += STEP / length;
+    if (there.get(own) === bestOf(own)) got.best += STEP / length;
   }
   return got;
 }
@@ -175,17 +185,16 @@ for (const form of ['pc', 'phone']) {
   const { times, runs, codecs } = JSON.parse(fs.readFileSync(file, 'utf8')), last = Math.min(END, times.at(-1));
   const index = { times, runs, kinds: Object.values(codecs)[0] }; // the codec that a browser tries first
   assert.ok(index.kinds.length >= 2, `${form}: the first codec has the small and the full pictures`);
-  const hasFine = index.kinds.length > 2;
   // The first screen stays for 3 seconds. Then the film runs by itself, or the reader goes through it in half a minute.
   const byItself = { timeAt: (ms) => Math.min(last, play.at(Math.max(0, ms - 3000) / 1000)), length: 3000 + play.inverse(last) * 1000 };
-  const byHand = { timeAt: (ms) => Math.min(last, scroll.at(Math.max(0, ms - 3000) / 30_000 * WINDOWS)), length: 3000 + scroll.inverse(last) / WINDOWS * 30_000 };
+  const byHand = { timeAt: (ms) => Math.min(last, scroll.at(Math.max(0, ms - 3000) / 30_000 * WINDOWS)), length: 3000 + scroll.inverse(last) / WINDOWS * 30_000, hand: HAND };
   const percent = (share) => (100 * share).toFixed(1), MB = (bytes) => (bytes / 1e6).toFixed(1), all = (size) => index.kinds[size - 1].sizes.reduce((a, b) => a + b);
   for (const [who, reader, most] of [['the film by itself', byItself, 0.05], ['a reader in half a minute', byHand, 0.1]]) {
     const slow = read(index, { ...reader, rate: mbit(1.6), wait: 150 }), slower = read(index, { ...reader, rate: mbit(3), wait: 100 });
     for (const own of [slow, slower]) assert.ok(own.bytes <= all(FULL), `${form}, ${who}: a slow line brings ${MB(own.bytes)} MB, more than the ${MB(all(FULL))} of the full film`);
     assert.ok(slow.near <= most, `${form}, ${who} at 1.6 Mbit/s: for ${percent(slow.near)} % of the time the picture of the moment is not there`);
     const fast = read(index, { ...reader, rate: mbit(50), wait: 30 }), fewer = read(index, { ...reader, rate: mbit(50), wait: 30, most: FULL });
-    assert.ok(fast.near <= 0.01 && (hasFine ? fast.fine : fast.full) >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${percent(fast.fine)} % of the time a fine picture is there, and for ${percent(fast.near)} % none`);
+    assert.ok(fast.near <= 0.01 && fast.best >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${percent(fast.best)} % of the time the best picture is there, and for ${percent(fast.near)} % none`);
     assert.ok(fast.bytes <= MOST, `${form}, ${who} at 50 Mbit/s: ${MB(fast.bytes)} MB, more than ${MB(MOST)}`);
     assert.ok(fewer.near <= 0.01 && fewer.full >= 0.9 && fewer.fine === 0, `${form}, ${who} at 50 Mbit/s in a window with few pixels: for ${percent(fewer.full)} % of the time a full picture is there, and for ${percent(fewer.near)} % none`);
     // The first readers after a deployment: the files are not near them yet, and each answer takes its time.

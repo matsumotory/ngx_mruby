@@ -93,7 +93,9 @@ const STILL = {
 /** The sizes of the film, and what a browser calls its codecs */
 const KINDS = ['small', 'full', 'fine'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
 /** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
-const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 2', 'av1 1'] };
+const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 3', 'av1 1'] };
+/** How many of the runs of a form are there in the finest size, from the first one on. The others follow. */
+const FINE_RUNS = { pc: 0, phone: 14 };
 /** The larger pictures of each form at which it rests: a wide window with few pixels gets smaller ones */
 const SHARP = { pc: [''], phone: [''] };
 
@@ -494,10 +496,14 @@ function checkFilm(dist, problem) {
       const totals = KINDS.slice(0, kinds.length).map((kind, k) => {
         const name = `${form}-${codec}-${kind}`, { width, height, sizes, description, ...about } = kinds[k], say = (message) => problem(`reel/${name}: ${message}`);
         if (!CODECS[codec]?.test(about.codec) || width / height !== shape) say(`it is ${about.codec} in ${width}x${height}`);
-        if (sizes.length !== times.length || sizes.some((one) => !(one > 0))) say(`it has ${sizes.length} pictures for ${times.length} times, or an empty one`);
+        // The finest size has some of the runs, each with all of its pictures.
+        const has = runs.map((first, i) => sizes.slice(first, runs[i + 1])).map((run) => (run.every((one) => one > 0) ? 1 : run.some((one) => one !== 0) ? NaN : 0));
+        const wants = runs.map((_, i) => (kind !== 'fine' || i < FINE_RUNS[form] ? 1 : 0));
+        if (sizes.length !== times.length || has.join() !== wants.join()) say(`it has ${sizes.length} pictures for ${times.length} times, in the runs ${has.flatMap((one, i) => (one ? [i] : [])).join(', ')}`);
         if (description && typesIn(description).some((type) => type === 39 || type === 40)) say('its description has the notes of the program that made it, which no browser needs (art/film/pack.mjs)');
         return runs.reduce((total, first, i) => {
           const bundle = `${name}-${String(i).padStart(2, '0')}.bin`, bytes = reel.includes(bundle) ? length(path.join(folder, 'reel', bundle)) : 0;
+          if (kind === 'fine' && i >= FINE_RUNS[form]) return total;
           wanted.add(bundle);
           if (sizes.slice(first, runs[i + 1]).reduce((sum, one) => sum + one, 0) !== bytes) say(`${bundle} has ${bytes} bytes, not those of its pictures`);
           if (bytes > WEIGHT.bundle[kind]) say(`${bundle} weighs ${bytes} bytes, over ${WEIGHT.bundle[kind]} (site/DESIGN.md, "The weight of the home page")`);
