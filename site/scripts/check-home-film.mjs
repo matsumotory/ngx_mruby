@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { askText } from '../src/home-page/asks.mjs';
+import { LIST, askText } from '../src/home-page/asks.mjs';
 import { mix } from '../src/home-page/film/curve.js';
 import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
@@ -462,7 +462,8 @@ async function isOpen(page, name, when) {
     const card = document.querySelector('.card:popover-open');
     return id ? card?.id === id && history.state?.card === id : !card && !history.state?.card;
   }, name && `card-${name}`, { timeout: 3000 }).catch(() => assert.fail(`${when}: ${name ? `the card ${name} does not open` : 'the card does not close'}`));
-  if (name) assert.equal(await page.locator(`#card-${name} .ask-text`).textContent(), askText(LANG, name), `${when}: the text on the card`);
+  if (name === 'others') assert.equal(await page.locator('#card-others [data-open]').count(), LIST.length, `${when}: the list of all topics`);
+  else if (name) assert.equal(await page.locator(`#card-${name} .ask-text`).textContent(), askText(LANG, name), `${when}: the text on the card`);
 }
 const inFilm = async (context, time, more) => { const page = await open(context, more); await start(page); await goTo(page, time, 3); return page; };
 const CASES = {
