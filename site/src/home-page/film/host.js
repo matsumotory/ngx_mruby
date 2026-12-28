@@ -18,23 +18,26 @@ async function askOwn(url, options) {
 }
 /** The file from the other host, or null */
 async function askMedia(url, options, length) {
-  const { signal } = options, own = new AbortController(), stop = () => own.abort();
-  let timer = 0, last = performance.now();
+  const { signal } = options, own = new AbortController();
+  let timer = 0, last = performance.now(), isOver = false;
   function watch() {
     const left = Math.min(PATIENCE - silent(), 4 * PATIENCE - (performance.now() - last));
     if (left > 0) timer = setTimeout(watch, left);
-    else stop();
+    else end();
   }
+  /** The host does not owe this file any more: it is there, the reader has given it up, or the page has. */
   function end() {
+    if (isOver) return;
+    isOver = true;
     clearTimeout(timer);
-    signal.removeEventListener('abort', stop);
+    signal.removeEventListener('abort', end);
     hear(silent());
     asked--;
-    stop();
+    own.abort();
   }
   hear(silent());
   asked++;
-  signal.addEventListener('abort', stop);
+  signal.addEventListener('abort', end);
   watch();
   try {
     const answer = await fetch(MEDIA + url, { ...options, signal: own.signal });
@@ -45,9 +48,10 @@ async function askMedia(url, options, length) {
   return null;
 
   async function read({ body }) {
-    const bytes = new Uint8Array(length), reader = body.getReader();
+    const bytes = new Uint8Array(length);
     let at = 0;
     try {
+      const reader = body.getReader();
       for (let part = await reader.read(); !part.done; part = await reader.read()) {
         hear();
         last = since;
@@ -64,6 +68,7 @@ async function askMedia(url, options, length) {
 
 /** A file of the way with so many bytes, as fetch() gives it */
 export async function bringFile(url, options, length) {
+  options.signal.throwIfAborted();
   if (!isAway) {
     const answer = await askMedia(url, options, length);
     if (answer) return answer;

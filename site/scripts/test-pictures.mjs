@@ -94,6 +94,11 @@ const CASES = {
     fs.utimesSync(old, new Date(0), new Date(0));
     const both = await Promise.all([run(reel), run(reel)]);
     assert.deepEqual([both.map(({ status }) => status), inside(reel), beside(reel)], [[0, 0], FILES, ['reel']], both.map(({ said }) => said).join());
+    // One of them fails, and does not take away what the other one brings.
+    const half = make('one of two', serve(FILES)), none = path.join(root, 'nothing');
+    fs.mkdirSync(none);
+    const [right, wrong] = await Promise.all([run(half), run(half, { NGX_MRUBY_SITE_MEDIA: none })]);
+    assert.deepEqual([right.status, inside(half), beside(half)], [0, FILES, ['reel']], right.said + wrong.said);
   },
   async 'a folder stands for the host'() {
     const reel = make('folder', serve(FILES)), folder = path.join(root, 'media');

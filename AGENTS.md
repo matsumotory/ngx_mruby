@@ -1411,7 +1411,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   without the mark.
   The programs that make all pictures from one model are in `site/art/`, whose
   `README.md` says when and how to run them. The build and the checks use the
-  committed pictures only, and the source archives and tarballs do without
+  finished pictures only, and the source archives and tarballs do without
   those of the film (`film/.gitattributes`). The photographs show the engine of
   `art/engine/model/`: after a change there, `check-home.mjs` fails until they
   are made again and `stills/source.json` names the new engine.
@@ -1423,8 +1423,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
   faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
   every window and the words (`test-home-page.mjs`), which files of the film
-  come on which line (`test-home-line.mjs`), and what `pictures.mjs` does with the pictures that are
-  there and those that come (`test-pictures.mjs`), and what a reader sees who flicks
+  come on which line (`test-home-line.mjs`) and from which host (`test-home-host.mjs`), what
+  `pictures.mjs` does with those that are there and those that come
+  (`test-pictures.mjs`), and what a reader sees who flicks
   through it (`test-home-reel.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document

@@ -46,14 +46,37 @@ jobs:
     timeout-minutes: 30
     steps:
       # The whole history: the last-updated date of each page is the date of
-      # the last commit that changed its source (git log).
+      # the last commit that changed its source (git log). A fetch of this
+      # size takes less than a minute, but now and then one stands still until
+      # the job ends, and every later deployment waits for it. So it ends
+      # after four minutes, and is made once more.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: source
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.source.outcome != 'success'
+        timeout-minutes: 8
         with:
           fetch-depth: 0
           persist-credentials: false
       # The 2.x pages under /v2/ are built from docs/ of master,
       # with its whole history for their last-updated dates.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: master
+        continue-on-error: true
+        timeout-minutes: 4
+        with:
+          ref: master
+          path: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.master.outcome != 'success'
+        timeout-minutes: 8
         with:
           ref: master
           path: master

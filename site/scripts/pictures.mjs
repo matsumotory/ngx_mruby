@@ -83,9 +83,12 @@ async function listed() {
 /** Brings what is missing. Nothing of reel/ changes before all of it is there and right. */
 async function complete({ all, wrong, more }) {
   const beside = path.dirname(reel), folder = fs.mkdtempSync(path.join(beside, COMING));
-  // What a run that has been stopped has left
-  for (const name of fs.readdirSync(beside)) if (name.startsWith(COMING) && Date.now() - fs.statSync(path.join(beside, name)).mtimeMs > 3600_000) fs.rmSync(path.join(beside, name), { recursive: true });
   try {
+    // What a run that has been stopped has left. Those of runs at the same time are younger, and can go at any moment.
+    for (const name of fs.readdirSync(beside).filter((one) => one.startsWith(COMING))) {
+      const at = fs.statSync(path.join(beside, name), { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+      if (Date.now() - at > 3600_000) fs.rmSync(path.join(beside, name), { recursive: true, force: true });
+    }
     if (wrong.length) {
       const files = await listed(), named = new Map(Object.keys(files).map((name) => [plain(name), name])), missing = wrong.find((name) => !named.has(name)), todo = [...wrong];
       if (missing) throw new Error(`the list ${list.slice(0, 10)} does not have ${missing}`);

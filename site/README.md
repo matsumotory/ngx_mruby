@@ -390,7 +390,7 @@ push to `next`.
   [Deployment and previews](#deployment-and-previews) keeps), `scripts/`
   (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
   make all pictures of the home pages; the build does not run them,
-  because the pictures are committed. Those that go on with the scroll position
+  which takes the finished pictures. Those that go on with the scroll position
   (`src/home-page/film/reel/`) are tens of megabytes, more with each version, and
   every clone would have all versions, so they are not here:
   `scripts/pictures.mjs` brings them before the build from the host that serves
