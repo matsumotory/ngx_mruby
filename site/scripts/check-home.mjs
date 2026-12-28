@@ -413,6 +413,7 @@ function weigh(html, dist) {
   };
   for (const [, href] of source.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"/g)) follow(file(href), scripts);
   while (waiting.length) follow(waiting.shift(), later); // the film
+  for (const at of later) if (/\/gauge\.[^/]*$/.test(at)) later.delete(at); // for who asks for it with the address (gauge.js)
   // What the styles take from the folder of the page: the two weights of the
   // face, for a system without Hiragino Sans, and the samples of the paints
   const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');

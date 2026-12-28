@@ -1360,7 +1360,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   has the paints, and loads `film/` when that photograph is there or the reader
   goes down. After `astro build`, `scripts/settle-home.mjs` puts the styles of the
   page into its HTML and gives `head.js` the addresses of the scripts of the film,
-  so that no file waits for another one.
+  so that no file waits for another one. `gauge.js` says what a device does with
+  the page, for whoever puts `#gauge` at the end of the address.
   `film/` shows pictures that were made before, and draws nothing itself.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
   words are there, which ask fits, and where a picture lies in the window.

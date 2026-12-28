@@ -469,6 +469,14 @@ const CASES = {
     }
     await other.close();
   },
+  async 'the gauge says what the device does with the page, for who asks for it only'(context) {
+    const page = await open(context, { url: `${home}#gauge` }), said = () => page.locator('body > pre').textContent();
+    await page.waitForFunction(() => /full/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not come'));
+    const { width, height } = PC.viewport, { drawn } = await page.evaluate(() => { const { width: wide, height: high } = document.querySelector('.screen'); return { drawn: `${wide} x ${high}` }; });
+    for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
+    const other = await open(context, { waits: true });
+    assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
+  },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
     await start(page);
