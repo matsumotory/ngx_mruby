@@ -6021,18 +6021,17 @@ checking whether a decision fits the evidence and requirements.
   [#1120](https://github.com/matsumotory/ngx_mruby/pull/1120): the pictures that
   go on with the scroll position come from `https://ngx-mruby-site-media.pages.dev`
   (`site/src/home-page/film/reel/source.json`, `film/host.js`,
-  `site/scripts/pictures.mjs`), and a phone has fine ones up to time 74.0. What
-  is wrong with it: on a computer they are 1792 x 896, 1.8 to 2.4 times too small
-  for its screen, and where a scene rests, only 2 to 9 of them come a second,
-  which looks like dropped frames. The branch `claude/home-few-pictures` has a
-  draft that moves 19 large pictures in the browser instead, how it is made, what
-  was measured, and what is open: `site/art/draft/README.md` there. Next step:
-  decide between that draft and the present motion with larger pictures, then
-  build the one that is chosen into `site/src/home-page/film/`. No picture is
-  being rendered for the present motion any more.
-- Two small corrections are on the same branch, before the draft: the name beside
-  the logo has its lower edge with a larger text, and the gauge (`#gauge`) counts
-  what the host of the pictures sends.
+  `site/scripts/pictures.mjs`). What is wrong with it: on a computer they are
+  1792 x 896, 1.8 to 2.4 times too small for its screen, and each moves as one
+  plane, so that what is near and what is far jumps 23 times a second. Decided on
+  2026-12-29: first the page as it should be, with the pixels and the frames of
+  the screen on a computer and on a phone, whatever it weighs; then the motion
+  that is not needed goes; then it gets lighter. The branch
+  `claude/home-few-pictures` ([#1122](https://github.com/matsumotory/ngx_mruby/pull/1122))
+  has the way to do it, with what was measured: `site/art/between/README.md`
+  there. Next step: the whole way as a film of 60 frames a second in both forms,
+  then the page ("What comes next" in that file). The other draft on the branch,
+  `site/art/draft/`, moves a few large pictures only.
 - [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121) (Strings with
   multibyte characters): reviewed by nobody yet. Its comparison has `headers` at
   `WARN` (+3.27%), from a place of the method cache of mruby that two methods

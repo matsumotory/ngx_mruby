@@ -47,7 +47,9 @@ scene show a double image while one goes over into the other. `make.mjs shots ph
 
 ## Open
 
-1. **Which way.** (a) this draft, or (b) the motion of the page as it is, with pictures of 2560 x 1280. For (b), the 235
+1. **Which way.** Decided on 2026-12-29: the motion stays and gets the pixels and the frames of the screen first
+   ([`between/`](../between/README.md)); what is not needed goes afterwards, and a rest of this draft may take its place. Before
+   that, the choice was (a) this draft, or (b) the motion of the page as it is, with larger pictures. For (b), the 235
    pictures from time 0 to 28.49 were encoded again: 
 
    | Pictures | As many as now (24 a second, 2 to 9 at the rests) | About 60 a second, also at the rests (estimate) |

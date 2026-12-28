@@ -15,6 +15,8 @@
 //   paints     the tables that give all pictures another paint: src/home-page/film/paints/
 //   shots      the few large pictures of the draft in art/draft/ (shots.json): WORK_DIR/film/FORM-shots/
 //   depth      how near each point of them is: WORK_DIR/film/FORM-depth/
+//   motion     where each point of a picture is in the next one (art/between/): WORK_DIR/film/FORM-motion/, or with a number
+//              behind the form, for every so many pictures only, FORM-motion-NUMBER/
 //
 // FORM is `pc` for a wide window or `phone` for a tall one; without it, both. The steps need what
 // `node site/art/engine/make.mjs export` leaves in WORK_DIR. lib/paths.mjs has the folders.
@@ -58,7 +60,10 @@ const SIGN = { pc: [640, 320], phone: [320, 640] }, SIGN_QUALITY = 45;
 const PANEL_TIMES = Object.assign({}, ...Object.values(PANELS));
 const PANEL_WIDTHS = { pc: [1280, 1920], phone: [800] };
 
-const [step, only] = process.argv.slice(2), forms = Object.keys(FORMS).filter((form) => form === (only ?? form));
+/** The size of a map of motion.py */
+const MAP = { pc: [1920, 960], phone: [768, 1536] };
+
+const [step, only, every = 1] = process.argv.slice(2), forms = Object.keys(FORMS).filter((form) => form === (only ?? form));
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 const timesOf = (form) => readJson(work(`film/times-${form}.json`));
 const nameOf = (form, time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}`;
@@ -88,6 +93,11 @@ const STEPS = {
   },
   shots: (form) => blender(script('shots.py'), [form, ...SHOTS[form].size, SHOT_PATHS, script('shots.json'), work(`film/${form}-shots`)]),
   depth: (form) => blender(script('depth.py'), [form, ...SHOTS[form].near, script('shots.json'), work(`film/${form}-depth`)]),
+  motion(form) {
+    const list = work(`film/motion-${form}.json`), name = `film/${form}-motion${every > 1 ? `-${every}` : ''}`;
+    writeJson(list, timesOf(form).filter((_, i) => i % every === 0));
+    blender(script('../between/motion.py'), [form, ...MAP[form], list, work(name)]);
+  },
   async check(form) {
     for (const [times, kind, [width, height]] of [[timesOf(form), '', FORMS[form].size], [rests(), '-sharp', FORMS[form].sharp]]) {
       for (const time of times) {
