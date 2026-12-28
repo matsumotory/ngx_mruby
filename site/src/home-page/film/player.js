@@ -4,7 +4,7 @@
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
 import { FAR, between, carried } from './screen.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -31,7 +31,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
 
   const words = parts.map((element) => {
     const name = element.dataset.words;
-    return { element, at: WORDS[name], answer: ANSWERS[name], offer: OFFERS[name], isBeside: !['see', 'hand'].includes(name), shown: -1 };
+    return { element, at: WORDS[name], answer: ANSWERS[name], reads: READS[name], offer: OFFERS[name], isBeside: !['see', 'hand'].includes(name), shown: -1 };
   });
   function showWords() {
     let most = 0;
@@ -43,6 +43,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       }
       // Its second line comes when it has happened, and then the button below it.
       if (part.answer) style.setProperty('--a', smooth(...part.answer, time).toFixed(3));
+      if (part.reads) style.setProperty('--d', (smooth(...part.reads, time) * (1 - smooth(...part.answer, time))).toFixed(2));
       if (part.offer) {
         const offered = smooth(...part.offer, time);
         style.setProperty('--t', offered.toFixed(2));

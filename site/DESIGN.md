@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 64600ms
+    duration: 65000ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -605,10 +605,13 @@ fits.
   below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
   it as it was for 1.5 seconds, its letter turns, the new line is there alone for
-  a second, and only then the heading goes on. A letter that turns while a line of
-  words comes is not seen, and neither are the words (`test-home-page.mjs`).
+  a second, and only then the heading goes on. It can be read for a second before
+  the camera moves away. A letter that turns while a line of words comes is not
+  seen, and neither are the words. While the reader reads the machine, the first
+  line of the heading steps back to half of its light, or it would be the brightest
+  thing in the window (`test-home-page.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  64.6 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  65 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -848,7 +851,7 @@ through the windows). A window whose width is at most 0.85 of its height gets
 the tall pictures: that of a phone, and that of a tablet that stands upright,
 also with the bars of its browser. In a window of another shape, a picture is cut
 at its sides, or ends in the dark inside the window. The whole way is as long as
-13.5 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
+13.6 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
 402px. A press on a button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses

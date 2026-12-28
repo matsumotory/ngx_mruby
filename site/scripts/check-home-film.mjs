@@ -633,6 +633,14 @@ const CASES = {
       await other.close();
     }
   },
+  async 'the heading steps back while one reads the line on the machine'(context) {
+    const page = await inFilm(context, 28.2), light = () => page.evaluate(() => [...document.querySelectorAll('[data-words="route"] h2 .phrase')].map((line) => Number(getComputedStyle(line).opacity)));
+    assert.deepEqual(await light(), [1, 1], 'the first line, before the camera comes near');
+    await goTo(page, 32);
+    assert.deepEqual(await light(), [0.5, 1], 'the first line, while the line on the machine is read');
+    await goTo(page, 36.8);
+    assert.deepEqual(await light(), [1, 1], 'both lines, when the second one has come');
+  },
   async 'a reader who is ahead of the pictures sees one of the part whose words are there'(context) {
     // No file of the way comes after the first three, and no larger picture: the last one that came is of the first part.
     const TIMES = { route: 42.8, budget: 63, tools: 86.4, key: 95.6, name: 109.3, hand: 120 }, NOT = /\/_astro\/(pc|phone)-\d+\.[^/]*\.avif$/, small = async (png) => sharp(png).resize(120).blur(1).png().toBuffer();
