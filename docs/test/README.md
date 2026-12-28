@@ -4798,7 +4798,8 @@ changes `docs/`, `site/` or `examples/` runs before marking it ready, and
 quotes under "How was this tested". For a change of what the home pages alone
 use, `npm run check:home` takes its place: the checks of 1 below, and of the
 browser checks those of the home pages. The script has the list of these files,
-and stops at any other one. `npm run check:ci` runs:
+and stops at any other one. Such a change may be merged before this run ("The
+site" in `AGENTS.md`). `npm run check:ci` runs:
 
 1. the checks of the `build` job: `npm run build`, the v2
    pages (from `NGX_MRUBY_V2_TREE`, or from a clone of `origin/master` in

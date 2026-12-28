@@ -446,7 +446,8 @@ push to `next`.
   of `docs/HANDOFF.md`), and the author of a pull request that touches
   `site/`, `docs/` or `examples/` runs `npm run check:ci` in `site/`,
   which runs the checks of the build job and every browser check ("Site
-  CI" in `docs/test/README.md`). Pushes are not filtered by path because
+  CI" in `docs/test/README.md`; for the home pages alone, `npm run
+  check:home`, which may follow the merge: "The site" in `AGENTS.md`). Pushes are not filtered by path because
   `docs/` links to files outside `docs/` and `site/` (`AGENTS.md`,
   `build_config.rb`, `.github/workflows/test.yml` and others), and the
   generator stops on a link to a path that git does not track: a merge
@@ -539,4 +540,6 @@ script is first shown to fail on a planted fault; once it exists,
 `npm run check:ci` runs it, which the author of every pull request that
 touches `site/` or `docs/` runs, and `site.yml` runs the checks that need
 no browser on every push to `next`. "The site" in
-[AGENTS.md](../AGENTS.md#the-site) lists the scripts and what each checks.
+[AGENTS.md](../AGENTS.md#the-site) lists the scripts and what each checks, and
+says what a change of the home pages alone needs before the merge, and what
+after it.

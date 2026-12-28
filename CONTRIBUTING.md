@@ -50,7 +50,8 @@ Someone who did not write the pull request reviews it with the checklist
 of "Review and merge" in AGENTS.md and posts the findings as a comment.
 The pull request merges, with a merge commit, when CI passes on its head,
 no "must fix" item of the review is open, and the other conditions listed
-there hold. A release with its tag, the merge of a security fix from an
+there hold. For a change of the home page of the site alone, the review may
+follow the merge ("The site" in AGENTS.md). A release with its tag, the merge of a security fix from an
 advisory's private fork and the publication of an advisory need the owner's
 go-ahead.
 
@@ -60,3 +61,9 @@ Open an issue on GitHub for a question, a bug that is not a security
 vulnerability, or a proposal. Larger plans for v3 are in
 [docs/proposals/](docs/proposals/), and the state of the work is in
 [docs/HANDOFF.md](docs/HANDOFF.md).
+
+When the pictures of the home page jerk, are blurred or do not come, open
+`https://ngx.mruby.org/#gauge`, do again what you did, and add a screenshot to
+the issue. A corner of the page says then how your browser shows it: the
+browser and the size of the screen, how evenly the frames come, which pictures
+were late, and how much was loaded. The page sends these numbers nowhere.

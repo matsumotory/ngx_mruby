@@ -53,7 +53,8 @@ site), and which agents read through `llms.txt`.
 number of words, the asks, what each part of the machine means, the way through
 the page and the weight.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
-for the rendered review and the owner's approval before merge.
+for the rendered review, and for which screens the owner sees before the merge
+and which ones after it.
 
 The rest of this section is the procedure that applies it, and it changes
 through pull requests to this file:
@@ -365,7 +366,8 @@ release notes as a behavior change.
   decisions of 2026-10-31, 2026-11-02 and 2026-11-12 in "Decisions" of
   `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/` (`npm run
-  check:home` for a change of the home pages alone, "Build and test"), and
+  check:home` for a change of the home pages alone, which may follow the merge,
+  "The site"), and
   `site.yml` runs on the push to `next`, where it builds, checks without a
   browser, deploys and checks the published site ("Site CI" in
   `docs/test/README.md` on `next`). In the same way, a PR to `master`
@@ -596,7 +598,7 @@ A PR is merged, with a merge commit, when all of these hold:
    locally (the decision and its reason are in "Decisions" of
    `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
-   and `examples`, `npm run check:home` for the home pages alone, on `master` the checks of "The 2.x pages of the site"
+   and `examples`, for the home pages alone what "The site" lists, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
    which a run
    on a moved base would only repeat, and on `next` the run of `site.yml`
@@ -621,7 +623,8 @@ A PR is merged, with a merge commit, when all of these hold:
    in `docs/releases/<version>.md` with every line of the template, the same
    entry in Japanese in `docs/releases/<version>.ja.md`, and the docs
    describe the new behavior.
-4. The review above is recorded on the PR and no "must fix" item is open.
+4. The review above is recorded on the PR and no "must fix" item is open. For a
+   change of the home pages alone, it may follow the merge ("The site").
 5. The scrub for secrets and unpublished vulnerability details passed.
 6. The PR has no conflicts with its base.
 7. The PR is marked ready for review (GitHub does not merge a draft).
@@ -992,7 +995,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/ci/`, `sh test/ci/part_test.sh` for `test/ci/`, `test/t/cases/` and
   `test.yml`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples`, or `npm run check:home` for a change of the home pages alone
-  (below), the checks of "The 2.x pages of the site"
+  (below, and "The site" for when), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
   workflows" in `docs/test/README.md`), `ruby
   .github/scripts/test_release_workflows.rb` ("Images and the source
@@ -1049,6 +1052,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   lines under "How was this tested".
 - `npm run check:home` takes its place for a pull request that changes only what
   the home pages alone use: the script has the list, and stops at any other file.
+  It may follow the merge ("The site").
   It runs every check that needs no browser, and the browser checks of the home
   pages. The home page is published in small steps with it: a pull request has one
   change that a reader can see, its description says where to look, and the next
@@ -1202,6 +1206,26 @@ checks the published site ([Site CI](docs/test/README.md#site-ci)). A
 browser check run on some pages only (`--pages`, `SITE_CI_PAGES`) is not
 evidence for a change of a shared layout, style or generator.
 
+A change of the home pages alone is published first, and checked to its end
+afterwards. Nothing depends on these pages, and a revert brings the version
+before back within minutes, so that waiting for every check costs readers more
+than a fault that is there for a short time. Such a pull request, one for which
+`npm run check:home` runs, is merged when these have passed:
+
+1. `npm run build`, `npm test` and `npm run check`, which `site.yml` runs once
+   more before it deploys, and `npm run check:design`, which it does not run;
+2. the looks of `check-home-film.mjs` and `check-home-interaction.mjs` at what
+   it changes (`--only WORD`, which fails when no look has the word), and a look at the page in Safari of an iPhone,
+   or of its simulator, when what a finger does changes.
+
+Its body names them. `npm run check:home` and the review by another agent follow
+on the merge commit, together for several of these pull requests that come one
+after another (`SITE_CI_SINCE` names the commit before the first of them), and
+are recorded on the last one. What they find is fixed in the
+next pull request, or the change is reverted. Everything else, a page of the
+documentation and a file that other pages share included, keeps the order of
+"Review and merge".
+
 - The layout and wrapping checks of the site measure two patterns only, PC
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks,
@@ -1251,7 +1275,7 @@ npm run check             # the checks of the built site that need no browser (b
 npm run check:v2          # the checks of the v2 pages, with the search in Chromium (below)
 npm run check:browser     # the checks in Chromium and WebKit (below)
 npm run check:ci          # all of the above, the checks of site.yml among them, before a PR is marked ready
-npm run check:home        # in its place for a PR that changes only what the home pages alone use
+npm run check:home        # in its place for a PR that changes only what the home pages alone use, or after its merge (above)
 npm run screenshots       # desktop and mobile evidence for design review (below)
 npm run preview           # serves dist/ at http://localhost:4321/
 ```

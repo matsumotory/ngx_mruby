@@ -943,9 +943,11 @@ const requestsOf = (page) => { const asked = []; page.on('request', (request) =>
 const LOST = /^The page shows its pictures: (null|the graphics processor has gone)\.$/;
 const TOGETHER = 4; // pages of one browser at the same time
 const lines = new Map(); // of the pages that wait for their turn, for each browser
+let isLooked = false;    // `--only` has a word of at least one of them
 /** One page of its own for `check`, which throws when something is wrong with it. `own` are the options of the browser, and `before` runs before the page is opened. */
 function look(browser, label, own, check, before = () => {}) {
   if (!label.includes(options.only)) return undefined;
+  isLooked = true;
   const line = lines.get(browser) ?? lines.set(browser, Array(TOGETHER).fill(Promise.resolve())).get(browser), turn = line.shift().then(() => attempt());
   line.push(turn);
   return turn;
@@ -1173,6 +1175,7 @@ try {
 } finally {
   await server.close();
 }
+if (!isLooked) failures.push(`no look has "${options.only}" in its name`);
 if (failures.length) {
   for (const failure of failures) console.log(failure);
   console.log(`check-home-interaction: ${failures.length} failure(s); a picture of each is in build-screenshots/interaction/`);
