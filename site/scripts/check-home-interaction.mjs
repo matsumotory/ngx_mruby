@@ -47,7 +47,7 @@ for (let i = 2; i < process.argv.length; i += 2) {
   options[name] = value;
 }
 const engines = [chromium, webkit].filter((engine) => !options.engine || engine.name() === options.engine);
-const server = await serve(path.join(site, 'dist'));
+const server = await serve(path.join(site, 'dist')), media = await serve(path.join(site, 'dist'), { 'access-control-allow-origin': '*' }); // as the host of the pictures of the film
 const routes = ['/', '/ja/'];
 // site/DESIGN.md, "The home page": the longest page whose parts stand below each other
 const HEIGHT = { pc: 7000, phone: 5500 };
@@ -1017,6 +1017,17 @@ async function checkRoute(browser, engine, route) {
     counts.film++;
   }, allowFilm));
 
+  // The published page takes the pictures of the film from a host of their own (film/host.js).
+  jobs.push(look(browser, at('the film from another host'), { viewport, ...(phone ? { isMobile: true, hasTouch: true } : {}) }, async (page) => {
+    const errors = errorsOf(page), asked = requestsOf(page);
+    await page.addInitScript((host) => { window.ngxMedia = host; }, media.url);
+    await page.goto(url);
+    await goToTime(page, OFFERS.route[1] + 0.1);
+    await page.waitForFunction(() => window.ngxHome.film.shown !== 'near', null, { timeout: 15_000 }).catch(() => assert.fail('no picture comes from another host'));
+    assert.deepEqual([...new Set(asked.filter((address) => /\.bin$/.test(address) && !/scheme|paint/.test(address)).map((address) => new URL(address).origin))], [media.url], 'where the pictures come from');
+    assert.deepEqual(errors, [], 'no page exception');
+  }, allowFilm));
+
   // The parts below each other. The page has one palette: the theme of the system changes nothing, which the light one shows here.
   jobs.push(look(browser, at('the parts below each other'), { ...calm, colorScheme: 'light' }, async (page) => {
     const errors = errorsOf(page), asked = requestsOf(page);
@@ -1174,6 +1185,7 @@ try {
   }
 } finally {
   await server.close();
+  await media.close();
 }
 if (!isLooked) failures.push(`no look has "${options.only}" in its name`);
 if (failures.length) {

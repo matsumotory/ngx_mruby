@@ -671,8 +671,8 @@ the way and in both languages (`check-home-film.mjs`).
 the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
-reader who sees all of the way on a fast line loads 30 MB at most, for which
-4.1 Mbit/s are enough over its 58.5 seconds.
+reader who sees all of the way on a fast line loads 45 MB at most, for which
+6.2 Mbit/s are enough over its 58.5 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -682,7 +682,7 @@ limit):
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
 | All scripts for one window, with the names of the files with its pictures | 28 kB |
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 520 kB |
-| All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 28 MB |
+| All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
 | One of the larger pictures at which it rests | 200 kB |
 | The small pictures that stand for the parts of the way, all in one file | 160 kB |
 | One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
@@ -717,10 +717,17 @@ movement of a finger finds them, and on a fast line the small ones of the next
 twelve, because the first movement may be a flick. No more come for a reader who
 stays there.
 
+**A host of their own.** The files of the way are not in the repository, and come to
+the reader of https://ngx.mruby.org from a host that is made for many large files
+(`film/reel/source.json`, `film/host.js`). The site has all of them as well. When
+that host has sent nothing for 2.5 seconds, does not have a file, or sends one that is
+not as long as the index says, the page takes the files from the site. A copy of the
+page elsewhere does so from the start.
+
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
 tablet that stands upright are there fine as well (1216 by 2432), from the first
-screen to the end of the scene of the route (47.8), and the others follow
+screen to the end of the scene of the budget (74.0), and the others follow
 (`FINE_RUNS` in `check-home.mjs`). A window
 gets the smallest size that it shows at most 1.25 times as large as it is, and the
 full one where that is not there yet. Those for a wide window are there in AV1 and
@@ -781,8 +788,9 @@ the page goes on by itself, and for at most 10% for a reader who goes through it
 in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
 the time.
 
-Nothing comes from another origin, and there is no library. The pictures are
-in the repository, but not in its source archives and tarballs
+Nothing but the files of the way comes from another origin, and there is no
+library. The photographs, and the larger pictures at which the way rests, are in the
+repository, but not in its source archives and tarballs
 (`src/home-page/.gitattributes`), because nobody needs them to build ngx_mruby.
 
 ## Color and typography

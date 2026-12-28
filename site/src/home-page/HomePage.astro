@@ -19,7 +19,9 @@ import { HOME } from './text.mjs';
 import arrange from './head.js?raw';
 import SkipLink from '../own/SkipLink.astro';
 import { makeRoute } from '../own/routes.mjs';
+import { host } from './film/reel/source.json';
 import printHref from '../own/styles/print.css?url&no-inline';
+import { SITE_URL } from '../../scripts/lib/site.mjs';
 import { themeColors } from '../../scripts/lib/tokens.mjs';
 
 interface Props {
@@ -41,7 +43,7 @@ const entry = { ...own, data };
 Astro.locals.siteRoute = makeRoute(Astro, entry, entries);
 
 // lights.js asks for the index of the film and for its scripts, whose addresses scripts/settle-home.mjs writes into the page.
-const indexes = import.meta.glob('./film/reel/*.json', { query: '?url&no-inline', import: 'default', eager: true });
+const indexes = import.meta.glob('./film/reel/{pc,phone}.json', { query: '?url&no-inline', import: 'default', eager: true });
 const INDEX = Object.fromEntries(['pc', 'phone'].map((form) => [form, indexes[`./film/reel/${form}.json`]]));
 const seed = (name) => `--seed: url(${seeds[`./stills/seed-see-${name}.webp`]})`;
 ---
@@ -53,7 +55,7 @@ const seed = (name) => `--seed: url(${seeds[`./stills/seed-see-${name}.webp`]})`
 	<head>
 		<Head />
 		{/* Before the stylesheets, for which a script would wait */}
-		<script is:inline set:html={`{const INDEX=${JSON.stringify(INDEX)};const MODULES={};\n${inline(arrange)}}`} />
+		<script is:inline set:html={`{const INDEX=${JSON.stringify(INDEX)};const SITE=${JSON.stringify(SITE_URL)};const MEDIA=${JSON.stringify(host)};const MODULES={};\n${inline(arrange)}}`} />
 		{/* The first screen before its photograph comes */}
 		<style is:inline set:html={`:root{${seed('pc')}}@media ${TALL}{:root{${seed('phone')}}}:root[data-low]{${seed('low')}}`} />
 		<meta name="theme-color" content={themeColors('home')['--color-bg-primary']} />

@@ -6,3 +6,4 @@
 /stills/*.avif export-ignore
 /stills/*.webp export-ignore
 /film/reel/* -diff
+/film/reel/source.json diff

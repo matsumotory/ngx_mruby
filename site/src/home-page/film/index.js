@@ -1,4 +1,5 @@
 // The film of the home page: loads it for this window, and gives it to the player.
+import { bringFile } from './host.js';
 import { FINE, FULL, SMALL } from './line.js';
 import { createPhotoWay } from './photo-way.js';
 import { PICTURE } from './plan.js';
@@ -7,7 +8,7 @@ import { createReel, canPlay } from './reel.js';
 import { createRemote } from './remote.js';
 import { createScreen } from './screen.js';
 
-const INDEXES = import.meta.glob('./reel/*.json', { query: '?url&no-inline', import: 'default', eager: true });
+const INDEXES = import.meta.glob('./reel/{pc,phone}.json', { query: '?url&no-inline', import: 'default', eager: true });
 const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-phone.js') };
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const TALL = matchMedia('(max-aspect-ratio: 17/20)');
@@ -151,7 +152,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
         isFirst = false;
         player.wake();
       };
-      reel = createReel(found.indexes, screen, { guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
+      reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE,
         // This window gets fine pictures at this time, and they have the pixels of its screen.
         isWhole: (time) => sizeFor(wanted, found.indexes) === FINE && found.indexes[FINE - 1].height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });
