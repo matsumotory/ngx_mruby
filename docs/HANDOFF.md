@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-28 (16:50 JST)
+## State as of 2026-12-28 (17:10 JST)
 
 - Heads: `master` and `v2.x` are `04ec3b766`, the fixes of v2.8.4, and `next`
   was at `c8674ba76`, the fixes of v3.0.0-rc.6, when the pull request that
@@ -9,7 +9,7 @@
   releases that needed no advisory: [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) on
   `master` (`25dbbc8f4`, 14:50 JST) and
   [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
-  (`fecf05c42`, 15:17 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
+  (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit that `next` does not have.
 - Open pull requests: the one that brings this text, and one with base
   `master` that makes the same change of the installation guide there.
@@ -40,7 +40,7 @@
   CVE ids, as
   [advisories of this repository](https://github.com/matsumotory/ngx_mruby/security/advisories).
   v2.8.4 fixes ten of them and v3.0.0-rc.6 ten, eight in common. The body of
-  each release and the entries of the notes link them.
+  each release has a table of its ten, and the entries of the notes link them.
 - The releases before them: v2.8.3 (the tag on `6170e7c70`) and v3.0.0-rc.5
   (`24ea4f3c7`), both published on 2026-12-26, with 25 advisories: 20 of this
   repository, and one each of
@@ -54,8 +54,9 @@
   2026-12-26 at 02:02 to 02:10 JST: mruby-redis is at `71622cbcc39e`,
   mruby-vedis at `5b822f61d50b`, mruby-localmemcache at `b262d53c71bc`,
   mruby-simplehttp at `5a68c87ff3e7` and mruby-httprequest at
-  `7636f352aa42`. A v2 build takes the heads of mruby-redis, mruby-vedis
-  and mruby-localmemcache; it builds mruby-simplehttp and mruby-httprequest
+  `7636f352aa42`. Since v2.8.4, a v2 build takes mruby-redis,
+  mruby-vedis and mruby-localmemcache at the commits that
+  `mrbgems/v2-build.rb` names; it builds mruby-simplehttp and mruby-httprequest
   from the copies under `mrbgems/`, which have the fixes since v2.8.3.
   `build_config.rb.lock` of
   `next` names the last commit before the merge commit for mruby-redis,
@@ -80,8 +81,10 @@
   ([run 52246956490](https://github.com/matsumotory/ngx_mruby/actions/runs/52246956490)
   and
   [run 52247516557](https://github.com/matsumotory/ngx_mruby/actions/runs/52247516557))
-  build every cell again. The cells that failed for the tags of v2.8.3 and v3.0.0-rc.5 did so
-  for reasons of the test harness, which #1079 and #1080 corrected.
+  build every cell again; every cell of v2.8.4 passed, and those of
+  v3.0.0-rc.6 were running when this text was written. The cells that failed
+  for the tags of v2.8.3 and v3.0.0-rc.5 did so for reasons of the test
+  harness, which #1079 and #1080 corrected.
 - Code scanning: no alert is open, of CodeQL or of OpenSSF Scorecard. The
   alerts that stay as they are were dismissed with their reason. The newest
   of Scorecard is Pinned-Dependencies for `mruby/Dockerfile` (alert 86),
@@ -115,8 +118,8 @@
 - The check before the 2.8.4 tag, recorded here because it needed no pull
   request of its own ("Before the tag" in `docs/releases/README.md`). Four pull
   requests were merged into `master` between `v2.8.3` and the fixes: #1077
-  (the installation guide and the links of the notes, no entry), #1079 (under
-  "Build and test changes"), #1086 (the rules for pull requests, no entry) and
+  (the installation guide and the links of the notes, no entry), #1079 (the
+  test harness, no entry), #1086 (the rules for pull requests, no entry) and
   #1092, whose body names its entries. The two files of the notes were
   compared. The suite ran in ubuntu:22.04 containers on linux/arm64, on a tree
   that differs from the tag in documents and `.github/CODEOWNERS` only: the
@@ -130,10 +133,10 @@
   The comparison of performance with v2.8.3 (`sh test/perf/compare.sh`, in an
   ubuntu:22.04 container on linux/arm64) has its 15 rows at `ok`, from -0.41%
   (`match`, 40591 → 40424) to +1.36% (`hello`, 10826 → 10974).
-- The check before the 3.0.0-rc.6 tag, in the same way. Thirteen pull requests
+- The check before the 3.0.0-rc.6 tag, in the same way. Fourteen pull requests
   were merged into `next` between `v3.0.0-rc.5` and the fixes: #1076, #1078
-  (the installation guides and the links of the notes, no entry), #1080 and
-  #1090 (the test harness and CI, under "Build and test changes"), #1081,
+  (the installation guides and the links of the notes, no entry), #1080 (the
+  test harness, no entry), #1090 (the jobs under valgrind, no entry), #1081,
   #1082, #1084, #1085, #1087, #1088 and #1091 (the site, no entry), #1083 (the
   rules for pull requests, no entry), #1089 (a test case, under "Build and
   test changes") and #1093, whose body names its entries. The two files of the
