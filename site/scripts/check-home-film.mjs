@@ -504,6 +504,10 @@ const CASES = {
     for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
+    // Where nothing moves, it says why.
+    const calm = await browser.newContext({ ...PC, reducedMotion: 'reduce' }), still = await open(calm, { url: `${home}#gauge` });
+    await still.waitForFunction(() => /less motion/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not say why nothing moves'));
+    await calm.close();
   },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));

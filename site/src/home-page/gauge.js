@@ -68,7 +68,7 @@ function look(now) {
       screen: `${Math.round(screen.width * devicePixelRatio)} x ${Math.round(screen.height * devicePixelRatio)}`,
       window: `${innerWidth} x ${innerHeight} x ${devicePixelRatio}`,
       canvas: `${canvas.width} x ${canvas.height}`,
-      picture: `${player?.shown ?? '-'} ${player ? player.time.toFixed(1) : ''}`,
+      picture: window.ngxHome.reason ?? `${player?.shown ?? '-'} ${player ? player.time.toFixed(1) : ''}`, // or why nothing moves (page.js)
       frames: `${Math.round((1000 * gaps.length) / Math.max(1, all))}`,
       late: `${late} / ${moved}, ${Math.round(longest)} ms`,
       missing: `${Math.round((100 * missing) / Math.max(1, moved))} %`,

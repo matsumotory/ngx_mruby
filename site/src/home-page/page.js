@@ -31,6 +31,7 @@ function showParts(seen = isHeld() ? last : look()) {
 function stayWithParts(reason) {
   if (hasPartsOnly) return;
   hasPartsOnly = true;
+  home.reason = reason; // gauge.js
   console.info(`The page shows its pictures: ${reason}.`);
   if (isFilm()) showParts();
 }
