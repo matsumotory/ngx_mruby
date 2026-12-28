@@ -8,6 +8,7 @@
 // (art/film/moves.py). What is nearer or farther than most of the picture still
 // lies a little beside itself. So one picture takes the place of the other in the
 // middle half of the way only, and before and after it one sees a single one.
+// The same matrices take a picture that is there on while the next ones are late.
 //
 // A picture of the reel is kept as its light in full and its color in a quarter
 // of the pixels, as the file has it. So it takes 1.5 bytes a pixel and not 4:
@@ -60,10 +61,28 @@ const MOST = 9.5e6; // pixels of the canvas: a screen of 3840 x 2160 has 8.3 mil
 
 const times = (a, b) => a.map((_, i) => [0, 1, 2].reduce((sum, k) => sum + a[i - (i % 3) + k] * b[k * 3 + (i % 3)], 0)); // two matrices, by rows
 const inverse = ([a, b, c, d, e, f, g, h, i]) => [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d];
-/** Where a place between two pictures is in each of them. `move` are the eight numbers of moves.py, and `k` is how far it is on the way. */
+const STILL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** The way from a picture to the next one, as far as `share`. `move` are the eight numbers of moves.py. */
+const wayOf = (move, share) => STILL.map((one, i) => one + share * (move[i] ?? 0) / 1e5);
+/** Where a place between two pictures is in each of them. `k` is how far it is on the way from the first one. */
 export function between(move, k) {
-  const part = (share) => [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + share * (move[i] ?? 0) / 1e5), back = inverse(part(k));
-  return [back, times(part(1), back)];
+  const back = inverse(wayOf(move, k));
+  return [back, times(wayOf(move, 1), back)];
+}
+const FAR = 12, BESIDE = 0.08; // pictures, and how far beside its edges a picture is looked for, in shares of its size
+/**
+ * Where a place of the film is in the picture `from`, some pictures before it or after it: the one that is there while
+ * those of the moment are late. It goes on as the camera does, up to where too much of the window is beside it.
+ */
+export function carried(moves, from, place) {
+  let way = STILL;
+  for (let here = from, n = 0; here !== place && n < FAR; n++) {
+    const next = place > here ? Math.min(place, Math.floor(here) + 1) : Math.max(place, Math.ceil(here) - 1), i = Math.floor(Math.min(here, next));
+    const further = times(way, times(wayOf(moves[i] ?? [], here - i), inverse(wayOf(moves[i] ?? [], next - i)))), [a, b, c, d, e, f, g, h, j] = further;
+    if ([[0, 0], [1, 0], [0, 1], [1, 1]].some(([x, y]) => { const w = g * x + h * y + j; return !(w > 0) || [(a * x + b * y + c) / w, (d * x + e * y + f) / w].some((at) => at < -BESIDE || at > 1 + BESIDE); })) break;
+    [way, here] = [further, next];
+  }
+  return way;
 }
 
 /** The name of what draws. Chromium and Safari tell it through an extension only, and Firefox warns where a page asks for that one. */
@@ -190,19 +209,19 @@ export async function createScreen(canvas) {
     /**
      * Shows `a`, or `b` over it as far as `k`. `sharp` is a texture that lies
      * over both as far as `clear`. The textures can have different sizes.
-     * `move` is how `a` lies over `b`.
+     * `ways` are the matrices that say where a place of the window is in `a` and in `b` (between() and carried()).
      * `part` is what the window shows of them, in shares: how much across and
      * down, and what is left of it and above it.
      */
-    show({ a, b = a, k = 0, move = [], sharp = null, clear = 0, part, turn = 0 }) {
+    show({ a, b = a, k = 0, ways = [STILL, STILL], sharp = null, clear = 0, part, turn = 0 }) {
       gl.viewport(0, 0, ...size);
       for (const [i, texture] of [[0, a.light], [1, b.light], [2, sharp ?? a.light], [5, a.tint], [6, b.tint]]) {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, texture);
       }
       gl.uniform4f(fit, ...part);
-      between(move, k).forEach((matrix, i) => gl.uniformMatrix3fv([toA, toB][i], true, matrix));
-      gl.uniform4f(mixing, move.length ? smooth(0.25, 0.75, k) : k, sharp ? clear : 0, 0, isPainted ? 1 : 0);
+      ways.forEach((matrix, i) => gl.uniformMatrix3fv([toA, toB][i], true, matrix));
+      gl.uniform4f(mixing, smooth(0.25, 0.75, k), sharp ? clear : 0, 0, isPainted ? 1 : 0);
       gl.uniform1f(seed, turn % 64);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },

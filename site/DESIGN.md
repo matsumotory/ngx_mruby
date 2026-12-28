@@ -591,6 +591,10 @@ fits.
   (`art/film/moves.py`). One takes the place of the other in the middle half of the
   way only, because what is nearer or farther than the rest still lies a little
   beside itself (`film/screen.js`).
+- **A late picture does not hold the film up.** Where the reader is faster than the
+  line or the device, the nearest picture that is there goes on as the camera does,
+  by the same matrices and for at most twelve pictures. A picture that stands still
+  until the right one comes, and then leaps, is what one sees as jerking.
 - **Nobody passes by an answer.** Where something has happened, the way nearly
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button

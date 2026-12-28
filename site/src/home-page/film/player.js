@@ -3,6 +3,7 @@
 // scroll by itself, by a timetable of its own (plan.js), and a reader who
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
+import { between, carried } from './screen.js';
 import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, play, scroll } from './plan.js';
 
 const { dataset } = document.documentElement;
@@ -85,15 +86,15 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!view) measure();
     film.screen.resize();
     const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
-    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), between = k;
-    if (!a || !b) {
+    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k, ways = between(film.moves[i] ?? [], k);
+    if (!a || !b) { // They are late. The nearest one that is there goes on as the camera does, or the film would stop and leap.
       const near = reel.nearest(place);
       if (near === null) return;
       a = b = reel.get(near);
-      between = 0;
+      [shown, ways] = [0, Array(2).fill(carried(film.moves, near, place))];
     }
     screen.show({
-      a, b, k: between, move: between ? film.moves[i] : [], sharp: sharp?.texture, clear,
+      a, b, k: shown, ways, sharp: sharp?.texture, clear,
       turn: Math.round(place),
       part: [view.width / wide, view.height / high, left / wide, above / high],
     });
