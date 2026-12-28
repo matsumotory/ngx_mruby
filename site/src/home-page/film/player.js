@@ -52,6 +52,12 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       part.element.toggleAttribute('data-goes', time > part.at[2]);
       part.element.toggleAttribute('data-shown', shown > 0.5);
     }
+    // In a tall window the title goes and the next words come over the floor, in which one sees the ruby once more. The dark
+    // behind both of them stays in between, or that light would be the first thing to look at.
+    if (formOf() === 'phone' && time > 0 && time < WORDS.enter[1]) {
+      most = Math.max(most, smooth(0, 0.6, time));
+      shade.dataset.for = 'enter';
+    }
     shade.style.opacity = most;
     shade.parentElement.style.setProperty('--names', words.at(-1).shown);
     const ask = askAt(time);
