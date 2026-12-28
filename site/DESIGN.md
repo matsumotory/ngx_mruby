@@ -635,8 +635,8 @@ the way and in both languages (`check-home-film.mjs`).
 the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
-reader who sees all of the way on a fast line loads 30 MB at most, for which
-4 Mbit/s are enough over its 65 seconds.
+reader who sees all of the way on a fast line loads 40 MB at most, for which
+5 Mbit/s are enough over its 65 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -645,8 +645,8 @@ limit):
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
 | All scripts for one window, with the names of the files with its pictures | 28 kB |
-| One file with pictures of the way, small / full | 90 kB / 260 kB |
-| All pictures of the way, small / full | 5.5 MB / 15 MB |
+| One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 680 kB |
+| All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 36 MB |
 | One of the larger pictures at which it rests | 200 kB |
 | One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
 | All photographs in the repository | 10 MB |
@@ -674,20 +674,25 @@ screen was there (`gauge.js`). Nobody else loads it.
 there or the reader goes down. Then the first three files come, so that the first
 movement of a finger finds them, and no more for a reader who stays there.
 
-**Two sizes.** Each picture of the way is there small (896 by 448, or 480 by
-960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a wide window
-are there in AV1 and in H.265, and a browser takes the codec that costs its device
-less. Those for a tall one are there in H.265, which nearly every phone plays, and
-small in AV1 for the others. Which one comes next follows from how fast files have
-come so far, how fast the device takes them apart and how fast the reader goes,
-not from the kind of the device or of its line (`film/line.js`):
+**Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
+960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
+tablet that stands upright are there fine as well (1536 by 3072), from the first
+screen to the inside of the engine (18.08), and the others follow (`FINE_RUNS` in `check-home.mjs`). A window
+gets the smallest size that it shows at most 1.25 times as large as it is, and the
+full one where that is not there yet. Those for a wide window are there in AV1 and
+in H.265, and a browser takes the codec that costs its device less. Those for a
+tall one are there in H.265, which nearly every phone plays, and small in AV1 for
+the others. Whether the size of the window or a smaller one comes next follows
+from how fast files have come so far, how fast the device takes them apart and how
+fast the reader goes, not from the kind of the device or of its line
+(`film/line.js`):
 
 - Up to 2 Mbit/s only the small files come, and a reader who rests gets eight
   of them ahead.
 - Up to 4 Mbit/s a larger file comes when there is much more time than it needs,
   and none follows a small one.
-- On a faster line the full files come at once, or take the place of the small
-  ones. That is so for a fast reader, too, where a larger file
+- On a faster line the files in the size of the window come at once, or take the
+  place of smaller ones. That is so for a fast reader, too, where a larger file
   comes less than 0.09 seconds later than a small one. The time until the server
   answers counts for itself: it is the same for all of them, and says nothing
   about the line.

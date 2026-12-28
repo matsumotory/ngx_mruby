@@ -124,11 +124,13 @@ const TOGETHER = Number(/\bTOGETHER = (\d+);/.exec(fs.readFileSync(new URL('../s
 /**
  * A reader goes through the film. `timeAt(ms)` is where the film is, `rate` the line in bytes per ms, and `wait` the
  * time until an answer starts. The files on their way share the line. Gives for how much of the time the pictures of the
- * moment were there, small, full or fine, and what has been loaded.
+ * moment were there, small, full or fine, and in the best size that there is, and what has been loaded.
  */
 function read({ times, runs, kinds }, { timeAt, length, rate, wait, most = kinds.length }) {
   const sizeIn = (run, size) => kinds[size - 1].sizes.slice(runs[run], runs[run + 1]).reduce((a, b) => a + b), all = runs.map((_, run) => [0, ...kinds.map((_, i) => sizeIn(run, i + 1))]);
-  const line = createLine(), there = new Map(), coming = new Map(), STEP = 20, got = { small: 0, full: 0, fine: 0, near: 0, bytes: 0 };
+  const line = createLine(), there = new Map(), coming = new Map(), STEP = 20, got = { small: 0, full: 0, fine: 0, near: 0, best: 0, bytes: 0 };
+  /** The largest size in which a run is there: the finest has some of the runs only. */
+  const bestOf = (run) => all[run].findLastIndex((bytes, size) => bytes && size <= most);
   /** The picture of a time, with a fraction */
   const pictureAt = (time) => { const i = Math.max(0, times.findLastIndex((at) => at <= time)); return i + (i + 1 < times.length ? (time - times[i]) / (times[i + 1] - times[i]) : 0); };
   let pace = 0, seen = 0, seenAt = 0;
@@ -161,10 +163,11 @@ function read({ times, runs, kinds }, { timeAt, length, rate, wait, most = kinds
       coming.set(next.run, { size: next.size, left: all[next.run][next.size], from: now });
     }
     got[['near', 'small', 'full', 'fine'][there.get(own) ?? 0]] += STEP / length;
+    if (there.get(own) === bestOf(own)) got.best += STEP / length;
   }
   return got;
 }
-const MOST = 30e6; // bytes of the film for a reader who sees all of it on a fast line (site/DESIGN.md, "The weight of the home page")
+const MOST = 40e6; // bytes of the film for a reader who sees all of it on a fast line (site/DESIGN.md, "The weight of the home page")
 const notes = [];
 for (const form of ['pc', 'phone']) {
   const file = path.join(folder, `${form}.json`);
@@ -175,7 +178,6 @@ for (const form of ['pc', 'phone']) {
   const { times, runs, codecs } = JSON.parse(fs.readFileSync(file, 'utf8')), last = Math.min(END, times.at(-1));
   const index = { times, runs, kinds: Object.values(codecs)[0] }; // the codec that a browser tries first
   assert.ok(index.kinds.length >= 2, `${form}: the first codec has the small and the full pictures`);
-  const hasFine = index.kinds.length > 2;
   // The first screen stays for 3 seconds. Then the film runs by itself, or the reader goes through it in half a minute.
   const byItself = { timeAt: (ms) => Math.min(last, play.at(Math.max(0, ms - 3000) / 1000)), length: 3000 + play.inverse(last) * 1000 };
   const byHand = { timeAt: (ms) => Math.min(last, scroll.at(Math.max(0, ms - 3000) / 30_000 * WINDOWS)), length: 3000 + scroll.inverse(last) / WINDOWS * 30_000 };
@@ -185,7 +187,7 @@ for (const form of ['pc', 'phone']) {
     for (const own of [slow, slower]) assert.ok(own.bytes <= all(FULL), `${form}, ${who}: a slow line brings ${MB(own.bytes)} MB, more than the ${MB(all(FULL))} of the full film`);
     assert.ok(slow.near <= most, `${form}, ${who} at 1.6 Mbit/s: for ${percent(slow.near)} % of the time the picture of the moment is not there`);
     const fast = read(index, { ...reader, rate: mbit(50), wait: 30 }), fewer = read(index, { ...reader, rate: mbit(50), wait: 30, most: FULL });
-    assert.ok(fast.near <= 0.01 && (hasFine ? fast.fine : fast.full) >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${percent(fast.fine)} % of the time a fine picture is there, and for ${percent(fast.near)} % none`);
+    assert.ok(fast.near <= 0.01 && fast.best >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${percent(fast.best)} % of the time the best picture is there, and for ${percent(fast.near)} % none`);
     assert.ok(fast.bytes <= MOST, `${form}, ${who} at 50 Mbit/s: ${MB(fast.bytes)} MB, more than ${MB(MOST)}`);
     assert.ok(fewer.near <= 0.01 && fewer.full >= 0.9 && fewer.fine === 0, `${form}, ${who} at 50 Mbit/s in a window with few pixels: for ${percent(fewer.full)} % of the time a full picture is there, and for ${percent(fewer.near)} % none`);
     // The first readers after a deployment: the files are not near them yet, and each answer takes its time.
