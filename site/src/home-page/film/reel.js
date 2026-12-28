@@ -45,7 +45,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     return run;
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
-  let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null; // the run at which the reader will rest
+  let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
 
   // ---- The files ----
 
@@ -82,7 +82,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   /** Brings what the reader needs next. */
   function ask() {
     if (isBroken || !isShown()) return;
-    const now = performance.now(), here = runOf(head), state = { here, way, pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
+    const now = performance.now(), here = isJump ? target : runOf(head), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
     const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state)]);
     let under = 0, waiting = 0;
     for (const [run, file] of files) {
@@ -251,11 +251,11 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
       if (isElsewhere || !isWhole(runOf(i), SMALL)) next();
       put(place);
     },
-    /** The reader will rest at the picture `place`, or goes on (null). */
-    aim(place) {
-      const run = place === null ? null : runOf(Math.round(place));
-      if (run === target) return;
-      target = run;
+    /** The reader will rest at the picture `place`, or goes on (null). With `isFar`, the film is about to leap over a scene to it. */
+    aim(place, isFar = false) {
+      const run = place === null ? null : runOf(Math.round(place)), leaps = isFar && run !== null;
+      if (run === target && leaps === isJump) return;
+      [target, isJump] = [run, leaps];
       if (run === null) return;
       ask();
       next();

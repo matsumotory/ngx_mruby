@@ -10,6 +10,7 @@ const SOFT = 85;      // ms: how the playhead follows the scroll position
 const REST = 170;     // ms without a new position: the reader rests
 const REACH = 0.42;   // the furthest way to a sharp picture, in its own time
 const STILL = 2.5;    // Until then all pictures are the same, and every moment is sharp.
+const LEAP = 8; // Whoever goes so far at once, about a window, has gone to another place, and not through what lies between.
 const HAZE = [15.6, 17.9], CLEAR = [14.8, 18.4]; // One place dissolves into the next here. Nobody rests in it, but before or after it.
 const PER_SECOND = 1.7; // of its own time, while the ruby answers
 
@@ -158,7 +159,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       if (!isInHaze(goal)) parked = null;
       const rests = now - movedAt > REST, to = rests ? placeToRest() : parked ?? goal;
       // While the pictures go on to the place of the rest, what is to be seen there comes.
-      film?.reel.aim(rests ? film.reel.placeOf(to) : null);
+      const isFar = Math.abs(to - time) > LEAP;
+      film?.reel.aim(rests || isFar ? film.reel.placeOf(to) : null, isFar);
       time += (to - time) * (1 - Math.exp(-passed / (rests ? 190 : SOFT)));
       if (Math.abs(to - time) < 0.004) time = to;
       if (rests) restsAt = to;

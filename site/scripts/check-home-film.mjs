@@ -482,15 +482,16 @@ const CASES = {
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
   },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
-    const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
+    const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
     await start(page);
     await page.waitForTimeout(1500);
-    const { height } = PC.viewport, before = page.got.bytes;
+    const { height } = PC.viewport, before = page.asked.length, there = runs.findLastIndex((first) => times[first] <= 42);
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(42) * height));
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 41 && window.ngxHome.film.shown !== 'near', null, { timeout: 4000 }).catch(() => assert.fail('the picture of the scene does not come in four seconds'));
-    const bytes = page.got.bytes - before;
-    assert.ok(bytes < 1_200_000, `a jump to a scene loads ${(bytes / 1e6).toFixed(1)} MB before its picture is there`);
-    notes.push(`a jump with ${(bytes / 1e6).toFixed(1)} MB`);
+    const asked = [...new Set(page.asked.slice(before).flatMap((url) => BUNDLE.exec(url)?.[4] ?? []).map(Number))];
+    // First those of the scene. The film goes the last part of the way as it goes for who scrolls (LEAP in film/player.js).
+    assert.ok(asked[0] === there && asked.every((run) => run >= there - 6), `a jump to the bundle ${there} loads ${asked.join(', ')}`);
+    notes.push(`a jump asks for ${asked.length} bundles`);
   },
   async 'the pictures keep up with the reader on every line'(context) {
     await Promise.all([[1.6, 150, 0.12, 0], [50, 30, 0.03, 0.9]].map(async ([mbit, latency, near, full]) => {
