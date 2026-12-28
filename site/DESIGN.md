@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 65000ms
+    duration: 58500ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -600,10 +600,15 @@ fits.
   one file that comes after the first picture of the way, takes the place of one
   that belongs to other words (`SIGNS` in `film/plan.js`). From then on, none of
   another part comes back until the pictures of the way are there again.
-- **Nobody passes by an answer.** Where something has happened, the way nearly
-  rests, for who scrolls and for who lets the page go on by itself. An answer
-  stays for at least half a window of scrolling and 2.8 seconds, and the button
-  below it for 0.6 of a window and 3.5 seconds (`test-home-page.mjs`).
+- **Nobody passes by an answer, and nothing hangs.** Where something has happened,
+  the way is slower, for who scrolls and for who lets the page go on by itself. An
+  answer stays for at least a third of a window of scrolling and 2 seconds, and the
+  button below it for 0.4 to 0.55 of a window and 2.4 to 3.4 seconds
+  (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
+  nothing moves thinks that the page hangs. So something always goes on: a light is
+  on its way, and the page itself moves towards the pictures by up to 4.5 % while
+  their camera hardly does (`NEARER` in `film/plan.js`). Where a window has no room
+  for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
   it as it was for 1.5 seconds, its letter turns, the new line is there alone for
   a second, and only then the heading goes on. It can be read for a second before
@@ -613,7 +618,7 @@ fits.
   thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  65 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  58.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -649,7 +654,7 @@ the screen are drawn, on a computer, a tablet and a phone. The weight is not kep
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
 reader who sees all of the way on a fast line loads 30 MB at most, for which
-4 Mbit/s are enough over its 65 seconds.
+4.1 Mbit/s are enough over its 58.5 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -855,7 +860,7 @@ through the windows). A window whose width is at most 0.85 of its height gets
 the tall pictures: that of a phone, and that of a tablet that stands upright,
 also with the bars of its browser. In a window of another shape, a picture is cut
 at its sides, or ends in the dark inside the window. The whole way is as long as
-13.6 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
+12.2 windows. The page of parts is at most 7,000px high at 1440px and 5,500px at
 402px. A press on a button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
