@@ -73,4 +73,4 @@ the code assigns the body last.
   rescue the exception as above, so that they go on unchanged.
 - The use case "Output filter converting Markdown to HTML" of
   [Use cases](../use_case/README.md) converts Markdown in the same place,
-  with the gem mruby-discount.
+  with the gem mruby-discount, which does not build at present.

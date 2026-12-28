@@ -20,8 +20,9 @@
 #define NGX_HTTP_MRUBY_FILTER_PROCESS 2
 #define NGX_HTTP_MRUBY_FILTER_PASS 3
 #define NGX_HTTP_MRUBY_FILTER_DONE 4
-// The code of an output filter did not run to its end: nothing of the
-// response goes out (ngx_http_mruby_filter_stop)
+// The code of an output filter did not run to its end, or a filter of nginx
+// answered the header of the body filter with a status: nothing of the response
+// goes out (ngx_http_mruby_filter_stop, ngx_http_mruby_filter_answer)
 #define NGX_HTTP_MRUBY_FILTER_STOP 5
 
 // The size of a response body up to which the body filter allocates its
@@ -144,6 +145,13 @@ typedef struct ngx_http_mruby_ctx_t {
   // nginx came, which must not end the response a second time
   // (ngx_http_mruby_read_body_done)
   unsigned last_buf_due : 1;
+  // set when a filter of nginx answered the header of the body filter with a
+  // status (ngx_http_mruby_filter_answer): a second one, for the response that
+  // nginx makes for it, ends the request
+  unsigned answered : 1;
+  // with NGX_HTTP_MRUBY_FILTER_STOP, the status that nginx makes the response
+  // for
+  ngx_int_t stop_status;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
   ngx_uint_t phase;

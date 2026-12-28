@@ -54,6 +54,27 @@ require 'zlib'
 require_relative '../client'
 require_relative '../../soak/http_client'
 
+# Under valgrind, a full GC at every allocation (MRB_GC_STRESS) makes a request
+# of these tests take 0.2 to 0.3 seconds, and the modes splits, slow and memory
+# took more than nine tenths of the case. Three things are fewer there, and
+# nothing is in the other builds, the sanitizer build included:
+#
+# - splits: a split beside a line end, where a line or an event ends, and the
+#   pieces of one byte still go through every way to change the stream. Each
+#   split inside a line goes through one of the ways in turn, not through all
+#   of them: what is kept of a line that is not complete does not depend on
+#   what the code does with the event later.
+# - slow: 12 MB of events instead of 32 MB in the streams that end with their
+#   upstream. They still are more than the sockets and nginx hold, so the
+#   upstream waits for the client.
+# - memory: 1000 events, not 3000. The other builds measure the request pool
+#   over the long stream.
+#
+# The functions and branches of the event filter that the case runs are the
+# same with both amounts (gcov). TEST_SH_VALGRIND_FULL=1 runs everything under
+# valgrind too.
+FEWER = ENV['NGINX_RUNNER'].to_s.include?('valgrind') && ENV['TEST_SH_VALGRIND_FULL'].to_s.empty?
+
 LIMIT = 180
 PORT = 18285
 TLS_PORT = 18286
@@ -648,15 +669,22 @@ SPLIT_OPS = {
   'raise' => { 2 => [['insert', 'i'], ['raise']] }
 }.freeze
 
+# The splits of a stream for the way with this index: all of them, or those of
+# FEWER above.
+def splits_of(stream, way)
+  at = (0..stream.bytesize).select do |i|
+    !FEWER || i % (SPLIT_OPS.size + 1) == way || [i - 1, i].any? { |j| j >= 0 && ["\r", "\n"].include?(stream[j]) }
+  end
+  at.map { |i| [stream.byteslice(0, i), stream.byteslice(i..)].reject(&:empty?) } << stream.each_char.to_a
+end
+
 def run_splits
   SPLIT_STREAMS.each do |name, stream|
-    splits = (0..stream.bytesize).map { |i| [stream.byteslice(0, i), stream.byteslice(i..)].reject(&:empty?) }
-    splits << stream.each_char.to_a
-    SPLIT_OPS.each do |how, ops|
-      test_all("#{name}_#{how}", splits) { |pieces| check(pieces, ops: ops) }
+    SPLIT_OPS.each_with_index do |(how, ops), way|
+      test_all("#{name}_#{how}", splits_of(stream, way)) { |pieces| check(pieces, ops: ops) }
     end
     # an exception with on_error=pass
-    test_all("#{name}_raise_pass", splits) do |pieces|
+    test_all("#{name}_raise_pass", splits_of(stream, SPLIT_OPS.size)) do |pieces|
       check(pieces, path: '/change_pass', ops: SPLIT_OPS['raise'], pass: true)
     end
   end
@@ -1268,13 +1296,16 @@ ensure
 end
 
 def run_slow
-  # 32 MB of events, for a client that reads nothing at first: nginx stops
+  # 32 MB of events (12 MB with FEWER), for a client that reads nothing at first: nginx stops
   # reading the upstream long before the end, and then all of it arrives. For
   # /buffered, nginx itself reads all of it and writes it to a temporary file.
   # Each 8 bytes of the data tell where they are, so that bytes that came from
   # a buffer that nginx had used again are seen.
   size = 32 * 1024
-  total = 1024
+  total = FEWER ? 384 : 1024
+  # The upstream has to stop before it has written this many events: what the
+  # buffers of the sockets and of nginx hold is at most about 10 MB.
+  before = FEWER ? total : total / 2
   number = ->(n) { n.to_s.rjust(8, '0') }
   numbers = (0...8192).map(&number).join
   event = ->(n, name = 'update') { "event: #{name}\ndata: #{number.call(n)}#{numbers.byteslice(n * 8, size)}\n\n" }
@@ -1313,7 +1344,7 @@ def run_slow
           stopped = sent
           status, body, ending = read_late(sock)
           upstream_value(done)
-          early = stopped < total / 2 || path == '/buffered'
+          early = stopped < before || path == '/buffered'
           first_problem(expect('status', 200, status), expect('ending', :complete, ending),
                         early ? nil : "the upstream wrote #{stopped} of #{total} events", difference(body, want))
         end
@@ -1354,7 +1385,7 @@ def run_slow
       total.times { |n| want << changed.call(n) }
       want << '|after'
       first_problem(expect('status', 200, result.status), expect('ending', :complete, result.ending),
-                    stopped < total / 2 ? nil : "the upstream wrote #{stopped} of #{total} events",
+                    stopped < before ? nil : "the upstream wrote #{stopped} of #{total} events",
                     difference(result.body, want))
     end
   end
@@ -1414,13 +1445,13 @@ def run_memory
   # inserts there as an event. The events are changed in every way, and every
   # fifth is larger than the buffers of nginx and than the blocks that the
   # filter keeps. An allocation for each event of one kind would add 580
-  # large ones, or two blocks and more. nginx keeps some small structures for
+  # large ones (180 with FEWER), or two blocks and more. nginx keeps some small structures for
   # the output that waits, which it uses again, and may need a few more of them
   # later: one more block when the last one has no room for them. In a build with
   # NGX_DEBUG_PALLOC (the sanitizer cell of CI), each counts as a large
   # allocation.
   ways = %w[send data delete insert insert_data]
-  events = (1..3000).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
+  events = (1..(FEWER ? 1000 : 3000)).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
   events << "event: update\ndata: end\n\n"
   { 'unbuffered' => '/pool', 'buffered' => '/pool_buffered' }.each do |key, path|
     test("pool_#{key}") do

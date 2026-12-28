@@ -45,7 +45,11 @@
 //
 //   ngx_mrb_upstream_check_server(mrb, server);
 //   (its own check of an upstream with a zone)
-//   if (ngx_mrb_upstream_parse_server(mrb, pool, server, default_port, &u) != NGX_OK) {
+//   rc = ngx_mrb_upstream_parse_server(mrb, pool, server, default_port, &u);
+//   if (rc == NGX_DECLINED) {
+//     ngx_mrb_upstream_raise_host_name(mrb, server);
+//   }
+//   if (rc != NGX_OK) {
 //     (allocation failure)
 //   }
 //   store = ngx_mrb_upstream_server_save(&list, conf_pool, pool, request, us, &u);
@@ -94,13 +98,16 @@ void ngx_mrb_upstream_check_server(mrb_state *mrb, mrb_value server);
 // Parses server (a String that passed ngx_mrb_upstream_check_server) into u
 // with ngx_parse_url and no_resolve, from a copy in pool. default_port is the
 // port of a string without one. Returns NGX_ERROR, before it parses, when the
-// copy cannot be allocated, and NGX_OK when u holds at least one address.
-// Raises ArgumentError for a string that nginx cannot read as an address and
-// for a host name, which no_resolve leaves without an address, and
+// copy cannot be allocated, NGX_OK when u holds at least one address, and
+// NGX_DECLINED for a host name, which no_resolve leaves without an address.
+// Raises ArgumentError for a string that nginx cannot read as an address, and
 // RuntimeError when nginx fails while it reads the string.
 */
 ngx_int_t ngx_mrb_upstream_parse_server(mrb_state *mrb, ngx_pool_t *pool, mrb_value server, in_port_t default_port,
                                         ngx_url_t *u);
+
+/* Raises the ArgumentError of a setter for a host name. */
+void ngx_mrb_upstream_raise_host_name(mrb_state *mrb, mrb_value server);
 
 /* The entry of the upstream in the list, or NULL when the worker has not set
  * a server of it. */

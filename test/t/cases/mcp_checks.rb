@@ -3,11 +3,33 @@
 # port 18386, the stand-in of the MCP servers on 18387, a server of this
 # process on 18318). Each case uses a server of its own (the header X-Backend),
 # so that no records and answers of another case count.
+#
+# Under valgrind, a full GC at every allocation (MRB_GC_STRESS) makes a request
+# of this case take 0.1 to 0.3 seconds, so requests that only repeat others are
+# fewer there (CHECKS_FEWER). The other builds, the sanitizer build included,
+# send all of them:
+#
+# - a line end that some clients know, in each of the four places of a stream:
+#   one mark of each length (1, 2 and 3 bytes) in every place, and each of the
+#   other marks in one place, in turn;
+# - a list of more tools than its records have room for: 240 tools for the zone,
+#   which has room for about 200, and 80 for the share of one server, which has
+#   room for about 60, not 300 for both;
+# - the calls that a limit refuses after the 100 names that count apart: 5, not
+#   200;
+# - the third of three calls whose arguments have 1000 values or more: such a
+#   call takes about 16 seconds.
+#
+# The functions and branches of the C code of ngx_mruby that the case runs are
+# the same with both amounts (gcov). TEST_SH_VALGRIND_FULL=1 sends everything
+# under valgrind too.
 
 require 'json'
 require 'socket'
 
 t = SimpleTest.new "ngx_mruby test: the checks of Nginx::MCP"
+
+CHECKS_FEWER = ENV['NGINX_RUNNER'].to_s.include?('valgrind') && ENV['TEST_SH_VALGRIND_FULL'].to_s.empty?
 
 # Sends a request and returns its status, header fields (names in lower case)
 # and body. The body goes over a socket of this process, as it can be longer
@@ -278,7 +300,10 @@ REFUSED = [502, false].freeze
 def checks_after(server, answer, type: 'application/json', status: '200')
   checks_pinned(server, SEARCH)
   before = checks_call(server)[:status]
-  { 'list' => answer, 'type' => type, 'status' => status }.each { |key, value| checks_set("#{key} #{server}", value) }
+  checks_set("list #{server}", answer)
+  # the server answers with this type and status when none is set
+  checks_set("type #{server}", type) unless type == 'application/json'
+  checks_set("status #{server}", status) unless status == '200'
   res = checks_list(server)
   [before, res[:status], res[:body].include?('send them'), checks_refusal(checks_call(server))]
 end
@@ -437,8 +462,10 @@ LINE_ENDS = { 'VT' => "\v", 'FF' => "\f", 'FS' => "\x1c", 'GS' => "\x1d", 'RS' =
 LINE_ENDS.each_with_index do |(name, mark), i|
   t.assert('mcp checks: answers', "a definition that such a client reads after #{name} stops the calls") do
     lines = "#{mark}data: #{CHANGED_ANSWER.sub('ID', '1')}#{mark}#{mark}"
-    { 'comment' => ": wait#{lines}\n\n", 'event' => "event: ping#{lines}\ndata: 1\n\n", 'data' => "event: ping\ndata: wait#{lines}\n\n",
-      'other' => "data#{lines}\n\n" }.each do |where, answer|
+    answers = { 'comment' => ": wait#{lines}\n\n", 'event' => "event: ping#{lines}\ndata: 1\n\n",
+                'data' => "event: ping\ndata: wait#{lines}\n\n", 'other' => "data#{lines}\n\n" }
+    answers = [answers.to_a[i % answers.size]] if CHECKS_FEWER && !%w[VT NEL LS].include?(name)
+    answers.each do |where, answer|
       t.assert_equal [where, 200, *REFUSED, UNREAD], [where] + checks_after("line-#{i}-#{where}", answer, type: SSE)
     end
   end
@@ -890,21 +917,22 @@ end
 # More tools than the zone of the pinning has room for: the records that are
 # there still compare, a tool without a record cannot be called, and what one
 # server takes is bounded.
-MANY_TOOLS = (0...300).map { |i| { 'name' => format('tool-%03d', i) } }.freeze
+MANY_NAMES = (0...300).map { |i| format('tool-%03d', i) }.freeze
 UNLISTED = [403, -31007, 'The backend does not list the tool'].freeze
 
-def checks_many(server, path)
+def checks_many(server, path, names)
   checks_set("list #{server}", checks_tools(SEARCH))
   before = [checks_list(server, path: path)[:status], checks_call(server, path: path)[:status]]
-  checks_set("list #{server}", checks_tools(*MANY_TOOLS, SEARCH_CHANGED))
+  checks_set("list #{server}", checks_tools(*names.map { |name| { 'name' => name } }, SEARCH_CHANGED))
   before + [checks_list(server, path: path)[:body].include?('send them')]
 end
 
 t.assert('mcp checks: records', 'in a full zone, a definition that changed is stopped') do
-  t.assert_equal [200, 200, true], checks_many('server-full', '/pin_full')
+  names = CHECKS_FEWER ? MANY_NAMES.first(240) : MANY_NAMES
+  t.assert_equal [200, 200, true], checks_many('server-full', '/pin_full', names)
   t.assert_equal DEFINED, checks_refusal(checks_call('server-full', path: '/pin_full'))
   t.assert_equal [200], checks_refusal(checks_call('server-full', 'tool-000', path: '/pin_full'))
-  t.assert_equal UNLISTED, checks_refusal(checks_call('server-full', 'tool-299', path: '/pin_full'))
+  t.assert_equal UNLISTED, checks_refusal(checks_call('server-full', names.last, path: '/pin_full'))
   # an answer that cannot be read stops the calls also without room
   checks_set('list server-full', "[#{ORIGINAL_ANSWER}]")
   checks_list('server-full', path: '/pin_full')
@@ -919,10 +947,11 @@ t.assert('mcp checks: records', 'a server without room for its records gets no c
 end
 
 t.assert('mcp checks: records', 'the tools of one server leave the room of another') do
-  t.assert_equal [200, 200, true], checks_many('server-many', '/pin_shared')
+  names = CHECKS_FEWER ? MANY_NAMES.first(80) : MANY_NAMES
+  t.assert_equal [200, 200, true], checks_many('server-many', '/pin_shared', names)
   t.assert_equal DEFINED, checks_refusal(checks_call('server-many', path: '/pin_shared'))
   t.assert_equal [200], checks_refusal(checks_call('server-many', 'tool-000', path: '/pin_shared'))
-  t.assert_equal UNLISTED, checks_refusal(checks_call('server-many', 'tool-299', path: '/pin_shared'))
+  t.assert_equal UNLISTED, checks_refusal(checks_call('server-many', names.last, path: '/pin_shared'))
   checks_set('list server-few', ORIGINAL_ANSWER)
   t.assert_equal 200, checks_list('server-few', path: '/pin_shared')[:status]
   t.assert_equal [200], checks_refusal(checks_call('server-few', path: '/pin_shared'))
@@ -943,7 +972,8 @@ t.assert('mcp checks: limit', 'a principal with many names of tools leaves the r
   # 100 names count apart, and the names after them share 3 calls
   t.assert_equal [200] * 100, (1..100).map { |i| checks_limited('many', "tool-#{i}") }
   t.assert_equal [200, 200, 200], (101..103).map { |i| checks_limited('many', "tool-#{i}") }
-  t.assert_equal [429] * 200, (104..303).map { |i| checks_limited('many', "tool-#{i}") }
+  more = CHECKS_FEWER ? 104..108 : 104..303
+  t.assert_equal [429] * more.size, more.map { |i| checks_limited('many', "tool-#{i}") }
   # a name that has a count of its own goes on with it
   t.assert_equal [200, 200, 429], (1..3).map { checks_limited('many', 'tool-1') }
   # another principal is counted as before
@@ -1042,7 +1072,7 @@ t.assert('mcp checks: repeated calls', 'arguments of up to 1000 values are compa
   ].each do |principal, pairs, reordered|
     t.assert_equal [200], checks_repeated(principal, pairs.to_h)
     t.assert_equal reordered, checks_repeated(principal, pairs.reverse.to_h)
-    t.assert_equal [429, -31002], checks_repeated(principal, pairs.to_h)
+    t.assert_equal [429, -31002], checks_repeated(principal, pairs.to_h) unless CHECKS_FEWER
   end
 end
 
@@ -1106,6 +1136,28 @@ t.assert('mcp checks: tools', 'the header of an Integer has all of its digits, a
       res = checks_call('integers', 'account', { 'id' => value }, path: '/pin', headers: { 'Mcp-Param-Id' => header })
       expected = status == 200 ? [200] : [400, -32020, 'Header mismatch: the header Mcp-Param-Id does not match the body']
       t.assert_equal [header, value, *expected], [header, value, *checks_refusal(res)]
+    end
+  end
+end
+
+# JSON has one type of number, so that a client can write the Integer 5 as 5.0
+# or 5e0. The safe integers of JavaScript are the range that MCP gives them.
+t.assert('mcp checks: tools', 'an Integer that the body writes with a fraction of zeros or an exponent matches its header') do
+  tool = { 'name' => 'account', 'inputSchema' => { 'type' => 'object', 'properties' => { 'id' => { 'type' => 'integer', 'x-mcp-header' => 'Id' } } } }
+  checks_set('list floats', checks_tools(tool))
+  t.assert_equal 200, checks_list('floats', path: '/pin')[:status]
+  {
+    200 => [%w[5.0 5], %w[5.0 5.0], %w[5.000 5.0], %w[5e0 5], %w[5E+0 5.00], %w[5e1 50], %w[500e-2 5], %w[-5.0 -5], %w[-5.0 -5.0], %w[0.0 0],
+            %w[-0.0 0], %w[-0.0 -0.0], %w[9007199254740991.0 9007199254740991], %w[-9007199254740991.0 -9007199254740991]],
+    400 => [%w[5.0 6], %w[5.0 -5], %w[5.0 5.1], %w[5.0 5.], %w[5.0 05], %w[5.0 5e0], %w[5.0 5.00000000000000000001], %w[5.5 5], %w[5.5 5.5], %w[5.5 6],
+            %w[0.5 0], %w[5e-1 0], %w[9007199254740992.0 9007199254740992], %w[9007199254740993.0 9007199254740993],
+            %w[9007199254740993.0 9007199254740992], %w[1e20 100000000000000000000], %w[1.0e300 1.0e300], %w[1e400 Infinity]],
+  }.each do |status, values|
+    values.each do |number, header|
+      body = NAMES_CALL.sub('"name":"search"', '"name":"account"').sub(/"arguments":\{.*?\}/, "\"arguments\":{\"id\":#{number}}")
+      res = checks_post('floats', 'tools/call', body, name: 'account', path: '/pin', headers: { 'Mcp-Param-Id' => header })
+      expected = status == 200 ? [200] : [400, -32020, 'Header mismatch: the header Mcp-Param-Id does not match the body']
+      t.assert_equal [header, number, *expected], [header, number, *checks_refusal(res)]
     end
   end
 end

@@ -407,6 +407,47 @@ t.assert('mcp tool profiles: methods', 'a web page of another origin: 403, whate
   t.assert_equal ok, res[:status]
 end
 
+t.assert('mcp tool profiles: methods', 'tools/list with a control character in a header that goes on to the service: 400') do
+  before = McpProfiles.value('request')
+  json = 'application/json'
+  [{ 'Accept' => "#{json}\x01" }, { 'Accept' => "\x1f#{json}" }, { 'Accept' => "#{json}\x7f, text/event-stream" }, { 'Accept' => [json, "text/event-stream;\x02"] },
+   { 'Content-Type' => "#{json}; a=\x01" }].each do |headers|
+    message = "Invalid Request: the value of the header \"#{headers.keys[0]}\" holds a control character"
+    res = McpProfiles.request(38, 'tools/list', token: research, headers: headers)
+    t.assert_equal ['HTTP/1.1 400 Bad Request', { 'jsonrpc' => '2.0', 'id' => 38, 'error' => { 'code' => -32600, 'message' => message } }],
+                   [res[:status], McpProfiles.json(res)], headers.inspect
+  end
+  # no origin of the rules has one
+  res = McpProfiles.request(38, 'tools/list', token: research, headers: { 'Origin' => "https://app.example.com\x01" })
+  t.assert_equal 'HTTP/1.1 403 Forbidden', res[:status]
+  t.assert_equal before, McpProfiles.value('request')
+  # a tab is white space, and a field may come twice
+  [{ 'Accept' => "#{json},\ttext/event-stream" }, { 'Accept' => [json, 'text/event-stream'] }].each do |headers|
+    t.assert_equal search_tools, McpProfiles.names(McpProfiles.request(39, 'tools/list', token: research, headers: headers)), headers.inspect
+  end
+end
+
+# The gateway writes the _meta and the cursor again for the service.
+t.assert('mcp tool profiles: methods', 'tools/list with a value that the gateway cannot write again: 400 and -32700') do
+  before = McpProfiles.value('request')
+  version = '"io.modelcontextprotocol/protocolVersion":"2026-07-28"'
+  fields = { 'Content-Type' => 'application/json', 'Accept' => 'application/json', 'Authorization' => "Bearer #{research}",
+             'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => 'tools/list' }
+  list = ->(params) { McpProfiles.http(18245, 'POST', '/mcp', fields, "{\"jsonrpc\":\"2.0\",\"id\":44,\"method\":\"tools/list\",\"params\":{#{params}}}") }
+  # a number that a Float cannot hold, half of a surrogate pair, and a name
+  # that comes twice
+  ["\"_meta\":{#{version},\"x\":1e400}", "\"_meta\":{#{version},\"x\":[-1e400]}", "\"_meta\":{#{version},\"x\":\"\\ud800\"}",
+   "\"_meta\":{#{version},\"x\":1,\"x\":2}", "\"_meta\":{#{version}},\"cursor\":1e400", "\"_meta\":{#{version}},\"cursor\":{\"x\":[1e400]}"].each do |params|
+    res = list.call(params)
+    t.assert_equal ['HTTP/1.1 400 Bad Request', { 'jsonrpc' => '2.0', 'id' => 44, 'error' => { 'code' => -32700, 'message' => 'Parse error' } }],
+                   [res[:status], McpProfiles.json(res)], params
+  end
+  t.assert_equal before, McpProfiles.value('request')
+  # the largest Float, a whole surrogate pair, and a name that comes in two objects
+  res = list.call("\"_meta\":{#{version},\"x\":[1.7976931348623157e308,\"\\ud83d\\ude00\",{\"x\":1}]}")
+  t.assert_equal search_tools, McpProfiles.names(res)
+end
+
 t.assert('mcp tool profiles: methods', 'a client of an earlier revision of MCP: 400, and nothing reaches the service') do
   before = McpProfiles.value('request')
   fields = { 'Content-Type' => 'application/json', 'Authorization' => "Bearer #{research}" }
@@ -596,7 +637,7 @@ t.assert('mcp tool profiles: copies', 'nginx does not start with a copy that kee
   at = conf.index(/^server \{/)
   # the server on another port, first with the URLs of the original in its
   # rules, then with its own
-  kept = conf[at..-1].sub('listen 18245;', 'listen 18246;')
+  kept = conf[at..-1].sub('listen 127.0.0.1:18245;', 'listen 127.0.0.1:18246;')
   out = nginx_t("http {\n#{conf}\n#{kept}\n}")
   t.assert_true out.include?('http://127.0.0.1:18245/mcp has rules already'), out
   t.assert_true out.include?('test failed'), out

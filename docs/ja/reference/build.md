@@ -53,6 +53,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 | `OPENSSL_SRC_VERSION` | `build.sh` | そのバージョンのOpenSSLをダウンロードし、nginxと一緒にビルドする |
 | `NGX_MRUBY_ALLOW_MISSING_CORE_GEMS=1` | `build_config.rb` | `NGX_MRUBY_CORE_GEMS`の名前のうち、ビルドするmrubyに無いものを、通知を出して読み飛ばす |
 | `NGX_MRUBY_CFLAGS`、`NGX_MRUBY_LDFLAGS`、`NGX_MRUBY_LIBS` | `build_config.rb` | mrubyのビルドに足すコンパイラのフラグ、リンカのフラグ、ライブラリ |
+| `NGX_MRUBY_SYMBOL_MAX` | `build_config.rb` | ワーカーの実行中にスクリプトが作るシンボルの上限(mrubyの`MRB_SYMBOL_MAX`)。10進の数で書き、デフォルトは65536。上限に達すると、mrubyは、どのオブジェクトも参照していないシンボルを解放する。すべて使われていれば、`RuntimeError`(`symbol table overflow`)が発生する。0か負の数では上限が無くなり、ワーカーは終わるまですべてのシンボルを持ち続ける。数でない値ではビルドが止まる。ビルド済みのmrubyは元の上限のままなので、値を変えたら`mruby/build`を消してからビルドする |
 
 ## デフォルトの<wbr>mrbgems
 
@@ -66,8 +67,8 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 - [`matsumotory/mruby-uname`](https://github.com/matsumotory/mruby-uname)：`Uname`
 - [`matsumotory/mruby-mutex`](https://github.com/matsumotory/mruby-mutex)：`Mutex`
 - [`mrbgems/ngx_mruby_mrblib`](../../../mrbgems/ngx_mruby_mrblib)：ngx_mrubyのクラスのうち、Rubyで書いた部分
-- [`mrbgems/core-ext`](../../../mrbgems/core-ext)：mruby 4.1のコアのクラスのメソッドのうち、Rubyと同じ値を返すようにngx_mrubyが変えるもの。`Exception#message`は`to_s`の値を返します。`Array.new`、`Array#index`、`Array#delete`のブロックは`Nginx::Async`で待てます。負の大きさの`Array.new`は`ArgumentError`を出します。
-- [`mrbgems/rack-based-api`](../../../mrbgems/rack-based-api)：Rackと互換のAPIの`run`と、`env["rack.input"]`が使う[ksss/mruby-stringio](https://github.com/ksss/mruby-stringio)の`StringIO`
+- [`mrbgems/core-ext`](../../../mrbgems/core-ext)：mruby 4.1のコアのクラスのメソッドのうち、Rubyと同じ値を返すようにngx_mrubyが変えるもの。`Exception#message`は`to_s`の値を返します。`Array.new`、`Array#index`、`Array#delete`のブロックは`Nginx::Async`で待てます。負の大きさの`Array.new`は`ArgumentError`を出します。`Array#concat`、`String#concat`、`Hash#merge`、`#update`は、いくつでも引数を取ります。`Array#flatten`、`File.expand_path`、`Set#join`の`nil`は、引数の省略と同じです。`Array#fill`は、開始の位置が末尾より後ろなら何も変えません。`Proc#parameters`は、キーワード引数の名前を返します。Array、Hash、Stringのメソッドは、スクリプトがサブクラスに定義した`[]`を呼びません(`obj[key]`は呼びます)。自前の`build_config.rb`では、このgemをコアのgemのすぐ後に書いてください。後に書いたgemが定義するサブクラスの`[]`も、対象になります。
+- [`mrbgems/rack-based-api`](../../../mrbgems/rack-based-api)：Rackと互換のAPIの`run`。`env["rack.input"]`が使う`StringIO`は、[`mrbgems/mruby-stringio`](../../../mrbgems/mruby-stringio)が定義します。このディレクトリは、ksss/mruby-stringioを決まったコミットで同梱したものです。自前の`build_config.rb`でも、mruby-stringioを自分で指定していなければ、このgemと一緒にビルドに入ります
 - [`mrbgems/digest`](../../../mrbgems/digest)：`Digest`。MD5、RMD160、SHA1、SHA256、SHA384、SHA512のハッシュをOpenSSL 3のEVPで計算し、HMACを`EVP_MAC`で計算します。HMACのクラスは`Digest::HMAC`です。クラスとメソッドは、v2系のデフォルトのビルドにあるiij/mruby-digestと同じです。
 - [`mrbgems/secure-random`](../../../mrbgems/secure-random)：`SecureRandom`。乱数のバイト列をOpenSSLの`RAND_bytes`から取ります。メソッドは、v2系のデフォルトのビルドにあるmonochromegane/mruby-secure-randomと同じです。
 - [`mrbgems/mcp`](../../../mrbgems/mcp)：`Nginx::MCP`。Rubyで書いたMCPゲートウェイの部品です。MCPのヘッダとJSON-RPCのボディの照合、プリンシパルとツールごとの上限、同じ呼び出しの繰り返しの検出、`tools/list`の答えのキャッシュ、`access_log`への記録、サービスが遅いときや止まっているときに返すレスポンスを提供します([Nginx::MCP](../../class_and_method/README.md#nginxmcp-module))。
@@ -75,7 +76,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 
 `ENV`、`Process`、`Signal`は、コアのgemのmruby-env、mruby-process、mruby-signalが定義します。v2系では、`ENV`と`Process`をiij/mruby-envとiij/mruby-processが定義していました。`Digest`と`SecureRandom`は、上の一覧にあるこのリポジトリの2つのgemが定義します。v2系では、iij/mruby-digestとmonochromegane/mruby-secure-randomが定義していました。この2つのgemと`mrbgems/signature`のビルドには、OpenSSL 3.0以降が要ります。v2系のデフォルトのビルドには、`Vedis`を定義するmatsumotory/mruby-vedisと、`Cache`を定義するmatsumotory/mruby-localmemcacheも入っていました。v3.0.0では、この2つのgemの行は`build_config.rb`のコメントで、理由は[リリースノート](../../releases/v3.0.0.ja.md#更新前に確認する挙動の変更)にあります。
 
-チェックの`site/scripts/check-reference.mjs`は、この一覧を、`build_config.rb`のhostのビルドにある`conf.gem`の行のうち、コメントでなく条件も無い行と比べます。コメントの行には、mruby-discountやmruby-memcachedのような、デフォルトのビルドが入れないgemの名前があります。そのどれかを入れてビルドするには、その行のコメントを外し、`mruby/build`を消してください。
+チェックの`site/scripts/check-reference.mjs`は、この一覧を、`build_config.rb`のhostのビルドにある`conf.gem`の行のうち、コメントでなく条件も無い行と比べます。コメントの行には、mruby-memcachedのような、デフォルトのビルドが入れないgemの名前があります。そのどれかを入れてビルドするには、その行のコメントを外し、`mruby/build`を消してください。その中のmruby-discountは、[今はビルドできません](../use_case/README.md#markdownをhtmlに変換する出力フィルタ)。
 
 ## サポートする<wbr>nginxの<wbr>バージョン
 

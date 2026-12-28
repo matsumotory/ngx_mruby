@@ -55,7 +55,7 @@ EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
   ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
-curl http://127.0.0.1:8080/hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
@@ -203,8 +203,10 @@ with the classes that each one adds. To add a gem, add a `conf.gem` line
 to the host build of `build_config.rb`; the
 [list of mrbgems](https://github.com/mruby/mruby/wiki/Related-Projects)
 of mruby names more. The lines that are comments in `build_config.rb` name
-gems that the default build leaves out, such as mruby-discount and
-mruby-memcached: uncomment one to build with it.
+gems that the default build leaves out, such as mruby-memcached: uncomment
+one to build with it. mruby-discount, one of them, does not build at present
+([Output filter converting Markdown to HTML](../use_case/README.md#output-filter-converting-markdown-to-html)
+says why).
 
 The mruby build stops when a gem that `NGX_MRUBY_CORE_GEMS` lists is not in
 the `mrbgems` directory of the mruby it builds, for example an mruby of
@@ -299,7 +301,7 @@ tests of `test.sh`. In each section, an entry is keyed by the URL of a gem's
 repository and records the branch, the commit and the version of the gem.
 The entries cover the gems that `build_config.rb` declares with `github:` and
 the gems that those depend on, which rake clones as well (for example
-ksss/mruby-stringio, which the bundled rack-based-api needs, in `host`). The
+matsumotory/mruby-pointer, which mruby-redis needs, in `host`). The
 gems of mruby itself (`mruby/mrbgems/`) and the bundled ones under
 `mrbgems/` are part of the source tree and have no entry. The `mruby` section
 records the version of the bundled mruby.
@@ -360,11 +362,11 @@ The lock does not pin everything that a build can fetch:
 
 Because a clone made at a commit has the whole history of the repository,
 the first build fetches more than a build without the lock. The default
-build makes 10 clones, which take about 3.0 MiB: 6 in
-`mruby/build/repos/host` (2.0 MiB) and 4 in `mruby/build/repos/test`
-(1.0 MiB; measured with `du -sk` on 2026-12-24). It does not clone
-mruby-onig-regexp, mruby-json and the mruby-http of the `test` build,
-which are in the repository, under `mrbgems/`. Before
+build makes 9 clones, which take about 2.6 MiB: 5 in
+`mruby/build/repos/host` (1.6 MiB) and 4 in `mruby/build/repos/test`
+(1.0 MiB; measured with `du -sk` on 2026-12-26). It does not clone
+mruby-onig-regexp, mruby-json, mruby-stringio and the mruby-http of the
+`test` build, which are in the repository, under `mrbgems/`. Before
 the update to mruby 4.0.0, the `test` build also cloned
 luisbebop/mruby-polarssl with its submodule ARMmbed/mbedtls, which made up
 most of the about 178 MiB that the clones of the default build took then.
@@ -721,6 +723,10 @@ performance or a production rollout.
 
 ## Upgrading
 
+From v2, read [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md)
+first: scripts, configurations and a `build_config.rb` of your own can need
+changes.
+
 `nginx -s reload` does not start a new ngx_mruby: the master process keeps the
 nginx binary and the dynamic module that it started with, and its new workers
 run the same code. Stop nginx and start it again:
@@ -768,7 +774,7 @@ example configuration of `docker/conf/`:
 ```sh
 docker build -t ngx_mruby .
 docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
-curl http://127.0.0.1:10080/mruby-hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:10080/mruby-hello
 docker stop ngx_mruby
 ```
 

@@ -56,7 +56,9 @@ escape_spaces() {
 # ("HTTP/2 and HTTP/3" in docs/test/README.md). http_slice, http_dav,
 # http_addition, http_sub and http_gunzip make or change responses that the
 # output filters of ngx_mruby run on (test/t/cases/response_framing.rb).
-NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+# test/nginx_module has a header filter that answers with a status, as the image
+# filter of nginx does (test/t/cases/body_filter_status.rb).
+NGINX_FILTER_MODULES="--add-module=`pwd`/test/nginx_module --with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
 NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
@@ -134,6 +136,12 @@ export NGX_MRUBY_SYMBOL_MAX
 # before the build.
 if [ -n "$TEST_SH_PART" ]; then
     ruby test/t/cases/_part.rb "$TEST_SH_PART"
+    # The part without the case of the observability guide does not build
+    # ngx_otel_module for it.
+    if [ -n "$TEST_SH_OTEL" ] && ! ruby test/t/cases/_part.rb "$TEST_SH_PART" test/t/cases | grep -qx guide_observability.rb; then
+        echo "test.sh: part $TEST_SH_PART does not run guide_observability.rb: no build of ngx_otel_module for TEST_SH_OTEL"
+        TEST_SH_OTEL=
+    fi
 fi
 
 if [ -n "$UBSAN_OPTIONS_OBJ" ]; then

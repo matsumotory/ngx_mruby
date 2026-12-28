@@ -35,8 +35,8 @@ module AgentProxy
   end
 
   # The access handler of /v1/messages and /v1/responses: the key, the
-  # method, the model of the body and the budgets of the key decide whether
-  # the request goes on to the provider of its model.
+  # method, the model of the body, a background response and the budgets of the
+  # key decide whether the request goes on to the provider of its model.
   def admit(r)
     return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
 
@@ -63,6 +63,8 @@ module AgentProxy
     unless spec && spec['api'] == r.uri && client['models'].include?(model)
       return reject(r, 403, "this key may not use the model on #{r.uri}")
     end
+    return reject(r, 400, 'background responses are not supported') if r.uri == '/v1/responses' && background?(r)
+
     # tables.rb stops the worker when a model lacks its prices; a tables.rb
     # copied from 3.0.0-beta.1 has no such check, so its models are refused
     # here instead of going through uncharged.
@@ -82,6 +84,17 @@ module AgentProxy
     v.agent_model = model
     route(r, spec['provider'])
     Nginx.return Nginx::DECLINED
+  end
+
+  # Whether a request of the Responses API asks for a background response. The
+  # provider answers it before the work is done, without the usage, and the
+  # client gets the result later, by a request that this proxy does not relay:
+  # the key could not be charged. A body with the name twice or in another case
+  # counts as one that asks.
+  def background?(r)
+    r.body_json('background', reject_case_variants: true)
+  rescue Nginx::JSONError
+    true
   end
 
   # The access handler of @fallback, where error_page sends a request whose
@@ -119,40 +132,51 @@ module AgentProxy
   # the longer lifetime in :cache_write_long) and those read from it
   # (:cache_read). A value of a later event replaces that of an earlier
   # one; message_delta has the output tokens so far. A field that the
-  # event does not have is left as it is. :complete says that the event with
-  # the output tokens has passed.
+  # event does not have is left as it is. :complete says that an event had the
+  # output tokens. Without it, as after a response.failed whose usage is null,
+  # charge estimates the usage.
   def read_usage(r)
     e = Nginx::Filter::Event.new
     case e.name
     when 'message_start'
       usage = e.json('message', 'usage')
+      keep_messages(r.store, usage) if usage
+    when 'message_delta'
+      usage = e.json('usage')
       return unless usage
 
-      store = r.store
-      keep_messages(store, usage)
-      split = usage['cache_creation']
-      store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
-    when 'message_delta'
-      store = r.store
-      store[:complete] = true
-      usage = e.json('usage')
-      keep_messages(store, usage) if usage
+      keep_messages(r.store, usage)
+      r.store[:complete] = true if usage['output_tokens']
     else
-      store = r.store
-      store[:complete] = true
       usage = e.json('response', 'usage')
       return unless usage
 
-      store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
-      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
-      details = usage['input_tokens_details']
-      return unless details
-
-      store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
-      store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
-      split = details['cache_write_tokens_details']
-      store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+      keep_responses(r.store, usage)
+      r.store[:complete] = true if usage['output_tokens']
     end
+  end
+
+  # The body reader, which runs at the end of every response: keeps the usage
+  # of an answer without a stream, which is one JSON object with a usage field
+  # on both APIs. For a stream, read_usage has kept it. The body reader does
+  # not decode a compressed answer, and keeps only max_size of a longer one:
+  # the usage of these is estimated, as that of an answer without the field.
+  def read_answer(r)
+    store = r.store
+    return if !store[:model] || store[:complete]
+
+    b = Nginx::Filter::Body.new
+    return if b.truncated? || b.content_encoding
+
+    usage = begin
+      b.json('usage')
+    rescue Nginx::JSONError
+      nil
+    end
+    return unless usage.is_a?(Hash) && usage['output_tokens']
+
+    store[:complete] = true
+    MODELS[store[:model]]['api'] == '/v1/responses' ? keep_responses(store, usage) : keep_messages(store, usage)
   end
 
   # The fields of a usage object of the Messages API, whose input_tokens
@@ -162,27 +186,63 @@ module AgentProxy
     store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
     store[:cache_write] = usage['cache_creation_input_tokens'] if usage['cache_creation_input_tokens']
     store[:cache_read] = usage['cache_read_input_tokens'] if usage['cache_read_input_tokens']
+    split = usage['cache_creation']
+    store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
   end
 
-  # The usage of a stream that ended before the event with its output tokens,
-  # as the client closed the connection or the provider failed. The provider
+  # The fields of a usage object of the Responses API, whose input_tokens
+  # includes the tokens written to the cache and read from it.
+  def keep_responses(store, usage)
+    store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
+    store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+    details = usage['input_tokens_details']
+    return unless details
+
+    store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
+    store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
+    split = details['cache_write_tokens_details']
+    store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+  end
+
+  # The usage of a response whose own usage the proxy did not read: a stream
+  # that ended before the event with its output tokens, as the client closed
+  # the connection or the provider failed, a stream whose last event had no
+  # usage or was above the max_size of the event filter, and an answer without
+  # a stream that ended early or that read_answer could not read. The provider
   # counts what it wrote until then, so the key is charged an estimate: one
-  # output token for each event that passed ($mruby_event_count), and, when no
-  # event had the input tokens, one for each four bytes of the request body. An
-  # answer without a stream has no events, and is not charged.
+  # input token for each four bytes of the request body, when no event had the
+  # input tokens, and one output token for each event that passed
+  # ($mruby_event_count), or, without events, for each four bytes that the
+  # provider sent, or for each byte of a compressed answer or stream, whose
+  # events the event filter does not read. A request that the provider got and
+  # did not answer is charged its input tokens; one that the provider answered
+  # with an error is not charged.
   def estimate(store)
     v = Nginx::Var.new
-    events = v.mruby_event_count.to_i
-    return if events.zero?
+    answered = last_try(v.upstream_header_time)
+    return unless answered ? v.status.to_s.start_with?('2') : last_try(v.upstream_connect_time)
 
+    output = v.mruby_event_count.to_i
+    if output.zero?
+      output = last_try(v.upstream_response_length).to_i
+      output = (output + 3) / 4 if ['', 'identity'].include?(v.upstream_http_content_encoding.to_s)
+    end
     store[:input_tokens] ||= (v.content_length.to_i + 3) / 4
-    store[:output_tokens] = events if store[:output_tokens].to_i < events
+    store[:output_tokens] = output if store[:output_tokens].to_i < output
+  end
+
+  # An $upstream_* variable has a value for each provider that the request went
+  # to, such as "0.012 : 0.008" after a fallback, and "-" where there is none:
+  # the value of the last provider, or nil.
+  def last_try(value)
+    last = value.to_s.split(' ')[-1]
+    last unless last == '-'
   end
 
   # The log handler, which runs before access_log: charges the usage that
-  # read_usage kept to the counters of the key, and assigns the tokens and
-  # the price to the variables of the log line. admit and route assigned the
-  # client, the model and the provider before the request went on.
+  # read_usage or read_answer kept to the counters of the key, and assigns the
+  # tokens and the price to the variables of the log line. admit and route
+  # assigned the client, the model and the provider before the request went on.
   #
   # The price is in picodollars (prices per million tokens in millionths of
   # a dollar, times tokens), rounded up to a whole millionth of a dollar, so

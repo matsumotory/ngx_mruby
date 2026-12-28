@@ -38,9 +38,14 @@ is the sample of the guide [Change a response body](../guides/body-filter.md),
 which wraps a text file in an HTML page.
 
 **Untested.** The conversion of Markdown needs the gem mruby-discount,
-which `build_config.rb` leaves out (its line is commented out), and no CI
-job builds it. To try it, uncomment the line of mruby-discount in
-`build_config.rb` and build again.
+which does not build at present; its line in `build_config.rb` is commented
+out. Uncommented, it stops the build of mruby: the gem clones the discount
+library from `git://github.com`, which GitHub no longer serves. An
+`https://` address is not enough, because that repository now holds
+discount 3, whose C API is not the one that the gem calls. With Ruby 3.2 or
+later, the build stops earlier, at `File.exists?`, which that Ruby no
+longer has. The configuration and the script below show how the filter
+uses the gem.
 
 ```nginx
 location ~ \.md$ {
@@ -87,9 +92,10 @@ worker serves no other request meanwhile.
 
 A content handler renders a Markdown text as an HTML page.
 
-**Untested.** It needs the gem mruby-discount, which `build_config.rb`
-leaves out (its line is commented out), and no CI job builds it. To try it,
-uncomment that line and build again.
+**Untested.** It needs the gem mruby-discount, which does not build at
+present:
+[Output filter converting Markdown to HTML](#output-filter-converting-markdown-to-html)
+says why.
 
 ```nginx
 location ~ \.rb$ {

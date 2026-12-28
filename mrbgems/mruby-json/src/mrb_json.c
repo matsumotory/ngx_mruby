@@ -92,6 +92,7 @@ json_builtin_p(mrb_value value) {
   if (mrb_nil_p(value)) return TRUE;
   switch (mrb_type(value)) {
   case MRB_TT_FIXNUM:
+  case MRB_TT_BIGINT:
 #ifndef MRB_WITHOUT_FLOAT
   case MRB_TT_FLOAT:
 #endif
@@ -130,6 +131,7 @@ json_cat_value(mrb_state* mrb, mrb_value str, mrb_value value, int pretty, int d
     break;
 #endif
   case MRB_TT_FIXNUM:
+  case MRB_TT_BIGINT:
   case MRB_TT_TRUE:
   case MRB_TT_FALSE:
   case MRB_TT_UNDEF:

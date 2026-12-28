@@ -493,17 +493,34 @@ Phase:   NGX_HTTP_SERVER_REWRITE_PHASE, NGX_HTTP_REWRITE_PHASE
 
 'mruby_set' and 'mruby_set_code' are called at one of the rewrite phases to set a nginx variable.
 
-If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on.
-Text that the code wrote with `Nginx.rputs` or `Nginx.echo` before the exception is not sent and does not count in the `Content-Length` of the response.
-If the code raises after the sleep, the request gets 500 and the output of `Nginx.rputs` is not sent, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
+If the code raises an exception before it waits in `Nginx::Async.sleep`, ngx_mruby logs it, the variable is set to an empty string (as when the code returns `nil`), also when an earlier directive of the location gave it a value, and the request goes on. For `$args`, `Nginx::Var#args` is then `nil`, as for a request without a query. After one of the calls that are listed below, the request gets 500 instead.
+If the code raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
 
 The value of the code is converted to a String with `to_s`. When the value has no `to_s`, when `to_s` raises, or when it returns an object that is not a String, ngx_mruby logs the exception (a `TypeError` for the object that is not a String) and the request gets 500, with or without a sleep. Unlike an exception of the code, which leaves the variable empty, such a value ends the request: the code returned a value that the variable cannot hold.
 
 Since v3.0.0, when the variable is `$args`, a value that contains a CR, an LF or a NUL is rejected in the same way as a value that cannot be converted: ngx_mruby logs an `ArgumentError` and the request gets 500, with or without a sleep. Other variables keep such a value.
 
-`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in `mruby_set` and `mruby_set_code`, because nginx does not wait for a subrequest of the rewrite script: call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set`. Since v3.0.0; on v2 nginx went on without waiting for the variable (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+When a call that could answer or end the request on v2 raises in the code of `mruby_set` or `mruby_set_code` on v3 and an exception ends the code, that of the call or another one, the request gets 500 and does not go on, so that a request that the code meant to refuse does not reach the upstream of its location (since v3.0.0-rc.6; up to v3.0.0-rc.5 the variable was empty and the request went on). These calls are:
 
-`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). The handler ends as after any other exception: the variable is empty and the request goes on. A redirect with a URL works there. To send the request to another location, call `Nginx.redirect` in a rewrite or access handler.
+- `Nginx::Async::HTTP.sub_request`, because nginx does not wait for a subrequest of the rewrite script. Call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set` ([the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+- `Nginx.redirect` with a local URI, because the rewrite script goes on after the handler. A redirect with a URL works there ([the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)).
+- `Nginx.rputs` and `Nginx.echo`, because the handler has no output of its own ([the release notes of v3.0.0](../releases/v3.0.0.md#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826)).
+- `exit`, which raises `SystemExit`, when this exception ends the code ([the release notes of v3.0.0](../releases/v3.0.0.md#exit-in-a-handler-raises-systemexit-instead-of-ending-the-worker-process-766)).
+
+The request gets 500 in the same way when an exception ends the code after one of the following calls. On v2 they worked or did nothing, and code after them could refuse the request; on v3 they raise:
+
+- `Nginx::Filter#body` ([the release notes of v3.0.0](../releases/v3.0.0.md#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826)).
+- An assignment to a variable that nginx does not know, does not let scripts change or keeps no value of ([the release notes of v3.0.0](../releases/v3.0.0.md#assigning-a-variable-that-nginx-does-not-know-or-does-not-let-scripts-change-raises-854)).
+- `Nginx::Upstream#server=` with a host name, or with an address that only the system resolver reads, such as `127.1` ([the release notes of v3.0.0](../releases/v3.0.0.md#nginxupstreamserver-raises-argumenterror-for-a-host-name-instead-of-resolving-it-680)).
+- `Nginx::Headers_out#[]=` with a `Content-Length` that is not one non-negative decimal ([the release notes of v3.0.0](../releases/v3.0.0.md#content-length-set-through-nginxheaders_out-is-nginxs-own-length-874)).
+
+Code that rescues the exception and ends without one goes on. After any other exception of code that has not slept, the variable is empty and the request goes on, also past an mruby access handler that sets no result, which answered 500 on v2 ([the release notes of v3.0.0](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715)). `error.log` has the exception:
+
+```
+mrb_run failed: return 500 HTTP status code to client: error: #<RuntimeError: Nginx.redirect with a local URI is not available in an mruby_set handler>
+```
+
+To send the request to another location, or to refuse it, call `Nginx.redirect` or `Nginx.return` in a rewrite or access handler.
 
 When the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. When the code returns, the variable is set and the request goes on with the next handler of its phase, as without the sleep, so the later phases (`proxy_pass`, a content handler) read the value. A status that the code sets with `Nginx.return` does not end the request, with or without the sleep. Since v3.0.0; on v2, a request whose code slept ended without a response, unless an earlier handler of the request had returned `Nginx::DECLINED`, and a status set after the sleep ended the request with that status (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)).
 
@@ -686,7 +703,7 @@ server {
 }
 ```
 
-There is no directive that turns an inherited filter off: give the filter in the locations that should run it instead.
+There is no directive that turns an inherited filter off. Give the filter in the locations that should run it instead, or give the location that should not run it a filter of the same kind that does nothing, such as `mruby_output_body_filter_code 'nil';`. The response still goes through that filter, so what this section says of a location with a body filter, for example on `Range`, holds there.
 
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.
@@ -702,6 +719,9 @@ In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the filter ran for each p
 
 A body filter runs when it has the whole body, and the header of the response waits for it.
 When the upstream ends the response before its `Content-Length`, the filter does not run, and nginx closes the connection of the client without a response. In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, the client waited for `send_timeout` first. With `fastcgi_pass`, those versions could also run the filter on the part of the body that had arrived, with NUL bytes after it up to the `Content-Length`, and the client got the result as a whole response.
+
+A filter of nginx can answer with a status instead of sending the header, as `image_filter` does with 415 for an image larger than `image_filter_buffer` when nginx knows the length of the response: a file, a response of an upstream with `Content-Length`, or a body written with `Nginx.rputs`. The client then gets the response for that status, which `error_page` can replace, and the output filters of the location run once more, on that response. In v2.8.3 and earlier, and in v3.0.0-rc.5 and earlier, nginx closed the connection without a response in a location with a body filter.
+When nginx does not know the length, as with a chunked response of an upstream, `image_filter` measures the image while it reads the body. The client gets 415 there with or without a body filter, in earlier versions as well. The connection does not stay for the next request then, and a page that `error_page` takes from an upstream does not reach the client.
 
 In a location that a subrequest runs, such as one that an SSI page includes with `<!--# include virtual=... -->`, the body filter works on the body of the subrequest, and the parent response goes on after it with the rest of the page.
 When the page includes more than one location, nginx sends the body of each include in the order of the page, after the includes before it.
@@ -1018,6 +1038,7 @@ With `proxy_ssl_session_reuse off`, each connection opens a TLS session with the
 Before v3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before v3.0.0-alpha.5 it was kept and reused for a later request.
+A worker that is ending, after a reload or `nginx -s quit`, keeps no connection either. In v2.8.3 and earlier, and in v3.0.0-rc.5 and earlier, it kept the connection of a response that it finished then, and `error.log` got `open socket #... left in connection ...` at the `alert` level when the worker ended.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before v3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 ## mruby_upstream_first_byte_timeout
@@ -1122,12 +1143,13 @@ Context: stream
 Phase:   initialize master process
 ```
 
-The code runs once for each configuration, in the master process, after nginx has read the configuration and opened its ports, and before it starts the workers.
+The code runs once for each configuration, in the master process, when nginx has read the `stream` block: before nginx opens its ports and the log files of the configuration, and before it starts the workers.
 Each worker gets a copy of what it leaves in the mruby state of the `stream {}` block.
 
-An exception that the code does not rescue ends nginx, also in a reload: the master process exits with the status 1, and does not go on with the configuration from before the reload as it does after an exception in `mruby_init`.
-The workers from before the reload still answer, but nothing starts a new worker when one of them ends, and `nginx -s` does not reach them.
-`nginx -t` runs the code, and exits with 1 when it raises; `nginx -s reload` does not find the exception. Run `nginx -t` before each reload.
+An exception that the code does not rescue refuses the configuration, as one in `mruby_init` does. nginx does not start with it, and in a reload the master process and its workers go on with the configuration that they have. The line `mrb_run failed. error: ...` names the exception and the line of the configuration where the `stream` block ends.
+In a reload, `error.log` has that line; `nginx -s reload` does not find the exception. `nginx -t` runs the code, and exits with 1 when it raises. Run `nginx -t` before each reload.
+When nginx refuses a configuration for a reason that it finds after the `stream` block, for example a port that it cannot open, the code has already run, and what it changed outside nginx stays changed.
+Before v2.8.4 and v3.0.0-rc.6, the code ran after nginx had opened its ports, and an exception in a reload ended the master process.
 
 ## mruby_stream_init_worker and mruby_stream_init_worker_code
 
@@ -1186,7 +1208,8 @@ The code runs once per session, in the access phase of the stream module, before
 It reads the session through [Nginx::Stream::Connection](../class_and_method/README.md#nginxstreamconnection-class), and closes the session by setting `Nginx::Stream::Connection.stream_status = Nginx::Stream::ABORT`.
 In the `stream` block, the code applies to every `server` that has none of its own.
 
-When several `server` blocks have the same `listen` address and nginx chooses among them by `server_name`, the code that runs is that of the default server of the address: the first of the blocks, or the one with `default_server`. nginx reads the name from the TLS handshake in a later phase, with `listen ... ssl` as well as with `ssl_preread on`. The code of another block does not run, also when nginx then answers with that block, and nginx does not report it. The directives `allow` and `deny` of nginx work in the same phase and in the same way.
+When several `server` blocks have the same `listen` address and nginx chooses among them by `server_name`, the code that runs is that of the default server of the address: the first of the blocks, or the one with `default_server`. nginx reads the name from the TLS handshake in a later phase, with `listen ... ssl` as well as with `ssl_preread on`. The code of another block does not run, also when nginx then answers with that block. The directives `allow` and `deny` of nginx work in the same phase and in the same way.
+Since v3.0.0-rc.6, nginx logs a line at the level `warn` for such a block while it reads the configuration, so `nginx -t` shows it: `the mruby_stream code of server "NAME" in FILE:LINE does not run for connections to ADDRESS`, with the default server of the address. A start of nginx, `nginx -t` and `nginx -s` print the line on the terminal. In a reload, the line is in `error.log` only when its level is `warn`, `notice`, `info` or `debug` (the default is `error`). A block that has the same script or the same inline code as the default server, or takes that of the `stream` block, gets no line.
 An access control for such an address therefore belongs in its default server, where it decides for the connections of every name. For code of its own for each name, give each name a `listen` address of its own. With the event method epoll or kqueue (the default on Linux, FreeBSD and macOS), nginx can pass a connection on to that address by the name, and the code of the `server` that gets the connection runs:
 
 ```nginx

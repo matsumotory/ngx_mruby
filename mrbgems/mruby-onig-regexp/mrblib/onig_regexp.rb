@@ -98,6 +98,8 @@ class String
 
   # ISO 15.2.10.5.27
   def match(re, pos=0, &block)
+    # a String is the source of an expression, as in CRuby
+    re = OnigRegexp.new(re) if re.is_a?(String)
     re.match(self, pos, &block)
   end
 

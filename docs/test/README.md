@@ -82,8 +82,8 @@ can live in files of its own:
   subrequests of `test/conf/conf.d/111-async-sub-request-body.conf`).
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
-  12388 are taken by the second nginx, and 12379 and 12393 by the nginx of
-  `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
+  12388 are taken by the second nginx, and 12357, 12379 and 12393 by the nginx
+  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
   upstream, in a separate, sequential case). Every port from 12345 to 12399
   has a user on one of the branches, so a new stream fragment takes a free
   one of the other range, as `stream/54-match-state.conf` does (18251 to
@@ -91,7 +91,14 @@ can live in files of its own:
   `TEST_SH_PORT_OFFSET` moves it ("Ports" below). A case of `master`
   reaches `next` by the merge, so a new case takes a port that is free on
   both branches: `git grep` the number on `origin/master` and on
-  `origin/next`. Ports below 18110 are allowed.
+  `origin/next`. Ports below 18110 are allowed. Write `listen
+  127.0.0.1:PORT`, not `listen PORT`: with a port alone, nginx listens on
+  every address of the machine, and some locations of the suite run the code
+  that a request sends. `test.sh` stops at a line of `test/conf/` whose
+  `listen`, or whose `add_listener` with its `address:` on the same line, has a
+  port alone or with `*`, `0.0.0.0` or `[::]`, unless a comment after it says why
+  the case needs every address (`listen 18390; # every address: REASON`). It does
+  not read the configurations that a case file writes itself.
 - `test/t/cases/<name>.rb`: a test file run after `test/t/ngx_mruby.rb`,
   with `test/t/cases/_prelude.rb` prepended. The prelude defines `base`,
   `base_ssl`, `http_host`, `html_path`, `nginx_t` (runs `nginx -t` on a
@@ -125,6 +132,12 @@ can live in files of its own:
   own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
+- `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
+  test nginx. Its directive `test_status_filter STATUS [always];` (context
+  `location`) is a header filter that runs after the one of ngx_mruby and
+  answers with the status instead of sending the header, as the `image_filter`
+  of nginx does with 415, which needs libgd
+  (`test/t/cases/body_filter_status.rb`). No other build has it.
 
 `test.sh` copies the fragments, from its copy of the suite ("Ports" below),
 into the built nginx's `conf/conf.d/` with the same substitutions as
@@ -264,7 +277,11 @@ change needs (the tables below) and finishes in about fifteen minutes. On
 `test.yml` with the whole matrix for #678 took 15 minutes from its start to
 its end
 ([run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)).
-The jobs under valgrind take longer ([valgrind in CI](#valgrind-in-ci)).
+The jobs under valgrind take longer ([valgrind in CI](#valgrind-in-ci)), and so
+does `perf`: 32 min 47 s in December 2026
+([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
+Two of its scenarios send fewer requests since then, which by estimate leaves
+about 25 minutes.
 A proposal to add a check to CI says whether it can run locally, why CI
 needs it, and how many minutes it adds to the run.
 
@@ -764,6 +781,10 @@ that are not on the action's repository), and fails on any finding. The
 vendored `mruby/` tree has workflows of its own, which ngx_mruby does not
 run; they are not audited. The version of zizmor is pinned in the workflow
 (`version:`): Dependabot updates the pin of the action but not that input.
+Since 2026-12-26, the settings of the repository also require a full commit
+SHA in every `uses:` of an action, those inside an action that a workflow
+uses included, and GitHub fails a run that names an action by a tag or a
+branch.
 
 A finding is fixed in the workflow, or accepted with its reason: by a
 `# zizmor: ignore[<audit>]` comment on a line of the finding, with the
@@ -960,8 +981,8 @@ sh test.sh
 `--with-http_realip_module`, `--with-http_v2_module`,
 `--with-http_v3_module`, `--with-http_slice_module`,
 `--with-http_dav_module`, `--with-http_addition_module`,
-`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream` and
-`--with-stream_ssl_preread_module`
+`--with-http_sub_module`, `--with-http_gunzip_module`, `--with-stream`,
+`--with-stream_ssl_preread_module` and the module of `test/nginx_module/`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`, and
 [HTTP/2 and HTTP/3](#http2-and-http3) for the OpenSSL that the http3 module
 needs), so the test
@@ -1053,13 +1074,27 @@ to 21 minutes. Change the weights when the parts of CI come to differ much: the
 log of a job has the time at which each case starts (`ngx_mruby testing case:
 ...`). The time of a case also depends on what ran before it in the same nginx:
 with the same code, `mcp_checks.rb` took 650 seconds in part 2 of 2 and 1249 in
-part 1 of 2. So the table has the longer time of two runs.
+part 1 of 2. So the table has the longer time of two runs, and for the two cases
+of the next paragraph the share of it that is left.
 
 `sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
 value other than `K/N` stops, that `test.yml` runs every part of a cell under
 valgrind, and that the longest of these parts takes at most 1.3 times the
 average by the weights. No job of CI runs it: run it after a change of a case
 file's name, of the table or of the parts in `test.yml`.
+
+`event_change.rb` and `mcp_checks.rb` send fewer requests when `NGINX_RUNNER`
+names valgrind: `test.sh` builds mruby with `MRB_GC_STRESS`, a full GC at every
+allocation, and under valgrind one of their requests takes 0.1 to 0.3 seconds
+there. The comment at the top of `test/t/cases/_event_change_client.rb` and of
+`test/t/cases/mcp_checks.rb` says what is left out. Only requests that go
+through the same code again are left out: the functions, lines and branches of the C
+code of ngx_mruby and of the gems that the two cases run are the same with both
+amounts. That was measured with gcov on a build with `--coverage` (in
+`NGINX_EXTRA_CC_OPT`, `NGINX_EXTRA_LD_OPT`, `NGX_MRUBY_CFLAGS` and
+`NGX_MRUBY_LDFLAGS`) and one `EVENT_CHANGE_SEED`; measure it again after a
+change of what is left out. `TEST_SH_VALGRIND_FULL=1` sends all of
+them under valgrind too.
 
 ### Waiting for nginx to listen
 
@@ -1272,7 +1307,7 @@ to 18399: the `listen` directives of `test/conf/`, the addresses of
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
-18185, 18288, 18289, 18302, 18369, 12379 and 12393, in `test/conf/workers/`), the independent UDP
+18185, 18288, 18289, 18302, 18369, 12357, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb`, of
@@ -1370,14 +1405,16 @@ it, and prints `key=value` lines, which `workers_nginx` returns as a Hash
 of each key to the Array of its values; the case asserts on them. The
 other cases keep the single process, and the test nginx of `test.sh` does
 not change. `test/t/cases/workers.rb` has the first three modes of the
-table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
+table, `test/t/cases/shared_dict.rb` the mode `shared_dict`,
 `test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`,
 `test/t/cases/agent_reference.rb` the mode `agent_reference`,
 `test/t/cases/mcp_gateway.rb` the mode `mcp_limit`,
 `test/t/cases/signature.rb` the mode `signature`,
 `test/t/cases/signature_remote_keys.rb` the mode `remote_keys`,
-`test/t/cases/content_length_no_filter.rb` the mode `content_length`, and
-`test/t/cases/failed_reload.rb` the mode `failed_reload`:
+`test/t/cases/content_length_no_filter.rb` the mode `content_length`,
+`test/t/cases/failed_reload.rb` the mode `failed_reload`,
+`test/t/cases/upstream_keepalive_exiting.rb` the mode `upstream_exiting`, and
+`test/t/cases/stream_init_reload.rb` the mode `stream_init`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1386,17 +1423,19 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
 | `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
 | `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
-| `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. The requests of providers b and c go over https to a TLS server of the configuration on 18185, which adds the server name, the `Host` and the path that it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider c, an error of the provider passed on unchanged, the proxy's own 400, 401, 403, 404 and 405 in the error format of each API, the 405 with `Allow: POST`, and the access log line of each request field by field. Streams of both APIs carry the tokens of prompt caching (`x-mock-cache-*`), and the log line has their count and price. A request that accepts gzip and asks the mock to compress (`x-mock-gzip: on`) arrives uncompressed, because the proxy clears `accept-encoding` (the mock reports `identity`), and is charged. Two requests have a path that nginx normalizes to the path of the API (`/v1/files/file_1/../../messages` and `/v1/organizations%2F..%2Fresponses`); the provider gets the normalized path, with the query as the client wrote it. A request without `X-Request-Id` gets the id that nginx generates in its log line. A key with the models, the budgets and the credentials of `trial` uses up its budget with a Responses stream, sent with its own credential for provider b and with tokens written to the cache for both lifetimes (`cache_write_tokens_details`), and its next Messages request gets 429. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. The proxy charges a stream in its log handler, after the last byte has gone to the client, so the script sends the request that follows a stream that uses up a budget only once the access log has the line of that stream, which nginx writes after the log handler (at most `NGINX_HEATTIME` seconds, 60 by default). |
+| `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. The requests of providers b and c go over https to a TLS server of the configuration on 18185, which adds the server name, the `Host` and the path that it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider c, an error of the provider passed on unchanged, the proxy's own 400, 401, 403, 404 and 405 in the error format of each API, the 405 with `Allow: POST`, and the access log line of each request field by field. Streams of both APIs carry the tokens of prompt caching (`x-mock-cache-*`), and the log line has their count and price. A request that accepts gzip and asks the mock to compress (`x-mock-gzip: on`) arrives uncompressed, because the proxy clears `accept-encoding` (the mock reports `identity`), and is charged. Two requests have a path that nginx normalizes to the path of the API (`/v1/files/file_1/../../messages` and `/v1/organizations%2F..%2Fresponses`); the provider gets the normalized path, with the query as the client wrote it. A request without `X-Request-Id` gets the id that nginx generates in its log line. A key with the models, the budgets and the credentials of `trial` uses up its budget with a Responses stream, sent with its own credential for provider b and with tokens written to the cache for both lifetimes (`cache_write_tokens_details`), and its next Messages request gets 429. Answers without a stream are charged by their usage, on both APIs, with the tokens of prompt caching and after a 529, and by an estimate when the proxy cannot read the usage: an answer above 4 MB (`x-mock-text-bytes`), a compressed one (`x-mock-gzip: always`), and one that the client leaves after 100 bytes or before its header (`x-mock-hold-bytes`). A stream whose last event has no usage (`x-mock-terminal: failed`) is charged by its events, and a compressed one by its size. One answer uses up the budget of a key. A request with the field `safeguards` and its value of `anthropic-beta` reaches the provider byte for byte, and `safeguard_results` in its answer the client, in a stream, without one, and through an event filter with `change` that changes other events (a second server of the configuration, `change.test`). A request of the Responses API with `"background": true` gets 400 and does not reach the provider. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. The proxy charges a stream in its log handler, after the last byte has gone to the client, so the script sends the request that follows a stream that uses up a budget only once the access log has the line of that stream, which nginx writes after the log handler (at most `NGINX_HEATTIME` seconds, 60 by default). |
 | `mcp_limit` | `test/conf/workers/mcp_limit.conf` | 4 | 18180 | `Nginx::MCP::Limit` with 10 calls per principal and tool in each hour, counted in a shared dictionary. `test/t/cases/_mcp_limit.rb` sends 40 `tools/call` requests of one principal to one tool, eight at a time, each on a connection of its own (`reuseport`). The case asserts that 10 answer 200 and 30 answer 429 with `RateLimit-Policy: "mcp";q=10;w=3600`, that the answers came from more than one worker, and on the stop, the error log and the reports of the sanitizers and valgrind. When the requests ran across the end of an hour, the helper sends them again once, with another principal. |
 | `signature` | `test/conf/workers/signature.conf` | 2 | 18288, stream 18289 | `Nginx::Signature::JWT` with the keys of a file that `mruby_init` and `mruby_stream_init` read once, in the master. `test/t/cases/_signature_workers.rb` makes two keys and their tokens with the `openssl` command, writes the first key into the file and starts nginx. 40 requests with a token of the first key, each on a connection of its own (`reuseport`), are accepted by both workers; a request without a token and one with a token of the second key get 401. A stream session accepts the first token and refuses the same one with another signature and that of the second key. Then the file gets the second key instead of the first, and nginx reloads: once the old workers have ended, the second token is accepted and the first refused, on both protocols. |
 | `remote_keys` | `test/conf/workers/remote_keys.conf` | 2 | 18180, 18181 | `Nginx::Signature::RemoteKeys`, whose set the workers share in a dictionary. `test/t/cases/_remote_keys_workers.rb` makes two keys and their tokens with the `openssl` command, and a key server on 18181 answers the set of a file after half a second and counts its requests. 20 requests at once, each on a connection of its own (`reuseport`), get 200 from both workers with one fetch. The key server adds the second key, and 20 requests at once with a token of it get 200 with one more fetch. After a reload, both new workers accept the token without a fetch. After a second reload with `max_age: 1`, a set that is older is fetched once and the token is accepted; then the key server withdraws the key, and both workers refuse the token after one more fetch. No step waits for `retry_after`: a location of the configuration ends it. |
 | `content_length` | `test/conf/workers/content_length.conf` | 1 | 18302 | `Content-Length` set with `Nginx::Headers_out` in a configuration without an mruby output filter. Each request and a `GET /next` go over one connection, and the case asserts on the response and on what follows it. |
 | `failed_reload` | `test/conf/workers/failed_reload.conf` | 1 | 18369 | The output filters of a worker that starts after a failed reload. The helper reloads nginx with five configurations, one after the other, that nginx cannot take: an unknown directive after an `http {}` block without an mruby output filter, the same with a header filter, two charsets without a `charset_map`, an `mruby_init_code` that raises, and a variable of `mruby_variable` that `map` defines. After each, it ends the worker, and the worker that the master starts in its place answers through the header filter, the body filter, the event filter and the body reader of the first configuration, a request with `Range` with 206, and a conditional one with 304. |
+| `upstream_exiting` | `test/conf/workers/upstream_exiting.conf` | 1 | 18369 | `mruby_upstream_keepalive` in a worker that is ending. The helper is the upstream, on 18204. Two requests come to it on one connection. It answers the third one after SIGQUIT, once the worker has logged `gracefully shutting down`: the client gets the response, nginx closes the connection to the upstream, and the worker ends without an `open socket` line at the level `alert`. |
+| `stream_init` | `test/conf/workers/stream_init.conf` | 1 | 18369, stream 12357 | An exception of `mruby_stream_init_code` in a reload. The helper reloads nginx with two configurations that nginx cannot take: one whose init code raises, and one with an unknown directive after the `stream {}` block. After each, it ends the worker, and a stream session of the worker that the master starts in its place gets the answer of the first configuration, whose code reads what the init code of that configuration left. `nginx -s reload` with a configuration that nginx takes follows. The init code has run once for each of the four configurations, and not in the process of `nginx -s reload`. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
 no line at the level `error` or above (`error`, `crit`, `alert`, `emerg`;
-the reloads of `failed_reload` write one each),
+the failed reloads of `failed_reload` and `stream_init` write one each),
 no sanitizer line is in its logs, and under valgrind the `ERROR SUMMARY` of
 the master and of every worker counts 0 errors.
 
@@ -1430,14 +1469,20 @@ What the helper does:
   worker. A handler that should still be in flight across the reload waits
   for a file that the helper writes afterwards, so it is in flight however
   long the reload takes.
-- It stops nginx with SIGTERM to the master, the pid of the pid file when
-  that is the process it started (otherwise the pid it started), and waits
+- It stops nginx with SIGTERM to every worker and SIGQUIT to the master, the
+  pid of the pid file when that is the process it started (otherwise the pid it
+  started), and waits
   until the master has exited and every worker it saw, of every
-  generation, has ended. The master sends its
-  workers the command to terminate, waits for them and exits; it waits for
+  generation, has ended. The workers end at once, as after a SIGTERM to the
+  master, and the master waits for them and exits. It does not get SIGTERM
+  itself, after which it sends SIGKILL to a worker that has not ended about 1.6
+  seconds later ("Stopping nginx" above): the check of LeakSanitizer at the
+  exit of four workers takes longer on two CPUs, and a worker that is killed
+  leaves no report. The master waits for
   signals with `sigsuspend()`, so it has none of the gap of the single
-  process that "Stopping nginx" above describes, and one SIGTERM is
-  enough. After `NGINX_HEATTIME` seconds, the master and the workers that
+  process that "Stopping nginx" above describes, and one SIGQUIT is
+  enough; its command to shut down also wakes a worker that did not see its
+  SIGTERM. After `NGINX_HEATTIME` seconds, the master and the workers that
   still run get SIGKILL. The stop of the test nginx by `test.sh` does not
   change.
 - The error log of the master and its workers is
@@ -1652,8 +1697,15 @@ stand-in of the model API of the event filter guide (port 18226). The
 case checks that the client gets the four events unchanged and a
 trace id in `X-Trace-Id` (`$otel_trace_id`), then waits for the span of
 that trace and compares its name, the `service.name` of its resource, its
-status and the two token counts that the log handler assigned with
-`test/html/guide_observability.expected`.
+status and its `gen_ai.*` attributes (the operation, the provider, the two
+models, the streaming mode and the two token counts) with
+`test/html/guide_observability.expected`. The request has the header
+`X-Mock-Cache-Read: 100`, for which the stand-in reports 100 input tokens
+read from the cache beside its 25 `input_tokens`: the attribute has 125.
+Six more requests send the message of `message_start` in the header
+`X-Mock-Message`: without `input_tokens`, the attribute stays `-`, and a
+value that cannot be read (the model twice, a cache count that is no
+number) does not lose the ones that can.
 
 In CI. The case runs only in the runs of the full matrix (the nightly
 run, the check before a tag, the label `full-matrix` and "Run workflow"
@@ -1668,7 +1720,9 @@ together: the run of a pull request without the label does not run the
 case. The reasons: the build fetches about 630 MB and adds minutes to
 the cell (below), and the rules of CI run locally what can run locally.
 In the nightly run with the input `valgrind`, that cell runs nginx under
-valgrind with the module loaded.
+valgrind with the module loaded, in the job of the part that has the case:
+with `TEST_SH_PART`, `test.sh` does not build the module for a part without
+it.
 
 Locally. The author of a pull request runs the case before marking it
 ready when the change touches one of these files, and quotes the run
@@ -1702,6 +1756,32 @@ module in a build directory took 211 seconds, the fetch of gRPC and
 opentelemetry-cpp included; a later run of `test.sh` in the same build
 directory built it in 4 seconds. The whole run of `test.sh` with the case,
 after the first build, took 221 seconds.
+
+With the OpenTelemetry Collector. The guide has a configuration of the
+Collector and the output of a run with it. No CI job starts the Collector;
+run this check when the configuration, the image or the attributes of the
+guide change. In the `docker run` command above, write `--name ngx-otel`
+after `--rm` and add ` && sleep infinity` after `sh test.sh`, so that the
+container stays after the run. Then, in another terminal, start the
+Collector of the guide in the network of that container, let nginx export
+to its port, and send a request:
+
+```sh
+D=$HOME/ngx_mruby-otel   # the directory of the run above
+G="$D/docs/guides/observability.md"
+sed -n '/title="collector.yaml"/,/^```$/p' "$G" | sed '1d;$d' > "$D/collector.yaml"
+docker run -d --name ngx-otelcol --network container:ngx-otel -v "$D/collector.yaml:/etc/otelcol/config.yaml:ro" "$(grep -o 'otel/opentelemetry-collector:[^ ]*' "$G")"
+docker exec -w "$D" ngx-otel sh -c '
+  sed -i "s/127.0.0.1:18229/127.0.0.1:4317/" build_dynamic/nginx/conf/conf.d/101-guide-observability.conf
+  build_dynamic/nginx/sbin/nginx > /dev/null 2>&1 &
+  curl -sS --retry 20 --retry-connrefused --retry-delay 1 -H "Content-Type: application/json" -H "X-Mock-Cache-Read: 100" -d "{\"model\":\"mock-claude-large\",\"stream\":true}" http://127.0.0.1:18228/v1/messages
+  sleep 3'
+docker logs ngx-otelcol 2>&1 | grep -A 34 'Span #0'
+docker rm -f ngx-otelcol ngx-otel
+```
+
+The output has the attributes that the guide shows, with other ids and
+times.
 
 ### valgrind in CI
 
@@ -1752,11 +1832,19 @@ minutes and the second took 37 (run
 and in the nightly run of 2026-12-26, two of the 20 jobs under valgrind reached
 them (run
 [51989598969](https://github.com/matsumotory/ngx_mruby/actions/runs/51989598969)).
-So the cell runs as three jobs. By the weights of `test/t/cases/_part.rb`, the
-tests of each take 34 minutes. What a job does before the tests (it builds
+So the cell runs as three jobs. What a job does before the tests (it builds
 OpenSSL, mruby and nginx) took 3 to 10 minutes in the last two of these runs,
 and the build of `ngx_otel_module` 7 to 8 more in each job of the cell that has
 it ([OpenTelemetry](#opentelemetry)).
+
+`event_change.rb` and `mcp_checks.rb`, the two longest cases, send fewer requests
+under valgrind since then ([Testing](#testing)): in an ubuntu:22.04 container on
+linux/arm64, `event_change.rb` took 582 seconds instead of 1133, and
+`mcp_checks.rb` 434 instead of 534. By the weights of `test/t/cases/_part.rb`,
+the tests of each job take 29 minutes. The runners differ in speed by a factor of
+two: over the ten jobs of part 2/2 of the nightly run
+[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)
+of 2026-12-25, `event_change.rb` took 677 to 1422 seconds.
 
 A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
@@ -2549,8 +2637,25 @@ in `input_tokens_details`, and, with `x-mock-cache-write-long`,
 after each event, one chunk per event, and an answer without a stream as
 one block with its `Content-Length`. Error answers are not compressed. An
 answer to a request with `x-mock-gzip` carries `x-mock-content-encoding:
-gzip` or `identity`. A bad value, or `x-mock-cache-write-long` above
-`x-mock-cache-write`, gets the 400 that names the header.
+gzip` or `identity`. `x-mock-gzip: always` compresses the answer also for
+a request without `Accept-Encoding`. A bad value, or
+`x-mock-cache-write-long` above `x-mock-cache-write`, gets the 400 that
+names the header.
+
+A Messages request with the field `safeguards` gets an answer with
+`safeguard_results`, in `message_delta` or at the top of an answer without a
+stream, the places that the
+[Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol)
+names. The guide does not say what the fields hold: the mock puts the SHA-256
+of the request body and the `anthropic-beta` header that it got in the
+second, with values that a proxy would write in another way if it read and
+wrote them again.
+
+Two headers change an answer without a stream only, each a number of 0 or
+more. `x-mock-text-bytes: N` makes its text N bytes long.
+`x-mock-hold-bytes: N` writes its head and the first N bytes of its body,
+or nothing at all for 0, and then waits until the other side closes the
+connection; `held` and `held_closed` count such a request.
 
 `ruby test/soak/mock_llm_test.rb` checks these rules and the answers below
 against the mock in its own process (no nginx, about a second);
@@ -2615,8 +2720,8 @@ counters of `GET /_mock/stats`:
 | `connections` | connections accepted |
 | `requests` | `POST /v1/messages` and `POST /v1/responses` requests read |
 | `completed` | answers written in full (error statuses included) |
-| `held` | requests waiting in `--hold-after` or `--silent` now |
-| `held_closed` | requests in `--hold-after` or `--silent` that the other side closed |
+| `held` | requests waiting in `--hold-after`, `x-mock-hold-bytes` or `--silent` now |
+| `held_closed` | requests in `--hold-after`, `x-mock-hold-bytes` or `--silent` that the other side closed |
 | `reset` | connections reset by `--reset-after` |
 | `write_failed` | answers cut short because the other side had closed the connection |
 
@@ -3515,7 +3620,7 @@ for the base and the head in turn, `test/perf/perf.rb`:
    closes a connection after 1000 requests (`keepalive_requests`), and the
    client then opens the next one. For `stream_sleep`, it instead completes
    `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF.
-   The `jwt_*` and `http_signature` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
+   The `jwt_*`, `http_signature` and `event_change_*` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
    (`perf_divisor` in `test/soak/scenarios.rb`). The report and the summary
    of the CI job name their N, and `report.json` has it as `requests` of each
    result;
@@ -3976,7 +4081,21 @@ it (`n/a` in the comparison, as above):
 | `event_change_data_50` | `/v1/data`, `agent_event_replace.rb` with the same parameters | the same, and Ruby replaces the data of each delta (`#data=`) |
 
 Their difference to `event_scan_50` is the work of 50 runs of Ruby and of
-the filter that holds the events. They have no recorded measurement here yet.
+the filter that holds the events. A request of theirs runs Ruby 50 times, so
+they send a tenth of `PERF_N`. Measurement of 2026-12-26, of two builds of the
+same code (nginx 1.31.11, Ubuntu 22.04 with gcc 11 and valgrind 3.18.1, container
+on aarch64), in Ir per request without the GC:
+
+| Scenario | 20000 requests, two builds | 2000 requests, two builds, twice |
+|---|---|---|
+| `event_change_pass_50` | 565,797 and 565,756 | 566,232 to 566,704 |
+| `event_change_data_50` | 1,087,955 and 1,087,869 | 1,089,044 to 1,090,263 |
+
+The shorter window is long enough: its numbers are within 0.3 percent of those of
+the longer one, and the collector is called 345 and 524 times in it. In the
+`perf` job, the two scenarios took 8 of the 28 minutes of all of them with 20000
+requests
+([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
 
 The default set has these two and the four scenarios of 50 deltas above. Name
 the `_1000` ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a
@@ -4418,8 +4537,8 @@ too, so do not run it at the same time.
 | `ONLY_RUN` | unset | set to skip the builds |
 | `NUM_THREADS_ENV` | half of the CPUs | build parallelism (passed to `build.sh`) |
 | `PERF_SCENARIOS` | `DEFAULT_SCENARIOS` of `test/perf/perf.rb` | comma-separated scenario names |
-| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
-| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
+| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*`, `http_signature` and `event_change_*` scenarios: a tenth of it) |
+| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*`, `http_signature` and `event_change_*` scenarios: a tenth of it) |
 | `PERF_WARN_PERCENT` | 3 | WARN from this change of the judged number (the column `judged`) |
 | `PERF_FAIL_PERCENT` | 5 | FAIL from this change |
 | `PERF_PORT_BASE` | 12370 | HTTP port; the next is the HTTP backend or TCP data port, the third is the mock LLM or unused stream GC control port |

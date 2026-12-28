@@ -37,7 +37,7 @@ EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
   ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.5-nginx1.31.11
-curl http://127.0.0.1:8080/hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
@@ -124,7 +124,7 @@ tar -xzf ngx_mruby-3.0.0-rc.5.tar.gz && cd ngx_mruby-3.0.0-rc.5
 
 ## 2. mrbgemsを<wbr>設定する
 
-`build_config.rb`には、ビルドがmrubyに入れるmrbgemsが書いてあります。`NGX_MRUBY_CORE_GEMS`のmrubyのコアのgemと、サードパーティのgemです。コアのgemの説明は[コアのgem](#コアのgem)にあります。ビルドのリファレンスの[デフォルトのmrbgems](../reference/build.md#デフォルトのmrbgems)には、デフォルトのビルドに入るサードパーティのgemと、それぞれが加えるクラスがあります。gemを加えるには、`build_config.rb`のhostのビルドに`conf.gem`の行を足します。ほかのgemは、mrubyの[mrbgemsの一覧](https://github.com/mruby/mruby/wiki/Related-Projects)にあります。`build_config.rb`でコメントになっている行には、mruby-discountやmruby-memcachedのような、デフォルトのビルドが入れないgemの名前があります。そのgemを入れてビルドするには、行のコメントを外してください。
+`build_config.rb`には、ビルドがmrubyに入れるmrbgemsが書いてあります。`NGX_MRUBY_CORE_GEMS`のmrubyのコアのgemと、サードパーティのgemです。コアのgemの説明は[コアのgem](#コアのgem)にあります。ビルドのリファレンスの[デフォルトのmrbgems](../reference/build.md#デフォルトのmrbgems)には、デフォルトのビルドに入るサードパーティのgemと、それぞれが加えるクラスがあります。gemを加えるには、`build_config.rb`のhostのビルドに`conf.gem`の行を足します。ほかのgemは、mrubyの[mrbgemsの一覧](https://github.com/mruby/mruby/wiki/Related-Projects)にあります。`build_config.rb`でコメントになっている行には、mruby-memcachedのような、デフォルトのビルドが入れないgemの名前があります。そのgemを入れてビルドするには、行のコメントを外してください。その中のmruby-discountは、今はビルドできません(理由は[MarkdownをHTMLに変換する出力フィルタ](../use_case/README.md#markdownをhtmlに変換する出力フィルタ)にあります)。
 
 `NGX_MRUBY_CORE_GEMS`が挙げるgemが、ビルドするmrubyの`mrbgems`ディレクトリに無いと、mrubyのビルドは止まります。たとえば、`./configure --with-mruby-root`で別のバージョンのmrubyを指定したときです。一覧を書き換えるか、mrubyのビルドの環境で`NGX_MRUBY_ALLOW_MISSING_CORE_GEMS=1`を設定して、通知を出してそれらのgemを飛ばしてください。
 
@@ -167,7 +167,7 @@ mruby 4.1は、Rubyのコードを[Prism](https://github.com/ruby/prism)でコ�
 
 `build_config.rb`はサードパーティのmrbgemsを指定し、その隣にコミットした`build_config.rb.lock`は、それぞれのgemのコミットを記録します。こうすると、ngx_mrubyの同じコミットをチェックアウトすれば、どのマシンでも、後のいつでも、同じgemをビルドできるようになります。mrubyのrakeは、ビルドのたびに最後にこのファイルを書き、次のビルドの最初に読みます。
 
-ロックには`build_config.rb`のmrubyのビルドごとにセクションがあります。ngx_mrubyがリンクするmrubyの`host`と、`test.sh`のテストを実行する`mruby`のバイナリの`test`です。各セクションのエントリーは、gemのリポジトリのURLをキーにして、gemのブランチ、コミット、バージョンを記録します。エントリーがあるのは、`build_config.rb`が`github:`で宣言するgemと、それらが依存してrakeが一緒にクローンするgemです。たとえば`host`には同梱のrack-based-apiが要るksss/mruby-stringioがあります。mruby自身のgemの`mruby/mrbgems/`と、`mrbgems/`の下の同梱のgemは、ソースツリーの一部なのでエントリーがありません。`mruby`のセクションは、同梱のmrubyのバージョンを記録します。
+ロックには`build_config.rb`のmrubyのビルドごとにセクションがあります。ngx_mrubyがリンクするmrubyの`host`と、`test.sh`のテストを実行する`mruby`のバイナリの`test`です。各セクションのエントリーは、gemのリポジトリのURLをキーにして、gemのブランチ、コミット、バージョンを記録します。エントリーがあるのは、`build_config.rb`が`github:`で宣言するgemと、それらが依存してrakeが一緒にクローンするgemです。たとえば`host`にはmruby-redisが要るmatsumotory/mruby-pointerがあります。mruby自身のgemの`mruby/mrbgems/`と、`mrbgems/`の下の同梱のgemは、ソースツリーの一部なのでエントリーがありません。`mruby`のセクションは、同梱のmrubyのバージョンを記録します。
 
 エントリーのあるgemでは、rakeはリポジトリを履歴ごと、`mruby/build/repos/host/`か`mruby/build/repos/test/`にクローンします。エントリーの無いgemに使う`--depth 1`は付けません。そして、記録したコミットをチェックアウトします。HEADはdetachedになります。ビルドの最後に、rakeは使ったクローンからロックを書き直します。デフォルトのgemの一覧では内容が変わらないので、ビルドの後も`git status`はきれいなままです。
 
@@ -186,7 +186,7 @@ gemを別のコミットに移すには、次のようにします。
 
 - mruby/mgem-list。mrubyは、`mgem:`で宣言したgemのリポジトリや、ソースを指定せずに宣言した依存先のうちmruby自身のgemでないもののリポジトリを探すために、このgemの一覧の先頭をクローンします。デフォルトのgemの一覧には、mruby/mgem-listは必要ありません。mruby 4.0.0に更新する前までは、`test`のビルドに要りました。matsumotory/mruby-simplehttpは、`NO_SSL`を設定しない限り、ソースを指定せずにmruby-polarsslに依存し、その一覧がリポジトリのluisbebop/mruby-polarsslを返していました。そのgemはmruby 3.4で削除されたmruby-printに依存するので、今は`build_config.rb`が`test`のビルドに`NO_SSL`を設定しています。そのため、`test`のビルドの`SimpleHttp`はHTTPSを使えません。テストは今はこのビルドを使わず、HTTPSのリクエストをcurlと`openssl s_client`で送ります。加えたgemにこの一覧が要る場合、ロックはgemのコミットを固定しますが、URLは一覧が決めます。一覧が別のURLを返すようになると、ロックにはそのエントリーが無いので、rakeはそのリポジトリの先頭をクローンします。そのため、`build_config.rb`はサードパーティのgemを`github:`で宣言します。
 
-コミットを指定したクローンはリポジトリの履歴をすべて持つので、最初のビルドは、ロックの無いビルドより多くのデータを取ってきます。デフォルトのビルドは10個のクローンを作り、その大きさは約3.0 MiBです。`mruby/build/repos/host`に6個(2.0 MiB)、`mruby/build/repos/test`に4個(1.0 MiB)で、大きさは2026年12月24日に`du -sk`で測りました。mruby-onig-regexpとmruby-json、`test`のビルドのmruby-httpは、リポジトリの`mrbgems/`にあるので、クローンしません。mruby 4.0.0に更新する前は、`test`のビルドがluisbebop/mruby-polarsslとそのサブモジュールのARMmbed/mbedtlsもクローンしていました。当時デフォルトのビルドのクローンが使っていた約178 MiBの大部分は、これらでした。
+コミットを指定したクローンはリポジトリの履歴をすべて持つので、最初のビルドは、ロックの無いビルドより多くのデータを取ってきます。デフォルトのビルドは9個のクローンを作り、その大きさは約2.6 MiBです。`mruby/build/repos/host`に5個(1.6 MiB)、`mruby/build/repos/test`に4個(1.0 MiB)で、大きさは2026年12月26日に`du -sk`で測りました。mruby-onig-regexp、mruby-json、mruby-stringioと、`test`のビルドのmruby-httpは、リポジトリの`mrbgems/`にあるので、クローンしません。mruby 4.0.0に更新する前は、`test`のビルドがluisbebop/mruby-polarsslとそのサブモジュールのARMmbed/mbedtlsもクローンしていました。当時デフォルトのビルドのクローンが使っていた約178 MiBの大部分は、これらでした。
 
 ## 3. バイナリを<wbr>ビルドする
 
@@ -450,6 +450,8 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 
 ## 更新の<wbr>しかた
 
+v2系から更新するときは、先に[v3.0.0への移行](../migration/README.md)を読んでください。スクリプト、設定、自前の`build_config.rb`に、変更が必要なことがあります。
+
 `nginx -s reload`では、新しいngx_mrubyは動きません。masterプロセスは、起動したときのnginxのバイナリと動的モジュールを使い続け、新しいワーカーも同じコードを動かします。nginxを止めて、起動し直してください。
 
 1. 新しいリリースをビルドし、ファイルを置きます。`make install`は、先に古いバイナリとモジュールの名前を`*.old`に変えます。自分でモジュールをコピーするときは、別の名前で置いてから`mv`で名前を変えてください。古いファイルに上書きでコピーすると、動いているワーカーのコードが変わり、ワーカーがクラッシュします。
@@ -480,7 +482,7 @@ v3系のリリースのイメージは、[イメージで導入する](#イメ�
 ```sh
 docker build -t ngx_mruby .
 docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
-curl http://127.0.0.1:10080/mruby-hello
+curl --retry 5 --retry-all-errors http://127.0.0.1:10080/mruby-hello
 docker stop ngx_mruby
 ```
 

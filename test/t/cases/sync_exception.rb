@@ -75,16 +75,27 @@ def sync_exception_response(path)
   [status, lines[0].to_s, fields, body.to_s]
 end
 
+t.assert('sync exception', 'an exception without output in an mruby_set handler sets the variable to an empty string and leaves the length of the response right') do
+  status, line, fields, body = sync_exception_response('/set_raise')
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal '[""]', body
+  t.assert_equal body.bytesize.to_s, fields['content-length']
+end
+
+# Nginx.rputs raises in an mruby_set handler, and the request gets 500
+# (test/t/cases/set_refusal.rb)
 [
-  ['/set_rputs_then_raise', 'an exception after Nginx.rputs in an mruby_set handler'],
-  ['/set_raise', 'an exception without output in an mruby_set handler'],
-  ['/set_after_set_rputs_then_raise', 'an exception after Nginx.rputs in an mruby_set handler after a set directive'],
+  ['/set_rputs_then_raise', 'Nginx.rputs in an mruby_set handler'],
+  ['/set_after_set_rputs_then_raise', 'Nginx.rputs in an mruby_set handler after a set directive'],
 ].each do |path, what|
-  t.assert('sync exception', "#{what} sets the variable to an empty string and leaves the length of the response right") do
+  t.assert('sync exception', "#{what} answers 500 without that output or the content") do
     status, line, fields, body = sync_exception_response(path)
     t.assert_equal 'EOF', status
-    t.assert_equal 'HTTP/1.1 200 OK', line
-    t.assert_equal '[""]', body
+    t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+    t.assert_include body, '<title>500 Internal Server Error</title>'
+    t.assert_not_include body, 'partial'
+    t.assert_not_include body, '[""]'
     t.assert_equal body.bytesize.to_s, fields['content-length']
   end
 end

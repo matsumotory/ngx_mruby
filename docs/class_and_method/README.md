@@ -243,6 +243,19 @@ in the release notes of v3.0.0, and
 [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md) has the
 steps for finding and changing the scripts that they affect.
 
+### Large integers in JSON
+
+`JSON.generate`, `JSON.pretty_generate`, `JSON.dump` and `to_json` write an
+Integer of any size as a number. Up to v2.8.3, they wrote one of more than 63
+bits as a string. `JSON.parse` gives a Float for a number that large, and other
+receivers, JavaScript for example, keep 53 bits of a number: write `id.to_s`
+where all the digits have to arrive.
+[`Nginx::Request#body_json`](#nginxrequestbody_jsonpath---object) gives an Integer.
+
+These methods write an Integer of any size themselves, also one in an Array or
+a Hash: an `Integer#to_json` that a script defines is called for `id.to_json`
+only.
+
 ### The limit of the steps of a regular expression
 
 nginx handles no other request of the worker while a handler runs, a search
@@ -286,6 +299,11 @@ made, so that a handler does not compile `/\Auser/` for each request. It keeps
 up to 4096, whose sources have up to 1 MB together, and lets the oldest go. A
 literal with a value in it, such as `/\A#{r.hostname}\z/`, is
 one expression for each value. `Regexp.new` keeps nothing.
+
+`String#match`, `String#match?` and `String#=~` also take a String, the source
+of an expression, which they compile at each call (`match` and `match?` since
+v3.0.0): `name.match?('\d+')` is `name.match?(/\d+/)`. A value of the client in
+such a String is a part of the expression, so escape it with `Regexp.escape`.
 
 ### The numbers of `Kernel#rand`
 
@@ -412,11 +430,11 @@ Every object has this method, so `Nginx::Var.new.server_name` returns `NGINX` as
 
 ### Nginx.rputs(string)
 
-Puts response text. In an `mruby_set*` handler, a log handler and a header filter, `Nginx.rputs` and `Nginx.echo` raise a `RuntimeError` (`Nginx.rputs is not available in a log handler`) before they keep any text (since v3.0.0; on v2 a log handler converted the argument and wrote no response bytes, and the other two added the text to the output of a later handler; see [Where the methods work](#where-the-methods-work)). Use `Nginx.log` to write to the error log.
+Puts response text. In an `mruby_set*` handler, a log handler and a header filter, `Nginx.rputs` and `Nginx.echo` raise a `RuntimeError` (`Nginx.rputs is not available in a log handler`) before they keep any text (since v3.0.0; on v2 a log handler converted the argument and wrote no response bytes, and the other two added the text to the output of a later handler; see [Where the methods work](#where-the-methods-work)). In an `mruby_set*` handler, the request gets 500 when an exception then ends the code (since v3.0.0-rc.6; see [mruby_set](../directives/README.md#mruby_set-and-mruby_set_code)). Use `Nginx.log` to write to the error log.
 If a post-read, server rewrite, rewrite, access or content handler raises an exception afterwards, the request gets 500 and the text is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Since v2.7.1 this also holds for a handler that raises before it waits in `Nginx::Async`; in v2.7.0 such a handler sent the text with status 200.
 In an output body filter, the text is not sent after an exception either: the client gets 500 without the response ([A filter that raises](../directives/README.md#a-filter-that-raises), since v3.0.0).
-For an `mruby_set*` handler this holds when the code raises before it waits in `Nginx::Async.sleep`. When it raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](#nginxasyncsleepmsec). `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set*` handler (since v3.0.0; on v2 nginx went on without waiting for the variable, and an exception after the call left the client without a response; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+When an `mruby_set*` handler raises after it waited in `Nginx::Async.sleep`, the request gets 500, as described under [Nginx::Async#sleep](#nginxasyncsleepmsec). `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set*` handler, and the request gets 500 when an exception then ends the code (since v3.0.0; on v2 nginx went on without waiting for the variable, and an exception after the call left the client without a response; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
 To end a content handler early after writing the text, leave it with `return` instead of `raise`.
 Text that is not sent, after `Nginx::DECLINED`, a local `Nginx.redirect` or an exception, does not count in the `Content-Length` of the response that the client gets instead. In v3.0.0-rc.4 and earlier, the text before `Nginx::DECLINED` counted in it, and the next mruby handler of the request that wrote text sent the earlier text with it.
 
@@ -764,7 +782,7 @@ When the handler raises an exception, the request gets 500, and the redirect doe
 When an mruby handler or filter of the other location raises an exception, the exception ends that handler as it does without the redirect: the request gets 500 unless its response was already started.
 On v2 the internal redirect ran the handlers of the other location before the call returned, and the calling handler went on after the call and could answer the request as well (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-takes-effect-when-the-handler-ends-728)).
 In a log handler, `Nginx.redirect` with a local URI raises a `RuntimeError` and makes no internal redirect (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770)); a URL works there as before.
-In an `mruby_set*` handler, an output header filter and an output body filter, `Nginx.redirect` with a local URI raises a `RuntimeError` as well (`Nginx.redirect with a local URI is not available in an mruby_set handler`, `... in a header filter`, `... in a body filter`) and makes no internal redirect (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)); a URL works there as before. On v2 these handlers ran the handlers of the other location before the call returned. To send the request to another location, call `Nginx.redirect` from a rewrite or access handler.
+In an `mruby_set*` handler, an output header filter and an output body filter, `Nginx.redirect` with a local URI raises a `RuntimeError` as well (`Nginx.redirect with a local URI is not available in an mruby_set handler`, `... in a header filter`, `... in a body filter`) and makes no internal redirect (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)); a URL works there as before. When an exception then ends the code, the request gets 500 (for `mruby_set*` handlers, see [mruby_set](../directives/README.md#mruby_set-and-mruby_set_code)). On v2 these handlers ran the handlers of the other location before the call returned. To send the request to another location, call `Nginx.redirect` from a rewrite or access handler.
 Ruby code that ngx_mruby runs for a phase handler outside the handler's fiber, such as an `inspect` or a `backtrace` that an exception class redefines, has no end that could take the redirect, and the call raises there too (`Nginx.redirect with a local URI is not available without a running handler fiber`, since v3.0.0).
 
 ```nginx
@@ -1481,7 +1499,7 @@ The method reads the body in C where nginx keeps it, in memory or in the tempora
 
 ```nginx
 location /v1/messages {
-    client_max_body_size 32m;
+    client_max_body_size 128m;
     mruby_enable_read_request_body on;
     mruby_access_handler_code '
         r = Nginx::Request.new
@@ -2963,8 +2981,13 @@ Base64 form `=?base64?...?=` is decoded. For an Integer, the header has the
 digits of the value, all of them also for a number that a Float cannot hold, and
 may have a fraction of zeros after them: `42`, `42.0` and `42.000` match 42, and
 `-0.0` matches 0. `41.99999999999999999999`, `42.0.1`, `042` and `42.` do not
-match 42. The headers `Mcp-Param-*` of a request of an earlier revision than
-2026-07-28 are not checked.
+match 42. The body may write an Integer with a fraction of zeros or with an
+exponent as well: `42.0` and `4.2e1` in the body are 42 for this comparison. A
+number that the body writes in this way is compared as the Float nearest to it,
+so that, unlike in the header, `41.99999999999999999999` in the body is 42 too.
+Such a number of 2\*\*53 or more, or of -2\*\*53 or less, matches no header, as a
+Float does not hold every Integer there. The headers `Mcp-Param-*` of a request
+of an earlier revision than 2026-07-28 are not checked.
 
 The body reader changes the records only for an answer of the backend with
 a status of success (2xx) to a `tools/list` that `#check` prepared. It
@@ -4022,7 +4045,7 @@ An `mruby_set*` handler that sleeps sets its variable when the code returns, and
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since v2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to v2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the v2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A handler of the location that `Nginx.redirect` sends the request to can sleep like any handler, since v3.0.0: the redirect takes effect when the calling handler ends (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)). On v2 a content handler there ended the request at the sleep.
 After the sleep, a content handler can wait for `Nginx::Async::HTTP.sub_request` as well (since v3.0.0; v2.7.3 raises a `RuntimeError` there).
-In a block that a method written in C calls, such as the block of `String#gsub`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method, so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block.
+In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method, so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block, or in one that can wait: for `sort`, use `sort_by` and wait in its block.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since v3.0.0 and v2.7.5; up to v2.7.4 the request went on with the status 500, see [the v2.7.5 release notes](../releases/v2.7.5.md)).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
@@ -4045,7 +4068,7 @@ Sends a sub request in non-blocking way, waits for its end, and returns its resp
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); a query given as a Hash is URL-encoded.
 A location that contains a NUL raises `ArgumentError` (since v3.0.0), and no subrequest is made.
 Check a value of the client before it becomes a part of the location: see [Paths built from a value of the client](#paths-built-from-a-value-of-the-client).
-It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
+It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there, and the request gets 500 when an exception then ends the code: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
 nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase, and once for a request together with its subrequests. How they bound a wait for a subrequest depends on the handler:
 
 - In an access or content handler, nginx has already applied the limit of the request, and rejects the requests over it before the handler runs.
@@ -4226,7 +4249,7 @@ end
 run MyApp.new
 ```
 
-An application reads `env["rack.input"]` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`:
+An application reads `env["rack.input"]` with the methods of `StringIO` from [mrbgems/mruby-stringio](../../mrbgems/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`:
 
 ```nginx
 location /upload {
@@ -4514,7 +4537,7 @@ Do non-blocking sleep. It works in the code of `mruby_stream` and `mruby_stream_
 After the sleep, the session goes on as it does when the code does not sleep, by the result of the code: the next handler for `Nginx::Stream::DECLINED` (the default of `Nginx::Stream::Connection.stream_status`), the next phase for `Nginx::Stream::OK`, the wait of the session for `Nginx::Stream::DONE` and `Nginx::Stream::AGAIN`, and the end of the session for `Nginx::Stream::ABORT` or another status, and for an exception, which `error.log` records.
 This holds since v2.7.3; up to v2.7.2 a session whose code raised or set a status other than `Nginx::Stream::DECLINED` after the sleep was neither ended nor continued, and an exception after the sleep also aborted the next session.
 
-In a block that a method written in C calls, such as the block of `String#gsub`, the code cannot sleep: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer before the exception leaves it, so code that rescues it and sleeps again sleeps as long as it asks, and a `Fiber.yield` that the code calls itself afterwards is handled as one without that wait (since v3.0.0). Call `Nginx::Stream::Async.sleep` outside such a block.
+In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the code cannot sleep: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer before the exception leaves it, so code that rescues it and sleeps again sleeps as long as it asks, and a `Fiber.yield` that the code calls itself afterwards is handled as one without that wait (since v3.0.0). Call `Nginx::Stream::Async.sleep` outside such a block, or in one that can wait: for `sort`, use `sort_by` and sleep in its block.
 
 While the code of a TCP session sleeps, nginx reads nothing from the client, also on a `listen ... proxy_protocol`: the bytes that the client sends then stay for the phase after the code, such as `proxy_pass`, which sends them to the upstream. This holds since v3.0.0 and v2.7.4.
 

@@ -1,5 +1,5 @@
 # What a Rack application reads from env["rack.input"], and the StringIO of
-# ksss/mruby-stringio behind it (test/t/cases/rack_input.rb).
+# mrbgems/mruby-stringio behind it (test/t/cases/rack_input.rb).
 
 # The value of the block, or the class of what it raised.
 result = lambda do |&block|

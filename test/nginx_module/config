@@ -1,0 +1,8 @@
+# A module of the test nginx, which test.sh adds with --add-module: see
+# ngx_http_test_status_filter_module.c. Its header filter runs after the one of
+# ngx_mruby, as nginx's own image filter does, so it comes before ngx_mruby in
+# the list, right after the headers filter of nginx.
+ngx_addon_name=ngx_http_test_status_filter_module
+
+HTTP_FILTER_MODULES=$(echo "$HTTP_FILTER_MODULES" | sed "s/ngx_http_headers_filter_module/& $ngx_addon_name/")
+NGX_ADDON_SRCS="$NGX_ADDON_SRCS $ngx_addon_dir/ngx_http_test_status_filter_module.c"

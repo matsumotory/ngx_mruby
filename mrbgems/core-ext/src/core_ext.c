@@ -1,5 +1,5 @@
 /*
-** core_ext.c - Array.new, Array#index and Array#delete with a block
+** core_ext.c - the gem, and Array.new, Array#index and Array#delete with a block
 **
 ** These three methods are C functions in mruby 4.1, and a fiber cannot leave
 ** a block that a C function called: Fiber.yield raises FiberError ("can't
@@ -17,21 +17,15 @@
 ** See Copyright Notice in ngx_http_mruby_module.c
 */
 
-#include <mruby.h>
+#include "core_ext.h"
 #include <mruby/array.h>
-#include <mruby/class.h>
 #include <mruby/internal.h>
 #include <mruby/presym.h>
-#include <mruby/proc.h>
 
 static mrb_func_t core_initialize, core_index, core_delete;
 
-/* The C function that Array has for mid when the gem is initialized, or NULL
-   when it has none or the method is written in Ruby. The functions are the
-   same in every mrb_state. */
-static mrb_func_t core_func(mrb_state *mrb, mrb_sym mid)
+mrb_func_t core_ext_func(mrb_state *mrb, struct RClass *c, mrb_sym mid)
 {
-  struct RClass *c = mrb->array_class;
   mrb_method_t m = mrb_method_search_vm(mrb, &c, mid);
 
   if (MRB_METHOD_UNDEF_P(m) || !MRB_METHOD_FUNC_P(m)) {
@@ -139,9 +133,9 @@ void mrb_core_ext_gem_init(mrb_state *mrb)
 {
   struct RClass *a = mrb->array_class;
 
-  core_initialize = core_func(mrb, MRB_SYM(initialize));
-  core_index = core_func(mrb, MRB_SYM(index));
-  core_delete = core_func(mrb, MRB_SYM(delete));
+  core_initialize = core_ext_func(mrb, a, MRB_SYM(initialize));
+  core_index = core_ext_func(mrb, a, MRB_SYM(index));
+  core_delete = core_ext_func(mrb, a, MRB_SYM(delete));
   if (core_initialize != NULL) {
     mrb_define_private_method_id(mrb, a, MRB_SYM(initialize), core_ext_ary_initialize, MRB_ARGS_OPT(2));
   }
@@ -157,6 +151,10 @@ void mrb_core_ext_gem_init(mrb_state *mrb)
   mrb_define_private_method_id(mrb, a, MRB_SYM(__core_len), core_ext_ary_len, MRB_ARGS_NONE());
   mrb_define_private_method_id(mrb, a, MRB_SYM(__core_at), core_ext_ary_at, MRB_ARGS_REQ(1));
   mrb_define_private_method_id(mrb, a, MRB_SYM(__core_set), core_ext_ary_set, MRB_ARGS_REQ(2));
+
+  core_ext_init_arguments(mrb);
+  core_ext_init_aref(mrb);
+  core_ext_init_parameters(mrb);
 }
 
 void mrb_core_ext_gem_final(mrb_state *mrb)

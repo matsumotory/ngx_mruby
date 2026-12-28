@@ -19,10 +19,13 @@ module SuitePart
   # parts: with the same code, mcp_checks.rb took 650 seconds in part 2 of 2 and
   # 1249 in part 1 of 2. In the first run, part 1 of 2 reached the limit of the
   # job in signature_remote_keys.rb: the times of that case and of the cases
-  # after it in that part are from the second run.
+  # after it in that part are from the second run. event_change.rb (1379 seconds
+  # there) and mcp_checks.rb (1249) send fewer requests under valgrind since these
+  # runs: their weights are the times with the share that is left of their time,
+  # 582 of 1133 seconds and 434 of 534, measured in a container on linux/arm64.
   WEIGHTS = {
-    'event_change.rb' => 1379,
-    'mcp_checks.rb' => 1249,
+    'mcp_checks.rb' => 1015,
+    'event_change.rb' => 708,
     'shared_dict.rb' => 419,
     'signature_http_message.rb' => 362,
     'signature_remote_keys.rb' => 324,

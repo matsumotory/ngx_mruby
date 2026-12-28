@@ -6,6 +6,7 @@
 
 #include "ngx_http_mruby_filter.h"
 
+#include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -15,7 +16,8 @@
 
 static mrb_value ngx_mrb_get_filter_body(mrb_state *mrb, mrb_value self)
 {
-  ngx_http_request_t *r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER), "Nginx::Filter#");
+  ngx_http_request_t *r =
+      ngx_http_mrb_set_refusal_require(mrb, NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER), "Nginx::Filter#")->on;
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(mrb, r);
 
   /*

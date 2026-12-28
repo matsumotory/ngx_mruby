@@ -21,10 +21,12 @@ name: test
 #   them. The label full-matrix (the check pull request before a tag) runs
 #   every cell and soak, whatever the files;
 # - a push to a branch (master, next, v*.x): only changes, files and ci-ok.
-#   These branches take changes only through pull requests, and condition 2
+#   master and next take changes only through pull requests, and condition 2
 #   of "Review and merge" in AGENTS.md says when the run of a pull request
 #   still stands for its merge; the rulesets do not require an up-to-date
-#   branch;
+#   branch. v2.x takes no pull requests until v3 is promoted: an
+#   administrator updates it to the tip of master after each merge there, so
+#   its commits are those of master;
 # - a push of a v* tag, and "Run workflow" without the input "base" or with
 #   the input "valgrind" (the nightly run): every cell of the build matrix
 #   and soak; "Run workflow" with "base" alone, as for a pull request

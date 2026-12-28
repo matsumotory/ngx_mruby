@@ -1,7 +1,9 @@
 # An mruby_set handler that waits in Nginx::Async.sleep sets its variable,
 # and the request goes on as without the wait: the status that the code sets
 # with Nginx.return does not end the handler, and an exception after the
-# sleep answers 500 (without a wait, the variable is empty then).
+# sleep answers 500 (without a wait, the variable is empty then, except after
+# a call that raises there on v3, such as Nginx::Async::HTTP.sub_request, which
+# answers 500: test/t/cases/set_refusal.rb).
 # Config: test/conf/conf.d/83-async-set-var.conf (port 18182) and
 # test/html/async_set_var.rb.
 
@@ -53,12 +55,10 @@ ASYNC_SET_VAR_WAITS = {
   ['/set/WAIT/raise', 'that raises after the sleep answers 500', %w[sleep],
    ['HTTP/1.1 500 Internal Server Error', '<title>500 Internal Server Error</title>', false]],
   # Nginx::Async::HTTP.sub_request raises a RuntimeError in an mruby_set
-  # handler: without a wait the variable is empty, as after any exception
-  # there, and after a sleep the request gets 500
-  ['/set/nowait/sub_request', 'that calls Nginx::Async::HTTP.sub_request gets a RuntimeError and leaves its variable empty',
-   %w[nowait], ['HTTP/1.1 200 OK', 'value=', true]],
-  ['/set/WAIT/sub_request', 'that calls Nginx::Async::HTTP.sub_request after the sleep gets a RuntimeError and answers 500',
-   %w[sleep], ['HTTP/1.1 500 Internal Server Error', '<title>500 Internal Server Error</title>', false]],
+  # handler, and the request gets 500, also without a wait
+  # (test/t/cases/set_refusal.rb)
+  ['/set/WAIT/sub_request', 'that calls Nginx::Async::HTTP.sub_request gets a RuntimeError and answers 500',
+   %w[nowait sleep], ['HTTP/1.1 500 Internal Server Error', '<title>500 Internal Server Error</title>', false]],
   # a value that cannot be converted to a String answers 500: its to_s
   # raises, is missing, or does not return a String
   ['/set/WAIT/to_s_raises', 'whose value cannot be converted to a String answers 500', %w[nowait sleep],

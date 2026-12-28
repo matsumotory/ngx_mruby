@@ -70,6 +70,41 @@ void ngx_http_mrb_fiber_set_status(ngx_mrb_exec_t *exec, ngx_int_t status);
 ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 
 /*
+// Nginx.redirect with a local URI, Nginx::Async::HTTP.sub_request, Nginx.rputs
+// and Nginx.echo could answer or end the request in an mruby_set handler on
+// v2, and raise a RuntimeError there on v3. When the code made such a call and
+// an exception ends it, that of the call or another one, the request ends with
+// 500 instead of going on with an empty variable: a request that the code
+// meant to refuse must not reach its upstream.
+//
+// ngx_http_mrb_fiber_mark_set_refusal keeps in the record of the handler that
+// the code made such a call, before the call raises; it does nothing in the
+// other handlers and without a context. ngx_http_mrb_fiber_set_refusal reads
+// it. ngx_http_mrb_set_refusal_require is ngx_mrb_exec_require for these
+// calls.
+//
+// The same holds for exit, which ended the worker on v2, and for the calls
+// that work or do nothing on v2 and raise on v3: Nginx::Filter#body, an
+// assignment that nginx does not take (ngx_mrb_var_assign),
+// Nginx::Upstream#server= with a host name, and a Content-Length of
+// Nginx::Headers_out that is not one length. On v2 the code after them could
+// refuse the request.
+*/
+void ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_t *exec);
+ngx_flag_t ngx_http_mrb_fiber_set_refusal(ngx_http_mrb_fiber_t *record);
+
+static ngx_inline ngx_mrb_exec_t *ngx_http_mrb_set_refusal_require(mrb_state *mrb, ngx_uint_t allowed, const char *name)
+{
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_current(mrb);
+
+  if (exec == NULL || !(allowed & NGX_MRB_EXEC_BIT(exec->kind))) {
+    ngx_http_mrb_fiber_mark_set_refusal(exec);
+    ngx_mrb_exec_raise(mrb, exec, allowed, name);
+  }
+  return exec;
+}
+
+/*
 // Nginx.redirect with a local URI in a post_read, server rewrite, rewrite,
 // access or content handler: the URI is kept in the record of the handler
 // whose fiber runs now in exec, and the internal redirect is made when the handler

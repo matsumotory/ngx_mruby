@@ -28,20 +28,25 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: `v3.0.0-rc.5`, the release candidate with the four parts of
-step 9 of section 6. (a), the MCP gateway parts
-([mcp-gateway.md](archive/mcp-gateway.md)), is in `v3.0.0-rc.4`, part A
-since #1034 and part B since #1038. On `next` are (b),
-`Nginx::Async::HTTP.sub_request` with a method, a body and headers
-([sub-request-options.md](archive/sub-request-options.md)), (c), the
-event filter that changes events
-([sse-event-edit.md](archive/sse-event-edit.md)), and (d), the signature
-verification API
-([signature-verification.md](archive/signature-verification.md)).
-v3.0.0 follows when rc.5, or a
-later release candidate, has been out for two weeks without a defect that
-blocks the release (items 19 and 20 of section 7); then the steps of
+Next step: `v3.0.0-rc.6`, with the results of v2.8.3 that scripts need at the
+move to v3 (500 for `mruby_set` code that refuses a request with a call that
+raises there, and the methods in `mrbgems/core-ext`) and the other
+corrections of its notes ([v3.0.0.md](../releases/v3.0.0.md)); then v3.0.0.
+Each comes after the check of "Before the tag" in `docs/releases/README.md`,
+and after v3.0.0 come the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
+`v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
+section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
+`Nginx::Async::HTTP.sub_request` with a method, a body and headers
+([sub-request-options.md](archive/sub-request-options.md)), the event filter
+that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
+signature verification API
+([signature-verification.md](archive/signature-verification.md)).
+
+Waits for: the decision to release v3.0.0, which is made at that time (item 19
+of section 7, amended on 2026-12-27). No date and no period is set. What has
+to hold is that no defect reported against the last release candidate blocks
+the release.
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory
@@ -511,10 +516,10 @@ Facts the rows below rest on, checked against the cited page on 2026-10-04
   gateway, Claude Code aborts a stream after 300 seconds without a byte and
   runs no first-byte deadline ("Network configuration"); it waits for the
   response headers up to `API_TIMEOUT_MS`, 600,000 ms by default ("Errors").
-- A Messages API request can be up to 32 MB (API "Errors", request size
-  limits). In a stream, `message_start` carries the first usage values and
-  `message_delta` the cumulative ones, so the output tokens are known at the
-  end ("Streaming messages").
+- A Messages API request can be up to 128 MB (API "Errors", request size
+  limits, read 2026-12-26; 32 MB before 2026-10-28). In a stream,
+  `message_start` carries the first usage values and `message_delta` the
+  cumulative ones: the output tokens are known at the end ("Streaming messages").
 - Codex speaks only the Responses API: it rejects `wire_api = "chat"`, and a
   custom provider uses the WebSocket transport only when
   `supports_websockets` is set, which defaults to false
@@ -588,7 +593,7 @@ What the measurements show:
   for the events it lists.
 - `JSON.parse` of the whole body costs about 24,100 Ir per KB without the GC
   (the 64 KB row minus the 2 KB row, over the 62 KB between them), while a
-  Messages request can be 32 MB. Routing needs one field, so the JSON body
+  Messages request can be 128 MB. Routing needs one field, so the JSON body
   read below returns one value, read in C.
 - The authentication check in Ruby (2.3 H) costs more than proxying the 2 KB
   request without Ruby (1.85 H). It is the baseline for the Pillar B changes
@@ -609,7 +614,7 @@ v3.0.0):
 | Log handlers before `access_log`: ngx_mruby's log-phase handlers run before nginx's log module (done by [#770](https://github.com/matsumotory/ngx_mruby/pull/770), which puts them at the front of the log phase in `ngx_http_mruby_handler_init`; before it they were appended after it), and an exception in a log handler does not change the status that `access_log` and later log-phase handlers see. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The cost, the tokens and the estimate for a cut stream that the log handler computes reach the access log line of the same request. | B | behavior (`access_log` and later log-phase handlers see what the mruby log handlers set) | 4 |
 | Variable declaration (optional): `mruby_variable $name [value];` declares a variable that Ruby may assign, without a `set` that runs. serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | A server rewrite handler sets the variables of `proxy_set_header` and `access_log` without a declaration-only `location`: a server-level `set` runs after the handler in the same phase and would overwrite its values. | B (with the `Nginx::Var` row) | additive | 4 |
 | Shared dictionary (the Pillar C row, done by [#898](https://github.com/matsumotory/ngx_mruby/pull/898)): `mruby_shared_dict NAME SIZE [evict];` and `Nginx::SharedDict[name]` with `get`, `set` with a TTL, an atomic `incr` with a TTL and an option not to create a missing key, `delete`, `keys(prefix)`, and an entry count for the soak test. serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`mcp-tool-profiles`](edge-control.md#mcp-tool-profiles), [`mcp-progressive-retrieval`](edge-control.md#mcp-progressive-retrieval), [`llm-api-fallback`](edge-control.md#llm-api-fallback), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | Token and money counters per key and period, a cooldown per provider credential after a 429, and counters per key and model for a metrics endpoint, shared by the workers of one host. A zone with the same name and size survives a reload. | C | additive | 7a |
-| JSON body read (done by [#930](https://github.com/matsumotory/ngx_mruby/pull/930), designed in [json-body-read.md](archive/json-body-read.md)): `Nginx::Request#body_json(path)` returns one value of the JSON request body, read in C from memory or from nginx's temporary file, without a Ruby String of the whole body. If the top-level key that the path starts with appears more than once, `body_json` raises an error instead of choosing one of the values, and the handler rejects the request with 400: receivers disagree on repeated names, and many keep only the last pair (RFC 8259, section 4), so a read that kept the first `model` could approve one model while the upstream serves another. To find a repeat, the read goes on to the end of the top-level object. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`semantic-cache`](edge-control.md#semantic-cache). | Routing by `model` at a cost that does not grow like `JSON.parse` (above), up to the 32 MB of the Messages API, which is above the 10 MiB limit of a Ruby String in the default build (`MRB_STR_LENGTH_MAX` in `build_config.rb`). | C | additive | 7b |
+| JSON body read (done by [#930](https://github.com/matsumotory/ngx_mruby/pull/930), designed in [json-body-read.md](archive/json-body-read.md)): `Nginx::Request#body_json(path)` returns one value of the JSON request body, read in C from memory or from nginx's temporary file, without a Ruby String of the whole body. If the top-level key that the path starts with appears more than once, `body_json` raises an error instead of choosing one of the values, and the handler rejects the request with 400: receivers disagree on repeated names, and many keep only the last pair (RFC 8259, section 4), so a read that kept the first `model` could approve one model while the upstream serves another. To find a repeat, the read goes on to the end of the top-level object. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`semantic-cache`](edge-control.md#semantic-cache). | Routing by `model` at a cost that does not grow like `JSON.parse` (above), up to the 128 MB of the Messages API, which is above the 10 MiB limit of a Ruby String in the default build (`MRB_STR_LENGTH_MAX` in `build_config.rb`). | C | additive | 7b |
 | SSE event filter (done by [#931](https://github.com/matsumotory/ngx_mruby/pull/931), designed in [sse-event-filter.md](archive/sse-event-filter.md), except two parts that stay here as remaining work: the C-side measures of named JSON fields and the count of the characters of text deltas; section 7 of the design says why. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own): `mruby_output_event_filter` (file and `_code`) with a list of event names, C-side measures of named JSON fields and a size limit per event; `Nginx::Filter::Event` with `#name`, `#data` and `#json(path)`. ngx_mruby frames the stream in C by the HTML Standard's event stream rules and runs Ruby once per complete listed event, which Ruby reads. The filter only reads (section 7, item 13): every byte of the stream, the listed events included, goes on to the client unchanged as it arrives. A listed event larger than the size limit (proposed default 1 MiB) is not given to Ruby; a variable names it for the access log, and its bytes go on unchanged. The terminal `response.*` events of the Responses API carry the whole `Response` object, so a Responses proxy sets the limit above the responses it expects. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Usage from `message_start` and `message_delta` (Messages) and from the terminal `response.*` events (Responses) with a fixed number of Ruby calls per request; counts of events and of the characters of text deltas, to estimate the output of a cut stream; variables for `access_log` without Ruby: the event count, the last event name, and the time to the first event from the start of the upstream attempt that served it. Today `mruby_output_body_filter` reads only a response of known length, as one buffer, and passes a stream on unread (`src/http/ngx_http_mruby_module.c:1826-1838`). | C, on the filter typing and merge of Pillar B | additive | 7b |
 | Upstream peer hook (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899), designed in [upstream-peer-hook.md](archive/upstream-peer-hook.md)): ngx_mruby wraps the peer functions (`init`, `get`, `free` and the others) of every `upstream {}` block and of the addresses that directives such as `proxy_pass` name, outside the keepalive module, only when a directive of the `http {}` block uses the hook (the first-byte deadline, later the balancer API), as the Pillar B row registers phase handlers only where a directive exists. For a location without such a directive, the wrapper calls nginx's functions and does nothing else. serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | The place, per request and per attempt, where the first-byte deadline and the balancer API attach. | C | none | 7c |
 | First-byte deadline (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899)): `mruby_upstream_first_byte_timeout TIME;` per location, on the peer hook. `proxy_read_timeout` stays the idle timeout between reads, and `keepalive ... local` keeps matching connections to their location. serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | A provider that accepts a request and sends no response header is given up after the deadline (nginx's usual upstream timeout: 504, or the next server when `proxy_next_upstream timeout` is set), while `proxy_read_timeout` stays above the 300 seconds without a byte that Claude Code allows a stream. | C | additive | 7c |
@@ -798,8 +803,7 @@ demand from users.
    [the guide](../guides/signed-agents.md)).
    Their rows are in section 4, "Agent proxy: the v3 use case", except
    (a), whose design is in its proposal, as are those of (b) and (c). `v3.0.0-rc.5` is tagged when the
-   four are on `next`, and v3.0.0 follows two weeks after the last release
-   candidate (item 19).
+   four are on `next`. When v3.0.0 follows is decided at that time (item 19).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 
@@ -1027,12 +1031,13 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
     - nginx 1.31.11 and 1.30.9 and mruby 4.1.1, a security release of
       mruby, all released on 2026-12-09 (UTC), change the binary after
       `v3.0.0-rc.1`. They land on `next` first; then `v3.0.0-rc.2` is
-      tagged, and v3.0.0 follows when the last release candidate has been
-      out for two weeks without a reported defect that blocks the
-      release. The fix of such a defect leads to a new release candidate,
-      and the two weeks count from it. Reason: the updates reach users in
-      a release candidate before the stable tag, and its users have time
-      to report.
+      tagged, and v3.0.0 follows a release candidate without a reported
+      defect that blocks the release. The fix of such a defect leads to a
+      new release candidate. Reason: the updates reach users in a release
+      candidate before the stable tag. No date and no period is set:
+      when v3.0.0 is released is decided at that time, from the state of
+      the last release candidate and the reports against it (amended on
+      2026-12-27; before, it was to be out for two weeks).
     - The last v2 release on `master` (condition 3 of the promotion) is
       v2.8.0, or a later v2 release when one is tagged on `master` before
       step 1 of the promotion. v2.8.0 moves the bundled mruby of the v2
@@ -1101,10 +1106,10 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
       2026-12-21; before, `v3.0.0-rc.4` was to have the four).
       `v3.0.0-rc.4` was published before that, with (a) and the other
       changes since `v3.0.0-rc.3`, so that users can try them while (b)
-      to (d) are built. v3.0.0 follows when rc.5, or a later release
-      candidate, has been out for two weeks without a defect that blocks
-      the release, the condition of item 19: (b) to (d) change the binary,
-      and each such change reaches users in a release candidate first.
+      to (d) are built. v3.0.0 follows rc.5, or a later release
+      candidate, without a defect that blocks the release, the condition
+      of item 19: (b) to (d) change the binary, and each such change
+      reaches users in a release candidate first.
     - Rationale, from a survey of primary sources on 2026-12-20 (section 9):
       - Most model API and MCP gateways offer external guardrails, a
         semantic cache and the validation of tokens. Each needs a call

@@ -27,6 +27,14 @@
 # long, as the one number of the ranges that is not a port expects (see
 # "Ports" in docs/test/README.md).
 #
+# A "listen" of test/conf that has only a port, or an address that stands for
+# every one (*, 0.0.0.0, [::]), fails as well, wherever it is on its line, and
+# so does such an :address of add_listener, when both are on one line: nginx
+# would listen on every address of the machine, and some locations of the suite
+# run code that the request has. The line has 127.0.0.1:PORT instead, or, when
+# a case needs every address, a comment "# every address: " with the reason at
+# its end. Configurations that a case writes itself are not checked.
+#
 # It prints one line with the number of files and of numbers moved, and
 # exits 0, or 1 with the reason.
 
@@ -36,6 +44,11 @@ RANGES = [12345..12399, 18080..18399].freeze
 SOURCES = ['test/t', 'test/conf', 'test/html', 'test/soak/mock_llm.rb', 'test/soak/http_client.rb',
            'examples/agent-proxy'].freeze
 NUMBER = /(?<![0-9A-Za-z_])([0-9]{5})(?![0-9A-Za-z_])/.freeze
+PORT_ONLY = /(?:\*:|0\.0\.0\.0:|\[::\]:)?[0-9]+/.freeze
+LISTENS = [/(?:\A|[\s;{}])listen\s+["']?#{PORT_ONLY}(?=["'\s;])/,
+           /\badd_listener\b.*\baddress(?::|["']?\s*=>)\s*["']#{PORT_ONLY}["']/].freeze
+COMMENT = /(?:\A|[\s;{}])#(?!\{).*/.freeze
+EVERY_ADDRESS = /\s# every address: \S/.freeze
 UNDERSCORED = /(?<![0-9A-Za-z_])([0-9]{2})_([0-9]{3})(?![0-9A-Za-z_])/.freeze
 
 def finish(status, message)
@@ -84,6 +97,15 @@ SOURCES.each do |source|
 
           finish(1, "#{path}:#{number}: write the port #{high}_#{low} as #{high}#{low}, " \
                     'so that the port offset reaches it')
+        end
+      end
+      if path.start_with?('test/conf/')
+        content.each_line.with_index(1) do |line, number|
+          code = line.sub(COMMENT, '')
+          next if LISTENS.none? { |listen| code.match?(listen) } || line.match?(EVERY_ADDRESS)
+
+          finish(1, "#{path}:#{number}: \"#{line.strip}\" listens on every address of the machine; write 127.0.0.1:PORT, " \
+                    'or "# every address: " and the reason after it')
         end
       end
       content = content.gsub(NUMBER) do

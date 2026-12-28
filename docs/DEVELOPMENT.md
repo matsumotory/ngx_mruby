@@ -363,6 +363,22 @@ next run.
   `ngx_mrb_exec_require` with the mask of the phase handlers, and makes no
   redirect: no handler of a request runs inside the Ruby call of another
   one (decision 1 of [docs/proposals/archive/core-alpha1.md](proposals/archive/core-alpha1.md)).
+- In `mruby_set` handlers, that exception and those of
+  `Nginx::Async::HTTP.sub_request`, `Nginx.rputs`, `Nginx.echo` and
+  `Nginx::Filter#body` come from `ngx_http_mrb_set_refusal_require`, which
+  notes in the record of the handler that the code made such a call
+  (`ngx_http_mrb_fiber_mark_set_refusal`). An assignment that
+  `ngx_mrb_var_assign` refuses, a host name for `Nginx::Upstream#server=`, a
+  `Content-Length` for `Nginx::Headers_out#[]=` that is not one length, and
+  the `SystemExit` of `exit` when it ends the code are noted as well. When an exception ends the code after that, whichever it is,
+  `ngx_mrb_run_request` returns `NGX_ERROR`, for which ngx_devel_kit ends the
+  rewrite script with 500; without such a call it gives the variable an empty
+  value and returns `NGX_OK`. On v2 the code could refuse a request with
+  these calls or after them, so a request must not go on when they raise. A
+  method that works in an `mruby_set` handler on v2 and raises there on v3
+  notes its call too. The record carries the note, not the exception, because
+  another exception can take the place of that of the call: one of an
+  `ensure`, or a `raise` without an argument in a `rescue`.
 
 ### Stream: a wait and its end
 
@@ -623,9 +639,8 @@ four:
 The owner checks that all of these hold and gives the go before step 1:
 
 1. A `v3.0.0-rc.N` pre-release is tagged on `next`, CI passed on it, and no
-   defect reported against it blocks the release. The last release
-   candidate has been out for at least two weeks without such a report (see
-   "Decisions on the promotion" below).
+   defect reported against it blocks the release. No date and no period is
+   set for the release (see "Decisions on the promotion" below).
 2. The v3 migration guide and the release notes of v3.0.0 are complete.
 3. The last v2 release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. v2 fixes merged after that tag
@@ -808,10 +823,11 @@ before step 1.
   branch of the next minor release (v3.1), with pre-release tags, so that
   `master` is the released v3 line that users of the default branch build, as
   it is the released v2 line today.
-- **How long the last release candidate stays out before v3.0.0.** At least
-  two weeks without a new report that blocks the release. After nginx 1.31.11
-  and 1.30.9 and mruby 4.1.1 land on `next`, `v3.0.0-rc.2` is tagged, and the
-  two weeks count from the last release candidate.
+- **How long the last release candidate stays out before v3.0.0.** No date
+  and no period is set. When v3.0.0 is released is decided at that time, from
+  the state of the last release candidate and the reports against it, which
+  a period set in advance does not show (amended on 2026-12-27; before, it
+  was to be out for two weeks).
 - **How a fix that both lines need travels after the promotion.** It is
   merged into `master` first and backported to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.

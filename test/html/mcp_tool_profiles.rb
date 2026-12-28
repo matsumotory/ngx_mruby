@@ -72,15 +72,26 @@ end
 # Ask the service, with the page that the client asked for.
 names = %w[Authorization Origin Content-Type Accept
            MCP-Protocol-Version Mcp-Method]
-res = Nginx::Async::HTTP.sub_request(v.mcp_tools,
-  method: "POST",
-  headers: names.map { |name| [name, r.headers_in[name]] }.to_h,
-  body: JSON.generate(
-    "jsonrpc" => "2.0", "id" => mcp.id, "method" => "tools/list",
-    "params" => {
-      "cursor" => mcp.cursor,
-      "_meta" => r.body_json("params", "_meta"),
-    }.compact))
+begin
+  res = Nginx::Async::HTTP.sub_request(v.mcp_tools,
+    method: "POST",
+    headers: names.map { |name| [name, r.headers_in[name]] }.to_h,
+    body: JSON.generate(
+      "jsonrpc" => "2.0", "id" => mcp.id, "method" => "tools/list",
+      "params" => {
+        "cursor" => mcp.cursor,
+        "_meta" => r.body_json("params", "_meta"),
+      }.compact))
+rescue ArgumentError => e
+  # A header of the client has a control character. The message has
+  # its name, and not its value.
+  return Nginx::MCP.answer(400, Nginx::MCP::INVALID_REQUEST,
+    "Invalid Request: #{e.message}")
+rescue Nginx::JSONError, JSON::GeneratorError
+  # _meta or the cursor has a value that cannot be written again, such
+  # as 1e400, or a name that comes twice.
+  return Nginx::MCP.answer(400, Nginx::MCP::PARSE_ERROR, "Parse error")
+end
 
 # The response to this request, in JSON or in an SSE stream.
 message = JSON.parse(res.body) rescue

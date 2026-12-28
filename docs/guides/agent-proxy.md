@@ -47,8 +47,9 @@ access handler `AgentProxy.admit` checks the key, the `model` of the body
 and the budgets of the key, and chooses the provider. The event filter
 hands the events with the usage (`message_start`, `message_delta` and the
 terminal `response.*` events) to `AgentProxy.read_usage` while the stream
-passes, and the log handler `AgentProxy.charge` charges the usage to the
-key before `access_log` writes the line:
+passes, and the body reader lets `AgentProxy.read_answer` read the usage of
+an answer without a stream at its end. The log handler `AgentProxy.charge`
+charges the usage to the key before `access_log` writes the line:
 
 ```nginx
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
@@ -58,11 +59,11 @@ proxy_set_header Authorization $agent_upstream_authorization;
 proxy_set_header Accept-Encoding "";
 ```
 
-The event filter does not decode a compressed stream, so the proxy clears
-`Accept-Encoding` before the request goes to the provider. `tables.rb`
-holds the keys, the models and the providers. A model names the path of
-its API, its provider, the provider of the same API that gets the request
-when the first answers 529, and the prices of its input, output and
+The event filter and the body reader do not decode a compressed response, so
+the proxy clears `Accept-Encoding` before the request goes to the provider.
+`tables.rb` holds the keys, the models and the providers. A model names the
+path of its API, its provider, the provider of the same API that gets the
+request when the first answers 529, and the prices of its input, output and
 prompt-cache tokens:
 
 ```ruby
@@ -217,12 +218,14 @@ compresses its stream clears `Accept-Encoding`.
 [The reference proxy](#run-the-reference-proxy) puts these parts together
 in one configuration for Claude Code and Codex: the token and money
 budgets of each key in a shared dictionary, charged by the log handler
-from the usage of the stream, the tokens of prompt caching included, the
+from the usage of the response, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. A stream that the client leaves before the event with
-the usage is charged by an estimate from the events that passed. It does not
-charge a response without a stream;
+upgrade to WebSocket and for a background response of the Responses API,
+whose answer comes without the usage. The usage comes from the events of a
+stream, or from the JSON of an answer without one. A response whose usage
+the proxy cannot read, such as a stream that the client leaves before the
+event with the usage, is charged by an estimate;
 [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
@@ -344,6 +347,14 @@ confirmed the query `?beta=true` and the 404 of `HEAD /api/hello`:
   sends the query on.
 - `anthropic-version` and `anthropic-beta` reach the provider unchanged; the
   proxy replaces only the two credential headers.
+- In auto mode, Claude Code can ask the provider to review tool calls: a
+  value of `anthropic-beta` goes with the field `safeguards` of the body, and
+  the review comes back in `safeguard_results`, in the last `message_delta`
+  or at the top of an answer without a stream (from the documentation of
+  2026-12-26). The proxy passes the header, the body and the response on byte
+  for byte, which `agent_reference.rb` checks for both forms of the response.
+  An event filter with the parameter `change` keeps the field as long as its
+  code does not replace the data of that event.
 - The discovery request has a timeout of 3 seconds, and a redirect fails
   it, so `/v1/models` is answered by the proxy itself.
 - `retry-after` is read as seconds; above 60, Claude Code shows the error
@@ -423,7 +434,10 @@ ngx_mruby.
 
 With the module built, these lines trace the requests of the reference
 proxy. The span attributes read the variables that `AgentProxy.admit` and
-`AgentProxy.route` assign in the access phase:
+`AgentProxy.route` assign in the access phase and `AgentProxy.charge` at the
+end of the request. The `gen_ai.*` names are those of the OpenTelemetry
+semantic conventions for generative AI, in the version that
+[the observability guide](observability.md#the-sample) names:
 
 ```nginx
 load_module modules/ngx_otel_module.so;
@@ -434,12 +448,29 @@ http {
     }
     otel_service_name agent-proxy;
 
+    map $uri $gen_ai_operation {
+        /v1/messages  chat;
+        /v1/responses chat;
+        default       "-";
+    }
+    # The providers of tables.rb by the names of the semantic conventions.
+    map $agent_provider $gen_ai_provider {
+        a       anthropic;
+        b       openai;
+        c       anthropic;
+        default "-";
+    }
+
     server {
         otel_trace on;
         otel_trace_context propagate;
         otel_span_attr agent.client $agent_client;
-        otel_span_attr gen_ai.request.model $agent_model;
         otel_span_attr agent.provider $agent_provider;
+        otel_span_attr gen_ai.operation.name $gen_ai_operation;
+        otel_span_attr gen_ai.provider.name $gen_ai_provider;
+        otel_span_attr gen_ai.request.model $agent_model;
+        otel_span_attr gen_ai.usage.input_tokens $agent_input_tokens;
+        otel_span_attr gen_ai.usage.output_tokens $agent_output_tokens;
         # the rest of the server of examples/agent-proxy/nginx.conf
     }
 }

@@ -1,7 +1,9 @@
 # Not part of the build context of the Dockerfile: git's directory, local
-# tools, and what a build in the checkout made for the host.
+# tools, the site, whose pictures are tens of megabytes, and what a build in the
+# checkout made for the host.
 .git
 .claude
+site
 build
 build_dynamic
 build_perf
