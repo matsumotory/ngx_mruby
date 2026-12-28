@@ -3,8 +3,8 @@
 // scroll by itself, by a timetable of its own (plan.js), and a reader who
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
-import { between, carried } from './screen.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, play, scroll } from './plan.js';
+import { FAR, between, carried } from './screen.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -88,10 +88,17 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
     let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k, ways = between(film.moves[i] ?? [], k);
     if (!a || !b) { // They are late. The nearest one that is there goes on as the camera does, or the film would stop and leap.
-      const near = reel.nearest(place);
-      if (near === null) return;
-      a = b = reel.get(near);
-      [shown, ways] = [0, Array(2).fill(carried(film.moves, near, place))];
+      const near = reel.nearest(place), sign = film.signs ? signAt(time) : -1, [comes, , , goes] = Object.values(WORDS)[partAt(time)];
+      // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its place.
+      const isOther = near === null || (Math.abs(near - place) > FAR && partAt(reel.timeOf(near)) !== partAt(time));
+      if (sign >= 0 && isOther && time >= comes && time <= goes) {
+        a = b = film.signs;
+        [shown, ways] = [0, Array(2).fill(placeOfSign(sign, form))];
+      } else {
+        if (near === null) return;
+        a = b = reel.get(near);
+        [shown, ways] = [0, Array(2).fill(carried(film.moves, near, place))];
+      }
     }
     screen.show({
       a, b, k: shown, ways, sharp: sharp?.texture, clear,
@@ -298,6 +305,11 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       wake();
     },
     wake,
+    /** The small pictures of all parts have come. */
+    sign(room) {
+      film.signs = room;
+      wake();
+    },
     /** The window has another size, and the same moment of the film stays. */
     fit() {
       if (scrollY <= scrollOfTime(END)) scrollTo({ top: scrollOfTime(Math.min(END, time)), behavior: 'instant' });

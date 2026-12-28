@@ -81,6 +81,7 @@ to a scroll position, and when the words of a scene are there.
 | `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
 | `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
 | `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
+| `signs` | a few seconds | a small picture of each part of the way, all in one file |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
 | To change | Look in |

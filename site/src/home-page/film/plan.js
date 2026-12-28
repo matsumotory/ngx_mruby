@@ -48,6 +48,23 @@ export const WORDS = {
 export const ANSWERS = { route: [34.0, 34.6], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
 /** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
 export const OFFERS = { route: [42.4, 42.8], budget: [65.39, 65.49], tools: [86.27, 86.35] };
+/** Which part a time belongs to: from the middle between the words of the one before and its own */
+const FROM = Object.values(WORDS).map(([comes], i, all) => (i ? (all[i - 1][3] + comes) / 2 : -Infinity));
+export const partAt = (time) => FROM.findLastIndex((from) => time >= from);
+/**
+ * The times of the small pictures that stand for a part of the way, all in one file (signs/). A reader who goes faster
+ * than the pictures come sees one of the part whose words are there, and never one of another part.
+ */
+export const SIGNS = [6, 12.6, 21, 28.2, 42.8, 54, 63, 79.8, 86.4, 95.6, 109.3, 120];
+/** How they stand in the file: across and down */
+export const SHEET = { pc: [2, 6], phone: [6, 2] };
+/** The number of the one for a time: the nearest of its part. The first screen has none, because its photograph is there. */
+export const signAt = (time) => SIGNS.reduce((best, at, i) => (partAt(at) === partAt(time) && (best < 0 || Math.abs(at - time) < Math.abs(SIGNS[best] - time)) ? i : best), -1);
+/** Where a place of picture `i` is in the file, as a matrix by rows */
+export function placeOfSign(i, form) {
+  const [across, down] = SHEET[form];
+  return [1 / across, 0, (i % across) / across, 0, 1 / down, Math.floor(i / across) / down, 0, 0, 1];
+}
 /** The ask that fits what the reader sees (asks.mjs) */
 export const askAt = (time) => (time < 21 ? 'docker' : time < 48 ? 'try-route' : time < 75 ? 'try-budget' : time < 101 ? 'try-tools' : 'docker');
 
