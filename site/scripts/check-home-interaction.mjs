@@ -311,6 +311,27 @@ async function checkPatches(page) {
   }
 }
 
+/** What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part */
+async function checkFirstPaint(page, url) {
+  let release;
+  const wait = new Promise((resolve) => { release = resolve; });
+  await page.route(({ pathname }) => /\.\w+$/.test(pathname), async (route) => { await wait; await route.continue(); });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 5000, polling: 50 }).catch(() => assert.fail('the first paint waits for another file than the HTML'));
+  const got = await page.evaluate(() => {
+    const isSeen = (element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }), photo = getComputedStyle(document.querySelector('.photo'), '::before');
+    return {
+      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
+      others: [...document.querySelectorAll('.part:not(.see) :is(.phrase, button, a)')].filter(isSeen).map((element) => element.textContent.trim()),
+      isBlurredThere: photo.display !== 'none' && photo.backgroundImage.startsWith('url("data:'),
+    };
+  });
+  assert.deepEqual(got, { missing: 0, others: [], isBlurredThere: true }, 'the first paint has the title, the button and the paints over the small photograph, and no word of a later part');
+  release();
+  await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
+  assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
+}
+
 /** Each sample gives the engine its paint, and the photograph stays the one of the choice. */
 async function checkPaints(page) {
   for (const scheme of [...SCHEMES.slice(1), SCHEMES[0]]) {
@@ -408,6 +429,17 @@ const WAYS = ['click', 'Enter', 'Space'];
 /** Two frames later: until everything stands where the last press has put it. Without scripts, a page calls nothing back, so a short while has to do. */
 const rests = (page) => Promise.race([page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); })), ...(page.hasNoScripts ? [page.waitForTimeout(150)] : [])]);
 const pillOf = (page) => page.locator('.home-header .pill');
+/** The button of the header is quiet, and its words can be read with the pointer on it as well: the white buttons have other colors. */
+async function checkPointer(page) {
+  await pillOf(page).hover();
+  await rests(page);
+  const lines = await page.evaluate(linesOf, { parts: '.home-header .pill' }), hidden = await page.addStyleTag({ content: '.home-header .pill { color: transparent !important; }' });
+  const measured = await contrasts(await page.screenshot({ scale: 'css' }), lines);
+  await hidden.evaluate((element) => element.remove());
+  assert.ok(measured.length > 0, 'the button of the header has words');
+  for (const { text, contrast } of measured) assert.ok(contrast >= 4.5, `with the pointer on it, "${text}" in the header has a contrast of ${contrast.toFixed(2)}`);
+  await page.mouse.move(0, 0);
+}
 const othersOf = (page) => page.locator('.more .link');
 const titleOf = (lang, name) => (name === 'words' ? HOME[lang].own : ASKS[lang][name].say.join(lang === 'ja' ? '' : ' '));
 // Notes what the page gives to the clipboard, which only Chromium lets a program read, and to another app.
@@ -730,10 +762,11 @@ async function checkNoScript(page, lang) {
   await page.waitForURL((url) => url.hash === '#agent');
   const list = page.locator('.ask-list button');
   assert.equal(await list.count(), IDS.length, 'without scripts, there is a list of the asks');
+  await rests(page);
+  assert.ok(await list.first().evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'without scripts, the button of the header leads to the asks');
   await checkContrast(page, [['.hand', 72]]);
   for (const [i, name] of IDS.entries()) {
     const button = list.nth(i), card = page.locator(`#card-${name}`), text = card.locator('.ask-text');
-    if (!i) assert.ok(await button.evaluate((el) => { const { top, bottom } = el.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), 'without scripts, the button of the header leads to the asks');
     await button.click();
     assert.ok(await text.isVisible() && await text.evaluate((el) => getComputedStyle(el).userSelect !== 'none'), `without scripts, ${name} opens its card, and its text can be selected`);
     assert.equal(await text.textContent(), askText(lang, name), `without scripts, the text of ${name}`);
@@ -1002,6 +1035,7 @@ async function checkRoute(browser, engine, route) {
     assert.ok(await areWhole(page, '.home h1'), 'the light leaves a part of the title in the dark');
     await page.evaluate(() => document.fonts.ready);
     await checkLayout(page, phone, true);
+    await checkPointer(page);
     assert.deepEqual(asked.filter((address) => /\/panel-/.test(address)), [], 'the film loads the pictures of the page of parts');
     await checkPaints(page);
     await noteCopies(page);
@@ -1124,6 +1158,7 @@ async function checkRoute(browser, engine, route) {
 async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
+  jobs.push(look(browser, at('the first paint'), { viewport }, (page) => checkFirstPaint(page, url)));
   jobs.push(look(browser, at('the layers of the lights'), { viewport, reducedMotion: 'reduce' }, async (page) => {
     await open(page, url);
     await checkPatches(page);

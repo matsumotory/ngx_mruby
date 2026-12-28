@@ -439,10 +439,12 @@ const inFilm = async (context, time, more) => { const page = await open(context,
 const CASES = {
   async 'the first screen comes without the film, and then come three bundles'(context) {
     const page = await open(context, { waits: false }), runs = () => [...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[4] ?? []))].map(Number).sort((a, b) => a - b);
-    await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
-    assert.deepEqual(page.asked.filter((url) => BUNDLE.test(url) || INDEX.test(url)), [], 'the first screen comes with something of the film');
-    // After some seconds they come on their own, and no more for a reader who does nothing.
+    // They come on their own, so that the first movement of a finger finds them, and no more for a reader who does nothing.
     await page.waitForFunction(() => window.draws > 0, null, { timeout: 15_000 });
+    const files = await page.evaluate(() => performance.getEntriesByType('resource').map(({ name, startTime, responseEnd }) => ({ name, startTime, responseEnd })));
+    const { responseEnd: photograph } = files.find(({ name }) => /\/see-/.test(name)), first = Math.min(...files.filter(({ name }) => BUNDLE.test(name)).map(({ startTime }) => startTime));
+    assert.ok(first >= photograph, `a picture of the film is asked for ${Math.round(photograph - first)} ms before the photograph is there`);
+    assert.ok(first - photograph < 1500, `the first pictures of the film are asked for only ${Math.round(first - photograph)} ms after the photograph is there`);
     await page.waitForTimeout(3000);
     assert.deepEqual(runs(), [0, 1, 2], 'the bundles for a reader who does not go down');
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
@@ -840,6 +842,7 @@ const CASES = {
     await page.waitForFunction((end) => Number(document.documentElement.dataset.time) === end, END, { timeout: 15_000 }).catch(() => assert.fail('a link to the asks does not lead to the end of the film'));
     await rests(page);
     assert.equal(await partOf(page), 'hand');
+    await page.waitForFunction(() => document.activeElement?.id === 'agent', null, { timeout: 3000 }).catch(() => assert.fail('a link to the asks does not give them the focus'));
     const other = await open(context, { waits: true });
     await start(other);
     for (const key of ['Tab', 'Enter']) await other.keyboard.press(key);
