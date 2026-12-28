@@ -19,6 +19,7 @@
     "check:styles": "node scripts/check-styles.mjs",
     "check:japanese-lines": "node scripts/check-japanese-lines.mjs",
     "check:offline": "sh scripts/check-offline-build.sh",
+    "check:home": "sh scripts/check-ci.sh --home",
     "check:browser": "sh scripts/check-ci.sh --browser",
     "check:ci": "sh scripts/check-ci.sh",
     "screenshots": "node scripts/screenshots.mjs",

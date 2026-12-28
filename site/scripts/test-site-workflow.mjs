@@ -60,7 +60,8 @@ for (const step of ['npm run build', 'scripts/build-v2.mjs --tree', 'npm test', 
 console.log(`check:ci runs every check of the build job of site.yml (${inBuild.size} scripts): PASS`);
 
 // The browser checks that the lanes of site.yml ran until 2026-11-02.
-const browser = local.split('browser_checks() {')[1].split('\n}')[0];
+const bodyOf = (name) => local.split(`\n${name}() {`)[1].split('\n}')[0];
+const browser = bodyOf('browser_checks').replace('film_check', () => bodyOf('film_check'));
 for (const command of [
   'check-styles.mjs --ja-face noto',
   'check-japanese-lines.mjs --ja-face noto\n',
@@ -76,3 +77,14 @@ assert.ok(!/--engine|--pages \/[^v]|SITE_CI_PAGES|SITE_CI_VERSION/.test(browser)
 assert.equal(pkg.scripts['check:ci'], 'sh scripts/check-ci.sh');
 assert.equal(pkg.scripts['check:browser'], 'sh scripts/check-ci.sh --browser');
 console.log('check:browser runs every browser check on every page, in both engines: PASS');
+
+// check:home takes the place of check:ci for a change of the home pages alone: all checks without a browser, and the
+// browser checks of these pages, each of which check:browser has as well.
+const home = bodyOf('home_checks').replace('film_check', () => bodyOf('film_check'));
+for (const command of ['check-home-film.mjs', 'check-home-interaction.mjs', 'check-styles.mjs --ja-face noto --pages /,/ja/', 'check-focus.mjs', 'check-cta-edges.mjs', 'check-lighthouse.mjs --page / --page /ja/']) {
+  assert.ok(home.includes(command), `check:home runs ${command}`);
+  assert.ok(browser.includes(command.split(' ')[0]), `check:browser runs ${command.split(' ')[0]} as well`);
+}
+assert.ok(/\[ "\$mode" = browser \] \|\| static_checks\n/.test(local), 'check:home runs the checks that need no browser');
+assert.equal(pkg.scripts['check:home'], 'sh scripts/check-ci.sh --home');
+console.log('check:home runs the checks without a browser and those of the home pages: PASS');
