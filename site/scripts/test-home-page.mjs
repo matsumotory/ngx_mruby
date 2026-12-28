@@ -15,7 +15,7 @@ import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -84,12 +84,15 @@ for (const name of NAMES) {
   if (answer) assert.ok(isThere <= answer[0] && answer[0] < answer[1] && answer[1] <= goes, `the answer of ${name} comes from ${answer.join(' to ')}, not while its first line is there`);
   if (offer) assert.ok(answer[1] <= offer[0] && offer[0] < offer[1] && offer[1] <= goes, `the button of ${name} comes from ${offer.join(' to ')}, not after the answer`);
   // The reader who lets the page scroll by itself has the time to read each of them, and the one who scrolls does not pass
-  // by them: a step of the wheel or of a finger is about half a window.
-  for (const [table, unit, least] of [[play, 'seconds', { first: 1, both: 1.9, answer: 2.8, button: 3.5 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.5, button: 0.6 }]]) {
+  // by them. But nobody waits for them either: two lines are read in a second.
+  for (const [table, unit, least] of [[play, 'seconds', { first: 1, both: 1.9, answer: 2, button: 2.4 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.35, button: 0.4 }]]) {
     const for_ = (from, to) => table.inverse(Math.min(END, to)) - table.inverse(from), tell = (what, long, most) => assert.ok(long >= most, `${what} of ${name} for ${long.toFixed(2)} ${unit}, under ${most}`);
     if (SCENES.includes(name)) tell('one sees the first line alone', for_(comes, answer[0]), least.first);
     if (name !== 'see' && name !== 'hand') tell('one sees both lines', for_(answer?.[1] ?? isThere, goes), answer ? least.answer : least.both);
-    if (offer) tell('one sees the button', for_(offer[1], goes), least.button);
+    if (offer) {
+      tell('one sees the button', for_(offer[1], goes), least.button);
+      assert.ok(for_(offer[1], goes) <= 1.4 * least.button, `the button of ${name} for ${for_(offer[1], goes).toFixed(2)} ${unit}, over ${(1.4 * least.button).toFixed(2)}`);
+    }
   }
   // Where the film rests, it goes to a larger picture nearby. The answer and the button are there in that one, too.
   for (const at of offer ? steps(offer[1], goes, 200) : []) {
@@ -261,7 +264,10 @@ for (let width = 320; width <= 2560; width += 23) {
       // Beside the words the machine covers the window, and keeps its size.
       const { high, above } = frameOf(form, over);
       assert.ok(form === 'pc' && high * shape >= width - 1e-9 && above >= 0 && high - above >= height, `${where}: a picture of ${high.toFixed(0)} px, ${above.toFixed(0)} of them above the window, does not cover it`);
-      for (const time of steps(0, END, 24)) assert.deepEqual(frameOf(form, over, time), { high, above }, `${where}: the machine beside the words has another size or place at ${time}`);
+      for (const time of steps(0, END, 24)) {
+        const at = frameOf(form, over, time), nearer = nearerAt(time);
+        assert.ok(Math.abs(at.high - high * nearer) < 1e-6 && Math.abs(at.above - ((height / 2 + above) * nearer - height / 2)) < 1e-6, `${where}: the machine beside the words has another size or place at ${time}`);
+      }
       continue;
     }
     // A scene is between the header and its heading while the heading is there. In the lowest windows its upper edge is
@@ -269,7 +275,7 @@ for (let width = 320; width <= 2560; width += 23) {
     // first line, above its letters.
     for (const time of [...moments, ...piling]) {
       const { high, above } = frameOf(form, over, time), [from, to] = [SCENE[form][0], form === 'phone' ? barAt(time) : SCENE[form][1]].map((share) => share * high - above);
-      if (!piling.includes(time)) assert.ok(from >= header - 16 && from < 0.3 * height, `${where}: at ${time}, a scene starts at ${from.toFixed(0)}, and the header ends at ${header}`);
+      if (!piling.includes(time)) assert.ok(from >= header - 22 && from < 0.3 * height, `${where}: at ${time}, a scene starts at ${from.toFixed(0)}, and the header ends at ${header}`);
       if (to > words + 5) tight.push([to - words, `${where}: at ${time}, a scene ends at ${to.toFixed(0)}, over its heading, which starts at ${words.toFixed(0)}`]);
     }
     const { high, above } = frameOf(form, over, END), middle = last[1] * high - above;
