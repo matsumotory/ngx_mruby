@@ -9,7 +9,7 @@ AIアプリケーションとモデルAPIの間にnginxを置き、Rubyでクラ
 [`examples/agent-proxy`](../../../examples/agent-proxy/README.md)には、プロキシと3つのモックが入っています。GitとDocker Composeで起動します。プロバイダのアカウントは不要です。
 
 ```sh
-git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+git clone --depth 1 --branch next https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby/examples/agent-proxy
 docker compose up --build --wait
 ```

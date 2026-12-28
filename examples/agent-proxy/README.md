@@ -54,7 +54,7 @@ published to the host.
 ## Start the proxy
 
 ```console
-$ git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+$ git clone --depth 1 --branch next https://github.com/matsumotory/ngx_mruby.git
 $ cd ngx_mruby/examples/agent-proxy
 $ docker compose up --build --wait
 ```
