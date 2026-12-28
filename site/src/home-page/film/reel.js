@@ -8,7 +8,8 @@
 // index = { codec, description, width, height, times, runs: [{ first, sizes, url }] }
 //   times   the time of the film of each picture, the same in all sizes
 //   sizes   the bytes of each picture of a run
-import { FINE, FULL, SMALL, createLine, isSlow, nextFile, runsAhead } from './line.js';
+import { FINE, FULL, SMALL, createLine, isSlow, netAhead, nextFile, runsAhead } from './line.js';
+import { FAR } from './screen.js';
 
 export async function canPlay(index) {
   if (!('VideoDecoder' in globalThis)) return false;
@@ -26,6 +27,8 @@ const TOGETHER = 3; // files on their way at the same time
 const PATIENCE = 6000; // ms in which the server has none of the files: then the page does without the film
 const MISHAPS = 2;     // of the browser's decoder in a row
 const JUMP = 1 / 12;   // runs per ms, nine windows in a second: whoever is faster has gone to another place, and stays there
+const FLICK = 1 / 60;  // runs per ms: only a flick is so fast, for some time
+const LEAD = 30;       // ms from a picture that is asked of the decoder to the frame that shows it
 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
 
@@ -47,8 +50,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     return run;
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
-  let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
-  let hand = HAND, rush = 0, lookedAt = 0, lookedFrom = 0; // `rush` is the pace of this moment: a flick is over before `pace` knows of it
+  let head = 0, way = 1, pace = 0, hasMoved = false, hasFlicked = false, seenAt = 0, seen = 0, target = null, isJump = false; // the run at which the reader will rest, and whether it is so far away that nobody looks at what lies between
+  let hand = HAND, rush = 0, quick = 0, lookedAt = 0, lookedFrom = 0; // `rush` is the pace of this moment: a flick is over before `pace` knows of it. `quick` is for how long.
   const middle = () => (isJump ? target : runOf(head)); // the run that matters most
 
   // ---- The files ----
@@ -86,8 +89,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   /** Brings what the reader needs next. */
   function ask() {
     if (isBroken || !isShown()) return;
-    const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, hand, rate: line.rate, wait: line.wait };
-    const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state)]);
+    const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, hasFlicked, hand: Math.max(hand, rush), rate: line.rate, wait: line.wait };
+    const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state), ...netAhead(state)]);
     let under = 0, waiting = 0;
     for (const [run, file] of files) {
       if (!file.coming) continue;
@@ -103,7 +106,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
     // The picture at which the reader will rest comes first, and as large as the window can show it.
     const workOf = (size) => work[size] ?? (size === FINE ? 3 * (work[FULL] ?? 0) : 0); // before the first fine run, by its pixels
     let best = largest;
-    if (best === FINE && target !== null && !(Math.max(workOf(FINE), bytesOf(target, FINE) / line.rate) * 1.5 < 1 / Math.max(pace, hand))) best = FULL; // as in line.js
+    if (best === FINE && target !== null && !(Math.max(workOf(FINE), bytesOf(target, FINE) / line.rate) * 1.5 < 1 / Math.max(pace, hand, rush))) best = FULL; // as in line.js
     while (target !== null && best > SMALL && !bytesOf(target, best)) best--;
     if (target !== null && best > SMALL && !isSlow(line.rate) && sizeOf(target) < best) {
       waiting += bytesOf(target, best);
@@ -129,7 +132,7 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   function keep() {
     // The run of the playhead and the next one. The last one goes when it is some pictures away.
     const run = runOf(head), { first, sizes } = runs[run], since = way > 0 ? head - first : first + sizes.length - 1 - head;
-    const wanted = new Set([run, run + way, target, ...(since < 5 ? [run - way] : [])]);
+    const wanted = new Set([run, run + way, run + lead(), target, ...(since < 5 ? [run - way] : [])]);
     // While none of them is there, the nearest of the others stays: it stands in for them (player.js).
     const stays = [...pictures.keys()].some((i) => wanted.has(runOf(i))) ? null : nearestTo(head);
     for (const [i, { room }] of pictures) {
@@ -212,14 +215,20 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   // Who is through a run before the device has taken it apart gets its first picture only, which is a whole one, and the way
   // of the camera from there on (player.js). Otherwise each run would be given up before it is seen.
   const isTooFast = (size) => work[size] * 1.2 > 1 / rush;
+  /** The runs by which a reader who flicks is further on when the next picture is on the screen */
+  const lead = () => (isJump ? 0 : way * Math.round(rush * LEAD));
   /** Takes apart the most important run that is there, but not on the graphics processor. */
   function next() {
     if (isBroken || !isShown()) return;
     const isDone = (run, { size }) => (isTooFast(size) ? isThere(runs[run].first, size) : isWhole(run, size));
-    const here = middle(), run = [here, target, here + way].find((run) => files.get(run)?.size && !isDone(run, files.get(run)));
+    // Beside larger pictures, a small one is seen as a blur. While a larger file of its run is on its way, and a larger
+    // picture is near enough to go on as the camera does (player.js), the small ones wait.
+    const isNear = [...pictures].some(([i, { size }]) => size > SMALL && Math.abs(i - head) <= FAR), waits = ({ size, coming }) => size === SMALL && coming > SMALL && isNear;
+    const here = Math.min(runs.length - 1, Math.max(0, middle() + lead())), run = [here, target, here + way].find((run) => files.get(run)?.size && !waits(files.get(run)) && !isDone(run, files.get(run)));
     if (run === undefined || (busy?.run === run && busy.size === files.get(run).size)) return;
     if (busy) {
-      if (run !== here || busy.run === here || busy.count === 1) return; // It first ends what it does, unless the playhead has gone elsewhere.
+      // It first ends what it does, unless that is behind the reader, or further on than what will be seen.
+      if (run !== here || busy.count === 1 || ((busy.run - middle()) * way >= 0 && (here - busy.run) * way >= 0)) return;
       decoders[busy.size].close();
       const { run: old } = busy;
       busy = null;
@@ -270,6 +279,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
       if (since > 0) { // It rises over some frames, and falls at once: where the reader lands, all pictures come.
         const speed = Math.abs(place - lookedFrom) / runs[0].sizes.length / since;
         rush = Math.min(speed, rush) + Math.max(0, speed - rush) * Math.min(1, since / 50);
+        quick = speed < JUMP && rush > FLICK ? quick + since : 0; // The film follows a jump for a shorter time.
+        hasFlicked ||= !isByItself && quick > 200;
       }
       [lookedAt, lookedFrom] = [now, place];
       const isElsewhere = runOf(i) !== from || !files.size;
