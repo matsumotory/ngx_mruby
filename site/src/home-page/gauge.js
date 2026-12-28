@@ -1,13 +1,19 @@
 // With #gauge at the end of the address, a corner of the window says what this device does with the page: the pixels of
 // the screen and those that are drawn, how evenly the frames come, how much has been loaded, and when the first screen
-// was there. No other reader loads this file.
+// was there. A screenshot of it says in a report what one cannot see from outside (CONTRIBUTING.md). Nothing of it is
+// sent, and no other reader loads this file.
 const { film } = window.ngxHome, box = document.createElement('pre'), isJapanese = document.documentElement.lang === 'ja';
 const words = isJapanese
-  ? { screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', ready: '動く準備' }
-  : { screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', ready: 'ready' };
+  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', ready: '動く準備' }
+  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', ready: 'ready' };
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre;';
 box.setAttribute('aria-hidden', 'true');
 document.body.append(box);
+
+// "Safari 26.1, iPhone": the browser and the device, as the browser names them. Most of them name others as well.
+const { userAgent } = navigator, partOf = (name) => new RegExp(`${name}/([\\d.]+)`).exec(userAgent)?.[1];
+const names = { EdgiOS: 'Edge', Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CriOS: 'Chrome', FxiOS: 'Firefox', Firefox: 'Firefox', Chrome: 'Chrome', Version: 'Safari' };
+const own = Object.keys(names).find(partOf), browser = `${names[own] ?? '-'} ${partOf(own) ?? ''}, ${/\(([^;)]*)/.exec(userAgent)?.[1] ?? '-'}`;
 
 const files = () => performance.getEntriesByType('resource'), whenCame = (pattern) => files().find(({ name }) => pattern.test(name))?.responseEnd;
 const gaps = [], times = {}, seconds = (ms) => (ms === undefined ? '-' : `${(ms / 1000).toFixed(2)} s`);
@@ -42,6 +48,7 @@ function look(now) {
     shownAt = now;
     const canvas = document.querySelector('.screen'), all = gaps.reduce((a, b) => a + b, 0);
     box.textContent = Object.entries({
+      browser,
       screen: `${Math.round(screen.width * devicePixelRatio)} x ${Math.round(screen.height * devicePixelRatio)}`,
       window: `${innerWidth} x ${innerHeight} x ${devicePixelRatio}`,
       canvas: `${canvas.width} x ${canvas.height}`,

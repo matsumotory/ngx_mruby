@@ -60,3 +60,9 @@ Open an issue on GitHub for a question, a bug that is not a security
 vulnerability, or a proposal. Larger plans for v3 are in
 [docs/proposals/](docs/proposals/), and the state of the work is in
 [docs/HANDOFF.md](docs/HANDOFF.md).
+
+When the pictures of the home page jerk, are blurred or do not come, open
+`https://ngx.mruby.org/#gauge`, do again what you did, and add a screenshot to
+the issue. A corner of the page says then how your browser shows it: the
+browser and the size of the screen, how evenly the frames come, which pictures
+were late, and how much was loaded. The page sends these numbers nowhere.

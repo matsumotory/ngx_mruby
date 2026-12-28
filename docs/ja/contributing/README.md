@@ -29,3 +29,5 @@ PRの作者以外が、AGENTS.mdの「Review and merge」のチェックリス�
 ## 質問と提案
 
 質問、セキュリティ以外の不具合、提案はGitHubのissueに投稿してください。v3系の大きな計画は[docs/proposals/](../../proposals/)、作業状況は[docs/HANDOFF.md](../../HANDOFF.md)にあります。
+
+トップページの絵ががたつく、ぼやける、出てこないときは、`https://ngx.mruby.org/ja/#gauge`を開いて同じ操作をし、画面の画像をissueに添えてください。ブラウザの種類、画面の大きさ、コマの間隔、間に合わなかった絵、読み込んだ量がページの隅に出ます。この数字は、どこにも送信されません。
