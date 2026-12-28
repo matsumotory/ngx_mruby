@@ -681,9 +681,10 @@ photograph (`lights.js`, `scripts/settle-home.mjs`).
 
 **What a device does with the page** can be read on it: with `#gauge` at the end of
 the address, a corner of the window has the pixels of the screen and those that
-are drawn, how evenly the frames come, how many of them had to do without their
-picture, how long the device takes for the pictures of a file, how much has been
-loaded, and when the first screen was there (`gauge.js`). Nobody else loads it.
+are drawn, how evenly the frames come, and of those that move how many came late, had
+to do without their picture or had a fine one. It says how long the page takes for
+a frame, and the device for the pictures of a file, how much has been loaded, and
+when the first screen was there (`gauge.js`). Nobody else loads it.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
