@@ -497,6 +497,25 @@ const CASES = {
     }
     await other.close();
   },
+  async 'the pictures of the way come from their own host, and from that of the page when it does not answer'(context) {
+    const HOST = 'http://pictures.test', hostsOf = (page) => [...new Set(page.asked.filter((url) => BUNDLE.test(url)).map((url) => new URL(url).origin))];
+    const from = (answer) => ({ prepare: async (tab) => {
+      await tab.addInitScript((host) => { window.ngxMedia = host; }, HOST);
+      await tab.route(`${HOST}/**`, answer);
+    } });
+    const all = await open(context, from((route) => route.fulfill({ path: path.join(options.dist, new URL(route.request().url()).pathname), headers: { 'access-control-allow-origin': '*' } })));
+    await start(all);
+    await goTo(all, 21);
+    assert.deepEqual(hostsOf(all), [HOST], 'where the pictures come from');
+    for (const [what, answer] of [['is not there', (route) => route.abort()], ['has not got them', (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })], ['never answers', () => {}]]) {
+      const page = await open(context, from(answer));
+      await start(page);
+      await goTo(page, 21);
+      assert.deepEqual(hostsOf(page), [HOST, new URL(server.url).origin], `where they come from when their host ${what}`);
+      assert.ok(page.asked.filter((url) => url.startsWith(HOST)).length <= 3, `the page goes on asking a host that ${what}`);
+      await page.close();
+    }
+  },
   async 'the gauge says what the device does with the page, for who asks for it only'(context) {
     const page = await open(context, { url: `${home}#gauge` }), said = () => page.locator('body > pre').textContent();
     await page.waitForFunction(() => /full/.test(document.querySelector('body > pre')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => assert.fail('the gauge does not come'));

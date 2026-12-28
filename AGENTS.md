@@ -1439,7 +1439,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   and `(`, and after an underscore that four or more characters of the
   name follow, so that a heading or list item breaks there on a narrow
   screen.
-- `npm run build` needs no network after `npm ci`. It stops in a shallow
+- `npm run build` needs no network after `npm ci` and after the first run,
+  which brings the pictures of the way around the engine of the home pages
+  (`npm run pictures`): they have a repository of their own,
+  `matsumotory/ngx_mruby-site-media`, because every clone of this one would
+  have all versions of them, and `site/src/home-page/film/reel/source.json`
+  names the commit. It stops in a shallow
   clone (the last-updated date of a page is the date of the last commit
   to its source), on a file of `docs/` without a heading or whose first
   heading, the page title, contains HTML, and on a relative link to a path

@@ -36,6 +36,8 @@
       rule.remove();
       return height;
     },
+    /** The host of the pictures of the film, or '' for that of the page (film/index.js) */
+    media: window.ngxMedia ?? '',
     /** The film needs 35rem, 560px with the usual size of text. */
     isHigh: () => home.pixels('100lvh') >= 35 * parseFloat(getComputedStyle(root).fontSize),
     /** Marks a low window. Gives whether it is one. */
@@ -78,6 +80,7 @@
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
   if (!isCalm && 'VideoDecoder' in window && home.isHigh()) {
     dataset.film = '';
+    if (home.media) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: home.media, crossOrigin: '' }));
     /**
      * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.
      * No picture of it is asked for before the photograph is there (page.js).

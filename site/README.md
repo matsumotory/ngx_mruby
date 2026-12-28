@@ -391,9 +391,12 @@ push to `next`.
   (generator and checks) and `art/`. The programs in [`art/`](art/README.md)
   make all pictures of the home pages; the build does not run them,
   because the pictures are committed. Those that go on with the scroll position
-  (`src/home-page/film/reel/` and `rests/`) are tens of megabytes, so the
-  source archives and tarballs, from which one builds ngx_mruby, do without
-  them (`src/home-page/film/.gitattributes`).
+  (`src/home-page/film/reel/`) are tens of megabytes, more with each version, so
+  they are in [a repository of their own](https://github.com/matsumotory/ngx_mruby-site-media).
+  `scripts/pictures.mjs` brings them before the build, at the commit that
+  `reel/source.json` names, and says how new ones get there. The source archives
+  and tarballs, from which one builds ngx_mruby, do without the larger pictures at
+  which it rests (`src/home-page/film/.gitattributes`).
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`

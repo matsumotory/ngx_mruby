@@ -10,6 +10,9 @@
 /generated/
 /.astro/
 /dist/
+# The pictures that scripts/pictures.mjs brings from their own repository
+/src/home-page/film/reel/*.bin
+/src/home-page/film/reel/.names.json
 # The screenshots of scripts/screenshots.mjs and the log of
 # scripts/check-offline-build.sh
 /build-screenshots/

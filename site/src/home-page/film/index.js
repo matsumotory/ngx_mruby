@@ -11,6 +11,11 @@ const INDEXES = import.meta.glob('./reel/*.json', { query: '?url&no-inline', imp
 const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-phone.js') };
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const TALL = matchMedia('(max-aspect-ratio: 17/20)');
+/**
+ * The host of the pictures of the way, which is made for many large files: matsumotory/ngx_mruby-site-media, with the
+ * names of the build. Copies of the page elsewhere take them from where they are themselves.
+ */
+const MEDIA = window.ngxHome.media ?? '';
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
 const isShown = () => 'film' in document.documentElement.dataset;
 
@@ -22,6 +27,22 @@ function stillsOf(files) {
     if (time) stills.set(time, { time: time / 100, ...stills.get(time), [isLarge ? 'large' : 'url']: url });
   }
   return [...stills.values()].sort((a, b) => a.time - b.time);
+}
+
+let isAway = !MEDIA, hasAnswered = false;
+/** A file of the way, from that host. When it does not answer, this file and the next ones come from the host of the page. */
+async function bringFile(url, options) {
+  if (!isAway) {
+    try {
+      const late = new Promise((_, stop) => { if (!hasAnswered) setTimeout(stop, 2500, new Error('no answer')); }), answer = await Promise.race([fetch(MEDIA + url, options), late]);
+      hasAnswered = true;
+      if (answer.ok) return answer;
+    } catch (error) {
+      if (options.signal.aborted) throw error; // The reader has gone elsewhere.
+    }
+    isAway = true;
+  }
+  return fetch(url, options);
 }
 
 /** The index of a form. The page has asked for the one of its first window (head.js). */
@@ -151,7 +172,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
         isFirst = false;
         player.wake();
       };
-      reel = createReel(found.indexes, screen, { guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
+      reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE,
         // This window gets fine pictures at this time, and they have the pixels of its screen.
         isWhole: (time) => sizeFor(wanted, found.indexes) === FINE && found.indexes[FINE - 1].height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });

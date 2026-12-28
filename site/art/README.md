@@ -85,6 +85,14 @@ to a scroll position, and when the words of a scene are there.
 | `signs` | a few seconds | a small picture of each part of the way, all in one file |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
 
+The files of `runs` have [a repository of their own](https://github.com/matsumotory/ngx_mruby-site-media),
+because a clone of this one would have every version of them. To publish new
+ones: build the site, put them into a clone of that repository with
+`node site/scripts/pictures.mjs --into DIR`, commit and push them there, and
+write the commit into `site/src/home-page/film/reel/source.json`. The indexes,
+`pc.json` and `phone.json`, are committed here with it. `npm run check` fails
+while that commit does not have all files of the build.
+
 | To change | Look in |
 |---|---|
 | what happens when, and the two cameras | `film/timeline.py` |
