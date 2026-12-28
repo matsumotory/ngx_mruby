@@ -96,7 +96,7 @@ const KINDS = ['small', 'full', 'fine'], CODECS = { av1: /^av01\./, h265: /^hvc1
 /** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
 const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 3', 'av1 1'] };
 /** How many of the runs of a form are there in the finest size, from the first one on. The others follow. */
-const FINE_RUNS = { pc: 0, phone: 14 };
+const FINE_RUNS = { pc: 0, phone: 47 };
 /** The larger pictures of each form at which it rests: a wide window with few pixels gets smaller ones */
 const SHARP = { pc: [''], phone: [''] };
 
