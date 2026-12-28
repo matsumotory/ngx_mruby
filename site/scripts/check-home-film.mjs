@@ -33,6 +33,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { askText } from '../src/home-page/asks.mjs';
+import { mix } from '../src/home-page/film/curve.js';
 import { ANSWER, ANSWERS, END, OFFERS, SECONDS, WINDOWS, WORDS, askAt, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
 import { areWhole, turnTo } from './lib/home-film.mjs';
@@ -364,7 +365,7 @@ async function checkWords(name, own) {
         }
       }
       // Between the parts the header alone is there.
-      for (const time of [16, 47.4, 73.4, 90.6, 104]) {
+      for (const time of [18.4, 47.4, 73.4, 90.6, 104]) {
         await passBy(page, time);
         await read(page, lang, `${time}, between the parts`);
       }
@@ -396,7 +397,8 @@ async function stops(page, when, before, most = 1) {
   await rests(page);
   assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
-  assert.ok(Math.abs(now - before) <= most, `${when}: the film goes from ${before} to ${now}`);
+  // Where one place dissolves into the next, nobody rests: both go on to the place before it or after it.
+  assert.ok(Math.abs(now - before) <= (before > 14.6 && before < 17.9 ? 2 : most), `${when}: the film goes from ${before} to ${now}`);
   assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
 }
 const STOPS = {
@@ -485,6 +487,68 @@ const CASES = {
       assert.ok(whole >= 100 * full, `at ${mbit} Mbit/s, the full pictures are there for ${whole} % of the time only`);
       notes.push(`at ${mbit} Mbit/s ${missing} % without the picture of the moment and ${whole} % full`);
     }));
+  },
+  async 'a run that is stopped where one place dissolves into the next goes on to a clear one, and the page with it'(context) {
+    for (const [from, at, to] of [[13, 15.8, 14.8], [15, 16.8, 18.4]]) {
+      const page = await inFilm(context, from);
+      await rests(page);
+      await round(page).click();
+      await page.waitForFunction((time) => window.ngxHome.film.time > time, at, { timeout: 10_000, polling: 16 });
+      await round(page).click();
+      await rests(page);
+      assert.equal(await timeOf(page), to, `a run from ${from} that is stopped at ${at}`);
+      assert.ok(Math.abs(scroll.at((await numbers(page)).scroll / PC.viewport.height) - to) < 0.1, 'the page is not where the film is');
+      await round(page).click();
+      await runs(page, `on from ${to}`);
+      await page.close();
+    }
+  },
+  async 'between two pictures, an edge is there once'(context) {
+    const page = await inFilm(context, 7.4), { times } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
+    /** How strong the edges are at a moment. Between two of its places the film stands still only while the reader goes on, here by a pixel. */
+    const edgesAt = async (time) => {
+      await page.evaluate((top) => {
+        clearInterval(window.finger);
+        let turn = 0;
+        window.finger = setInterval(() => scrollTo({ top: top + (turn++ % 2), behavior: 'instant' }), 40);
+      }, Math.round(scroll.inverse(time) * PC.viewport.height));
+      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.008 && window.ngxHome.film.shown === 'full', time, { timeout: 8000 }).catch(() => assert.fail(`the film does not come to ${time.toFixed(2)} in full`));
+      await page.waitForTimeout(200);
+      const gray = await sharp(await page.screenshot({ clip: { x: 500, y: 120, width: 900, height: 680 } })).greyscale().blur(0.6).png().toBuffer();
+      const lines = await sharp(gray).convolve({ width: 3, height: 3, kernel: [0, -1, 0, -1, 4, -1, 0, -1, 0], offset: 128 }).png().toBuffer();
+      return (await sharp(lines).stats()).channels[0].stdev;
+    };
+    // The camera goes fast here, so that each of these pictures lies far beside the next one.
+    for (const moment of [7.56, 98.88]) {
+      const i = times.findLastIndex((time) => time <= moment), at = (share) => edgesAt(mix(times[i], times[i + 1], share));
+      const first = await at(0), early = await at(0.25), middle = await at(0.5), late = await at(0.75), last = await at(1);
+      const shares = [early, middle, late].map((edges) => edges / ((first + last) / 2));
+      [0.92, 0.79, 0.92].forEach((least, n) => assert.ok(shares[n] >= least, `between ${times[i]} and ${times[i + 1]} the edges are ${shares.map((share) => share.toFixed(2)).join(', ')} as strong as those of the pictures, less than ${least}`));
+      notes.push(`edges between two pictures ${shares.map((share) => share.toFixed(2)).join(', ')}`);
+    }
+  },
+  async 'a quick finger on a fast line to a far server sees no small pictures, and rests at a clear one'(context) {
+    // The server needs 300 ms until it starts to answer. A latency of the browser's own would hold up the end of an answer, as a slow line does.
+    const page = await open(context, { prepare: (tab) => tab.route(BUNDLE, async (route) => { await new Promise((resolve) => { setTimeout(resolve, 300); }); await route.continue(); }) });
+    await start(page);
+    await page.waitForTimeout(2500); // The reader looks at the first screen.
+    const got = await page.evaluate(([to, time]) => new Promise((resolve) => {
+      const seen = new Set(), from = performance.now();
+      let sharpAt = 0;
+      const step = () => {
+        const passed = performance.now() - from, { film } = window.ngxHome;
+        if (passed < time) scrollTo({ top: to * (1 - (1 - passed / time) ** 3), behavior: 'instant' }); // as after a movement of a finger
+        seen.add(film.shown);
+        if (!sharpAt && film.shown === 'sharp') sharpAt = passed - time;
+        if (passed < time + 4000) requestAnimationFrame(step);
+        else resolve({ seen: [...seen], rests: film.time, sharpAt });
+      };
+      step();
+    }), [scroll.inverse(16.9) * PC.viewport.height, 900]);
+    assert.ok(!got.seen.includes('small'), `the pictures on the way are ${got.seen.join(', ')}`);
+    assert.equal(got.rests, 18.4, 'the reader rests where one place dissolves into the next');
+    assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
+    notes.push(`sharp ${(got.sharpAt / 1000).toFixed(1)} s after a quick movement`);
   },
   async 'the line of a mobile network gets the small pictures'(context) {
     const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ type: 'cellular', effectiveType: '4g', saveData: false }) }); }) });
