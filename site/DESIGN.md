@@ -75,7 +75,7 @@ typography:
       fontSize: min(2.9vw, 5.1svh)
       fontWeight: 700
     say:
-      fontSize: min(2.5vw, 4.1svh)
+      fontSize: min(2.4vw, 3.3svh)
       fontWeight: 700
   en:
     h1:
@@ -333,14 +333,28 @@ problems that it solves: the model API has to be another one, a key uses too
 many tokens, an agent must not call a tool. A scene therefore begins with what
 the reader wants, the machine shows what happens, and the answer comes when it
 has happened. Only then a button comes, the only white one in the view, and it
-does the one thing that follows: the reader's agent tries exactly this, in
-Docker and without an API key.
+does the one thing that follows: it opens what the reader's agent is asked
+about exactly this.
 
-This replaces two things of 2026-12-27. The second line of a heading stood
+This replaces what stood there on 2026-12-27: the second line of a heading was
 there in gray from the beginning, and said the answer before it was to be seen.
-And at the end of the page a reader had to choose one of ten names, before
-knowing what for. Now the ruby says one thing, and what else one can ask for is
-a list behind one link. The pictures are the same.
+The pictures are the same.
+
+### Something to talk over with an agent, adopted on 2026-12-29
+
+A reader does not come to run a container. They have a system, and want to know
+what the software could do for it. An ask therefore starts a conversation: the
+agent asks how the system is, compares ways to do it, with what speaks for each
+and what against it, shows the configuration and the Ruby of the one that the
+reader has chosen, and changes nothing before the reader agrees.
+
+At the end of the page six topics stand below each other, and the reader chooses
+one. The button of the header opens the same list from everywhere, with some more.
+
+This replaces two things of 2026-12-28. The page led to a trial in Docker, from its
+first button to its last one. And what else one could ask for stood behind a small
+link at the lower left, where nobody found it. The trial is one of the six topics
+now, and it ends with the reader's own system.
 
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
@@ -367,21 +381,19 @@ One machine, whose pictures go on with the scroll position. From the top:
    tokens is refused, and an MCP tool that a client may not call is refused, but
    passes with the key of a client that may. The first line says what the reader
    wants, the second one the answer, when it has happened, and below it comes the
-   button that lets an agent try it.
+   button that takes it to the reader's agent.
 4. The name of the software, and what the three uses have in common: all of it is
    decided in Ruby.
-5. The ruby, which fills the window. In it stands what a reader says to an agent,
-   large, with the button that hands it over and what makes it easy: no API key is
-   needed. Below it are the way to the other asks
-   ([The asks of the home page](#the-asks-of-the-home-page)), the license, which
-   leads to the source, and which version one tries.
+5. The ruby, which fills the window. In it, or below it in a narrow window, stand
+   the topics that a reader can talk over with an agent, under one heading
+   ([The asks of the home page](#the-asks-of-the-home-page)). At the foot is the
+   license, which leads to the source.
 6. The footer: the newest pre-release and the newest stable release from the
    git tags, the links to the documentation and the project, the author and the
    license. Until v3.0.0, the stable number leads to the v2 documentation.
 
 The header stays in the window: the logo, the documentation, the other
-language, and a button that opens the ask for what the page shows at that
-moment. Two round buttons at the lower right let the page go on by itself and
+language, and a button that opens the list of all topics. Two round buttons at the lower right let the page go on by itself and
 lead back to the start.
 
 The links to documents, releases
@@ -399,9 +411,11 @@ chosen for the documentation.
 - **Only the machine is elaborate.** All of the work goes into its pictures:
   the paint, the metal, the glass, the light. What a reader presses is plain.
   The one white button of a view is what the page offers at that moment: to let
-  it go on by itself on the first screen, to try it below an answer, to ask in
-  the ruby. What is always there has a thin line only: the button of the header
-  and the two round ones. A word has no frame, plate, shadow or color of its own.
+  it go on by itself on the first screen, to take it to an agent below an answer.
+  At the end there is none, because the reader chooses there: the topics are lines
+  of the same weight. What is always there has a thin line only: the button of the
+  header and the two round ones. A word has no frame, plate, shadow or color of
+  its own.
   A control that looks like a part of the machine is a mistake, and so is a
   second white button in the same view.
 - **There is one ruby**, and it is where everything is decided. Nothing else on
@@ -435,7 +449,7 @@ which come from the git tags:
 | Page, computer / phone | 370 / 365 | 580 / 575 |
 | Title / the two lines of another part | 24 / 22 | 40 / 40 |
 | Sentences besides the asks | 0 | 0 |
-| Line of what one says / rule / text of an ask | 14 / 22 / 180 | 24 / 50 / 300 |
+| Topic / first line / rule / text of an ask | 13 / 32 / 28 / 200 | 24 / 60 / 60 / 360 |
 | Links, header and footer included | 16 | 16 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
@@ -444,21 +458,24 @@ other words away; it does not raise a limit. Three were raised once, on
 to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
 40, and that of the links, from 15 to 16. A scene did not say which problem of
 the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. The rules behind the numbers:
+source where it says what one tries. Those of an ask, which stands on its card
+only, were raised on 2026-12-29: an ask that talks something over says what the
+agent asks first and what it compares. The rules behind the numbers:
 
 - One thing is said once. A heading has no text under it.
 - The first line is what the reader wants or has, and the second one is what
   happens. Both are plain statements: no question mark, no full stop, no figure of
   speech, no word that only a reader of the documentation knows.
-- What can be pressed says in full what happens, wherever it stands: a button
-  names the agent each time. これを頼む says neither who is asked nor how.
+- What can be pressed says in full what happens: a button names the agent each
+  time, and the topics stand under a heading that does. これを頼む says neither who
+  is asked nor how.
 - An agent or an app of another maker is named only on the card, where a button
   opens it, and not in a heading.
 - The line of Ruby on the machine is the rule itself, not an example of it. It
   stands word for word in `test/html/home_gateway.rb`, which a test runs, in
   `RUBY` of `text.mjs`, from which a screen reader gets it, and in the program
-  that makes the pictures (`check-home.mjs` compares the three). What an agent
-  tries, `examples/gateway/gateway.rb`, has the same rules (`check-home.mjs`).
+  that makes the pictures (`check-home.mjs` compares the three). What runs in
+  Docker, `examples/gateway/gateway.rb`, has the same rules (`check-home.mjs`).
 - A name stands on the thing it names, as a plate or an engraving. No
   legend, caption or number stands beside a picture.
 - What is shown is true of the newest pre-release. A planned use, or a
@@ -477,22 +494,23 @@ again with `make.sh` there.
 `site/src/home-page/asks.mjs` holds the asks, the texts that a reader hands to
 an agent.
 
-- **Which asks.** A trial with Docker; the same for each of the three uses, with
-  what is to be seen there; the installation; each of the three uses on the nginx
-  of the reader; a rule of one's own; how it works; an upgrade; and the search for
-  a fault. A use without its trial, or a new capability on the page without one,
-  is not finished.
-- **What an ask says.** The first line is what the reader wants, as one would
-  say it to a person, and the second one names the page to read. Three to five
-  rules follow: look first at what is there, leave the decisions to me, show me
-  what you will do and wait, tell me how to undo it. Everything in it is true of
-  the page that it names: the trials name the page of `examples/gateway/`, whose
+- **Which asks.** What the reader's own system could do with the software, which
+  is the first one; each of the three uses; the installation into the reader's
+  nginx; a trial in Docker; a rule of one's own; a newer version; and the search
+  for a fault. The first six stand at the end of the page, and the list of the
+  header has all of them, with the words of the reader as the last line. A use on
+  the page without its ask is not finished.
+- **What an ask says.** The first line is what the reader wants to talk over, as
+  one would say it to a person, and the second one names the page to read. Three
+  to five rules follow, in the order of a conversation: ask me first how it is
+  here, compare ways to do it, with what speaks for each and what against it, show
+  me the configuration and the Ruby of the one I choose, do not print keys or
+  tokens, run and change nothing before I agree. The page that it names has what the
+  agent needs for that. The trial names the page of `examples/gateway/`, whose
   commands and outputs are checked.
-- **One place for a text: its card.** Every button that hands over an ask opens
-  its card. That of the header opens the one that fits what the page shows, that
-  of a scene the trial of what has been seen, and that in the ruby the whole
-  trial. ほかのことを頼む (Ask for something else) opens a card with the list of
-  the others and with the words of the reader.
+- **One place for a text: its card.** Every topic opens its card, and the button of
+  a scene that of what has been seen. The button of the header opens a card with
+  the list.
 - **The card** shows the text in full, for whoever wants to see or change it: a
   changed text is the one that is copied and handed on, for as long as the page is
   open. Below it are the button that copies it, and the ways to go on: to an app
@@ -504,11 +522,11 @@ an agent.
   is opened from the list takes its place. While one is open, the page does not go
   on by itself, and afterwards it does.
 - **After the press** the button says that the text is copied (コピーしました).
-  When the card is closed at the end of the page, what was said goes into the
-  ruby, which lights and is as before after 1.5 seconds.
+  When the card is closed at the end of the page, the topics go into the ruby,
+  which lights and is as before after 1.5 seconds.
 - **A refused clipboard** leaves the text selected on the card, and a screen
   reader is told so.
-- **Without scripts** the asks are a list in the ruby, and each opens its card.
+- **Without scripts** the list at the end has all asks, and each opens its card.
   A browser without popovers shows the cards at the end of the page. The
   buttons that need a script are gone. It is the same when the script of the
   page does not come.
@@ -576,8 +594,7 @@ The way around the engine is a row of about 1,400 pictures in a wide and in a
 tall form, compressed in files of twelve. A script takes them apart when the
 reader comes near, and lays them on a canvas (`src/home-page/film/`; the code
 calls this way the film). Its time goes from 0 to 120, and `film/plan.js` says
-which time belongs to a scroll position, when the words are there, and which ask
-fits.
+which time belongs to a scroll position, and when the words are there.
 
 - **The scroll position is the time.** The pictures follow it softly in both
   directions, one position always gives the same picture, and the page never
@@ -903,7 +920,7 @@ that unit plus 1em, since a name does not break inside
 The header is the same on every page of the documentation and holds six
 items: the logo and wordmark, Docs, search, the theme button, the language
 link and GitHub. The home page has a header of its own, with the logo, Docs but
-on a phone, the language link and the button that hands over an ask, and no
+on a phone, the language link and the button that opens the topics, and no
 menu ([The home page](#the-home-page)). They are
 plain: text links in the size of navigation without weight, border
 or underline, and round buttons that show an icon and get a surface on
@@ -1059,8 +1076,8 @@ maker documents, and only when that documentation says that the link fills
 the input box, not that it sends the text; the comment in
 `page-actions.mjs` names the pages read.
 
-**The home page** has asks of its own, one for each thing that a reader may
-want to do ([The asks of the home page](#the-asks-of-the-home-page)).
+**The home page** has asks of its own, one for each topic that a reader may want
+to talk over ([The asks of the home page](#the-asks-of-the-home-page)).
 
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text

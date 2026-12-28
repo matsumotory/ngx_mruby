@@ -1,7 +1,7 @@
-// What a reader asks an agent for. Every button that hands over an ask opens its
+// What a reader talks over with an agent. Every button that hands over an ask opens its
 // card (AskCards.astro): there the reader sees the text, can change it, and copies
-// it or opens an app with it. The button of the header opens the ask that fits
-// what the page shows (film/remote.js). Nothing is sent from here.
+// it or opens an app with it. The button of the header opens the list of all
+// topics. Nothing is sent from here.
 const cards = [...document.querySelectorAll('.card')], status = document.getElementById('ask-status');
 const canPop = 'popover' in HTMLElement.prototype;
 const isOpen = (sheet) => (canPop ? sheet.matches(':popover-open') : 'open' in sheet.dataset);

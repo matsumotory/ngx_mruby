@@ -134,7 +134,7 @@ async function main() {
           await load();
           if (await isFilm(tab)) throw new Error(`${tag}: a home page with its film under reduced motion`);
           await walk(`${tag} in parts`);
-          for (const [what, press, least] of [['card', '.handover > .pill', 4], ['list', '.more .link', 8]]) {
+          for (const [what, press, least] of [['card', '.topics button', 4], ['list', '.home-header .pill', 8]]) {
             await load();
             await tab.evaluate((button) => document.querySelector(button).click(), press);
             // ask.js has put the focus on the card when nothing behind it can be reached.

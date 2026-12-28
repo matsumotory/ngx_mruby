@@ -336,10 +336,10 @@ with their date and method, never on the home page; the 2014 benchmark and
 its TechEmpower link are gone (decided on 2026-10-15). The home page holds
 no sample. It shows in pictures what one Ruby file of the test suite does,
 `test/html/home_gateway.rb` ([The pictures of the home
-page](DESIGN.md#the-pictures-of-the-home-page)), and hands over a text for an
-agent for each of its three uses ([The asks of the home
-page](DESIGN.md#the-asks-of-the-home-page)), with which the agent runs the same
-rules in Docker, from [`examples/gateway/`](../examples/gateway/README.md); the
+page](DESIGN.md#the-pictures-of-the-home-page)), and hands over texts with which a
+reader talks a use over with an agent ([The asks of the home
+page](DESIGN.md#the-asks-of-the-home-page)). One of them runs the same rules in
+Docker, from [`examples/gateway/`](../examples/gateway/README.md). The
 nginx and Ruby examples are excerpts with links to their sources and tests
 in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
