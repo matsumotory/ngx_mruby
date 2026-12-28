@@ -58,10 +58,14 @@ if [ "$mode" = home ]; then
     # What no other page uses, and the records of the work. A file that goes
     # into the folder counts with its old name, too, and the work tree counts
     # with what is not committed.
+    # After the merge, HEAD is on next, and the change is what its merge commit
+    # has brought, or, for several of them, what came after SITE_CI_SINCE.
     base=$(git -C "$repo" merge-base origin/next HEAD) || {
         echo "check:home: no origin/next in $repo: run git fetch origin next" >&2
         exit 2
     }
+    if [ "$base" = "$(git -C "$repo" rev-parse HEAD)" ]; then base=$(git -C "$repo" rev-parse 'HEAD^1'); fi
+    base=$(git -C "$repo" rev-parse --verify "${SITE_CI_SINCE:-$base}^{commit}") || exit 2
     changed=$(git -C "$repo" diff --no-renames --name-only "$base"; git -C "$repo" ls-files --others --exclude-standard)
     others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$)' || true)
     if [ -n "$others" ]; then

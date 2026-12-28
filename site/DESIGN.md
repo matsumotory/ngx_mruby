@@ -703,11 +703,13 @@ are asked for at once, as soon as the browser has read the frame of the
 photograph (`lights.js`, `scripts/settle-home.mjs`).
 
 **What a device does with the page** can be read on it: with `#gauge` at the end of
-the address, a corner of the window has the pixels of the screen and those that
-are drawn, how evenly the frames come, and of those that move how many came late, had
-to do without their picture or had a fine one. It says how long the page takes for
-a frame, and the device for the pictures of a file, how much has been loaded, and
-when the first screen was there (`gauge.js`). Nobody else loads it.
+the address, a corner of the window has the browser, the pixels of the screen and
+those that are drawn, how evenly the frames come, and of those that move how many
+came late, had to do without their picture or had a fine one. It says how long the
+page takes for a frame, and the device for the pictures of a file, how much has been
+loaded, and when the first screen was there (`gauge.js`). `CONTRIBUTING.md` asks for a
+screenshot of it with the report of a problem. It sends nothing, and nobody else
+loads it.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
@@ -1518,15 +1520,18 @@ reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
 Run `npm run check:ci` on the committed head (`npm run check:home` for a change
-of the home pages alone), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
+of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
 for removed demos with static example, copy, no-JavaScript, link, alignment
 and full-width footer checks. Paragraph orphan checks supplement the
 existing heading tests. Record commands, commits, images and unresolved
 issues in the draft PR. Images may be attached to that PR as requested on
 2026-12-08; keep raw screenshots out of source history.
 
-The owner's approval of the rendered screens is required before merge.
-An independent review and green checks do not replace that approval.
+The owner approves the rendered screens of a new design before the merge: a
+page that gets another structure, look or message. An independent review and
+green checks do not replace that approval. A correction within a design that has
+been approved goes out first, and its screens before and after are shown when it
+is there.
 
 ## Site design acceptance
 
@@ -1638,8 +1643,9 @@ including on phones, and respect text enlargement.
 each engine in its own pattern. Use the iPhone pattern to measure the
 narrow-screen guidance of [Layout](#layout).
 
-**Get the owner's approval on rendered screens.** Keep the site rebuild as
-a draft during checks and review. Show the ordered English and Japanese
+**Get the owner's approval on rendered screens** of a new design (a correction
+within an approved one is shown when it is published, "Acceptance and evidence").
+Keep it as a draft during checks and review. Show the ordered English and Japanese
 pages on desktop at 1440 and 2000 px and on a 402 px phone, in light and
 dark modes. Include the affected guide and stable entry when the shared
 layout changes. The owner approves the rendered design before merge.
@@ -1650,7 +1656,8 @@ layout patterns are the two defined above.
 content outline and evidence, reference observations, tested head, actual URLs
 and viewport sizes, contextual images, the reviewer's answers, issues resolved
 and checks not run. No CI job runs the browser checks: the run of `npm run
-check:ci`, or of `npm run check:home` where that is enough, on the tested head,
+check:ci`, or of `npm run check:home` where that is enough, on the tested head
+or, for the home pages alone, on the merge commit,
 with its last lines, is the evidence of the automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
 areas; do not repeat unchanged successful tests just to increase a count.
 Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules

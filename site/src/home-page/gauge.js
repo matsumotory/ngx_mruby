@@ -1,13 +1,19 @@
 // With #gauge at the end of the address, a corner of the window says what this device does with the page: the pixels of
 // the screen and those that are drawn, how evenly the frames come, how much has been loaded, and when the first screen
-// was there. No other reader loads this file.
+// was there. A screenshot of it says in a report what one cannot see from outside (CONTRIBUTING.md). Nothing of it is
+// sent, and no other reader loads this file.
 const { film } = window.ngxHome, box = document.createElement('pre'), isJapanese = document.documentElement.lang === 'ja';
 const words = isJapanese
-  ? { screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
-  : { screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
-box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre;';
+  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
+  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
+box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; max-width: calc(100vw - 32px);';
 box.setAttribute('aria-hidden', 'true');
 document.body.append(box);
+
+// "Safari 26.1, iPhone": the browser and the device, as the browser names them. Most of them name others as well.
+const { userAgent } = navigator, partOf = (name) => new RegExp(`${name}/([\\d.]+)`).exec(userAgent)?.[1];
+const names = { EdgiOS: 'Edge', EdgA: 'Edge', Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CriOS: 'Chrome', FxiOS: 'Firefox', Firefox: 'Firefox', Chrome: 'Chrome', Version: 'Safari' };
+const own = Object.keys(names).find(partOf), browser = `${names[own] ?? '-'} ${partOf(own) ?? ''}, ${/\(([^;)]*)/.exec(userAgent)?.[1] ?? '-'}`;
 
 const files = () => performance.getEntriesByType('resource'), whenCame = (pattern) => files().find(({ name }) => pattern.test(name))?.responseEnd;
 const gaps = [], times = {}, seconds = (ms) => (ms === undefined ? '-' : `${(ms / 1000).toFixed(2)} s`);
@@ -23,7 +29,7 @@ after.port1.onmessage = ({ data }) => {
   busy.push(took);
 };
 // The pictures of the film (a frame of a video) and the larger ones at which it rests (a bitmap), with the ms for each
-const uploads = { VideoFrame: [], ImageBitmap: [] }, { prototype } = WebGL2RenderingContext, { texImage2D } = prototype;
+const uploads = { VideoFrame: [], ImageBitmap: [] }, { prototype } = window.WebGL2RenderingContext ?? { prototype: {} }, { texImage2D } = prototype;
 let given = [];
 prototype.texImage2D = function (...all) {
   const from = performance.now(), kind = all.at(-1)?.constructor.name;
@@ -58,10 +64,12 @@ function look(now) {
     shownAt = now;
     const canvas = document.querySelector('.screen'), all = gaps.reduce((a, b) => a + b, 0);
     box.textContent = Object.entries({
+      browser,
       screen: `${Math.round(screen.width * devicePixelRatio)} x ${Math.round(screen.height * devicePixelRatio)}`,
       window: `${innerWidth} x ${innerHeight} x ${devicePixelRatio}`,
       canvas: `${canvas.width} x ${canvas.height}`,
-      picture: `${player?.shown ?? '-'} ${player ? player.time.toFixed(1) : ''}`,
+      // Or why nothing moves (page.js). A window that is too low for the way has the parts for as long as it is (head.js).
+      picture: window.ngxHome.reason ?? ('film' in document.documentElement.dataset ? `${player?.shown ?? '-'} ${player ? player.time.toFixed(1) : ''}` : 'the window is not high enough'),
       frames: `${Math.round((1000 * gaps.length) / Math.max(1, all))}`,
       late: `${late} / ${moved}, ${Math.round(longest)} ms`,
       missing: `${Math.round((100 * missing) / Math.max(1, moved))} %`,
