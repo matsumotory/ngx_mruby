@@ -192,6 +192,7 @@ async function checkCuts(page, what, parts = '.home-header, .part, .home-footer'
         range.selectNodeContents(node);
         // The name beside the logo goes to a second line where it has no room, and is not seen there (home.css).
         if (name && range.getBoundingClientRect().top >= name.bottom) continue;
+        if (name && range.getBoundingClientRect().bottom > name.bottom + 2) found.push(`the lower edge of "${node.data.trim()}" beside the logo`);
         // The room that a face leaves before the first letter of a line is taken back (home.css).
         const taken = line ? parseFloat(getComputedStyle(line).marginLeft) : 0;
         for (const { left, right, top, bottom, width } of range.getClientRects()) {
