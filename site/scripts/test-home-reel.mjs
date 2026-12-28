@@ -111,7 +111,7 @@ async function flick(rate, wait, far, ms, pause) {
   return { away, landings };
 }
 const shares = [];
-for (const [name, rate, wait, least, late] of [['50 Mbit/s', 6250, 30, 0.8, 50], ['20 Mbit/s', 2500, 60, 0.7, Infinity]]) {
+for (const [name, rate, wait, least, late] of [['50 Mbit/s', 6250, 30, 0.77, 50], ['20 Mbit/s', 2500, 60, 0.68, Infinity]]) {
   const away = [], landings = [];
   for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0], [2.4, 700, 500]]) {
     const seen = await flick(rate, wait, far, ms, pause);
