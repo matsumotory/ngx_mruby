@@ -621,7 +621,8 @@ A PR is merged, with a merge commit, when all of these hold:
    in `docs/releases/<version>.md` with every line of the template, the same
    entry in Japanese in `docs/releases/<version>.ja.md`, and the docs
    describe the new behavior.
-4. The review above is recorded on the PR and no "must fix" item is open.
+4. The review above is recorded on the PR and no "must fix" item is open. For a
+   change of the home pages alone, it may follow the merge ("The site").
 5. The scrub for secrets and unpublished vulnerability details passed.
 6. The PR has no conflicts with its base.
 7. The PR is marked ready for review (GitHub does not merge a draft).
@@ -1201,6 +1202,25 @@ dispatch: it builds, runs the checks that need no browser, deploys and
 checks the published site ([Site CI](docs/test/README.md#site-ci)). A
 browser check run on some pages only (`--pages`, `SITE_CI_PAGES`) is not
 evidence for a change of a shared layout, style or generator.
+
+A change of the home pages alone is published first, and checked to its end
+afterwards. Nothing depends on these pages, and a revert brings the version
+before back within minutes, so that waiting for every check costs readers more
+than a fault that is there for a short time. Such a pull request, one for which
+`npm run check:home` runs, is merged when these have passed:
+
+1. `npm run build`, `npm test` and `npm run check`, which `site.yml` runs once
+   more before it deploys;
+2. the looks of `check-home-film.mjs` and `check-home-interaction.mjs` at what
+   it changes (`--only WORD`), and a look at the page in Safari of an iPhone,
+   or of its simulator, when what a finger does changes.
+
+Its body names them. `npm run check:home` and the review by another agent follow
+on the merge commit, together for several of these pull requests that come one
+after another, and are recorded on the last one. What they find is fixed in the
+next pull request, or the change is reverted. Everything else, a page of the
+documentation and a file that other pages share included, keeps the order of
+"Review and merge".
 
 - The layout and wrapping checks of the site measure two patterns only, PC
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
