@@ -1469,8 +1469,8 @@ as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
-Run `npm run check:ci` on the committed head, and Japanese line checks in
-both Hiragino and Noto. Preserve meaningful coverage while replacing tests
+Run `npm run check:ci` on the committed head (`npm run check:home` for a change
+of the home pages alone), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
 for removed demos with static example, copy, no-JavaScript, link, alignment
 and full-width footer checks. Paragraph orphan checks supplement the
 existing heading tests. Record commands, commits, images and unresolved
@@ -1602,8 +1602,8 @@ layout patterns are the two defined above.
 content outline and evidence, reference observations, tested head, actual URLs
 and viewport sizes, contextual images, the reviewer's answers, issues resolved
 and checks not run. No CI job runs the browser checks: the run of `npm run
-check:ci` on the tested head, with its last lines, is the evidence of the
-automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
+check:ci`, or of `npm run check:home` where that is enough, on the tested head,
+with its last lines, is the evidence of the automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
 areas; do not repeat unchanged successful tests just to increase a count.
 Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
 and update HANDOFF's state. Do not mark the whole design complete while known
