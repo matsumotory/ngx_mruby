@@ -97,6 +97,16 @@ for (const name of NAMES) {
     if (Math.abs(near - at) <= REACH) assert.ok(near >= offer[1] && near <= goes, `at ${at.toFixed(2)} the film rests at ${near}, where the button of ${name} is not there`);
   }
 }
+// One thing at a time: the line of Ruby can be read as it was, its letter turns, the new line is there alone, and then the
+// heading goes on. Two things that change at once are both missed. From 31.6 on, the camera is near enough to read the line.
+{
+  const [, from, to] = /\['lines'\] = dict\(\s*route=k\(t, \(([\d.]+), 0\), \(([\d.]+), 1\)\)/.exec(read('art/film/timeline.py')).map(Number);
+  const turned = (time) => smooth(0, 1, smooth(from, to, time)), at = (share) => steps(from, to, 1000).find((time) => turned(time) >= share); // set_line() in art/film/rig.py
+  const [turns, stands] = [at(0.1), at(0.9)], sec = (time) => play.inverse(time);
+  assert.ok(sec(turns) - sec(31.6) >= 1.4, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 1.4`);
+  assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
+  assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.9, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.9`);
+}
 /** Whether the words are whole at a time */
 const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];
 assert.ok(isWhole('see', 0), 'the title is there at the start');

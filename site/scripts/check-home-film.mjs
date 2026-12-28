@@ -249,7 +249,20 @@ function shiftOf(a, b, reach = 5) {
 async function checkJoin(name, own) {
   const context = await browser.newContext(own), page = await open(context, { waits: true }), { width, height } = own.viewport;
   await start(page);
-  await goTo(page, 1.15); // The photograph has gone to its place in the film, and both are there.
+  // Until the photograph has gone to its place in the film, it is there alone: who stops on the way sees one engine.
+  const seen = () => page.evaluate(() => ({ film: Number(getComputedStyle(document.querySelector('.screen')).opacity), at: ((box) => [box.left, box.top, box.width])(document.querySelector('.photo').getBoundingClientRect()) }));
+  const way = [];
+  for (const time of [0.3, 0.5, 0.7, 0.9, 1.05, 1.2]) {
+    await goTo(page, time);
+    way.push({ time, ...await seen() });
+  }
+  await goTo(page, 1.4); // Both are there.
+  const { film: isThere, at: end } = await seen();
+  for (const { time, film, at } of way) {
+    const far = Math.max(...at.map((one, i) => Math.abs(one - end[i])));
+    assert.ok(film < 0.02 || far < 0.5, `${name}: at ${time} the film is there by ${film.toFixed(2)}, and the photograph is ${far.toFixed(1)} px from it`);
+  }
+  assert.ok(isThere > 0.2 && isThere < 0.8, `${name}: at 1.4 the film is there by ${isThere}`);
   const place = await page.evaluate((all) => {
     const { left, top, width: wide, height: high } = document.querySelector('.photo').getBoundingClientRect(), form = 'low' in document.documentElement.dataset ? 'low' : wide > high ? 'wide' : 'tall';
     return [left + all[form][0] * wide, top + all[form][1] * high];
