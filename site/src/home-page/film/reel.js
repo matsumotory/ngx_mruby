@@ -132,7 +132,8 @@ export function createReel(indexes, screen, { guess, most, isShown, onPicture, o
   function made(frame, size) {
     const i = frame.timestamp;
     if (busy?.size !== size || runOf(i) !== busy.run) return frame.close(); // of a run that nobody waits for any more
-    arrived.push({ i, size, frame });
+    if (isBroken || !isShown()) frame.close(); // The page has gone to its parts, and the decoder ends what it has begun.
+    else arrived.push({ i, size, frame });
     // How long a run takes, from the pictures after its first one, which is a whole one and has waited for the decoder. The
     // last ones may wait for those before them to be shown.
     if (!busy.made) busy.first = performance.now();

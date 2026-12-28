@@ -693,7 +693,8 @@ not from the kind of the device or of its line (`film/line.js`):
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
 has. A file brings a dozen pictures at once, and each frame of the screen takes one
-of them, the next one that is seen, so that no frame is late (`film/reel.js`). A
+of them, the next one that is seen, and three while the decoder is busy, so that no
+frame is late (`film/reel.js`). A
 picture is kept on the graphics processor as its light in full and its color in a
 quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
 (`film/screen.js`).

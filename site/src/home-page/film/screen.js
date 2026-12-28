@@ -24,10 +24,9 @@ precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 color;
 uniform sampler2D uA, uB, uSharp, uColorA, uColorB; uniform sampler3D uPaint; uniform vec4 uMix, uFit; uniform mat3 uToA, uToB; uniform float uSeed;
 float grain(vec2 q) { return fract(52.9829189 * fract(dot(q + uSeed * vec2(5.588238, 3.17), vec2(0.06711056, 0.00583715)))) - 0.5; }
-// A picture that is shown larger than it is gets its edges back.
+// The edges get back what the smoothing between the pixels of a picture takes from them.
 float crisp(sampler2D s, vec2 at) {
   float c = texture(s, at).r;
-  if (uMix.z < 0.5) return c;
   vec2 x = vec2(1.0 / float(textureSize(s, 0).x), 0.0), y = vec2(0.0, 1.0 / float(textureSize(s, 0).y));
   float n = texture(s, at - y).r, e = texture(s, at + x).r, w = texture(s, at - x).r, d = texture(s, at + y).r;
   return clamp(c + (4.0 * c - n - e - w - d) * 0.16, min(c, min(min(n, e), min(w, d))), max(c, max(max(n, e), max(w, d))));
@@ -203,7 +202,7 @@ export async function createScreen(canvas) {
       }
       gl.uniform4f(fit, ...part);
       between(move, k).forEach((matrix, i) => gl.uniformMatrix3fv([toA, toB][i], true, matrix));
-      gl.uniform4f(mixing, move.length ? smooth(0.25, 0.75, k) : k, sharp ? clear : 0, size[0] > part[0] * Math.min(a.width, b.width) ? 1 : 0, isPainted ? 1 : 0);
+      gl.uniform4f(mixing, move.length ? smooth(0.25, 0.75, k) : k, sharp ? clear : 0, 0, isPainted ? 1 : 0);
       gl.uniform1f(seed, turn % 64);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
