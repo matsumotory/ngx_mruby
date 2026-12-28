@@ -397,6 +397,29 @@ merged after it. For a release that ships a security fix, this run is on
 the tip before the fix is merged, and "Security fixes" below says what
 runs locally on the tree with the fix.
 
+Three more checks look for defects in what changed since the previous release.
+The pull requests of a release are reviewed one by one and tested in the
+default build, so a defect at the edge of a change, or in another build, can
+pass each of them:
+
+1. A reviewer who wrote none of the changes reads those of `src/`, `mrbgems/`
+   and `mruby/` from the side of an attacker: which value of a request or of an
+   upstream reaches the changed code, and what the sender gets from it.
+2. What the changed documentation says is run on a build of the release: the
+   configurations and commands, the defaults and limits, and "What to do" of
+   the entries of the release notes.
+3. The whole suite runs in the builds that the pull requests do not run: with
+   mruby-encoding in `build_config.rb` (on the v2 line, with
+   `MRB_UTF8_STRING`), and on `next` with `TEST_SH_OTEL=1`.
+
+A defect that the release would bring in is fixed before the tag, by a pull
+request of its own or, for a security fix, as "Security fixes" below says. One
+that the previous release has as well does not hold the release: it goes into
+the queue of `docs/HANDOFF.md` on `next`. A possible vulnerability never does:
+it is reported as [SECURITY.md](../../SECURITY.md) says, and no public file
+mentions it before its advisory is published. For a release that ships a
+security fix, the three checks run on the tree with the fix.
+
 On `next`, the range starts at the previous pre-release tag, and for the first
 pre-release at the latest v2 release tag. A merge of `master` into `next`
 brings the pull requests merged into `master` with it

@@ -28,13 +28,14 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: `v3.0.0-rc.6`, with the results of v2.8.3 that scripts need at the
-move to v3 (500 for `mruby_set` code that refuses a request with a call that
-raises there, and the methods in `mrbgems/core-ext`) and the other
-corrections of its notes ([v3.0.0.md](../releases/v3.0.0.md)); then v3.0.0.
-Each comes after the check of "Before the tag" in `docs/releases/README.md`,
-and after v3.0.0 come the steps of
+Next step: v3.0.0, after the check of "Before the tag" in
+`docs/releases/README.md`, and then the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
+
+`v3.0.0-rc.6`, published on 2026-12-28, has the results of v2.8.3 that scripts
+need at the move to v3 (500 for `mruby_set` code that refuses a request with a
+call that raises there, and the methods in `mrbgems/core-ext`) and the other
+corrections of its notes ([v3.0.0.md](../releases/v3.0.0.md)).
 `v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
 section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
 `Nginx::Async::HTTP.sub_request` with a method, a body and headers
@@ -44,7 +45,7 @@ signature verification API
 ([signature-verification.md](archive/signature-verification.md)).
 
 Waits for: the decision to release v3.0.0, which is made at that time (item 19
-of section 7, amended on 2026-12-27). No date and no period is set. What has
+of section 7). No date and no period is set. What has
 to hold is that no defect reported against the last release candidate blocks
 the release.
 
