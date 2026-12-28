@@ -76,6 +76,46 @@ t.assert('core methods', 'no method of Array, Hash and String calls the [] of a 
   t.assert_true lines.last.to_i > 300
 end
 
+# A hook or a [] that a script gives its name with `alias`, with the values of
+# CRuby. Each code runs in a process of its own, as it changes every class.
+[
+  ['method_added', <<-'RUBY', ['[["AliasA", :a], ["AliasA", :[]], ["AliasH", :b], ["AliasS", :c]]', '[1, 2]']],
+    class Module; def log_name(n); $log << [to_s, n] if $log; end; alias method_added log_name; end
+    $log = []
+    class AliasA < Array; def a; end; def [](i); :x; end; end
+    class AliasH < Hash; def b; end; end
+    class AliasS < String; def c; end; end
+    p $log, AliasA.new([1, 2]).map { |x| x }
+  RUBY
+  ['singleton_method_added', <<-'RUBY', ['[["AliasB", :e], ["Array", :b], ["Array", :[]], ["Hash", :c], ["String", :d]]', '[1]']],
+    $log = []
+    class Object; def log_name(n); $log << [is_a?(Module) ? to_s : self.class.to_s, n]; end; alias singleton_method_added log_name; end
+    class AliasB < Array; def self.e; end; end
+    a = [1]; def a.b; end; def a.[](i); :x; end
+    h = {}; def h.c; end
+    s = "x".dup; def s.d; end
+    p $log, a.map { |x| x }
+  RUBY
+  ['method_added of a subclass', <<-'RUBY', ['[:a, :[]]', '[1]']],
+    $log = []
+    class AliasC < Array
+      class << self; def log_name(n); $log << n; end; alias method_added log_name; end
+      def a; end
+      def [](i); :x; end
+    end
+    p $log, AliasC.new([1]).map { |x| x }
+  RUBY
+  ['[]', <<-'RUBY', ['"at2 0"', '"at2 5"', '[1, 2]']]
+    class AliasD < Array; def at2(i = 0); "#{__method__} #{i}"; end; alias [] at2; alias to_s []; end
+    d = AliasD.new([1, 2])
+    p "#{d}", d[5], d.map { |x| x }
+  RUBY
+].each do |name, code, expected|
+  t.assert('core methods', "an alias as #{name}") do
+    t.assert_equal expected, `./mruby/build/test/bin/mruby -e '#{code}' 2>&1`.split("\n")
+  end
+end
+
 t.assert('core methods', 'the blocks of Array.new, index and delete wait for a timer') do
   res = HttpRequest.new.get base(CORE_EXT_PORT) + '/async'
   t.assert_equal [200, '[[0, 1], 1, :none]'], [res.code, res['body']]
