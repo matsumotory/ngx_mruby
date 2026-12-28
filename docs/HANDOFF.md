@@ -1,18 +1,23 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-28 (17:10 JST)
+## State as of 2026-12-28 (18:42 JST)
 
-- Heads: `master` and `v2.x` are `04ec3b766`, the fixes of v2.8.4, and `next`
-  was at `c8674ba76`, the fixes of v3.0.0-rc.6, when the pull request that
-  brings this text was made. Both were merged on 2026-12-28 at 16:19 JST from
-  the private fork of an advisory. Before them came the fixes of the two
-  releases that needed no advisory: [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) on
+- Heads: `master` and `v2.x` are `3981dfd04`, the merge of
+  [#1094](https://github.com/matsumotory/ngx_mruby/pull/1094), and `next` was
+  at `0c3bcc82a`, the merge of
+  [#1095](https://github.com/matsumotory/ngx_mruby/pull/1095), when the pull
+  request that brings this text was made. The two write v2.8.4 and v3.0.0-rc.6
+  into the installation guides. Before them came the fixes of the two releases,
+  `04ec3b766` of v2.8.4 and `c8674ba76` of v3.0.0-rc.6, both merged on
+  2026-12-28 at 16:19 JST from the private fork of an advisory, and those that
+  needed no advisory:
+  [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) on
   `master` (`25dbbc8f4`, 14:50 JST) and
   [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
-  `master` has only its merge commit that `next` does not have.
-- Open pull requests: the one that brings this text, and one with base
-  `master` that makes the same change of the installation guide there.
+  `master` has only its merge commit and #1094, which changes its installation
+  guide and `docs/releases/README.md`, that `next` does not have.
+- Open pull requests: the one that brings this text, on the home page.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -81,8 +86,7 @@
   ([run 52246956490](https://github.com/matsumotory/ngx_mruby/actions/runs/52246956490)
   and
   [run 52247516557](https://github.com/matsumotory/ngx_mruby/actions/runs/52247516557))
-  build every cell again; every cell of v2.8.4 passed, and those of
-  v3.0.0-rc.6 were running when this text was written. The cells that failed
+  built every cell again, and all of them passed. The cells that failed
   for the tags of v2.8.3 and v3.0.0-rc.5 did so for reasons of the test
   harness, which #1079 and #1080 corrected.
 - Code scanning: no alert is open, of CodeQL or of OpenSSF Scorecard. The
@@ -91,14 +95,16 @@
   dismissed on 2026-12-26: the file comes with the vendored tree of mruby,
   and no build of ngx_mruby uses it.
 - The site. `site.yml` deploys nothing while a guide installs a pre-release
-  older than the newest tag. The guides install v3.0.0-rc.6 with the pull
-  request that brings this text.
+  older than the newest tag. The guides install v3.0.0-rc.6 since #1095.
 - Since 2026-12-26, the settings of the repository require a full commit SHA
   for every action that a workflow uses ("Static analysis of the workflows"
   in `docs/test/README.md`).
 - The home page. Since #1091, it goes around one machine as the reader
-  scrolls, or plays, and everything that can be pressed for a task gives a
-  text for an agent (the decisions of 2026-12-27 under "Decisions").
+  scrolls, or plays. With the pull request that brings this text, a scene says
+  what the reader wants, gives the answer when it has happened, and then offers
+  the one button that lets the reader's agent try it (the decision of 2026-12-28
+  under "Decisions"). What the agent tries is `examples/gateway/`, the guide
+  `/guides/gateway/`.
   [The home page](../site/DESIGN.md#the-home-page) in `site/DESIGN.md` has
   its rules, and `site/art/README.md` how its pictures are made.
 - The cells under valgrind. In the run of a pull request on 2026-12-27, the
@@ -4619,6 +4625,27 @@ checking whether a decision fits the evidence and requirements.
   Written in "Review and merge" of `AGENTS.md` and in "Promoting v3 to
   master" of `docs/DEVELOPMENT.md`; #1086 writes it on `master`, whose
   pull requests read `CODEOWNERS` from there.
+- **2026-12-28, a scene of the home page begins with what the reader wants and
+  ends with one button.** Adopted: the first line of a scene says what the
+  reader wants or has, the second one is the answer and comes when it has
+  happened, and then a white button comes, with which the reader's agent tries
+  exactly that in Docker, without an API key. Every button that hands over an
+  ask opens its card, where the text is read, changed, copied or given to an
+  app. At the end the ruby says one thing, the trial, and what else one can ask
+  for is a list behind one link. The trial has an example and a guide of its
+  own, `examples/gateway/`, with the rules of the test behind the pictures.
+  Rationale: a reader who did not know the software saw a fine machine, but
+  could not say which problem of theirs it solves, or what to press; the answer
+  stood there before it was to be seen; and ten names at the end asked for a
+  choice before the reader knew what for. Constraints: the title and the pictures
+  stay; what a part says is two plain statements, without a question mark, a full
+  stop or a figure of speech; no agent or app of another maker stands in a
+  heading. The button of the header is a thin line, so that the white one is what
+  the page offers at that moment. The most characters of the page rise from 255 to 370 in
+  Japanese and from 375 to 580 in English. It replaces, of the two decisions of
+  2026-12-27 below, the second line that waits in gray, the names and the field
+  in the ruby, and the sheet below the button of the header. Written in "The
+  home page" of `site/DESIGN.md`.
 - **2026-12-27, the home page is one machine that moves with the scroll
   position.** Adopted: one stage stays in the window, and the scroll position
   moves a camera around the engine, through three scenes and into its ruby,
@@ -5981,6 +6008,7 @@ rows of the queue below.
 |---|---|---|
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has the branch of v2.8.4 (`a68622afa`) |
 | String in a build with mruby-encoding, which the default build does not have, differs from Ruby where mruby 4.1.1 takes a number of bytes for one of characters: `#gsub` and `#sub` with a String as the pattern (`"aあb".gsub("あ", "x")` raises `IndexError`), `#strip` and `#rstrip` (the space behind a multibyte character stays), `#insert`, `#delete_prefix` and `#delete_suffix`, `#tr`, `#delete`, `#squeeze` and `#count`, and the width in `"%5s"`. `mrbgems/mruby3-compat` of v2.8.4 has the first three; on `next` they go into `mrbgems/core-ext`, with a job or a case that runs the suite in this build | `next` | Ready to start |
+| The pictures of the home page, when they are made again from the model (`site/art/`). The change of 2026-12-28 kept all of them. (a) `"tokens" => 200` on the machine can be read as the status 200 of HTTP: show a number that cannot, with whose limit it is and for which period, also in `test/html/home_gateway.rb` and `examples/gateway/`. (b) On a phone, the letters on the name plates of the tools are about 6px high, and in a wide window the header covers the plate of `search`. (c) The scenes of the route, the limit and the tools have the same composition and the same weight: tell them apart, with a short one, a long one and a close one. (d) Where the machine runs at full speed, light its cylinders one after another, the first three for the route, the limit and the access, and the fourth for the name | `next` | The next change of the model or of a scene that needs new pictures |
 | The source tarball of v3.0.0-rc.6 has 16.6 MB, that of v3.0.0-rc.5 10.0 MB: the difference is the pictures of the home page under `site/`, which no build of ngx_mruby reads. Leave them out of `git archive`, as `site/src/home-page/film/.gitattributes` does for those of the film | `next` | Ready to start |
 | The time of the job `perf` of `test.yml`: 32 minutes and 47 seconds in the run of [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071) ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)), of the 40 of its `timeout-minutes`: 4.5 minutes for the two builds and 28 for the scenarios, 8 of them for `event_change_pass_50` and `event_change_data_50`. These two measure a tenth of `PERF_N` now, as the `jwt_*` scenarios do, which by estimate leaves about 25 minutes. Ways to make it shorter, before a new scenario brings it near the limit again: measure the base and the head at the same time (the runner has four CPUs, and the counts are instructions, not times; the scenarios with an upstream vary with when its response arrives, so compare two such runs of one build first), or run the scenarios in two jobs | `next` | Ready to start |
 | A case of `test/t/cases/event_change.rb` in which the client leaves while changed events wait to be written (the list `busy` of the event filter). When the C code is changed so that it does not free these blocks at the end of a request, the suite passes, also with the sanitizers | `next` | Ready to start |

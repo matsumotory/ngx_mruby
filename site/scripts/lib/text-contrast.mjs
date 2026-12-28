@@ -15,17 +15,17 @@ const luminance = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v 
 /**
  * Runs in the page: every line of words in `parts`, also outside the window,
  * with its box, its color and how far it is shown. A line that is shown less
- * than `least` comes or goes, and is not read. `withHidden` reads the hidden
- * lines, too: those that take the place of another one when they are chosen.
+ * than `least` comes or goes, and is not read. `without` names what is there and
+ * cannot be seen yet.
  */
-export function linesOf({ parts, least = 0.6, withHidden = false }) {
+export function linesOf({ parts, least = 0.6, without = '' }) {
   const found = [], opacity = (e) => (e ? Number(getComputedStyle(e).opacity) * opacity(e.parentElement) : 1);
   const add = (text, element, style, boxes) => {
     const shown = opacity(element);
     if (shown < least) return;
     for (const { left, top, width, height } of boxes) if (width > 1) found.push({ text: text.trim(), shown, color: style.color, size: parseFloat(style.fontSize), left, top, width, height });
   };
-  const isRead = (element) => element.closest(parts) && !element.closest('.sr-only, .unseen, [data-paint]') && element.checkVisibility({ visibilityProperty: !withHidden });
+  const isRead = (element) => element.closest(parts) && !element.closest(`.sr-only, .unseen, [data-paint]${without && `, ${without}`}`) && element.checkVisibility({ visibilityProperty: true });
   // The name beside the logo is not seen where it has no room and goes to a second line (home.css).
   const isCutOff = ({ top }, element) => { const box = element.closest('.site-title')?.getBoundingClientRect(); return box && top >= box.bottom; };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -34,17 +34,6 @@ export function linesOf({ parts, least = 0.6, withHidden = false }) {
     if (!node.data.trim() || !isRead(element)) continue;
     range.selectNodeContents(node);
     add(node.data, element, getComputedStyle(element), [...range.getClientRects()].filter((box) => !isCutOff(box, element)));
-  }
-  for (const field of document.querySelectorAll('input[placeholder]')) {
-    if (!isRead(field) || field.value) continue;
-    // Its letters have no box of their own: they are as wide as in a line, and stand in the middle or at the start.
-    const { left, top, width, height } = field.getBoundingClientRect(), { font, letterSpacing, paddingLeft, fontSize, textAlign } = getComputedStyle(field), high = parseFloat(fontSize);
-    const letters = document.body.appendChild(document.createElement('span'));
-    letters.textContent = field.placeholder;
-    letters.style.cssText = `position: absolute; white-space: pre; font: ${font}; letter-spacing: ${letterSpacing}`;
-    const wide = Math.min(width, letters.getBoundingClientRect().width);
-    letters.remove();
-    add(field.placeholder, field, getComputedStyle(field, '::placeholder'), [{ left: left + (textAlign === 'center' ? (width - wide) / 2 : parseFloat(paddingLeft)), top: top + (height - high) / 2, width: wide, height: high }]);
   }
   return found;
 }

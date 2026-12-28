@@ -29,15 +29,16 @@ export async function turnTo(page, size) {
   await page.waitForTimeout(700);
 }
 /**
- * Whether the letters of these words are all there. The light that shows them
- * is a mask, which stays when it has passed: without it, nothing may change.
+ * Whether the letters of these lines of an element are all there. The light that
+ * shows them is a mask, which stays when it has passed: without it, nothing may
+ * change.
  */
-export async function areWhole(page, words) {
-  const clip = await page.locator(words).evaluate((element) => { const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height }; });
+export async function areWhole(page, words, lines = '.phrase') {
+  const clip = await page.locator(words).last().evaluate((element) => { const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height }; });
   const read = async () => (await sharp(await page.screenshot({ clip, animations: 'disabled' })).greyscale().raw().toBuffer());
   // Without the pictures behind them, which may still go on
   const alone = await page.addStyleTag({ content: '.screen { visibility: hidden !important }' });
-  const own = await read(), unmasked = await page.addStyleTag({ content: `${words} .phrase { mask: none !important }` }), bare = await read();
+  const own = await read(), unmasked = await page.addStyleTag({ content: `${words} ${lines} { mask: none !important }` }), bare = await read();
   for (const style of [alone, unmasked]) await style.evaluate((element) => element.remove());
   return own.every((light, i) => Math.abs(light - bare[i]) <= 8);
 }

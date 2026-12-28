@@ -8,7 +8,8 @@
 // element at the center of its first line box is the element
 // itself or inside it. The home pages are walked through in both of their
 // forms, the film, which has to go to the part whose control has the focus, and
-// the parts below each other, and with a card open, which covers the page.
+// the parts below each other, and with a card and the list of the asks open,
+// which cover the page.
 //
 // WebKit's default setting moves Tab only between form controls and
 // elements with tabindex; Option-Tab (Alt) also moves to links, so WebKit
@@ -133,18 +134,18 @@ async function main() {
           await load();
           if (await isFilm(tab)) throw new Error(`${tag}: a home page with its film under reduced motion`);
           await walk(`${tag} in parts`);
-          await load();
-          await tab.evaluate(() => {
-            document.querySelector('.handover [data-read]').click();
-          });
-          // ask.js has put the focus on the card when nothing behind it can be reached.
-          await tab.waitForFunction(() => document.querySelector('.card:popover-open') && document.querySelector('main').inert);
-          await tab.evaluate(() => { // From the start of the card, before its first button
-            const paper = document.querySelector('.card:popover-open .paper');
-            paper.tabIndex = -1;
-            paper.focus();
-          });
-          await walk(`${tag} card open`, 4);
+          for (const [what, press, least] of [['card', '.handover > .pill', 4], ['list', '.more .link', 8]]) {
+            await load();
+            await tab.evaluate((button) => document.querySelector(button).click(), press);
+            // ask.js has put the focus on the card when nothing behind it can be reached.
+            await tab.waitForFunction(() => document.querySelector('.card:popover-open') && document.querySelector('main').inert);
+            await tab.evaluate(() => { // From the start of the card, before its first button
+              const paper = document.querySelector('.card:popover-open .paper');
+              paper.tabIndex = -1;
+              paper.focus();
+            });
+            await walk(`${tag} ${what} open`, least);
+          }
         }
         await context.close();
       }

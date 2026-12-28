@@ -1,21 +1,22 @@
 ---
 // The cards with the texts of the asks (asks.mjs): one for each, and one for the
-// reader's own words. They are the only place of the page where one reads, and
-// a reader can change a text there before it is copied. The ticket comes out
-// below the button when a text has been copied (ask.js).
+// reader's own words. They are the only place of the page where one reads: a
+// reader sees there what the agent will be asked, before it is copied or an app
+// is opened with it, and can change it. One more card has the list of what else
+// one can ask for (ask.js).
 import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
-import { ASKS, OWN } from './asks.mjs';
+import { ASKS, LIST, OWN } from './asks.mjs';
 import { ICONS } from './icons.mjs';
 import { HOME } from './text.mjs';
 import { askLines } from './typeset.mjs';
 
 const { lang } = Astro.props;
-const t = HOME[lang], open = PAGE_ACTION_LABELS[lang];
-const cards = [...Object.entries(ASKS[lang]).map(([name, { say, lines }]) => ({ name, title: say.join(lang === 'ja' ? '' : ' '), lines })), { name: 'words', title: t.own, lines: OWN[lang].lines }];
+const t = HOME[lang], open = PAGE_ACTION_LABELS[lang], between = lang === 'ja' ? '' : ' ', titleOf = ({ say }) => say.join(between);
+const cards = [...Object.entries(ASKS[lang]).map(([name, ask]) => ({ name, title: titleOf(ask), lines: ask.lines })), { name: 'words', title: t.own, lines: OWN[lang] }];
 ---
 
 {cards.map(({ name, title, lines }) => (
-  <section class="card" id={`card-${name}`} popover="manual" role="dialog" aria-modal="true" aria-labelledby={`card-${name}-title`} data-goal={name === 'words' ? OWN[lang].goal : undefined} data-no-goal={name === 'words' ? OWN[lang].open : undefined}>
+  <section class="card" id={`card-${name}`} popover="manual" role="dialog" aria-modal="true" aria-labelledby={`card-${name}-title`}>
     <div class="paper">
       <button type="button" class="shut-card" popovertarget={`card-${name}`} popovertargetaction="hide" aria-label={t.close}><Fragment set:html={ICONS.close} /></button>
       <h2 id={`card-${name}-title`} class="sr-only">{title}</h2>
@@ -30,12 +31,14 @@ const cards = [...Object.entries(ASKS[lang]).map(([name, { say, lines }]) => ({ 
     </div>
   </section>
 ))}
-<div class="ticket" popover="manual">
-  <p class="ways">
-    <a data-app="claude://code/new?q=">{open.claude}</a>
-    <a data-app="codex://new?prompt=">{open.codex}</a>
-    <button type="button" data-share>{t.share}</button>
-    <button type="button" data-read>{t.read}</button>
-  </p>
-</div>
+<section class="card" id="card-others" popover="manual" role="dialog" aria-modal="true" aria-labelledby="card-others-title">
+  <div class="paper">
+    <button type="button" class="shut-card" popovertarget="card-others" popovertargetaction="hide" aria-label={t.close}><Fragment set:html={ICONS.close} /></button>
+    <h2 id="card-others-title">{t.others}</h2>
+    <ul class="other-asks">
+      {/* A line that is too long breaks between its two halves. */}
+      {LIST.map((name) => <li><button type="button" data-open={name} set:html={name === 'words' ? t.own : ASKS[lang][name].say.join(`${between}<wbr>`)} /></li>)}
+    </ul>
+  </div>
+</section>
 <span class="sr-only" role="status" id="ask-status" data-copied={t.copied} data-select={t.select}></span>

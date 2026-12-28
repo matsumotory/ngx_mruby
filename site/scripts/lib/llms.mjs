@@ -24,6 +24,7 @@ const label = (text) => text.replace(/\s+/g, ' ').replace(/[\\[\]]/g, '\\$&');
 const TASKS = {
   v3: [
     ['Try it or install it', '手元で試す、入れる', [
+      ['guides/gateway', 'the quickest one: an image and one Ruby file with the routes of the models, the token limit of a key and the MCP tools of a client, with the requests to send and the output of each', 'いちばん早く試せる例。モデルの送り先、キーごとのトークンの上限、クライアントごとのMCPツールを1つのRubyのファイルで決める。送るリクエストと、それぞれの出力'],
       ['guides/agent-proxy', 'an example that runs with Docker and mock providers, with a request to send and the log line that names its provider, tokens and price', 'Dockerで動く例と、モックに送るリクエスト、転送先とトークン数と金額が残るログ'],
       ['start', 'a smaller example, in which Ruby chooses one of two mock APIs, with the requests to send and the output of each', '2つのモックから転送先を選ぶ小さな例と、送るリクエスト、それぞれの出力'],
       ['guides/install', 'the requirements, the images, and the build from source or as a dynamic module', '必要な環境、イメージ、ソースからのビルド、動的モジュール'],

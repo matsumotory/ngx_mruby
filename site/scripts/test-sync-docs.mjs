@@ -234,8 +234,8 @@ fixtures.push({
   contains: ['[Install](/guides/install/)', '[start](/start/)', '[Japanese](/ja/guides/install/#anchor)'],
   others: {
     'start/index.md': ['title: "Get started"', 'slug: "start"', '[Install](/guides/install/)', '(https://github.com/matsumotory/ngx_mruby/blob/next/examples/start/nginx.conf)'],
-    'guides/install.md': ['slug: "guides/install"', 'sidebar:\n  order: 1'],
-    'ja/guides/install.md': ['slug: "ja/guides/install"', 'sidebar:\n  order: 1'],
+    'guides/install.md': ['slug: "guides/install"', 'sidebar:\n  order: 2'],
+    'ja/guides/install.md': ['slug: "ja/guides/install"', 'sidebar:\n  order: 2'],
   },
 });
 

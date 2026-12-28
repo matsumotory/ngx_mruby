@@ -17,8 +17,8 @@
 //   scripts/lib/site.mjs). The pages of SOURCE_ROUTES
 //   (scripts/lib/site.mjs) take the route given there instead, so that
 //   the site shows the four kinds of page of "Kinds of page and routes" in site/README.md while the files stay
-//   where they are; the README of examples/start/ is the one page from
-//   outside docs/. A page whose route SIDEBAR_ORDER lists gets that place
+//   where they are; the READMEs of examples/start/ and examples/gateway/
+//   are the pages of examples. A page whose route SIDEBAR_ORDER lists gets that place
 //   in its group of the sidebar (sidebar.order).
 // - title: the text of the first heading of the file. The build stops when
 //   the file has no heading at the top level, or when that heading contains

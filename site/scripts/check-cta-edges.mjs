@@ -1,9 +1,9 @@
 // The white button of the home pages is flat (site/DESIGN.md, "The world of
-// the home page"): in the header, in the ruby and on a card, its edge has the
-// color of its face, with no gradient and no shadow, at rest, hover, keyboard
-// focus and active. The check reads the pixels of the edge and of the face four
-// CSS pixels inward, because computed styles alone miss an edge that is painted
-// in another color.
+// the home page"): in a scene, in the ruby and on a card, its edge has the color
+// of its face, with no gradient and no shadow, at rest, hover, keyboard focus and
+// active. The check reads the pixels of the edge and of the face four CSS pixels
+// inward, because computed styles alone miss an edge that is painted in another
+// color. The button of the header, which is always there, is a thin line.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,9 +64,9 @@ try {
           const page = await context.newPage();
           await page.goto(server.url + (lang === 'ja' ? '/ja/' : '/'));
           await page.evaluate(() => document.fonts.ready);
-          for (const place of ['header', 'ruby', 'card']) {
+          for (const place of ['scene', 'ruby', 'card']) {
             if (place === 'card') await page.evaluate(() => document.getElementById('card-docs').showPopover());
-            const control = page.locator({ header: '.home-header .pill', ruby: '.handover > .pill', card: '#card-docs .pill' }[place]);
+            const control = page.locator({ scene: '.scene-route .try', ruby: '.handover > .pill', card: '#card-docs .pill' }[place]);
             for (const state of ['rest', 'hover', 'focus', 'active']) {
               await page.mouse.move(0, 0);
               await control.evaluate(el => el.blur());
@@ -113,4 +113,4 @@ try {
 }
 for (const failure of failures) console.error(failure);
 assert.equal(failures.length, 0, 'a white button is not flat');
-console.log(`check-cta-edges: ${results.length} states of the white button in the header, in the ruby and on a card, Chromium/WebKit, EN/JA, light/dark; its edge in the color of its face, no gradient and no shadow at rest, hover, keyboard focus and active`);
+console.log(`check-cta-edges: ${results.length} states of the white button in a scene, in the ruby and on a card, Chromium/WebKit, EN/JA, light/dark; its edge in the color of its face, no gradient and no shadow at rest, hover, keyboard focus and active`);

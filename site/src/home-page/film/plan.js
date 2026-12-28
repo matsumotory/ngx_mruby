@@ -8,43 +8,47 @@ export const END = 120;
 /** Until this time the ruby answers, after an ask has been handed over. */
 export const ANSWER = 122.6;
 
-/** [windows scrolled, time of the film] */
+/** [windows scrolled, time of the film]. Where something has happened, it nearly rests, so that nobody passes by the answer and the button below it. */
 const SCROLL = [
-  [0, 0], [0.18, 2.5], [0.62, 9.6], [1.00, 16.4], [1.18, 17.8], [1.62, 25],
-  [2.07, 31], [2.42, 34], [2.92, 38.6], [3.47, 45], [3.92, 50.4],
-  [4.45, 54], [5.25, 62.0], [5.65, 65.0], [5.85, 66.6], [6.40, 78], [6.66, 82],
-  [7.26, 88.4], [7.75, 92.4], [8.35, 97.4], [8.90, 106.2], [9.40, 108.6], [9.65, 110.6], [10.20, 117.4], [10.50, 120],
+  [0, 0], [0.18, 2.5], [0.34, 4.6], [0.80, 8.4], [1.05, 12], [1.30, 16.4], [1.48, 17.8], [1.92, 25], [2.37, 31], [2.72, 34], [3.12, 38.6],
+  [3.46, 42.6], [4.14, 43.95], [4.40, 47], [4.75, 51], [5.20, 54], [6.00, 62.0], [6.36, 64.9],
+  [6.44, 65.5], [7.12, 66.05], [7.32, 68.5], [7.72, 78], [7.98, 82],
+  [8.36, 86.2], [8.42, 86.42], [9.10, 87.9], [9.34, 90.5], [9.55, 92.4], [9.80, 94.8], [9.90, 95.3], [10.46, 97.15], [10.66, 99.5],
+  [11.10, 106.2], [11.45, 108.6], [11.58, 110.1], [12.10, 111.25], [12.45, 114], [12.80, 117.4], [13.10, 119], [13.30, 120],
 ];
-/** [seconds, time of the film] */
+/** [seconds, time of the film]. Here, too: the reader reads the answer and can press the button. */
 const PLAY = [
-  [0, 0], [1.4, 0.9], [2.4, 3.0], [5.2, 14.6], [5.9, 16.4], [6.8, 17.8], [8.8, 25],
-  [11.6, 31], [14.0, 34], [16.0, 38.6], [19.4, 45], [21.4, 50.4],
-  [23.6, 54], [28.8, 62.0], [30.6, 65.0], [31.9, 66.6], [34.3, 78], [35.7, 82],
-  [39.9, 88.4], [43.1, 92.4], [47.0, 97.4], [49.8, 106.2], [51.6, 108.6], [52.8, 110.6], [56.0, 117.4], [58.0, 120],
+  [0, 0], [1.8, 0.6], [2.6, 3.0], [5.2, 8.0], [6.4, 11.6], [7.2, 14.6], [7.9, 16.4], [8.6, 18.2], [9.8, 25], [11.4, 31],
+  [12.6, 33.4], [13.7, 36.4], [14.8, 40.6], [15.6, 42.6], [19.4, 43.9], [20.4, 48], [21.4, 51.2], [22.6, 54],
+  [26.0, 62.0], [27.3, 65.0], [28.0, 65.36], [28.7, 65.4], [29.1, 65.5], [33.0, 66.05], [33.4, 67.4], [34.3, 76], [35.4, 81.5],
+  [37.4, 86.0], [38.1, 86.25], [38.7, 86.28], [39.0, 86.36], [43.0, 87.9], [43.8, 89.6],
+  [45.2, 92.4], [46.5, 94.8], [47.2, 95.6], [49.4, 96.8], [50.5, 98.8], [52.1, 105.6], [53.7, 108.4], [54.5, 109.6], [58.3, 111.1], [60.5, 117.4], [62.2, 120],
 ];
 export const scroll = through(SCROLL), play = through(PLAY);
 export const WINDOWS = scroll.last[0], SECONDS = play.last[0];
 
-/**
- * When the words of each part are there: they come from the first to the second time, and go from the third to the
- * fourth. Those of the tools make room while another plug flies past, and come back.
- */
+/** When the words of each part are there: they come from the first to the second time, and go from the third to the fourth. */
 export const WORDS = {
   see: [-2, -1, 0.3, 2.3],
-  route: [25.6, 27.6, 44.0, 45.8],
-  budget: [52.0, 53.8, 67.2, 69.2],
-  tools: [82.0, 83.8, 88.0, 88.9, 92.4, 93.5, 97.2, 98.9],
+  enter: [3.2, 4.6, 8.4, 10.2],
+  route: [21.4, 23.2, 44.0, 46.0],
+  budget: [48.8, 50.6, 66.1, 68.0],
+  tools: [77.4, 79.4, 88.0, 88.9],
+  key: [92.4, 93.4, 97.2, 98.9],
+  name: [108.6, 109.2, 111.3, 112.8],
   hand: [116.4, 119.0, 999, 1000],
 };
-/** When what a heading says has happened, and its second line is lit */
-export const LIT = { route: [41.6, 42.3], budget: [61.9, 62.5], tools: [94.6, 95.3] };
-/** The ask that fits what the reader sees (asks.mjs), or the one that is chosen at the end */
-export const askAt = (time) => (time < 24 ? 'docker' : time < 48 ? 'route' : time < 75 ? 'budget' : time < 101 ? 'tools' : time < 112 ? 'docker' : 'chosen');
+/** When what a part says happens: its second line comes at that moment, and not before */
+export const ANSWERS = { route: [33.0, 33.9], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
+/** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
+export const OFFERS = { route: [42.4, 42.8], budget: [65.39, 65.49], tools: [86.27, 86.35] };
+/** The ask that fits what the reader sees (asks.mjs) */
+export const askAt = (time) => (time < 21 ? 'docker' : time < 48 ? 'try-route' : time < 75 ? 'try-budget' : time < 101 ? 'try-tools' : 'docker');
 
 /** From the last scene to the last ruby */
 const TO_RUBY = [97, 105.6];
 /** The same for the place of the words: it is there for the title, for the first two scenes, and for the third one. */
-const ROOM = [[-2, -1, 2.5, 8], [18, 25.6, 69.2, 75], [75, 82, 200, 201]];
+const ROOM = [[-2, -1, 2.5, 8], [15.6, 23, 67.4, 73], [73, 79.2, 200, 201]];
 const roomAt = (time) => Math.max(...ROOM.map(([from, on, off, to]) => smooth(from, on, time) * (1 - smooth(off, to, time))));
 /** The shape of the pictures of each form, across by down, and where the ruby is in the first one and in the last one */
 export const PICTURE = {

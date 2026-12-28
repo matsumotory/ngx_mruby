@@ -13,10 +13,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { FLOOR, OUTLET, intakePoint } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
-import { ASKS, OWN, OWN_LINE, SCENE_ASKS, askText, ownText } from '../src/home-page/asks.mjs';
+import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, END, LIT, PICTURE, SECONDS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, play, scroll } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
+import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
 import { askLines, largeLine } from '../src/home-page/typeset.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
@@ -67,53 +68,66 @@ assert.ok(SECONDS >= 50 && SECONDS <= 65, `the film takes ${SECONDS} seconds, no
 assert.ok(ANSWER > END, 'the ruby answers after the end of the way');
 
 // ---- What stands on the page at each moment ----
-const NAMES = ['see', ...Object.keys(HOME.en.scenes), 'hand'];
+const SCENES = Object.keys(HOME.en.scenes), PARTS = ['see', ...SCENES, 'hand'], NAMES = ['see', 'enter', ...SCENES, 'name', 'hand'];
 assert.deepEqual(Object.keys(WORDS), NAMES, 'the words of the film are those of the parts of the page, in their order');
-assert.deepEqual(Object.keys(LIT), SCENE_ASKS, 'every heading of a scene has a second line that is lit');
-assert.deepEqual(SCENE_ASKS, Object.keys(HOME.en.scenes));
-/** The words of a part come and go once or more: [comes, is there, goes, is gone] of each time */
-const visits = (name) => Array.from({ length: WORDS[name].length / 4 }, (_, i) => WORDS[name].slice(4 * i, 4 * i + 4));
-/** Whether the words are whole from one time to another */
-const isWhole = (name, from, to = from) => visits(name).some(([, isThere, goes]) => isThere <= from && from <= to && to <= goes);
+assert.deepEqual(Object.keys(ANSWERS), [...SCENES, 'name'], 'what every scene and the name of the software say has its moment');
+assert.deepEqual(Object.keys(OFFERS), Object.keys(SCENE_ASKS), 'the button of every scene that has one comes at a moment');
+const RESTS = JSON.parse(`[${/^RESTS = \[([^\]]*?),?\s*\]/m.exec(read('art/film/times.py'))[1]}]`), REACH = constantOf('REACH', 'src/home-page/film/player.js');
 let gone = -Infinity;
 for (const name of NAMES) {
-  assert.equal(WORDS[name].length % 4, 0, `the times of ${name}`);
-  for (const [comes, isThere, goes, isGone] of visits(name)) {
-    assert.ok(gone <= comes, `the words of ${name} come before what was there has gone`);
-    assert.ok(comes < isThere && isThere <= goes && goes < isGone, `the words of ${name} go before they have come`);
-    gone = isGone;
+  const [comes, isThere, goes, isGone] = WORDS[name], answer = ANSWERS[name], offer = OFFERS[name];
+  assert.equal(WORDS[name].length, 4, `the times of ${name}`);
+  assert.ok(gone <= comes, `the words of ${name} come before what was there has gone`);
+  assert.ok(comes < isThere && isThere <= goes && goes < isGone, `the words of ${name} go before they have come`);
+  gone = isGone;
+  // First what one asks, then what has happened, then the button to try it
+  if (answer) assert.ok(isThere <= answer[0] && answer[0] < answer[1] && answer[1] <= goes, `the answer of ${name} comes from ${answer.join(' to ')}, not while its first line is there`);
+  if (offer) assert.ok(answer[1] <= offer[0] && offer[0] < offer[1] && offer[1] <= goes, `the button of ${name} comes from ${offer.join(' to ')}, not after the answer`);
+  // The reader who lets the page scroll by itself has the time to read each of them, and the one who scrolls does not pass
+  // by them: a step of the wheel or of a finger is about half a window.
+  for (const [table, unit, least] of [[play, 'seconds', { first: 1, both: 1.9, answer: 2.8, button: 3.5 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.5, button: 0.6 }]]) {
+    const for_ = (from, to) => table.inverse(Math.min(END, to)) - table.inverse(from), tell = (what, long, most) => assert.ok(long >= most, `${what} of ${name} for ${long.toFixed(2)} ${unit}, under ${most}`);
+    if (SCENES.includes(name)) tell('one sees the first line alone', for_(comes, answer[0]), least.first);
+    if (name !== 'see' && name !== 'hand') tell('one sees both lines', for_(answer?.[1] ?? isThere, goes), answer ? least.answer : least.both);
+    if (offer) tell('one sees the button', for_(offer[1], goes), least.button);
   }
-  if (LIT[name]) assert.ok(isWhole(name, ...LIT[name]) && LIT[name][0] < LIT[name][1], `the second line of ${name} is lit from ${LIT[name].join(' to ')}, not while the whole heading is there`);
+  // Where the film rests, it goes to a larger picture nearby. The answer and the button are there in that one, too.
+  for (const at of offer ? steps(offer[1], goes, 200) : []) {
+    const near = RESTS.reduce((best, time) => (Math.abs(time - at) < Math.abs(best - at) ? time : best), Infinity);
+    if (Math.abs(near - at) <= REACH) assert.ok(near >= offer[1] && near <= goes, `at ${at.toFixed(2)} the film rests at ${near}, where the button of ${name} is not there`);
+  }
 }
-assert.ok(WORDS.see[1] <= 0 && WORDS.see[2] >= 0, 'the title is there at the start');
-assert.ok(WORDS.hand[1] <= END && WORDS.hand[2] > ANSWER, 'the words at the end stay');
+/** Whether the words are whole at a time */
+const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];
+assert.ok(isWhole('see', 0), 'the title is there at the start');
+assert.ok(isWhole('hand', END) && isWhole('hand', ANSWER), 'the words at the end stay');
 // The ask of the header fits what one reads, and it is one of the asks in both languages.
 for (const time of steps(0, ANSWER, 5000)) {
-  const ask = askAt(time), part = NAMES.find((name) => time >= WORDS[name][0] && time <= WORDS[name].at(-1));
-  assert.ok(ask === 'chosen' || LANGS.every((lang) => ASKS[lang][ask]), `there is no ask ${ask}, which the header offers at ${time}`);
-  if (SCENE_ASKS.includes(part)) assert.equal(ask, part, `the header offers the ask ${ask} at ${time.toFixed(1)}, beside the heading of ${part}`);
+  const ask = askAt(time), part = SCENES.find((name) => time >= WORDS[name][0] && time <= WORDS[name].at(-1));
+  assert.ok(LANGS.every((lang) => ASKS[lang][ask]), `there is no ask ${ask}, which the header offers at ${time}`);
+  if (part) assert.equal(ask, SCENE_ASKS[part] ?? SCENE_ASKS.tools, `the header offers the ask ${ask} at ${time.toFixed(1)}, beside the heading of ${part}`);
 }
-assert.deepEqual([askAt(0), askAt(END)], ['docker', 'chosen'], 'the header offers the trial at the start, and at the end what the reader has chosen');
+assert.deepEqual([askAt(0), askAt(END)], ['docker', 'docker'], 'the header offers the trial at the start and at the end');
 // A window that changes between the two forms of the page keeps the part that the reader sees (page.js).
 {
   const [times, from] = ['TIMES', 'FROM'].map((name) => constantOf(name, 'src/home-page/page.js'));
-  assert.deepEqual([times.length, from.length], [NAMES.length, NAMES.length], 'page.js knows the times of each part');
-  NAMES.forEach((name, i) => {
+  assert.deepEqual([times.length, from.length], [PARTS.length, PARTS.length], 'page.js knows the times of each part');
+  PARTS.forEach((name, i) => {
     assert.ok(isWhole(name, times[i]), `page.js goes to ${times[i]} for ${name}, where its words are not whole`);
-    if (i) assert.ok(from[i] >= WORDS[NAMES[i - 1]].at(-1) && from[i] <= WORDS[name][0], `for page.js, ${name} starts at ${from[i]}, not between the words of ${NAMES[i - 1]} and its own`);
+    if (OFFERS[name]) assert.ok(times[i] >= OFFERS[name][1], `page.js goes to ${times[i]} for ${name}, where its button is not there yet`);
+    if (i) assert.ok(from[i] >= WORDS[PARTS[i - 1]].at(-1) && from[i] <= WORDS[name][0], `for page.js, ${name} starts at ${from[i]}, not between the words of ${PARTS[i - 1]} and its own`);
   });
 }
-// Before and after of each scene, for the page of parts (art/film/make.mjs): its heading is whole in both, and its
-// second line is lit in the second one only.
-{
-  const panels = constantOf('PANELS', 'art/film/make.mjs');
-  assert.deepEqual(Object.keys(panels), [...SCENE_ASKS.flatMap((name) => [`${name}-a`, `${name}-b`]), 'hand']);
-  for (const name of SCENE_ASKS) {
-    const [before, after] = [panels[`${name}-a`], panels[`${name}-b`]], [from, to] = LIT[name];
-    assert.ok(isWhole(name, before) && before < from && to <= after && isWhole(name, after), `the pictures of ${name} are of ${before} and ${after}, not of before and after ${from} to ${to}`);
-  }
-  assert.equal(panels.hand, END);
+// Where the parts stand below each other, a scene has a picture of the moment after its answer, and the scenes with more
+// to see one of the moment before it. The whole heading is there in both.
+assert.deepEqual(Object.keys(PANELS), [...SCENES, 'hand'], 'every scene and the end of the page have their pictures');
+for (const name of SCENES) {
+  Object.entries(PANELS[name]).forEach(([picture, time], i, all) => {
+    const isAfter = i === all.length - 1;
+    assert.ok(isWhole(name, time) && (isAfter ? time >= ANSWERS[name][1] : time < ANSWERS[name][0]), `the picture ${picture} is of ${time}, not of ${isAfter ? 'after' : 'before'} the answer of ${name}`);
+  });
 }
+assert.deepEqual(PANELS.hand, { hand: END });
 // The machine stays where it is in the window while the way goes on: the picture is held without a jump.
 for (const form of Object.keys(PICTURE)) {
   let before = heldAt(0, form);
@@ -206,15 +220,15 @@ function lengthIn(value, width, height) {
   const units = { px: 1, rem: 16, vw: width / 100, svh: height / 100 };
   return new Function(`return ${text.replace(/env\([^()]*\)/g, '0').replace(/([\d.]+)(px|rem|vw|svh)/g, (_, size, unit) => size * units[unit]).replace(/\bcalc\b/g, '').replace(/\b(?=(?:min|max)\()/g, 'Math.')};`)();
 }
-/** What stands over the pictures in a window: the lower edge of the header, and the upper ones of the heading of a scene and of the names at the end */
+/** What stands over the pictures in a window: the lower edge of the header, and the upper ones of the heading of a scene and of what stands below the last ruby */
 function wordsIn(width, height) {
   const at = (selector, property) => valueIn(selector, property, width, height), long = (value) => lengthIn(value, width, height);
-  const lines = 2 * long('var(--heading)') * Number(at('.home :is(h1, h2, .says) .phrase', 'line-height')), isBeside = at('.words', 'bottom') === 'auto';
+  const lines = 2 * long('var(--heading)') * Number(at('.home :is(h1, h2, .large, .says) .phrase', 'line-height')), isBeside = at('.words', 'bottom') === 'auto';
   const words = isBeside ? parseFloat(at('.words', 'top')) / 100 * height - lines / 2 : height - long(at('.words', 'bottom')) - lines;
-  return { width, height, isBeside, header: long('var(--bar)'), words, names: long(at('.names', 'top')) };
+  return { width, height, isBeside, header: long('var(--bar)'), words, names: long(at('.more', 'top')) };
 }
 const PLAN = 'src/home-page/film/plan.js', SCENE = constantOf('SCENE', PLAN), RING = constantOf('RING', PLAN);
-const moments = SCENE_ASKS.flatMap((name) => visits(name).flatMap(([, isThere, goes]) => [isThere, goes])), counts = { beside: 0, below: 0 }, tight = [];
+const moments = SCENES.flatMap((name) => WORDS[name].slice(1, 3)), counts = { beside: 0, below: 0 }, tight = [];
 // While the tokens pile up, the bar with the line of Ruby goes down in the tall pictures, and they go up.
 const piling = [56.4, 58.5, 60.6, 62];
 for (let width = 320; width <= 2560; width += 23) {
@@ -257,27 +271,27 @@ assert.deepEqual(tight.sort(([a], [b]) => b - a).map(([, what]) => what).slice(0
 // Typesetting adds elements for the lines, and changes no word.
 const text = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 for (const lang of LANGS) {
-  const { title, scenes } = HOME[lang];
-  for (const line of [title, ...Object.values(scenes)].flat()) {
+  const { title, enter, scenes, name: end } = HOME[lang];
+  for (const line of [title, enter, ...Object.values(scenes), end].flat()) {
     const html = largeLine(line);
     assert.equal(text(html), line);
     assert.equal(html.match(/class="phrase"/g).length, 1, 'a large line is one phrase');
+    assert.equal(largeLine(line, 'answer'), html.replace('class="phrase"', 'class="phrase answer"'), 'an answer is the same line');
   }
-  for (const [name, lines] of Object.entries(scenes)) assert.equal(lines.length, 2, `the heading of ${name} has two lines (${lang}): what it is about, and what has happened`);
+  for (const [name, lines] of Object.entries({ enter, ...scenes, name: end })) assert.equal(lines.length, 2, `the words of ${name} have two lines (${lang}): what it is about, and what happens`);
   for (const [name, { say, lines }] of Object.entries(ASKS[lang])) {
     assert.equal(text(askLines(lines)), askText(lang, name));
     assert.equal(say.length, 2, `what one says for ${name} has two lines (${lang})`);
     assert.ok(askText(lang, name).startsWith(say.join(lang === 'ja' ? '' : ' ')), `the text of ${name} starts with what one says (${lang})`);
   }
-  // The reader's own words take one line of the text, and nothing else changes.
-  const [without, own] = [ownText(lang, '').split('\n'), ownText(lang, 'a & b').split('\n')];
-  assert.equal(text(askLines(OWN[lang].lines)), without.join('\n'));
-  assert.deepEqual([without[OWN_LINE], own[OWN_LINE]], [OWN[lang].open, `${OWN[lang].goal}a & b`]);
-  assert.deepEqual(own.toSpliced(OWN_LINE, 1), without.toSpliced(OWN_LINE, 1));
+  assert.equal(text(askLines(OWN[lang])), askText(lang, 'words'));
+  assert.equal(askLines(OWN[lang]).match(/class="line goal"/g).length, 1, 'the own words of the reader have one line for what the reader wants');
 }
 assert.deepEqual(Object.keys(ASKS.ja), Object.keys(ASKS.en), 'the asks have another order in the other language');
+assert.deepEqual(['docker', ...Object.values(SCENE_ASKS), ...LIST.filter((name) => name !== 'words')], Object.keys(ASKS.en), 'every ask has one place: the button at the end of the page, that of a scene, or the list');
+assert.equal(LIST.at(-1), 'words', 'the list ends with the own words of the reader');
 assert.throws(() => largeLine('Xyz'), /does not know the space before X/, 'a line that would not start at the edge');
-assert.deepEqual(Object.keys(RUBY), ['file', ...SCENE_ASKS], 'every scene has its Ruby (check-home.mjs compares the lines with the file)');
+assert.deepEqual(Object.keys(RUBY), ['file', ...SCENES], 'every scene has its Ruby (check-home.mjs compares the lines with the file)');
 
 // ---- The file that a window takes ----
 // stills.mjs finds the pictures with a function of Vite, so the Vite of the
@@ -294,8 +308,8 @@ try {
     const source = sources.find((one) => one.type === type && (!one.media || (one.media === TALL && width * 5 <= height * 4)));
     return formOf(source?.srcset ?? img.src);
   };
-  const scenes = SCENE_ASKS.flatMap((name) => ['a', 'b'].map((moment) => `panel-*-${name}-${moment}`));
-  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*', ...scenes, 'panel-*-hand']) {
+  const panels = Object.values(PANELS).flatMap((one) => Object.keys(one)).map((name) => `panel-*-${name}`);
+  for (const name of [...SCHEMES.map((scheme) => `see-*-${scheme}`), 'dark-*', 'gem0-*', 'gem1-*', 'beam0-*', ...panels]) {
     const picture = pictureOf(name);
     for (const type of ['image/avif', 'image/webp']) {
       for (const [width, height, want] of [[1440, 900, 'pc'], [402, 874, 'phone'], [768, 1024, 'phone'], [800, 1000, 'phone'], [801, 1000, 'pc'], [844, 390, 'pc']]) {
@@ -314,4 +328,4 @@ try {
   fs.rmSync(cacheDir, { recursive: true, force: true });
 }
 
-console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);
+console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);
