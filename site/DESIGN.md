@@ -598,7 +598,8 @@ fits.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
-  that belongs to other words (`SIGNS` in `film/plan.js`).
+  that belongs to other words (`SIGNS` in `film/plan.js`). From then on, none of
+  another part comes back until the pictures of the way are there again.
 - **Nobody passes by an answer.** Where something has happened, the way nearly
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button
