@@ -477,6 +477,41 @@ const CASES = {
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
   },
+  async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
+    await context.close();
+    for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
+      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
+      await start(page);
+      await goTo(page, BETWEEN);
+      const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
+      const best = 'full';
+      assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
+      // The first three bundles come before one knows how fast the line is.
+      const twice = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best && run > 2 ? [`${size} ${run}`] : []; });
+      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
+      assert.deepEqual(errorsOf(page), []);
+      await other.close();
+    }
+  },
+  async 'the pictures come one after the other, and not a dozen of them in one frame'(context) {
+    // How many pictures are given to the graphics processor in each frame of the screen
+    const page = await open(context, { waits: true, prepare: (tab) => tab.addInitScript(() => {
+      const { texImage2D } = WebGL2RenderingContext.prototype;
+      window.taken = [0];
+      WebGL2RenderingContext.prototype.texImage2D = function (...values) {
+        if (values.at(-1) instanceof VideoFrame) window.taken[window.taken.length - 1]++;
+        return texImage2D.apply(this, values);
+      };
+      const each = () => { window.taken.push(0); requestAnimationFrame(each); };
+      requestAnimationFrame(each);
+    }) });
+    await start(page);
+    await round(page).click();
+    await page.waitForTimeout(5000);
+    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b);
+    assert.ok(all > 60, `${all} pictures have come in five seconds`);
+    assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
+  },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
     await start(page);
@@ -1069,7 +1104,7 @@ try {
     console.log(`check-home-film: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
-    const failures = [], ALONE = /play button|a finger|end of the film|a jump|keep up/; // They measure time.
+    const failures = [], ALONE = /play button|a finger|end of the film|a jump|one after the other|many pixels|keep up/; // They measure time.
     const inContext = (own, run) => async () => {
       const context = await browser.newContext(own);
       try {
