@@ -13,7 +13,7 @@
 # The pictures that scripts/pictures.mjs brings from their own repository
 /src/home-page/film/reel/*.bin
 /src/home-page/film/reel/.list.json
-/src/home-page/film/reel/.coming-*
+/src/home-page/film/.pictures-*
 # The screenshots of scripts/screenshots.mjs and the log of
 # scripts/check-offline-build.sh
 /build-screenshots/

@@ -139,6 +139,12 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-css.mjs
+      # The host that serves the pictures of the way around the engine has
+      # every one of this build, by its name and its SHA-256.
+      - name: Check the list of the pictures of the home pages
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/fresh/site
+        run: node scripts/pictures.mjs --built
       # The home pages show the files that the example's case
       # compares, with their date, and no benchmark or performance figure.
       - name: Check the home pages (the example's files and date, no performance figure)

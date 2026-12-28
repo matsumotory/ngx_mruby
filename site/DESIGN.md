@@ -717,9 +717,10 @@ stays there.
 
 **A host of their own.** The files of the way are not in the repository, and come to
 the reader of https://ngx.mruby.org from a host that is made for many large files
-(`film/reel/source.json`). The site has all of them as well. When that host owes an
-answer for 2.5 seconds, or does not have a file, the page takes the files from the
-site, and a copy of the page elsewhere does so from the start.
+(`film/reel/source.json`, `film/host.js`). The site has all of them as well. When
+that host has sent nothing for 2.5 seconds, does not have a file, or sends one that is
+not as long as the index says, the page takes the files from the site. A copy of the
+page elsewhere does so from the start.
 
 **Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
 960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
@@ -785,10 +786,10 @@ the page goes on by itself, and for at most 10% for a reader who goes through it
 in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
 the time.
 
-Nothing comes from another origin, and there is no library. The pictures of
-the way are in the repository, but not in its source archives and tarballs
-(`src/home-page/film/.gitattributes`), because nobody needs them to build
-ngx_mruby.
+Nothing but the files of the way comes from another origin, and there is no
+library. The larger pictures at which the way rests are in the repository, but not
+in its source archives and tarballs (`src/home-page/film/.gitattributes`), because
+nobody needs them to build ngx_mruby.
 
 ## Color and typography
 

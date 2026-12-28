@@ -1,4 +1,5 @@
 // The film of the home page: loads it for this window, and gives it to the player.
+import { bringFile } from './host.js';
 import { FINE, FULL, SMALL } from './line.js';
 import { createPhotoWay } from './photo-way.js';
 import { PICTURE } from './plan.js';
@@ -11,11 +12,6 @@ const INDEXES = import.meta.glob('./reel/{pc,phone}.json', { query: '?url&no-inl
 const FILES = { pc: () => import('./files-pc.js'), phone: () => import('./files-phone.js') };
 const PAINTS = import.meta.glob('./paints/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const TALL = matchMedia('(max-aspect-ratio: 17/20)');
-/**
- * The host of the pictures of the way, which is made for many large files and has them by the names of the build
- * (reel/source.json). Copies of the page elsewhere take them from where they are themselves (head.js).
- */
-const MEDIA = window.ngxHome.media ?? '';
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
 const isShown = () => 'film' in document.documentElement.dataset;
 
@@ -27,25 +23,6 @@ function stillsOf(files) {
     if (time) stills.set(time, { time: time / 100, ...stills.get(time), [isLarge ? 'large' : 'url']: url });
   }
   return [...stills.values()].sort((a, b) => a.time - b.time);
-}
-
-let isAway = !MEDIA, silentSince = null; // since when that host has owed an answer
-/** A file of the way, from that host. When it does not answer, this file and the next ones come from the host of the page. */
-async function bringFile(url, options) {
-  if (!isAway) {
-    silentSince ??= performance.now();
-    const late = new Promise((_, stop) => { setTimeout(stop, silentSince + 2500 - performance.now(), new Error('no answer')); });
-    try {
-      const answer = await Promise.race([fetch(MEDIA + url, options), late]);
-      silentSince = null;
-      if (answer.ok) return answer;
-    } catch (error) {
-      if (options.signal.aborted) throw error; // The reader has gone elsewhere.
-    }
-  }
-  const answer = await fetch(url, options); // Without a line, this one fails as well, and the next file asks that host again.
-  isAway = true;
-  return answer;
 }
 
 /** The index of a form. The page has asked for the one of its first window (head.js). */

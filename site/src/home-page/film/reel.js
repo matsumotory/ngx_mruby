@@ -64,7 +64,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     const asked = performance.now();
     let got = 0, isComing = false;
     try {
-      const answer = await load(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === middle() ? 'high' : 'low' });
+      const answer = await load(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === middle() ? 'high' : 'low' }, bytesOf(run, size));
       if (!answer.ok) {
         refusedSince ||= performance.now();
         if (performance.now() - refusedSince > PATIENCE) return fail(new Error(`${answer.status} for a part of the film`));

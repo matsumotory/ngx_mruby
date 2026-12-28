@@ -1,12 +1,13 @@
 #!/bin/sh
 # Check of the site ("The site" in AGENTS.md): the site builds with network
-# access blocked after npm ci, so that the build fetches
-# no font, script or other file.
+# access blocked after npm ci and npm run pictures, so that the build
+# fetches no font, script or other file.
 #
 #   sh site/scripts/check-offline-build.sh [SITE_DIR]
 #
 # SITE_DIR (default: the site/ directory of this script) must hold
-# node_modules from `npm ci --ignore-scripts`. The build runs without
+# node_modules from `npm ci --ignore-scripts` and the pictures of the home
+# page from `npm run pictures`. The build runs without
 # network: on Linux in a network namespace of its own (`sudo unshare --net`,
 # then back to the calling user), on macOS under sandbox-exec with
 # `(deny network*)`. Before the build, the script checks inside the same
@@ -17,6 +18,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 site=$(cd "${1:-$here}" && pwd)
 [ -d "$site/node_modules" ] || { echo "check-offline-build.sh: $site has no node_modules: run npm ci --ignore-scripts first"; exit 1; }
+(cd "$site" && node scripts/pictures.mjs --check) || { echo "check-offline-build.sh: run npm run pictures first"; exit 1; }
 
 offline() {
   case "$(uname -s)" in

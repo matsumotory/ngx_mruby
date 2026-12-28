@@ -1379,7 +1379,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `player.js` is the only file that knows the time, and moves the words with
   the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
   pictures, of which a window loads its own. `reel.js` takes the files of
-  `reel/` apart with WebCodecs, and `line.js` decides which one comes next and
+  `reel/` apart with WebCodecs, and `host.js` says from which host each comes, `line.js` decides which one comes next and
   in which size; `screen.js` lays a picture on the canvas with WebGL 2;
   `remote.js` has the round buttons. A shader in `src/home-page/` is a template
   string marked `/* glsl */` in a `.js` file: the build takes its comments and
@@ -1399,7 +1399,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
   faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
   every window and the words (`test-home-page.mjs`), which files of the film
-  come on which line (`test-home-line.mjs`), and what a reader sees who flicks
+  come on which line (`test-home-line.mjs`), and what `pictures.mjs` does with the pictures that are
+  there and those that come (`test-pictures.mjs`), and what a reader sees who flicks
   through it (`test-home-reel.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document

@@ -29,6 +29,7 @@
 //   node scripts/check-home-film.mjs [--dist DIR] [--out DIR] [--only WORD]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -498,24 +499,37 @@ const CASES = {
     }
     await other.close();
   },
-  async 'the pictures of the way come from their own host, and from that of the page when it does not answer'(context) {
-    const HOST = 'http://pictures.test', hostsOf = (page) => [...new Set(page.asked.filter((url) => BUNDLE.test(url)).map((url) => new URL(url).origin))];
-    const from = (answer) => ({ prepare: async (tab) => {
-      await tab.addInitScript((host) => { window.ngxMedia = host; }, HOST);
-      await tab.route(`${HOST}/**`, answer);
-    } });
-    const all = await open(context, from((route) => route.fulfill({ path: path.join(options.dist, new URL(route.request().url()).pathname), headers: { 'access-control-allow-origin': '*' } })));
-    await start(all);
-    await goTo(all, 21);
-    assert.deepEqual(hostsOf(all), [HOST], 'where the pictures come from');
-    for (const [what, answer] of [['is not there', (route) => route.abort()], ['has not got them', (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' })], ['never answers', () => {}]]) {
-      const page = await open(context, from(answer));
-      await start(page);
-      await goTo(page, 21);
-      assert.deepEqual(hostsOf(page), [HOST, new URL(server.url).origin], `where they come from when their host ${what}`);
-      assert.ok(page.asked.filter((url) => url.startsWith(HOST)).length <= 3, `the page goes on asking a host that ${what}`);
-      await page.close();
-    }
+  async 'the pictures of the way come from their own host, and from that of the page when it does not send them'() {
+    const cors = { 'access-control-allow-origin': '*' }, isOf = (url) => BUNDLE.test(url), fileOf = (request) => fs.readFileSync(path.join(options.dist, new URL(request.url, 'http://host').pathname));
+    const ANSWERS_OF = {
+      'has them': (request, response) => response.writeHead(200, cors).end(fileOf(request)),
+      'does not have them': (request, response) => response.writeHead(404, cors).end(),
+      'sends something else': (request, response) => response.writeHead(200, { ...cors, 'content-type': 'text/html' }).end('<!doctype html><p>Soon again'),
+      'never answers': () => {},
+      'stops in the middle of a file': (request, response) => { const bytes = fileOf(request); response.writeHead(200, { ...cors, 'content-length': bytes.length }).write(bytes.subarray(0, bytes.length / 2)); },
+      'is not there': null,
+    };
+    await Promise.all(Object.entries(ANSWERS_OF).map(async ([what, answer]) => {
+      const waiting = new Set(), media = http.createServer((request, response) => { waiting.add(response); response.on('close', () => waiting.delete(response)); answer(request, response); });
+      await new Promise((resolve) => { media.listen(0, '127.0.0.1', resolve); });
+      const host = `http://127.0.0.1:${media.address().port}`;
+      if (!answer) await new Promise((resolve) => { media.close(resolve); });
+      const own = await browser.newContext(PC), page = await open(own, { prepare: (tab) => tab.addInitScript((name) => { window.ngxMedia = name; }, host) }), hosts = () => [...new Set(page.asked.filter(isOf).map((url) => new URL(url).origin))];
+      try {
+        await start(page);
+        await goTo(page, 21);
+        assert.deepEqual(hosts(), what === 'has them' ? [host] : [host, new URL(server.url).origin], `where the pictures come from when their host ${what}`);
+        if (what === 'has them') return;
+        assert.ok(page.asked.filter((url) => url.startsWith(host)).length <= 3, `the page goes on asking a host that ${what}`);
+        assert.equal(waiting.size, 0, `the page still waits for a host that ${what}`);
+      } catch (error) {
+        throw new Error(`a host that ${what}: ${error.message}`);
+      } finally {
+        await own.close();
+        media.closeAllConnections();
+        media.close();
+      }
+    }));
   },
   async 'the gauge says what the device does with the page, for who asks for it only'(context) {
     const page = await open(context, { url: `${home}#gauge` }), said = () => page.locator('body > pre').textContent();
