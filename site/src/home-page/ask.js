@@ -147,7 +147,9 @@ for (const card of cards) {
   card.addEventListener('click', ({ target }) => { if (target === card || (!canPop && target.closest('.shut-card'))) turn(card, false); });
 }
 addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || event.isComposing || !here()) return; // An input method takes its own words back with it.
+  // An input method takes its own words back with this key. Safari may send the key
+  // after the end of the composition, with the code 229.
+  if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || !here()) return;
   event.preventDefault();
   turn(here(), false);
 });

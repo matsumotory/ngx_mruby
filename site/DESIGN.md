@@ -766,9 +766,9 @@ the whole engine lies between the header and the title, and a scene between the
 header and its heading (`frameOf` in `film/plan.js`; `test-home-page.mjs` goes
 through the windows). A window that is 4:5 or taller gets the pictures for
 phones. In a window of another shape, a picture is cut at its sides, or ends in
-the dark inside the window. The whole way is as long as 10.5
-windows. The page of parts is at most 7,000px high at 1440px and 5,400px at
-402px. A press on a button moves nothing, at 100% and 200% text
+the dark inside the window. The whole way is as long as 13.3 windows. The page
+of parts is at most 7,000px high at 1440px and 5,500px at 402px. A press on a
+button moves nothing, at 100% and 200% text
 (`check-home-interaction.mjs`). Review whole adjacent sections, not
 isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
