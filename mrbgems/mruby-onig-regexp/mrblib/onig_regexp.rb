@@ -209,13 +209,14 @@ class String
   alias_method :old_byteindex, :byteindex
 
   # String#sub! and #gsub! of mruby ask with it whether the pattern is there.
+  # As with #match, a regexp finds nothing at the very end of a String.
   def byteindex(pattern, pos=0)
     return self.old_byteindex(pattern, pos) unless OnigRegexp.regexp_arg?(pattern)
-    pos += self.bytesize if pos < 0
-    return nil if pos < 0 || pos > self.bytesize
-    str = self.byteslice(pos, self.bytesize - pos)
-    num = (pattern =~ str)
-    num && pos + str[0, num].bytesize
+    # '' is found at the position itself: nil beyond the String, and an
+    # IndexError inside of a character
+    start = self.old_byteindex('', pos)
+    match = start && pattern.match(self, start)
+    match && match.begin(0)
   end
 end
 
