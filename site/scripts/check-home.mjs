@@ -80,6 +80,7 @@ const WEIGHT = {
   bundle: { small: 90_000, full: 260_000, fine: 520_000 },             // one bundle of the film
   film: { small: 5_500_000, full: 15_000_000, fine: 28_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
   sharp: { '': 200_000, '-large': 360_000 },                           // one of the larger pictures at which the film rests
+  signs: 160_000,       // the small pictures of all parts of the film, in one file
   pictures: 10_000_000, // src/home-page/stills/, of which a reader loads a small part
 };
 // The most kB of a picture, by its width in pixels, and of a part of the first
@@ -480,6 +481,9 @@ function checkFilm(dist, problem) {
       return still.reduce((sum, one) => sum + one, 0);
     });
 
+    // The small pictures that stand for the parts of the way
+    const signs = path.join(folder, 'signs', `${form}.avif`), weight = fs.existsSync(signs) ? length(signs) : Infinity;
+    if (weight > WEIGHT.signs) problem(`signs/${form}.avif has ${weight} bytes, over ${WEIGHT.signs}, or is missing (site/DESIGN.md, "The weight of the home page")`);
     if (!reel.includes(`${form}.json`)) {
       tell('the film is missing in this form');
       continue;

@@ -595,6 +595,10 @@ fits.
   line or the device, the nearest picture that is there goes on as the camera does,
   by the same matrices and for at most twelve pictures. A picture that stands still
   until the right one comes, and then leaps, is what one sees as jerking.
+- **Words stand on the picture of their own part.** A reader who flicks through
+  several scenes is further ahead than that. A small picture of each part, all in
+  one file that comes after the first picture of the way, takes the place of one
+  that belongs to other words (`SIGNS` in `film/plan.js`).
 - **Nobody passes by an answer.** Where something has happened, the way nearly
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button
@@ -652,6 +656,7 @@ limit):
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 520 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 28 MB |
 | One of the larger pictures at which it rests | 200 kB |
+| The small pictures that stand for the parts of the way, all in one file | 160 kB |
 | One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
 | All photographs in the repository | 10 MB |
 
@@ -718,6 +723,14 @@ frame is late (`film/reel.js`). A
 picture is kept on the graphics processor as its light in full and its color in a
 quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
 (`film/screen.js`).
+
+**Who flicks through it sees where the camera is.** A finger passes a file in 0.05
+seconds, and a device needs longer to take its twelve pictures apart. Then only the
+first picture of each file is taken apart, which is a whole one, and the way of the
+camera stands in for the others. Without that, the device gives up each file before
+a picture of it is seen. One picture is always there: the last one goes when another
+has come. `test-home-reel.mjs` flicks through the film without a browser, with a
+device that needs 6 ms for a picture.
 
 `test-home-line.mjs` goes the whole way on lines of different speed: at
 1.6 Mbit/s the picture of the moment is missing for at most 5% of the time when

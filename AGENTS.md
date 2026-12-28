@@ -1387,8 +1387,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `npm test` checks without a graphics processor and without a browser the
   shape and the colors of the engine (`scripts/test-home-engine.mjs`), the
   faces (`test-home-fonts.mjs`), the timetable, the places of the pictures in
-  every window and the words (`test-home-page.mjs`), and which files of
-  the film come on which line (`test-home-line.mjs`).
+  every window and the words (`test-home-page.mjs`), which files of the film
+  come on which line (`test-home-line.mjs`), and what a reader sees who flicks
+  through it (`test-home-reel.mjs`).
 - The order of the styles. The build splits the stylesheets by route. So
   that a change of one route cannot move the text of another, the document
   of each kind of page (`src/own/DocPage.astro`,

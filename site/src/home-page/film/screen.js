@@ -69,7 +69,8 @@ export function between(move, k) {
   const back = inverse(wayOf(move, k));
   return [back, times(wayOf(move, 1), back)];
 }
-const FAR = 12, BESIDE = 0.08; // pictures, and how far beside its edges a picture is looked for, in shares of its size
+export const FAR = 12;  // pictures over which one that is there stands in for a late one
+const BESIDE = 0.08;    // how far beside its edges a picture is looked for, in shares of its size
 const isBeside = ([a, b, c, d, e, f, g, h, i]) => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([x, y]) => {
   const w = g * x + h * y + i;
   return !(w > 0) || [(a * x + b * y + c) / w, (d * x + e * y + f) / w].some((at) => at < -BESIDE || at > 1 + BESIDE);
@@ -170,10 +171,10 @@ export async function createScreen(canvas) {
     /** A texture for a sharp picture, and `put` gives it one. */
     texture: () => smoothTexture(gl.TEXTURE_2D),
     put: upload,
-    /** Room for a picture of the reel. `take` puts a VideoFrame there. */
+    /** Room for a picture of the reel. `take` puts a VideoFrame there, or an ImageBitmap. */
     room: () => ({ light: smoothTexture(gl.TEXTURE_2D), tint: smoothTexture(gl.TEXTURE_2D), width: 0, height: 0 }),
     take(room, frame) {
-      const width = frame.displayWidth, height = frame.displayHeight, parts = [[room.light, gl.R8, gl.RED, width, height], [room.tint, gl.RG8, gl.RG, width >> 1, height >> 1]];
+      const width = frame.displayWidth ?? frame.width, height = frame.displayHeight ?? frame.height, parts = [[room.light, gl.R8, gl.RED, width, height], [room.tint, gl.RG8, gl.RG, width >> 1, height >> 1]];
       gl.activeTexture(SPARE);
       if (room.width !== width || room.height !== height) {
         for (const [texture, kind, format, w, h] of parts) {

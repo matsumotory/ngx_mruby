@@ -56,7 +56,7 @@ async function filmOf(form) {
     ...about, times,
     runs: runs.map((first, n) => ({ first, sizes: sizes.slice(first, runs[n + 1]), url: urlOf(KINDS[i], n) })),
   }));
-  return { indexes, moves, stills: stillsOf(files.stills) };
+  return { indexes, moves, stills: stillsOf(files.stills), signs: files.signs };
 }
 /** The device has a part for this codec, which saves its battery. */
 async function isEasyToPlay({ codec, width, height }) {
@@ -120,6 +120,20 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
     screen.paint(table);
     player.wake();
   }
+  let sheet = null; // the room of the small pictures of all parts
+  /** They come in one file, after the first picture of the way. */
+  async function bringSigns(url, own) {
+    try {
+      const answer = await fetch(url, { priority: 'low' });
+      if (!answer.ok) return;
+      const picture = await createImageBitmap(await answer.blob());
+      if (reel === own) { // The window has not got another form in the meantime.
+        screen.take(sheet ??= screen.room(), picture);
+        player.sign(sheet);
+      }
+      picture.close();
+    } catch { /* The film goes on without them. */ }
+  }
   async function load() {
     const wanted = formOf();
     if (form === wanted) return;
@@ -130,9 +144,13 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
       if (form !== wanted) return;
       if (!found) throw new Error('the browser cannot take the film apart');
       reel?.close();
-      reel = createReel(found.indexes, screen, {
-        guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture: () => player.wake(), onError: (error) => onFail(error.message),
-      });
+      let isFirst = true;
+      const onPicture = () => {
+        if (isFirst) bringSigns(found.signs, reel);
+        isFirst = false;
+        player.wake();
+      };
+      reel = createReel(found.indexes, screen, { guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE });
       if (scheme) paint(scheme);
     } catch (error) {

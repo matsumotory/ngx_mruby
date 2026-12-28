@@ -633,6 +633,31 @@ const CASES = {
       await other.close();
     }
   },
+  async 'a reader who is ahead of the pictures sees one of the part whose words are there'(context) {
+    // No file of the way comes after the first three, and no larger picture: the last one that came is of the first part.
+    const TIMES = { route: 42.8, budget: 63, tools: 86.4, key: 95.6, name: 109.3, hand: 120 }, NOT = /\/_astro\/(pc|phone)-\d+\.[^/]*\.avif$/, small = async (png) => sharp(png).resize(120).blur(1).png().toBuffer();
+    await context.close();
+    await Promise.all(Object.entries({ pc: PC, phone: view(402, 874, 1) }).map(async ([form, own]) => {
+      const both = await browser.newContext(own), page = await inFilm(both, 6), other = await open(both, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) > 2 || NOT.test(url.pathname), () => {}) });
+      const signs = other.waitForResponse(new RegExp(`/_astro/${form}\\.[^/]*\\.avif$`), { timeout: 8000 }).catch(() => null), seen = {}, right = {};
+      await start(other);
+      await signs;
+      for (const [name, time] of Object.entries(TIMES)) {
+        await goTo(page, time, 3);
+        right[name] = await small(await pictureOf(page, `part-${form}-${name}`));
+        await other.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * own.viewport.height));
+        await other.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.5, time, { timeout: 5000 });
+        await other.waitForTimeout(300);
+        assert.equal(await partOf(other), name, `the words at ${time}`);
+        seen[name] = await small(await pictureOf(other, `part-${form}-${name}-late`));
+      }
+      for (const name of Object.keys(TIMES)) {
+        const far = await Promise.all(Object.values(right).map((png) => differs(seen[name], png))), nearest = Object.keys(right)[far.indexOf(Math.min(...far))];
+        assert.equal(nearest, name, `${form}: with the words of ${name} one sees the picture of ${nearest}: ${far.map((one) => one.toFixed(1)).join(', ')} from ${Object.keys(right).join(', ')}`);
+      }
+      await both.close();
+    }));
+  },
   async 'a picture that is late does not hold the film up'(context) {
     // The files from one run on do not come. Then the last picture before it goes on as the camera does.
     const { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), WHERE = 22.9, LATE = 3; // the camera moves there, and no larger picture is near

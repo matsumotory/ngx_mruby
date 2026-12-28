@@ -10,6 +10,7 @@
 //   moves      how each picture lies over the next one, for the pictures between them: WORK_DIR/film/moves-FORM.json
 //   runs       the files with the pictures: src/home-page/film/reel/
 //   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
+//   signs      a small picture of each part, all in one file: src/home-page/film/signs/
 //   paints     the tables that give all pictures another paint: src/home-page/film/paints/
 //
 // FORM is `pc` for a wide window or `phone` for a tall one; without it, both. The steps need what
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { blender, readJson, reel, still, work, writeJson } from '../lib/paths.mjs';
+import { SHEET, SIGNS } from '../../src/home-page/film/plan.js';
 import { PANELS } from '../../src/home-page/panels.mjs';
 import { pack } from './pack.mjs';
 
@@ -42,6 +44,8 @@ const CODECS = {
 };
 const RUN = 12; // pictures from one whole picture to the next
 const REST_QUALITY = 58;
+/** The size of a small picture that stands for a part of the way, and its quality */
+const SIGN = { pc: [640, 320], phone: [320, 640] }, SIGN_QUALITY = 45;
 /** The moments of the pictures for the page without the way around the engine */
 const PANEL_TIMES = Object.assign({}, ...Object.values(PANELS));
 const PANEL_WIDTHS = { pc: [1280, 1920], phone: [800] };
@@ -126,6 +130,14 @@ const STEPS = {
       for (const width of PANEL_WIDTHS[form]) await picture.clone().resize(width).avif({ quality: 56, effort: 8, bitdepth: 10 }).toFile(panel(width, 'avif'));
       await picture.clone().resize(narrow).webp({ quality: 78, effort: 6, smartSubsample: true }).toFile(panel(narrow, 'webp'));
     }
+  },
+  async signs(form) {
+    const [across, down] = SHEET[form], [width, height] = SIGN[form];
+    const cells = await Promise.all(SIGNS.map((time) => sharp(fileOf(form, time, '-sharp')).removeAlpha().resize(width, height).png().toBuffer()));
+    const sheet = await sharp({ create: { width: across * width, height: down * height, channels: 3, background: '#000' } })
+      .composite(cells.map((input, i) => ({ input, left: (i % across) * width, top: Math.floor(i / across) * height }))).png().toBuffer();
+    fs.mkdirSync(reel('signs'), { recursive: true });
+    fs.writeFileSync(reel(`signs/${form}.avif`), await sharp(sheet).removeAlpha().avif({ quality: SIGN_QUALITY, effort: 8 }).toBuffer());
   },
   paints(form) {
     if (form !== forms[0]) return;

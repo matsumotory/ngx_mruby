@@ -15,7 +15,7 @@ import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, play, scroll } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, askAt, barAt, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -106,6 +106,21 @@ for (const name of NAMES) {
   assert.ok(sec(turns) - sec(31.6) >= 1.4, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 1.4`);
   assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
   assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.9, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.9`);
+}
+// A small picture stands for each part while the pictures of the way are late: one with the machine as it is where its words are.
+for (const [i, name] of NAMES.entries()) {
+  for (const time of steps(Math.max(0, WORDS[name][0]), Math.min(END, WORDS[name][3]), 50)) {
+    assert.equal(partAt(time), i, `${time.toFixed(1)} belongs to ${NAMES[partAt(time)]}, and not to ${name}, whose words are there`);
+    const sign = signAt(time);
+    assert.ok(name === 'see' ? sign === -1 : partAt(SIGNS[sign]) === i, `at ${time.toFixed(1)}, the picture of ${SIGNS[sign]} stands for ${name}`);
+  }
+}
+assert.ok(SIGNS.every((time) => RESTS.includes(time)), 'the small pictures are made from those at which the film rests (RESTS in art/film/times.py)');
+for (const [form, [across, down]] of Object.entries(SHEET)) {
+  assert.equal(across * down, SIGNS.length, `the file of ${form} has ${across} by ${down} pictures`);
+  const places = SIGNS.map((_, i) => placeOfSign(i, form)).map(([w, , x, , h, y]) => [x, y, x + w, y + h].map((at) => at.toFixed(4)).join());
+  assert.equal(new Set(places).size, SIGNS.length, `two pictures of ${form} have the same place in the file`);
+  assert.ok(places.every((place) => place.split(',').every((at) => at >= 0 && at <= 1)), `a picture of ${form} is beside the file`);
 }
 /** Whether the words are whole at a time */
 const isWhole = (name, time) => WORDS[name][1] <= time && time <= WORDS[name][2];
