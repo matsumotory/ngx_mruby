@@ -2057,10 +2057,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
       it.
     - Other changes of this repository, in `include/mruby.h`,
-      `include/mruby/gc.h`, `include/mruby/internal.h`, `src/fp_uscale.c`,
-      `src/gc.c`, `src/hash.c`, `src/state.c`, `src/string.c`,
-      `src/symbol.c`, `src/vm.c`, `mrbgems/mruby-set/src/set.c` and
-      `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
+      `include/mruby/gc.h`, `include/mruby/internal.h`, `mrblib/string.rb`,
+      `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
+      `src/string.c`, `src/symbol.c`, `src/vm.c`,
+      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
       shows them. Apply them again at an update of `mruby/`. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the

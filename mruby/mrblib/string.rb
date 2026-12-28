@@ -54,13 +54,14 @@ class String
     raise ArgumentError, "wrong number of arguments (given #{args.length}, expected 1..2)" unless (1..2).include?(args.length)
 
     pattern, replace = *args
-    plen = pattern.bytesize
     if args.length == 2 && block
       block = nil
     end
     offset = 0
     result = []
     while found = self.__byteindex_unchecked(pattern, offset)
+      # after the search, which raises a TypeError for a pattern that is no String
+      plen ||= pattern.bytesize
       result << self.byteslice(offset, found - offset)
       offset = found + plen
       result << if block
