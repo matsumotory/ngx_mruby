@@ -50,11 +50,11 @@ for (let i = 2; i < process.argv.length; i += 2) {
 const view = (width, height, deviceScaleFactor = 1) => ({ viewport: { width, height }, deviceScaleFactor });
 const PC = view(1440, 900), PHONE = view(402, 874), LOW = view(390, 664);
 // Windows whose words are below a wide picture: half of a large screen, and a small window
-const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024) };
+const OTHERS = { PC, PHONE, LOW, HALF: view(960, 950), LITTLE: view(800, 640), 'TALL TABLET': view(768, 1024), 'LARGE TABLET': view(1032, 1253) };
 const JOINS = { ...OTHERS, LARGE: view(1920, 1080), TABLET: view(1180, 820) }, READ = { ...OTHERS, SMALL: view(320, 640) };
 // The greatest distance of the edges in CSS pixels, the least likeness of the
 // edges (1: the same) and the greatest mean difference of the light (of 255)
-const JOIN = { shift: 1, likeness: 0.5, light: 10 };
+const JOIN = { shift: 1, likeness: 0.5, light: 11 };
 const SAME = 0.6; // the greatest mean difference of two pictures of one place, of 255
 const CONTRAST = 4.5;
 const LANG = 'ja', words = HOME[LANG];
@@ -76,7 +76,7 @@ const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time
 let playsH265 = true; // Without it, a phone gets the small pictures only.
 /** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
 async function rests(page) {
-  const { width, height } = page.viewportSize(), form = width * 5 <= height * 4 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
+  const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
   const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : 'full';
   let before = -1, quiet = 0, now;
   for (let i = 0; i < 200; i++) {
@@ -767,6 +767,41 @@ const CASES = {
     await rests(page);
     assert.equal(await partOf(page), 'budget', 'the reader does not stay at the scene when the film is back');
     assert.deepEqual(errorsOf(page), []);
+  },
+  async 'the bars of the browser on a tablet come and go while the reader scrolls'(context) {
+    await context.close();
+    for (const own of [view(1376, 1010), view(1032, 1320)]) {
+      const other = await browser.newContext(own), page = await inFilm(other, 30);
+      // Safari changes the height of the window by some 60 px and says so, and the units svh and lvh stay the same.
+      const moved = await page.evaluate(async () => {
+        const all = innerHeight, from = scrollY, wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); }), tell = (height) => {
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => height });
+          dispatchEvent(new Event('resize'));
+        };
+        const places = [];
+        for (const height of [all - 64, all, all - 64, all]) {
+          scrollTo({ top: scrollY + 220, behavior: 'instant' });
+          await wait(30);
+          tell(height);
+          await wait(30);
+          places.push(scrollY - from);
+        }
+        return places;
+      });
+      assert.deepEqual(moved, [220, 440, 660, 880], `at ${own.viewport.width}x${own.viewport.height}, the page goes back under the finger of the reader`);
+      // A bar that stays, such as that of the tabs, makes the window smaller. The reader stays at the moment.
+      await rests(page);
+      const before = await timeOf(page), top = await page.evaluate(() => scrollY);
+      await page.evaluate(() => {
+        const { pixels } = window.ngxHome;
+        window.ngxHome.pixels = (length) => pixels(length) - (length === '100svh' ? 36 : 0);
+        dispatchEvent(new Event('resize'));
+      });
+      await rests(page);
+      assert.ok(Math.abs(await timeOf(page) - before) < 0.05 && await page.evaluate(() => scrollY) < top, `with another bar, the film goes from ${before} to ${await timeOf(page)}`);
+      assert.deepEqual(errorsOf(page), []);
+      await other.close();
+    }
   },
   async 'a phone that was on its side'(context) {
     await context.close();

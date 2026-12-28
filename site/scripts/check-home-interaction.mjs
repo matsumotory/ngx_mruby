@@ -61,7 +61,7 @@ const PAGE_COLOR = `rgb(${/(..)(..)(..)$/.exec(themeColors('home')['--color-bg-p
 // The words are measured in these windows as well: a small phone, a phone
 // without the bars of its browser and one on its side, a tablet in both ways, a
 // small window of a computer, half of a large screen and all of it.
-const SHAPES = [[320, 640], [402, 874], [844, 390], [768, 1024], [1024, 768], [1024, 1366], [800, 640], [960, 950], [1920, 1080]];
+const SHAPES = [[320, 640], [402, 874], [844, 390], [768, 1024], [1024, 768], [1024, 1366], [1032, 1253], [800, 640], [960, 950], [1920, 1080]];
 
 // Text of twice the size, in the layouts for a wide window and for a phone
 const LARGE_TEXT = [[1440, 900], [402, 874], [390, 664], [1024, 1366]];
