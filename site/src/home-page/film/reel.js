@@ -3,12 +3,12 @@
 // A run is taken apart when the reader comes near it, and its pictures stay on
 // the graphics processor until the reader is far away again.
 //
-// Every run is there in two sizes. line.js says which one comes next.
+// Every run is there in up to three sizes. line.js says which one comes next.
 //
 // index = { codec, description, width, height, times, runs: [{ first, sizes, url }] }
-//   times   the time of the film of each picture, the same in both sizes
+//   times   the time of the film of each picture, the same in all sizes
 //   sizes   the bytes of each picture of a run
-import { FULL, createLine, isSlow, nextFile, runsAhead } from './line.js';
+import { FINE, SMALL, createLine, isSlow, nextFile, runsAhead } from './line.js';
 
 export async function canPlay(index) {
   if (!('VideoDecoder' in globalThis)) return false;
@@ -25,24 +25,26 @@ const configOf = ({ codec, description, width, height }) => ({
 const TOGETHER = 3; // files on their way at the same time
 const PATIENCE = 6000; // ms in which the server has none of the files: then the page does without the film
 const MISHAPS = 2;     // of the browser's decoder in a row
+const JUMP = 1 / 30;   // runs per ms: whoever is faster has gone to another place, and stays there
 
 /**
- * `indexes` has that of the small pictures and that of the full ones. `guess` is the rate of the line as far as it is
- * known, and `isThrifty` keeps to the small pictures. Nothing more is asked for while `isShown()` is false. `onPicture` is
- * called when a new picture is there, and `onError` once when the browser cannot go on.
+ * `indexes` has that of the small pictures and those of the larger ones. `guess` is the rate of the line as far as it is
+ * known, and `most()` the largest size that the window can show. Nothing more is asked for while `isShown()` is false.
+ * `onPicture` is called when a new picture is there, and `onError` once when the browser cannot go on.
  */
-export function createReel(indexes, screen, { guess, isThrifty, isShown, onPicture, onError }) {
+export function createReel(indexes, screen, { guess, most, isShown, onPicture, onError }) {
   const [{ times, runs }] = indexes, count = times.length, line = createLine(guess), indexOf = (size) => indexes[size - 1];
   const bytesOf = (run, size) => indexOf(size).runs[run].sizes.reduce((a, b) => a + b);
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
-  const pictures = new Map(); // picture => { texture, size }
-  const free = [], decoders = [];
+  const pictures = new Map(); // picture => { room, size }
+  const arrived = [];         // pictures that are taken apart and not yet on the graphics processor: { i, size, frame }
+  const free = [], decoders = [], work = []; // rooms for pictures, and for each size its decoder and the ms that it needs for a run
   const runOf = (i) => {
     let run = runs.length - 1;
     while (runs[run].first > i) run--;
     return run;
   };
-  let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, left }
+  let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, count, made, first }
   let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null; // the run at which the reader will rest
 
   // ---- The files ----
@@ -91,16 +93,19 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
     }
     const sizeOf = (run) => {
       const file = files.get(run);
-      return !file ? 0 : file.waitUntil > now ? FULL : Math.max(file.size, file.coming);
+      return !file ? 0 : file.waitUntil > now ? FINE : Math.max(file.size, file.coming);
     };
-    // The picture at which the reader will rest comes first, and in full.
-    if (target !== null && !isThrifty && !isSlow(line.rate) && sizeOf(target) < FULL) {
-      waiting += bytesOf(target, FULL);
+    const largest = Math.min(indexes.length, most());
+    // The picture at which the reader will rest comes first, and as large as the window can show it.
+    let best = largest;
+    while (target !== null && best > SMALL && !bytesOf(target, best)) best--;
+    if (target !== null && best > SMALL && !isSlow(line.rate) && sizeOf(target) < best) {
+      waiting += bytesOf(target, best);
       under++;
-      bring(target, FULL);
+      bring(target, best);
     }
     for (; under < TOGETHER; under++) {
-      const file = nextFile({ ...state, waiting, isThrifty, sizeOf, isComing: (run) => Boolean(files.get(run)?.coming), bytesOf });
+      const file = nextFile({ ...state, waiting, most: largest, sizeOf, bytesOf, isComing: (run) => Boolean(files.get(run)?.coming), workOf: (size) => work[size] ?? 0 });
       if (!file) return;
       waiting += bytesOf(file.run, file.size);
       bring(file.run, file.size);
@@ -113,33 +118,56 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
     // The run of the playhead and the next one. The last one goes when it is some pictures away.
     const run = runOf(head), { first, sizes } = runs[run], since = way > 0 ? head - first : first + sizes.length - 1 - head;
     const wanted = new Set([run, run + way, target, ...(since < 5 ? [run - way] : [])]);
-    for (const [i, { texture }] of pictures) {
+    for (const [i, { room }] of pictures) {
       if (wanted.has(runOf(i))) continue;
       pictures.delete(i);
-      free.push(texture);
+      free.push(room);
     }
+    drop(({ i }) => !wanted.has(runOf(i)));
+  }
+  /** Gives pictures back that nobody is going to see. */
+  function drop(isGone) {
+    for (let n = arrived.length - 1; n >= 0; n--) if (isGone(arrived[n])) arrived.splice(n, 1)[0].frame.close();
   }
   function made(frame, size) {
     const i = frame.timestamp;
-    if (busy?.size === size && runs[busy.run].first <= i && i < runs[busy.run].first + runs[busy.run].sizes.length) {
-      const old = pictures.get(i);
-      if (!old || old.size < size) {
-        const texture = old?.texture ?? free.pop() ?? screen.texture();
-        try {
-          screen.put(texture, frame);
-        } catch (error) { // The browser cannot give a picture to WebGL.
-          frame.close();
-          fail(error);
-          return;
-        }
-        pictures.set(i, { texture, size });
-      }
-      busy.left--;
-      if (!busy.left) [busy, mishaps] = [null, 0];
+    if (busy?.size !== size || runOf(i) !== busy.run) return frame.close(); // of a run that nobody waits for any more
+    arrived.push({ i, size, frame });
+    // How long a run takes, from the pictures after its first one, which is a whole one and has waited for the decoder. The
+    // last ones may wait for those before them to be shown.
+    if (!busy.made) busy.first = performance.now();
+    if (++busy.made === Math.min(4, busy.count)) {
+      const took = (performance.now() - busy.first) * busy.count / Math.max(1, busy.made - 1);
+      work[size] = work[size] ? work[size] + (took - work[size]) * 0.3 : took;
     }
-    frame.close();
+    if (busy.made === busy.count) [busy, mishaps] = [null, 0];
     onPicture(i);
     if (!busy) next();
+  }
+  /**
+   * Puts one picture on the graphics processor for each frame of the screen, the one that is seen first. A run comes at
+   * once from the decoder, and a dozen pictures in one frame would hold the film up. The two of the moment do not wait, and
+   * while the decoder is busy it gets three back in a frame: a decoder may stop until its pictures are closed.
+   */
+  function put(place) {
+    const waits = ({ i }) => (i - place) * way < -1 ? 100 + Math.abs(i - place) : Math.abs(i - place);
+    for (let n = 0; arrived.length && n < 3; n++) {
+      const first = arrived.reduce((best, one) => (waits(one) < waits(best) ? one : best));
+      if (n && !busy && arrived.length <= 12 && waits(first) >= 1) return;
+      arrived.splice(arrived.indexOf(first), 1);
+      const { i, size, frame } = first, old = pictures.get(i);
+      if (!old || old.size < size) {
+        const room = old?.room ?? free.pop() ?? screen.room();
+        try {
+          screen.take(room, frame);
+          pictures.set(i, { room, size });
+        } catch (error) { // The browser cannot give a picture to WebGL.
+          frame.close();
+          return fail(error);
+        }
+      }
+      frame.close();
+    }
   }
   function fail(error) {
     if (isBroken) return;
@@ -162,22 +190,24 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
   }
   const isWhole = (run, size) => {
     const { first, sizes } = runs[run];
-    for (let i = first; i < first + sizes.length; i++) if (!(pictures.get(i)?.size >= size)) return false;
+    for (let i = first; i < first + sizes.length; i++) if (!(pictures.get(i)?.size >= size || arrived.some((one) => one.i === i && one.size >= size))) return false;
     return true;
   };
   /** Takes apart the most important run that is there, but not on the graphics processor. */
   function next() {
-    if (isBroken) return;
+    if (isBroken || !isShown()) return;
     const here = runOf(head), run = [here, target, here + way].find((run) => files.get(run)?.size && !isWhole(run, files.get(run).size));
     if (run === undefined || (busy?.run === run && busy.size === files.get(run).size)) return;
     if (busy) {
       if (run !== here || busy.run === here) return; // It first ends what it does, unless the playhead has gone elsewhere.
       decoders[busy.size].close();
+      const { run: old } = busy;
       busy = null;
+      drop(({ i }) => runOf(i) === old);
     }
     keep();
     const { size, data } = files.get(run), { first, sizes } = indexOf(size).runs[run], decoder = decoderOf(size);
-    busy = { run, size, left: sizes.length };
+    busy = { run, size, count: sizes.length, made: 0, first: 0 };
     let from = 0;
     try {
       sizes.forEach((length, i) => {
@@ -211,13 +241,14 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       if (direction) [way, hasMoved] = [direction, true];
       if (passed > 120) { // how fast the reader goes, over a part of a second
         const own = Math.abs(place - seen) / runs[0].sizes.length / passed;
-        pace = passed > 1500 ? own : pace + (own - pace) * 0.4;
+        pace = own > JUMP ? 0 : passed > 1500 ? own : pace + (own - pace) * 0.4;
         [seenAt, seen] = [now, place];
       }
       const isElsewhere = runOf(i) !== from || !files.size;
       head = i;
       if (isElsewhere) ask();
-      if (isElsewhere || !isWhole(runOf(i), 1)) next();
+      if (isElsewhere || !isWhole(runOf(i), SMALL)) next();
+      put(place);
     },
     /** The reader will rest at the picture `place`, or goes on (null). */
     aim(place) {
@@ -233,7 +264,7 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       pace = 0;
       ask();
     },
-    get: (i) => pictures.get(i)?.texture,
+    get: (i) => pictures.get(i)?.room,
     /** The picture that is there and nearest to `i`, in the runs around the playhead */
     nearest(i) {
       let best = null;
@@ -241,15 +272,21 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       return best;
     },
     get isSlow() { return isSlow(line.rate); },
-    /** What is there, for the checks: the rate of the line, and the size of the picture at `i` */
+    /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
+    leave: () => drop(() => true),
+    /** Pictures wait for the next frames of the screen. */
+    get isPutting() { return arrived.length > 0; },
+    /** What is there, for the checks: the rate of the line, the time for a run of each size, and the size of the picture at `i` */
     get rate() { return line.rate; },
+    work,
     sizeAt: (i) => pictures.get(Math.round(i))?.size ?? 0,
     close() {
       isBroken = true;
+      drop(() => true);
       for (const { stopper } of files.values()) stopper?.abort();
       for (const decoder of decoders) if (decoder && decoder.state !== 'closed') decoder.close();
-      for (const { texture } of pictures.values()) screen.drop(texture);
-      for (const texture of free) screen.drop(texture);
+      for (const { room } of pictures.values()) screen.drop(room);
+      for (const room of free) screen.drop(room);
       pictures.clear();
     },
   };

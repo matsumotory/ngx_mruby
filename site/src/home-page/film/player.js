@@ -82,6 +82,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   function draw() {
     if (!film) return;
     if (!view) measure();
+    film.screen.resize();
     const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
     let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), between = k;
     if (!a || !b) {
@@ -91,7 +92,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       between = 0;
     }
     screen.show({
-      a, b, k: between, move: between ? film.moves[i] : [], sharp: sharp?.texture, clear: sharp?.texture ? clear : 0,
+      a, b, k: between, move: between ? film.moves[i] : [], sharp: sharp?.texture, clear,
       turn: Math.round(place),
       part: [view.width / wide, view.height / high, left / wide, above / high],
     });
@@ -113,12 +114,14 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!near || mode !== 'hand' || sharp?.near === near) return;
     const own = sharp = { near, texture: null };
     try {
-      const image = new Image();
-      image.src = near.url;
-      await image.decode();
-      if (sharp !== own) return;
-      film.screen.put(still ??= film.screen.texture(), image);
-      own.texture = still;
+      const answer = await fetch((film.isLarge() && near.large) || near.url);
+      if (!answer.ok) return;
+      const picture = await createImageBitmap(await answer.blob()); // It is taken apart beside the page, which an <img> would hold up.
+      if (sharp === own) {
+        film.screen.put(still ??= film.screen.texture(), picture);
+        own.texture = still;
+      }
+      picture.close();
       wake();
     } catch { /* The film is still there. */ }
   }
@@ -171,7 +174,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     draw();
     showWords();
     dataset.time = time.toFixed(2);
-    if (!isDone || (isStill ? clear < 1 : clear > 0)) wake();
+    if (!isDone || (isStill ? clear < 1 : clear > 0) || film?.reel.isPutting) wake();
     else last = 0;
   }
   function wake() { frame ||= requestAnimationFrame(tick); }
@@ -204,6 +207,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
   function leave() {
     stop();
+    film?.reel.leave();
     isWaiting = false;
     if (mode !== 'answer') return;
     mode = 'hand';
@@ -273,12 +277,12 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     /** The same, also before the film knows that the page has been scrolled */
     get place() { return timeOfScroll(); },
     get isRunning() { return mode === 'play'; },
-    /** Which picture is on the screen, for the checks: a sharp one, a full or a small one of the film, or one from before or after */
+    /** Which picture is on the screen, for the checks: a sharp one, a fine, full or small one of the film, or one from before or after */
     get shown() {
       if (clear > 0.5) return 'sharp';
-      return ['near', 'small', 'full'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
+      return ['near', 'small', 'full', 'fine'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
     },
-    /** The film has been loaded: { reel, screen, stills, moves, form } */
+    /** The film has been loaded: { reel, screen, stills, moves, form }, and whether the window has the pixels for the larger stills */
     give(loaded) {
       film = loaded;
       sharp = view = null;
@@ -292,7 +296,6 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       if (scrollY <= scrollOfTime(END)) scrollTo({ top: scrollOfTime(Math.min(END, time)), behavior: 'instant' });
       goal = Math.min(END, time);
       view = null;
-      film?.screen.resize(film.most);
       wake();
     },
     toggle: () => (mode === 'play' ? stop() : run()),

@@ -19,9 +19,9 @@ export const TALL = '(max-aspect-ratio: 17/20)';
 const FORMS = {
   see: [
     ['phone', TALL, [804, 1206], 804, 'max(100vw, 42.8vh)'],
-    ['pc', null, [1536, 2304, 2880], 2304, 'max(100vw, 213.3vh)'],
+    ['pc', null, [1536, 2304, 2880, 4608], 2304, 'max(100vw, 213.3vh)'],
   ],
-  'see-low': [['short', null, [960, 1440, 1800], 1440, '(min-width: 600px) 136vw, 120vw']],
+  'see-low': [['short', null, [960, 1440, 1800, 2880], 1440, '(min-width: 600px) 136vw, 120vw']],
   // What the ruby adds to it when it is brightest
   gem1: [['phone', TALL], ['pc', null]], 'gem1-low': [['pc', null]],
   // Before and after of each scene, and the ruby at the end, for the page without the way around the engine

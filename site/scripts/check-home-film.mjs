@@ -67,7 +67,7 @@ const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['
 const notes = [];
 
 // ---- The page ----
-const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
+const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full|fine)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
 const numbers = (page) => page.evaluate(() => ({ draws: window.draws, frames: window.frames, time: Number(document.documentElement.dataset.time ?? 0), scroll: scrollY }));
 const timeOf = async (page) => (await numbers(page)).time;
 // The times of the larger pictures, which come over the film where it rests: pc-02850.avif is for 28.5
@@ -75,10 +75,14 @@ const sharps = path.join(site, 'src/home-page/film/rests'), SHARP = (fs.existsSy
 /** The middle of the widest gap between two of them in the wide film: there the reader sees the film itself, also at rest. */
 const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time).sort((a, b) => a - b).reduce(([middle, wide], time, i, all) => (i && time - all[i - 1] > wide ? [(time + all[i - 1]) / 2, time - all[i - 1]] : [middle, wide]), [28.2, 0])[0];
 let playsH265 = true; // Without it, a phone gets the small pictures only.
+/** Whether a form has the fine pictures */
+const HAS_FINE = Object.fromEntries(['pc', 'phone'].map((form) => [form, Object.values(JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')).codecs)[0].length > 2]));
+/** The size of the pictures that a window gets on a fast line: a full one is shown up to 1.25 times as large as it is (index.js). */
+const sizeFor = (form, width, height, dpr) => (HAS_FINE[form] && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 896) ? 'fine' : 'full');
 /** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
 async function rests(page) {
   const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
-  const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : 'full';
+  const large = form === 'phone' && !(page.playsH265 ?? playsH265) ? 'small' : sizeFor(form, width, height, await page.evaluate(() => devicePixelRatio));
   let before = -1, quiet = 0, now;
   for (let i = 0; i < 200; i++) {
     now = await page.evaluate(([all, own]) => {
@@ -477,41 +481,6 @@ const CASES = {
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
   },
-  async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
-    await context.close();
-    for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
-      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
-      await start(page);
-      await goTo(page, BETWEEN);
-      const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
-      const best = 'full';
-      assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
-      // The first three bundles come before one knows how fast the line is.
-      const twice = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best && run > 2 ? [`${size} ${run}`] : []; });
-      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
-      assert.deepEqual(errorsOf(page), []);
-      await other.close();
-    }
-  },
-  async 'the pictures come one after the other, and not a dozen of them in one frame'(context) {
-    // How many pictures are given to the graphics processor in each frame of the screen
-    const page = await open(context, { waits: true, prepare: (tab) => tab.addInitScript(() => {
-      const { texImage2D } = WebGL2RenderingContext.prototype;
-      window.taken = [0];
-      WebGL2RenderingContext.prototype.texImage2D = function (...values) {
-        if (values.at(-1) instanceof VideoFrame) window.taken[window.taken.length - 1]++;
-        return texImage2D.apply(this, values);
-      };
-      const each = () => { window.taken.push(0); requestAnimationFrame(each); };
-      requestAnimationFrame(each);
-    }) });
-    await start(page);
-    await round(page).click();
-    await page.waitForTimeout(5000);
-    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b);
-    assert.ok(all > 60, `${all} pictures have come in five seconds`);
-    assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
-  },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) });
     await start(page);
@@ -610,15 +579,54 @@ const CASES = {
     assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
     notes.push(`sharp ${(got.sharpAt / 1000).toFixed(1)} s after a quick movement`);
   },
-  async 'the line of a mobile network gets the small pictures'(context) {
-    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ type: 'cellular', effectiveType: '4g', saveData: false }) }); }) });
-    await start(page);
-    for (const time of [21, 42]) {
-      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * PC.viewport.height));
-      await page.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && window.ngxHome.film.shown !== 'near', time, { timeout: 5000 });
-      await page.waitForTimeout(1200);
+  async 'a line that the browser has seen as slow gets the small pictures, and that of a mobile network the same as others'(context) {
+    for (const [connection, size] of [[{ type: 'cellular', effectiveType: '3g', saveData: false }, 'small'], [{ type: 'cellular', effectiveType: '4g', saveData: false }, 'full']]) {
+      const page = await open(context, { prepare: (tab) => tab.addInitScript((value) => { Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => value }); }, connection) });
+      await start(page);
+      for (const time of [21, 42]) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * PC.viewport.height));
+        await page.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && window.ngxHome.film.shown !== 'near', time, { timeout: 5000 });
+        await page.waitForTimeout(1200);
+      }
+      const sizes = new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[3] ?? []));
+      assert.ok(sizes.has(size) && (size !== 'small' || sizes.size === 1), `the bundles for ${JSON.stringify(connection)} are ${[...sizes].join(', ')}`);
+      await page.close();
     }
-    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[3] ?? []))], ['small'], 'the bundles for a mobile network');
+  },
+  async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
+    await context.close();
+    for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
+      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
+      await start(page);
+      await goTo(page, BETWEEN);
+      const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
+      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor);
+      assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
+      // The first three bundles come before one knows how fast the line is.
+      const twice = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best && run > 2 ? [`${size} ${run}`] : []; });
+      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
+      assert.deepEqual(errorsOf(page), []);
+      await other.close();
+    }
+  },
+  async 'the pictures come one after the other, and not a dozen of them in one frame'(context) {
+    // How many pictures are given to the graphics processor in each frame of the screen
+    const page = await open(context, { waits: true, prepare: (tab) => tab.addInitScript(() => {
+      const { texImage2D } = WebGL2RenderingContext.prototype;
+      window.taken = [0];
+      WebGL2RenderingContext.prototype.texImage2D = function (...values) {
+        if (values.at(-1) instanceof VideoFrame) window.taken[window.taken.length - 1]++;
+        return texImage2D.apply(this, values);
+      };
+      const each = () => { window.taken.push(0); requestAnimationFrame(each); };
+      requestAnimationFrame(each);
+    }) });
+    await start(page);
+    await round(page).click();
+    await page.waitForTimeout(5000);
+    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b);
+    assert.ok(all > 60, `${all} pictures have come in five seconds`);
+    assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
   },
   async 'the play button from the start, and every way to stop it'(context) {
     const page = await open(context, { waits: true });
@@ -882,8 +890,8 @@ const CASES = {
       assert.ok(Math.abs(await timeOf(page) - 57.2) < 1, `the film goes to ${await timeOf(page)} at ${width}x${height}`);
       assert.ok(page.asked.some((url) => BUNDLE.exec(url)?.[1] === form), `the film for ${width}x${height} is loaded`);
     }
-    // Two runs of pictures and a part of a third one, at most, and never those of the other form
-    assert.ok(await textures() <= before + 24, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
+    // Two runs of pictures and a part of a third one, at most, and never those of the other form. A picture has two textures.
+    assert.ok(await textures() <= before + 48, `the film keeps ${await textures()} pictures on the graphics processor after four windows, and ${before} before`);
     await turnTo(page, { width: 844, height: 390 });
     assert.ok(!await isFilm(page));
     await rests(page);
@@ -1104,7 +1112,7 @@ try {
     console.log(`check-home-film: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
-    const failures = [], ALONE = /play button|a finger|end of the film|a jump|one after the other|many pixels|keep up/; // They measure time.
+    const failures = [], ALONE = /play button|a finger|end of the film|a jump|one after the other|many pixels/; // They measure time.
     const inContext = (own, run) => async () => {
       const context = await browser.newContext(own);
       try {

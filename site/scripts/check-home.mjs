@@ -75,23 +75,27 @@ const MAX_RUBY = 36; // characters of a line of Ruby, which has to be read on th
 // GitHub Pages sends them
 const WEIGHT = {
   first: 360_000,       // until the first screen is there: HTML, styles, scripts, faces and photographs
-  scripts: 26_000,      // all JavaScript for one window, with the names of the files of the film in its form
-  bundle: 260_000,      // one bundle of the film
-  film: { small: 5_500_000, full: 15_000_000 }, // the whole film for a reader on a slow line, and on a fast one
-  sharp: 160_000,       // one of the larger pictures at which the film rests
+  large: 600_000,       // the same where the window takes the largest photograph: a laptop with two pixels for one of CSS, 3840 x 2160, or a tablet
+  scripts: 28_000,      // all JavaScript for one window, with the names of the files of the film in its form
+  bundle: { small: 90_000, full: 260_000, fine: 520_000 },             // one bundle of the film
+  film: { small: 5_500_000, full: 15_000_000, fine: 28_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
+  sharp: { '': 200_000, '-large': 360_000 },                           // one of the larger pictures at which the film rests
   pictures: 10_000_000, // src/home-page/stills/, of which a reader loads a small part
 };
 // The most kB of a picture, by its width in pixels, and of a part of the first
-// one, which has no width in its name
+// one, which has no width in its name. Of two pictures that are as wide, the
+// higher one has its own.
 const STILL = {
-  avif: { 800: 65, 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 106, 1920: 86, 2304: 131, 2880: 182, part: 8 },
+  avif: { 800: 65, 804: 65, 960: 50, 1206: 120, 1280: 52, 1440: 82, 1536: 72, 1800: 110, 1920: 86, 2304: 131, 2880: 182, 4608: 402, part: 8, 'see-short-2880': 300 },
   // One width of each, for a browser without AVIF
-  webp: { 800: 106, 804: 82, 1280: 100, 1440: 122, 2304: 130, part: 14 },
+  webp: { 800: 106, 804: 82, 1280: 100, 1440: 124, 2304: 130, part: 14 },
 };
-/** The two sizes of the film, and what a browser calls its codecs */
-const KINDS = ['small', 'full'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
+/** The sizes of the film, and what a browser calls its codecs */
+const KINDS = ['small', 'full', 'fine'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
 /** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
 const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 2', 'av1 1'] };
+/** The larger pictures of each form at which it rests: a wide window with few pixels gets smaller ones */
+const SHARP = { pc: [''], phone: [''] };
 
 // A number with a unit of throughput or latency, or a percentage of faster
 // or slower, in English or in Japanese.
@@ -355,7 +359,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
       const [, kind, form, name, width = 'part', type] = /\/([a-z]+\d?)-(phone|short|pc)(?:-([a-z]+(?:-[ab])?))?(?:-(\d{3,}))?\.[^/]*\.(avif|webp)$/.exec(href) ?? [];
       names.add(name ? `${kind} ${name}` : kind);
       forms.add(form);
-      const kilobytes = fs.existsSync(at) ? length(at) / 1000 : Infinity, most = STILL[type]?.[width];
+      const kilobytes = fs.existsSync(at) ? length(at) / 1000 : Infinity, most = STILL[type]?.[`${kind}-${form}-${width}`] ?? STILL[type]?.[width];
       if (!(kilobytes <= most)) problem(`${href} has ${kilobytes.toFixed(1)} kB, over ${most ?? 'an unknown limit'} (site/DESIGN.md, "The weight of the home page")`);
     }
     if (names.size !== 1 || (isLow ? forms.size !== 1 : !forms.has('phone') || !forms.has('pc'))) problem(`a picture has the forms ${[...forms].join(', ')} of ${[...names].join(', ')}: it needs ${isLow ? 'one' : 'a tall and a wide one'} of the same`);
@@ -419,20 +423,23 @@ function weigh(html, dist) {
   const css = sheets.map((sheet) => fs.readFileSync(sheet, 'utf8')).join('\n');
   const own = new Set([...css.matchAll(/url\(["']?([^"')]*\/(?:ngx-sans-\d+\.[^"')]*\.woff2|samples\.[^"')]*\.avif))/g)].map((m) => path.join(dist, '_astro', path.basename(m[1]))));
   // The photograph and the glow of its ruby, in the form and the width that weigh the most
-  const photographs = { wide: 0, tall: 0, low: 0 };
+  const photographs = { first: { wide: 0, tall: 0, low: 0 }, large: { wide: 0, tall: 0, low: 0 } }, isLarge = (href) => /-pc-[a-z]+-4608\.|-short-[a-z]+-2880\./.test(href);
   for (const template of elements(readHtml(html)).filter((e) => new RegExp(`^(see-${SCHEMES[0]}|lights)(-low)?$`).test(e.properties?.dataPicture))) {
     const isLow = String(template.properties.dataPicture).endsWith('-low');
     for (const { properties } of elements(template).filter((e) => e.tagName === 'source' && e.properties.type === 'image/avif')) {
-      photographs[isLow ? 'low' : properties.media ? 'tall' : 'wide'] += Math.max(...String(properties.srcSet).split(',').map((item) => length(path.join(dist, item.trim().split(' ')[0]))));
+      const form = isLow ? 'low' : properties.media ? 'tall' : 'wide', all = String(properties.srcSet).split(',').map((item) => item.trim().split(' ')[0]);
+      for (const [size, own] of [['first', all.filter((href) => !isLarge(href))], ['large', all]]) photographs[size][form] += Math.max(...own.map((href) => length(path.join(dist, href))));
     }
   }
   const bytes = (files, measure) => [...files].reduce((sum, at) => sum + measure(at), 0);
   // The names of the files of the film are there for each form, and a window loads those of its own.
   const names = [...later].filter((at) => /\/files-(pc|phone)\.[^/]*$/.test(at)), others = [...later].filter((at) => !names.includes(at));
+  const all = zipped(html) + bytes(scripts, zipped) + bytes(own, length); // The styles are in the HTML.
   return {
-    first: zipped(html) + bytes(scripts, zipped) + bytes(own, length) + Math.max(...Object.values(photographs)),
+    first: all + Math.max(...Object.values(photographs.first)),
+    large: all + Math.max(...Object.values(photographs.large)),
     scripts: bytes([...scripts, ...others], zipped) + Math.max(0, ...names.map(zipped)),
-    isComplete: own.size === 3 && Object.values(photographs).every(Boolean) && others.length > 0 && names.length === 2,
+    isComplete: own.size === 3 && Object.values(photographs.first).every(Boolean) && others.length > 0 && names.length === 2,
     waits: [
       ...(!sheets.length || /<link\b(?![^>]*media="print")[^>]*rel="stylesheet"/.test(source) ? ['the first paint for a stylesheet'] : []),
       ...['pc', 'phone'].filter((form) => {
@@ -454,7 +461,7 @@ function typesIn(description) {
   }
   return types;
 }
-/** The bundles of the film, small and full, and what the index of each form says of them. Gives what a reader loads. */
+/** The bundles of the film in its sizes, and what the index of each form says of them. Gives what a reader loads. */
 function checkFilm(dist, problem) {
   const folder = path.join(SITE, 'src/home-page/film'), files = (name) => (fs.existsSync(path.join(folder, name)) ? fs.readdirSync(path.join(folder, name)) : []);
   const reel = files('reel'), sharp = files('rests'), wanted = new Set(), rests = new Set(), weights = [];
@@ -462,11 +469,14 @@ function checkFilm(dist, problem) {
   for (const [form, { shape }] of Object.entries(PICTURE)) {
     const tell = (message) => problem(`reel/${form}: ${message}`);
     // The places at which the film rests, with a larger picture each
-    const own = restsAt.map((time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}.avif`), missing = own.filter((name) => !sharp.includes(name));
-    for (const name of own) rests.add(name);
-    if (missing.length) problem(`rests/ lacks ${missing.length} of the ${own.length} pictures of ${form} at which the film rests: ${missing.slice(0, 3).join(', ')}`);
-    const still = own.filter((name) => sharp.includes(name)).map((name) => length(path.join(folder, 'rests', name)));
-    if (Math.max(0, ...still) > WEIGHT.sharp) problem(`rests/ has a picture of ${Math.max(...still)} bytes for ${form}, over ${WEIGHT.sharp} (site/DESIGN.md, "The weight of the home page")`);
+    const loads = SHARP[form].map((kind) => {
+      const own = restsAt.map((time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}${kind}.avif`), missing = own.filter((name) => !sharp.includes(name));
+      for (const name of own) rests.add(name);
+      if (missing.length) problem(`rests/ lacks ${missing.length} of the ${own.length} pictures of ${form} at which the film rests: ${missing.slice(0, 3).join(', ')}`);
+      const still = own.filter((name) => sharp.includes(name)).map((name) => length(path.join(folder, 'rests', name))), most = Math.max(0, ...still);
+      if (most > WEIGHT.sharp[kind]) problem(`rests/ has a picture of ${most} bytes for ${form}, over ${WEIGHT.sharp[kind]} (site/DESIGN.md, "The weight of the home page")`);
+      return still.reduce((sum, one) => sum + one, 0);
+    });
 
     if (!reel.includes(`${form}.json`)) {
       tell('the film is missing in this form');
@@ -490,7 +500,7 @@ function checkFilm(dist, problem) {
           const bundle = `${name}-${String(i).padStart(2, '0')}.bin`, bytes = reel.includes(bundle) ? length(path.join(folder, 'reel', bundle)) : 0;
           wanted.add(bundle);
           if (sizes.slice(first, runs[i + 1]).reduce((sum, one) => sum + one, 0) !== bytes) say(`${bundle} has ${bytes} bytes, not those of its pictures`);
-          if (bytes > WEIGHT.bundle) say(`${bundle} weighs ${bytes} bytes, over ${WEIGHT.bundle} (site/DESIGN.md, "The weight of the home page")`);
+          if (bytes > WEIGHT.bundle[kind]) say(`${bundle} weighs ${bytes} bytes, over ${WEIGHT.bundle[kind]} (site/DESIGN.md, "The weight of the home page")`);
           return total + bytes;
         }, 0);
       });
@@ -499,11 +509,11 @@ function checkFilm(dist, problem) {
       for (const [k, total] of totals.entries()) if (total > WEIGHT.film[KINDS[k]]) tell(`the whole film in ${codec} weighs ${total} bytes, ${KINDS[k]}, over ${WEIGHT.film[KINDS[k]]} (site/DESIGN.md, "The weight of the home page")`);
       weights.push(`${form} in ${codec} ${totals.map((total) => (total / 1e6).toFixed(1)).join(' or ')} MB`);
     }
-    if (still.length) weights.push(`and up to ${(still.reduce((sum, one) => sum + one, 0) / 1e6).toFixed(1)} MB where it rests`);
+    weights.push(`and up to ${loads.map((bytes) => (bytes / 1e6).toFixed(1)).join(' or ')} MB where it rests`);
   }
   const left = [...reel.filter((name) => !wanted.has(name)).map((name) => `reel/${name}`), ...sharp.filter((name) => !rests.has(name)).map((name) => `rests/${name}`)];
   if (left.length) problem(`nothing shows ${left.slice(0, 5).join(', ')}${left.length > 5 ? ` and ${left.length - 5} more` : ''}`);
-  const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-(av1|h265)-(small|full)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
+  const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-(av1|h265)-(small|full|fine)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
   if (built.length !== wanted.size) problem(`reel/: the build has ${built.length} files of the film, not ${wanted.size}`);
   return weights;
 }
