@@ -8,7 +8,7 @@
 // index = { codec, description, width, height, times, runs: [{ first, sizes, url }] }
 //   times   the time of the film of each picture, the same in both sizes
 //   sizes   the bytes of each picture of a run
-import { FULL, createLine, nextFile, runsAhead } from './line.js';
+import { FULL, createLine, isSlow, nextFile, runsAhead } from './line.js';
 
 export async function canPlay(index) {
   if (!('VideoDecoder' in globalThis)) return false;
@@ -43,7 +43,7 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
     return run;
   };
   let busy = null, isBroken = false, mishaps = 0; // the run that is being taken apart: { run, size, left }
-  let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0;
+  let head = 0, way = 1, pace = 0, hasMoved = false, seenAt = 0, seen = 0, target = null; // the run at which the reader will rest
 
   // ---- The files ----
 
@@ -52,8 +52,8 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
   async function bring(run, size) {
     const file = fileOf(run), stopper = new AbortController();
     Object.assign(file, { coming: size, stopper });
-    line.begin(performance.now());
-    let got = 0;
+    const asked = performance.now();
+    let got = 0, isComing = false;
     try {
       const answer = await fetch(indexOf(size).runs[run].url, { signal: stopper.signal, priority: run === runOf(head) ? 'high' : 'low' });
       if (!answer.ok) {
@@ -61,6 +61,8 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
         if (performance.now() - refusedSince > PATIENCE) return fail(new Error(`${answer.status} for a part of the film`));
         throw new Error('not there');
       }
+      line.begin(performance.now(), performance.now() - asked);
+      isComing = true;
       const data = await answer.arrayBuffer();
       got = data.byteLength;
       failures = refusedSince = 0;
@@ -68,8 +70,8 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
     } catch { // Without a connection, the film stays where it is, and goes on when there is one again.
       if (!stopper.signal.aborted) file.waitUntil = performance.now() + Math.min(8000, 1200 * 2 ** failures++);
     }
-    line.end(performance.now(), got);
-    Object.assign(file, { coming: 0, stopper: null });
+    if (isComing) line.end(performance.now(), got);
+    if (file.stopper === stopper) Object.assign(file, { coming: 0, stopper: null }); // and not a larger one that has been asked for since
     if (isBroken) return;
     if (!got && !stopper.signal.aborted) setTimeout(ask, file.waitUntil - performance.now() + 20);
     ask();
@@ -78,8 +80,8 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
   /** Brings what the reader needs next. */
   function ask() {
     if (isBroken || !isShown()) return;
-    const now = performance.now(), here = runOf(head), state = { here, way, pace, count: runs.length, hasMoved, rate: line.rate };
-    const wanted = new Set(runsAhead(state));
+    const now = performance.now(), here = runOf(head), state = { here, way, pace, count: runs.length, hasMoved, rate: line.rate, wait: line.wait };
+    const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state)]);
     let under = 0, waiting = 0;
     for (const [run, file] of files) {
       if (!file.coming) continue;
@@ -91,8 +93,14 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       const file = files.get(run);
       return !file ? 0 : file.waitUntil > now ? FULL : Math.max(file.size, file.coming);
     };
+    // The picture at which the reader will rest comes first, and in full.
+    if (target !== null && !isThrifty && !isSlow(line.rate) && sizeOf(target) < FULL) {
+      waiting += bytesOf(target, FULL);
+      under++;
+      bring(target, FULL);
+    }
     for (; under < TOGETHER; under++) {
-      const file = nextFile({ ...state, waiting, isThrifty, sizeOf, bytesOf });
+      const file = nextFile({ ...state, waiting, isThrifty, sizeOf, isComing: (run) => Boolean(files.get(run)?.coming), bytesOf });
       if (!file) return;
       waiting += bytesOf(file.run, file.size);
       bring(file.run, file.size);
@@ -104,7 +112,7 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
   function keep() {
     // The run of the playhead and the next one. The last one goes when it is some pictures away.
     const run = runOf(head), { first, sizes } = runs[run], since = way > 0 ? head - first : first + sizes.length - 1 - head;
-    const wanted = new Set([run, run + way, ...(since < 5 ? [run - way] : [])]);
+    const wanted = new Set([run, run + way, target, ...(since < 5 ? [run - way] : [])]);
     for (const [i, { texture }] of pictures) {
       if (wanted.has(runOf(i))) continue;
       pictures.delete(i);
@@ -160,7 +168,7 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
   /** Takes apart the most important run that is there, but not on the graphics processor. */
   function next() {
     if (isBroken) return;
-    const here = runOf(head), run = [here, here + way].find((run) => files.get(run)?.size && !isWhole(run, files.get(run).size));
+    const here = runOf(head), run = [here, target, here + way].find((run) => files.get(run)?.size && !isWhole(run, files.get(run).size));
     if (run === undefined || (busy?.run === run && busy.size === files.get(run).size)) return;
     if (busy) {
       if (run !== here || busy.run === here) return; // It first ends what it does, unless the playhead has gone elsewhere.
@@ -211,6 +219,15 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       if (isElsewhere) ask();
       if (isElsewhere || !isWhole(runOf(i), 1)) next();
     },
+    /** The reader will rest at the picture `place`, or goes on (null). */
+    aim(place) {
+      const run = place === null ? null : runOf(Math.round(place));
+      if (run === target) return;
+      target = run;
+      if (run === null) return;
+      ask();
+      next();
+    },
     /** The reader rests: there is time for larger pictures. */
     rest() {
       pace = 0;
@@ -223,6 +240,7 @@ export function createReel(indexes, screen, { guess, isThrifty, isShown, onPictu
       for (const j of pictures.keys()) if (best === null || Math.abs(j - i) < Math.abs(best - i)) best = j;
       return best;
     },
+    get isSlow() { return isSlow(line.rate); },
     /** What is there, for the checks: the rate of the line, and the size of the picture at `i` */
     get rate() { return line.rate; },
     sizeAt: (i) => pictures.get(Math.round(i))?.size ?? 0,

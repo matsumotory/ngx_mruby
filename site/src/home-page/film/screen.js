@@ -1,6 +1,15 @@
 // The canvas of the film. It shows a picture of the reel, or two that follow
 // each other laid over each other, and over them a sharp picture while the
 // film rests. player.js says which part of them the window shows.
+//
+// Where the camera moves, two pictures that only lie over each other show each
+// edge twice. So both move to the place between them first: for each picture
+// there is a matrix that takes a place in it to that in the next one
+// (art/film/moves.py). What is nearer or farther than most of the picture still
+// lies a little beside itself. So one picture takes the place of the other in the
+// middle half of the way only, and before and after it one sees a single one.
+import { smooth } from './curve.js';
+
 const VERTEX = /* glsl */`#version 300 es
 in vec2 p; out vec2 uv; uniform highp vec4 uFit;
 void main() { uv = (p * vec2(0.5, -0.5) + 0.5) * uFit.xy + uFit.zw; gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -9,7 +18,7 @@ void main() { uv = (p * vec2(0.5, -0.5) + 0.5) * uFit.xy + uFit.zw; gl_Position 
 const FRAGMENT = /* glsl */`#version 300 es
 precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 color;
-uniform sampler2D uA, uB, uSharp; uniform sampler3D uPaint; uniform vec4 uMix, uFit; uniform float uSeed;
+uniform sampler2D uA, uB, uSharp; uniform sampler3D uPaint; uniform vec4 uMix, uFit; uniform mat3 uToA, uToB; uniform float uSeed;
 float grain(vec2 q) { return fract(52.9829189 * fract(dot(q + uSeed * vec2(5.588238, 3.17), vec2(0.06711056, 0.00583715)))) - 0.5; }
 vec3 crisp(sampler2D s, vec2 at) {
   vec2 x = vec2(1.0 / float(textureSize(s, 0).x), 0.0), y = vec2(0.0, 1.0 / float(textureSize(s, 0).y));
@@ -17,8 +26,9 @@ vec3 crisp(sampler2D s, vec2 at) {
   vec3 low = min(c, min(min(n, e), min(w, d))), high = max(c, max(max(n, e), max(w, d)));
   return clamp(c + (4.0 * c - n - e - w - d) * 0.16, low, high);
 }
+vec2 moved(mat3 by) { vec3 to = by * vec3(uv, 1.0); return to.xy / to.z; }
 void main() {
-  vec3 picture = uMix.x < 0.004 ? crisp(uA, uv) : uMix.x > 0.996 ? crisp(uB, uv) : mix(crisp(uA, uv), crisp(uB, uv), uMix.x);
+  vec3 picture = uMix.x < 0.004 ? crisp(uA, moved(uToA)) : uMix.x > 0.996 ? crisp(uB, moved(uToB)) : mix(crisp(uA, moved(uToA)), crisp(uB, moved(uToB)), uMix.x);
   if (uMix.y > 0.0) picture = mix(picture, texture(uSharp, uv).rgb, uMix.y);
   // Where the picture ends inside the window, it goes dark towards that edge.
   vec2 before = clamp(-uFit.zw * 1.6, 0.0, 0.14), after = clamp((uFit.zw + uFit.xy - 1.0) * 1.6, 0.0, 0.14);
@@ -29,6 +39,14 @@ void main() {
   color = vec4(picture + grain(gl_FragCoord.xy) * (1.6 / 255.0), 1.0) * uMix.z * seen;
 }`;
 const STEPS = 33; // of a paint along each color
+
+const times = (a, b) => a.map((_, i) => [0, 1, 2].reduce((sum, k) => sum + a[i - (i % 3) + k] * b[k * 3 + (i % 3)], 0)); // two matrices, by rows
+const inverse = ([a, b, c, d, e, f, g, h, i]) => [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d];
+/** Where a place between two pictures is in each of them. `move` are the eight numbers of moves.py, and `k` is how far it is on the way. */
+export function between(move, k) {
+  const part = (share) => [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + share * (move[i] ?? 0) / 1e5), back = inverse(part(k));
+  return [back, times(part(1), back)];
+}
 
 /** The name of what draws. Chromium and Safari tell it through an extension only, and Firefox warns where a page asks for that one. */
 function rendererOf(gl) {
@@ -62,7 +80,7 @@ export function createScreen(canvas) {
   gl.enableVertexAttribArray(place);
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
   const at = (name) => gl.getUniformLocation(program, name);
-  const [fit, mixing, seed] = ['uFit', 'uMix', 'uSeed'].map(at);
+  const [fit, mixing, seed, toA, toB] = ['uFit', 'uMix', 'uSeed', 'uToA', 'uToB'].map(at);
   ['uA', 'uB', 'uSharp', 'uPaint'].forEach((name, i) => gl.uniform1i(at(name), i));
   const SPARE = gl.TEXTURE4; // where a texture is filled
 
@@ -112,17 +130,19 @@ export function createScreen(canvas) {
     /**
      * Shows `a`, or `b` over it as far as `k`. `sharp` is a texture that lies
      * over both as far as `clear`. The textures can have different sizes.
+     * `move` is how `a` lies over `b`.
      * `part` is what the window shows of them, in shares: how much across and
      * down, and what is left of it and above it.
      */
-    show({ a, b = a, k = 0, sharp = a, clear = 0, part, turn = 0 }) {
+    show({ a, b = a, k = 0, move = [], sharp = a, clear = 0, part, turn = 0 }) {
       gl.viewport(0, 0, ...size);
       [a, b, sharp].forEach((texture, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, texture);
       });
       gl.uniform4f(fit, ...part);
-      gl.uniform4f(mixing, k, clear, 1, isPainted ? 1 : 0);
+      between(move, k).forEach((matrix, i) => gl.uniformMatrix3fv([toA, toB][i], true, matrix));
+      gl.uniform4f(mixing, move.length ? smooth(0.25, 0.75, k) : k, clear, 1, isPainted ? 1 : 0);
       gl.uniform1f(seed, turn % 64);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },

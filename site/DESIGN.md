@@ -581,7 +581,14 @@ fits.
   directions, one position always gives the same picture, and the page never
   holds the reader back. Where the reader rests, they go on to the nearest
   place that was made for it, at most 0.4 of the time away, and a larger picture
-  comes there.
+  comes there, which is on its way as soon as the reader has stopped. Nobody
+  rests where one place dissolves into the next (15.6 to 17.9): the pictures go on
+  to the place before it or after it.
+- **An edge is there once.** Between two pictures, the page moves both to the
+  place between them: for each one it knows how it lies over the next
+  (`art/film/moves.py`). One takes the place of the other in the middle half of the
+  way only, because what is nearer or farther than the rest still lies a little
+  beside itself (`film/screen.js`).
 - **Nobody passes by an answer.** Where something has happened, the way nearly
   rests, for who scrolls and for who lets the page go on by itself. An answer
   stays for at least half a window of scrolling and 2.8 seconds, and the button
@@ -662,7 +669,9 @@ the device (`film/line.js`):
 - Up to 4 Mbit/s a full file comes when there is much more time than it needs,
   and none follows a small one.
 - On a faster line the full files come at once, or take the place of the small
-  ones.
+  ones. That is so for a fast reader, too, where a full file comes less than 0.09
+  seconds later than a small one. The time until the server answers counts for
+  itself: it is the same for both, and says nothing about the line.
 - Only the small ones come where the browser says that the line is one of a
   mobile network or that the device has little memory. Chromium says so. Safari
   and Firefox do not, and there the speed alone decides. Where the reader rests,

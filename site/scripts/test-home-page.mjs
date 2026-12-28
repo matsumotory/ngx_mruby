@@ -321,4 +321,21 @@ try {
   fs.rmSync(cacheDir, { recursive: true, force: true });
 }
 
+// ---- Between two pictures, both are moved to the same place (film/screen.js) ----
+{
+  const { between } = await import('../src/home-page/film/screen.js');
+  const move = [1200, -300, 500, 100, 900, -700, 20, -10], whole = [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + (move[i] ?? 0) / 1e5);
+  const by = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
+  const isAt = (got, want, what) => assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 1e-9, `${what}: ${got}, not ${want}`);
+  for (const place of [[0, 0], [0.3, 0.7], [1, 0.4]]) {
+    for (const k of [0, 0.25, 0.5, 1]) {
+      const [toA, toB] = between(move, k);
+      isAt(by(whole, by(toA, place)), by(toB, place), `a place between two pictures, at ${k}`);
+    }
+    isAt(by(between(move, 0)[0], place), place, 'the first picture alone stays as it is');
+    isAt(by(between(move, 1)[1], place), place, 'the second picture alone stays as it is');
+    isAt(by(between([], 0.5)[1], place), place, 'pictures that do not move stay as they are');
+  }
+}
+
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);
