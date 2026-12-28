@@ -589,7 +589,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   StringIO.new(text, "r+")   # keeps the content on both
   ```
 
-- [`StringIO`が、`each`と`readlines`の上限0、数でない上限、大きすぎる上限、読めないオブジェクトの`eof?`に例外を出す](../../releases/v3.0.0.ja.md#stringioがeachとreadlinesの上限0数でない上限大きすぎる上限読めないオブジェクトのeofに例外を出す)：上の検索で見つかったスクリプトで、上限を渡している`each`、`each_line`、`readlines`、`gets`を確かめてください。リクエストから受け取った上限は、渡す前に確かめます。0は`ArgumentError`、大きすぎる数は`RangeError`になります。v2.8.4も同じです。
+- [`StringIO`が、`each`と`readlines`の上限0、数でない上限、大きすぎる上限、読めないオブジェクトの`eof?`に例外を出す](../../releases/v3.0.0.ja.md#stringioがeachとreadlinesの上限0数でない上限大きすぎる上限読めないオブジェクトのeofで例外を出す)：上の検索で見つかったスクリプトで、上限を渡している`each`、`each_line`、`readlines`、`gets`を確かめてください。リクエストから受け取った上限は、渡す前に確かめます。0は`ArgumentError`、大きすぎる数は`RangeError`になります。v2.8.4も同じです。
 
   ```ruby
   n = params["n"].to_i
@@ -756,7 +756,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   Nginx.return 202
   ```
 
-- [ハンドラが`Nginx::DONE`で終えるリクエストは、サブリクエストとともに終わる](../../releases/v3.0.0.ja.md#ハンドラがnginxdoneで終えるリクエストはサブリクエストとともに終わる)：ハンドラで、`Nginx::DONE`と、自分で呼ぶ`Fiber.yield`を探してください。どちらも応答を返しません。リクエストを先へ進めるには`Nginx::DECLINED`を、ボディの無い応答には`Nginx::HTTP_NO_CONTENT`を返してください。リクエストを断ることもあるハンドラでは、上の項目と同じように`if`と`else`に分けます。v2系では、v2.8.4から、contentハンドラがこのように終わるサブリクエストが終わります。
+- [ハンドラが`Nginx::DONE`で終えるリクエストは、サブリクエストとともに終わる](../../releases/v3.0.0.ja.md#nginxdoneで終えるリクエストはサブリクエストとともに終わる)：ハンドラで、`Nginx::DONE`と、自分で呼ぶ`Fiber.yield`を探してください。どちらも応答を返しません。リクエストを先へ進めるには`Nginx::DECLINED`を、ボディの無い応答には`Nginx::HTTP_NO_CONTENT`を返してください。リクエストを断ることもあるハンドラでは、上の項目と同じように`if`と`else`に分けます。v2系では、v2.8.4から、contentハンドラがこのように終わるサブリクエストが終わります。
 
 - [`Nginx::Async::HTTP.sub_request`がcontentハンドラで、`Nginx::Async.sleep`の後でも動く](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがcontentハンドラでnginxasyncsleepの後でも動く722)：`mruby_content_handler*`のコードで、`sub_request`の周りの`RuntimeError`の`rescue`を探して削除してください。呼び出しはレスポンスを返します。
 
@@ -770,7 +770,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
 
 - [UDPのstreamのセッションがコードを1回だけ実行し、コードが待っている間に届いたデータグラムでは始め直さない](../../releases/v3.0.0.ja.md#udpのstreamのセッションがコードを1回だけ実行しコードが待っている間に届いたデータグラムでは始め直さない727)：`listen ... udp`のサーバーのコードで`Nginx::Stream::Async.sleep`を探してください。v3.0.0では、コードはセッションにつき1回だけ動き、sleepの間に届いたデータグラムでは始め直しません。v2.7.5も同じです。
 - [`worker_shutdown_timeout`が切れたときに待っているstreamのセッションが、そこで終わる](../../releases/v3.0.0.ja.md#worker_shutdown_timeoutが切れたときに待っているstreamのセッションがそこで終わる727)：変えるものはありません。`worker_shutdown_timeout`がある設定で、タイムアウトが切れたときにまだsleepしているstreamのセッションは、sleepの後のコードを実行せずに終わります。
-- [nginxのリロードの間に待っていたUDPのstreamのセッションは、応答を送らずに捨てる](../../releases/v3.0.0.ja.md#nginxのリロードの間に待っていたudpのstreamのセッションは応答を送らずに捨てる)：変えるものはありません。nginxがリロードする間にセッションがsleepしているUDPのクライアントには、これまでと同じく応答が届きません。`error.log`には、`sendmsg() failed`の代わりに`info`のレベルの行が出ます。v2.8.4も同じです。
+- [nginxのリロードの間に待っていたUDPのstreamのセッションは、応答を送らずに捨てる](../../releases/v3.0.0.ja.md#nginxのリロードの間に待っていたudpのstreamのセッションは応答を捨てる)：変えるものはありません。nginxがリロードする間にセッションがsleepしているUDPのクライアントには、これまでと同じく応答が届きません。`error.log`には、`sendmsg() failed`の代わりに`info`のレベルの行が出ます。v2.8.4も同じです。
 - [ポートを返すメソッドが、`listen unix:`では0を返す](../../releases/v3.0.0.ja.md#ポートを返すメソッドがlisten-unixでは0を返す)：`listen unix:`のあるserverで、`mruby_stream*`と`mruby_ssl_handshake_handler*`のコードから、`local_port`と`remote_port`を探してください。どちらも0を返します。v2系とv3.0.0の両方でこのような接続を見分けるには、`Nginx::Stream::Connection.remote_ip`が`"unix:"`で始まるかどうかを確かめてください。v2.8.3も同じです。
 - [ローカルのURIへの`Nginx.redirect`が、ハンドラが終わったときに効く](../../releases/v3.0.0.ja.md#ローカルのuriへのnginxredirectがハンドラが終わったときに効く728)：ハンドラで、パスを渡す`Nginx.redirect`を探してください。v3.0.0では、呼び出しの後のコードがリダイレクト先より先に動き、書いた出力と設定したステータスはクライアントへ送られません。そのコードが設定したレスポンスのヘッダと、変えたリクエストの引数は、リダイレクト先に届きます。1つのハンドラが2回呼ぶと、v3.0.0では最後の呼び出し、v2.8.3では最初の呼び出しが効きます。呼び出しの後で、毎回`return`してください。
 
@@ -1061,13 +1061,13 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   path.match?(Regexp.escape(value))   # the text of the value, on v3.0.0
   path.include?(value)                # the same on both
   ```
-- [長い文字列から切り出した正規表現でも、`Regexp#to_s`が正規表現の全体を返す](../../releases/v3.0.0.ja.md#長い文字列から切り出した正規表現でもregexpto_sが正規表現の全体を返す)、[正規表現を別の正規表現に埋め込んでも、`\/`と、オプション`x`の空白の意味が変わらない](../../releases/v3.0.0.ja.md#正規表現を別の正規表現に埋め込んでもとオプションxの空白の意味が変わらない)：正規表現の中の`#{}`と、正規表現の`to_s`を探してください。正規表現の一部をほかの文字列から切り出しているか、`\/`が入っているときは、その正規表現で扱う文字列を確かめてください。何にでもマッチしていた部分や、一度もマッチしなかった部分が、書いたとおりにマッチするようになります。v2.8.4も同じです。
+- [長い文字列から切り出した正規表現でも、`Regexp#to_s`が正規表現の全体を返す](../../releases/v3.0.0.ja.md#長い文字列から切り出した正規表現でもregexpto_sが全体を返す)、[正規表現を別の正規表現に埋め込んでも、`\/`と、オプション`x`の空白の意味が変わらない](../../releases/v3.0.0.ja.md#別の正規表現に入れてもとオプションxの空白の意味は同じ)：正規表現の中の`#{}`と、正規表現の`to_s`を探してください。正規表現の一部をほかの文字列から切り出しているか、`\/`が入っているときは、その正規表現で扱う文字列を確かめてください。何にでもマッチしていた部分や、一度もマッチしなかった部分が、書いたとおりにマッチするようになります。v2.8.4も同じです。
 
   ```ruby
   admin = %r{\/admin}
   "/admin" =~ %r{\A#{admin}}     # up to v2.8.3: nil   v3.0.0: 0
   ```
-- [`MatchData#[]`、`#begin`、`#end`、`#offset`と`Regexp.new`が、グループの名前とオプションの文字列を最後まで使う](../../releases/v3.0.0.ja.md#matchdatabeginendoffsetとregexpnewがグループの名前とオプションの文字列を最後まで使う)：途中にNULのあるグループの名前を渡すスクリプトでなければ、変えるものはありません。このような名前は`IndexError`になります。v2.8.4も同じです。
+- [`MatchData#[]`、`#begin`、`#end`、`#offset`と`Regexp.new`が、グループの名前とオプションの文字列を最後まで使う](../../releases/v3.0.0.ja.md#matchdatabeginendoffsetとregexpnewがグループの名前とオプションを最後まで読む)：途中にNULのあるグループの名前を渡すスクリプトでなければ、変えるものはありません。このような名前は`IndexError`になります。v2.8.4も同じです。
 - [mruby-encodingか`MRB_UTF8_STRING`を使うビルドで、マッチから得た文字列が、元の文字列全体のメモリを残す](../../releases/v3.0.0.ja.md#mruby-encodingかmrb_utf8_stringを使うビルドでマッチから得た文字列が元の文字列全体のメモリを残す)：このビルドでは、`$1`など、マッチから得た文字列をリクエストの後も残すスクリプトを探し、コピーの`$1 + ''`を残してください。デフォルトのビルドには影響しません。v2.8.4も同じです。
 - [`Nginx::Request#uri_args`と`#post_args`で、`=`の無い引数の値が`""`になる](../../releases/v3.0.0.ja.md#nginxrequesturi_argsとpost_argsでの無い引数の値がになる)：上の検索で、`uri_args`と`post_args`が見つかります。`=`の無い引数があるかどうかは、`key?`で調べるか、値を`""`と比べてください。v2.8.3も同じです。
 
