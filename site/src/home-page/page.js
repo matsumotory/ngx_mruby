@@ -130,6 +130,7 @@ home.isStarted = true;
 const isLate = !('homeScript' in dataset); // The page has given up waiting for this script (head.js).
 dataset.homeScript = '';
 const reason = isLate ? 'its script has come late' : reasonAgainst();
+if (location.hash === '#gauge') import('./gauge.js');
 if (reason) stayWithParts(reason);
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {
