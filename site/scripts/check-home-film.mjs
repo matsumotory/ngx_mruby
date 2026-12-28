@@ -536,8 +536,15 @@ const CASES = {
       const page = await inFilm(context, from);
       await rests(page);
       await round(page).click();
-      await page.waitForFunction((time) => window.ngxHome.film.time > time, at, { timeout: 10_000, polling: 16 });
-      await round(page).click();
+      // The press comes in the frame of that moment: at 16.3, a fifth of a second later, the way on leads to the other side.
+      await page.evaluate((time) => new Promise((resolve) => {
+        const look = () => {
+          if (window.ngxHome.film.time <= time) return requestAnimationFrame(look);
+          document.querySelector('.rounds [data-run]').click();
+          resolve();
+        };
+        look();
+      }), at);
       await rests(page);
       assert.equal(await timeOf(page), to, `a run from ${from} that is stopped at ${at}`);
       assert.ok(Math.abs(scroll.at((await numbers(page)).scroll / PC.viewport.height) - to) < 0.1, 'the page is not where the film is');
