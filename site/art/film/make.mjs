@@ -7,6 +7,7 @@
 //   pictures   the pictures: WORK_DIR/film/FORM/. That takes hours, and goes on where it stopped.
 //   sharp      larger ones for the places at which the film rests: WORK_DIR/film/FORM-sharp/
 //   check      reads all of them, and removes those that are not whole or not there twice in a row
+//   first      the first pictures with the ruby of the photograph: WORK_DIR/film/FORM-first/
 //   moves      how each picture lies over the next one, for the pictures between them: WORK_DIR/film/moves-FORM.json
 //   runs       the files with the pictures: src/home-page/film/reel/
 //   stills     the larger ones: src/home-page/film/rests/, and before and after of each scene: panel-* in STILLS_DIR
@@ -22,6 +23,7 @@ import sharp from 'sharp';
 import { blender, readJson, reel, still, work, writeJson } from '../lib/paths.mjs';
 import { SHEET, SIGNS } from '../../src/home-page/film/plan.js';
 import { PANELS } from '../../src/home-page/panels.mjs';
+import { withRuby } from './first.mjs';
 import { pack } from './pack.mjs';
 
 /**
@@ -43,6 +45,8 @@ const CODECS = {
   phone: { H265: { small: 33, full: 30, fine: 28 }, AV1: { small: 46 } },
 };
 const RUN = 12; // pictures from one whole picture to the next
+/** The largest photograph of the first screen, for the ruby of the first pictures */
+const PHOTOGRAPH = { pc: 'see-pc-midnight-4608.avif', phone: 'see-phone-midnight-1206.avif' };
 const REST_QUALITY = 58;
 /** The size of a small picture that stands for a part of the way, and its quality */
 const SIGN = { pc: [640, 320], phone: [320, 640] }, SIGN_QUALITY = 45;
@@ -96,11 +100,16 @@ const STEPS = {
       }
     }
   },
+  async first(form) {
+    const files = timesOf(form).map((time) => fileOf(form, time)), pictures = await withRuby(form, files, still(PHOTOGRAPH[form]));
+    fs.mkdirSync(work(`film/${form}-first`), { recursive: true });
+    await Promise.all(pictures.map((picture, i) => picture.png().toFile(work(`film/${form}-first/${path.basename(files[i])}`))));
+  },
   moves: (form) => blender(script('moves.py'), [form, work(`film/times-${form}.json`), work(`film/${form}`), work(`film/moves-${form}.json`)]),
   async runs(form) {
     const times = timesOf(form), folder = path.dirname(reel('reel/x')), { size, kinds: sizes } = FORMS[form], files = {};
     for (const [kind, own] of Object.entries(sizes)) {
-      const made = times.map((time) => fileOf(form, time));
+      const made = times.map((time) => [fileOf(form, time, '-first'), fileOf(form, time)].find((file) => fs.existsSync(file)));
       files[kind] = `${own}` === `${size}` ? made : await smaller(made, own, `film/${form}-${kind}`);
     }
     for (const file of fs.readdirSync(folder)) if (new RegExp(`^${form}[-.]`).test(file)) fs.rmSync(path.join(folder, file));

@@ -2,7 +2,7 @@
 
 from kit import *
 
-GROUPS = ('studio', 'ruby', 'light')
+GROUPS = ('studio', 'ruby', 'cup', 'fire', 'light')
 
 
 class Shooter:
@@ -137,13 +137,13 @@ def read(path, w, h):
 
 def develop(light, grade):
     """Light to picture: the strength of each group, a glow around what is bright, the curve of the photograph"""
-    k = {**dict(studio=1.0, ruby=1.0, light=1.0, bloom=1.0, flash=0.0, glow=0.0), **grade}
+    k = {**dict(studio=1.0, ruby=1.0, cup=1.0, fire=1.0, light=1.0, bloom=1.0, flash=0.0, glow=0.0), **grade}
     x = sum(np.maximum(np.nan_to_num(light[g]), 0) * k[g] for g in GROUPS)
     h, w = x.shape[:2]
     s = h / 900
     bright = np.minimum(np.maximum(x - 0.9, 0), 14.0)
     if k['glow']:
-        red = np.minimum(np.maximum(light['ruby'] - 0.25, 0), 9.0)
+        red = np.minimum(np.maximum(light['ruby'] + light['cup'] + light['fire'] - 0.25, 0), 9.0)
         x = x + k['glow'] * (
             blurred(red, 30 * s) * 0.55 + blurred(red, 110 * s) * 0.85
         )  # the air is full of the light of the ruby
