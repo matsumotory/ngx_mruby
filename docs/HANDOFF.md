@@ -1,81 +1,55 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-28 (14:50 JST)
+## State as of 2026-12-28 (16:50 JST)
 
-- Heads: `master` and `v2.x` are `a6fb0e092`, the merge of
-  [#1086](https://github.com/matsumotory/ngx_mruby/pull/1086) (2026-12-27
-  16:19 JST): whose approval a pull request needs. Before it, `ef639aa59`, the
-  merge of [#1079](https://github.com/matsumotory/ngx_mruby/pull/1079) (the
-  test harness, for the cells of CI that failed after v2.8.3, below), and
-  `6170e7c70`, the fixes of v2.8.3. `next` was at `44c781d7e` when the pull
-  request that brings this text was made: the merge of
-  [#1091](https://github.com/matsumotory/ngx_mruby/pull/1091) (2026-12-28
-  07:02 JST), the home page on which the reader goes around one machine; the
-  run of `site.yml` on its push deployed it. Since `1799d3b33` (#1080),
-  `next` also has the earlier forms of that page
-  ([#1081](https://github.com/matsumotory/ngx_mruby/pull/1081),
-  [#1082](https://github.com/matsumotory/ngx_mruby/pull/1082),
-  [#1084](https://github.com/matsumotory/ngx_mruby/pull/1084),
-  [#1085](https://github.com/matsumotory/ngx_mruby/pull/1085),
-  [#1087](https://github.com/matsumotory/ngx_mruby/pull/1087) and
-  [#1088](https://github.com/matsumotory/ngx_mruby/pull/1088)), the rule of
-  #1086 ([#1083](https://github.com/matsumotory/ngx_mruby/pull/1083)), the
-  cells under valgrind as three jobs
-  ([#1090](https://github.com/matsumotory/ngx_mruby/pull/1090)) and the
-  gateway whose rules are in one Ruby file
-  ([#1089](https://github.com/matsumotory/ngx_mruby/pull/1089)). `next` has
-  `master` at `ef639aa59`. Before these, `24ea4f3c7`, the fixes of
-  v3.0.0-rc.5. The fixes of v2.8.3 and v3.0.0-rc.5 were merged on 2026-12-26
-  at 02:07 JST from the private fork of an advisory.
-- Open pull requests:
-  [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) with the fixes
-  for v2.8.4 (base `master`), and
-  [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093), which brings
-  this text, with the corrections for v3.0.0-rc.6 (base `next`). Both are
-  ready for review, and their checks and reviews are recorded there.
-- v2.8.3 is the latest stable release: the tag `v2.8.3` is on `6170e7c70`,
+- Heads: `master` and `v2.x` are `04ec3b766`, the fixes of v2.8.4, and `next`
+  was at `c8674ba76`, the fixes of v3.0.0-rc.6, when the pull request that
+  brings this text was made. Both were merged on 2026-12-28 at 16:19 JST from
+  the private fork of an advisory. Before them came the fixes of the two
+  releases that needed no advisory: [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) on
+  `master` (`25dbbc8f4`, 14:50 JST) and
+  [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
+  (`fecf05c42`, 15:17 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
+  `master` has only its merge commit that `next` does not have.
+- Open pull requests: the one that brings this text, and one with base
+  `master` that makes the same change of the installation guide there.
+- v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
-  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.3)
-  was published on 2026-12-26 at 02:08 JST (`isImmutable` is true; `gh
-  release verify` passes), with the notes `docs/releases/v2.8.3.md` and
-  `.ja.md`. It is a release of fixes, with 86 entries under "Behavior
-  changes: read before upgrading". The body of the release has a short
-  introduction, the table of the advisories, and then the entries, first
-  those that need a step before the upgrade.
-- v3.0.0-rc.5 is the latest pre-release: the tag `v3.0.0-rc.5` is on
-  `24ea4f3c7`, and
-  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.5)
-  was published on 2026-12-26 at 02:12 JST (`isImmutable` is true). It has
-  the capabilities of step 9 of the plan that rc.4 did not have (#1047 to
-  #1050, #1052) and the MCP tool profiles (#1057), the fixes of v2.8.3 that
-  apply to v3, and fixes of parts that only v3 has. `tarball.yml` attached
-  `ngx_mruby-3.0.0-rc.5.tar.gz` (10,028,340 bytes, `sha256:1693b252035e`)
-  to the draft
-  ([run 51819539082](https://github.com/matsumotory/ngx_mruby/actions/runs/51819539082),
-  success). Its attestation verifies with the digest `24ea4f3c7`, and its
-  content is that of `git archive` of the tag, with `bundled_sources.json`
-  and the sources of the gems under `mruby/build/` added. `images.yml` ran
-  on the push of the tag
-  ([run 51819970490](https://github.com/matsumotory/ngx_mruby/actions/runs/51819970490),
-  success): the four images (`3.0.0-rc.5-nginx1.31.11`,
-  `3.0.0-rc.5-nginx1.30.9` and the `-alpine` tag of each) can be read
-  without signing in, and the attestation of each verifies with the tag and
-  `24ea4f3c7`.
-- Advisories: 25 were published on 2026-12-26 from 02:13 to 02:14 JST,
-  without CVE ids. 20 are
-  [advisories of this repository](https://github.com/matsumotory/ngx_mruby/security/advisories),
-  and one each is on
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
+  was published on 2026-12-28 at 16:20 JST (`isImmutable` is true; `gh
+  release verify` passes), with the notes `docs/releases/v2.8.4.md` and
+  `.ja.md`. It is a release of fixes, with 25 entries under "Behavior
+  changes: read before upgrading".
+- v3.0.0-rc.6 is the latest pre-release: the tag `v3.0.0-rc.6` is on
+  `c8674ba76`, and
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.6)
+  was published on 2026-12-28 at 16:24 JST (`isImmutable` is true).
+  `tarball.yml` attached `ngx_mruby-3.0.0-rc.6.tar.gz` (16,567,671 bytes,
+  `sha256:386e026f4d2b`) to the draft
+  ([run 52246971664](https://github.com/matsumotory/ngx_mruby/actions/runs/52246971664)).
+  Its attestation verifies with the digest `c8674ba76`, and its content is
+  that of `git archive` of the tag, with `bundled_sources.json` and the
+  sources of the gems under `mruby/build/` added. `images.yml` ran on the push
+  of the tag
+  ([run 52247516434](https://github.com/matsumotory/ngx_mruby/actions/runs/52247516434),
+  success):
+  the four images (`3.0.0-rc.6-nginx1.31.11`, `3.0.0-rc.6-nginx1.30.9` and the
+  `-alpine` tag of each) can be read without signing in, and the attestation of
+  each verifies with the tag and `c8674ba76`.
+- Advisories: 12 were published on 2026-12-28 from 16:24 to 16:25 JST, without
+  CVE ids, as
+  [advisories of this repository](https://github.com/matsumotory/ngx_mruby/security/advisories).
+  v2.8.4 fixes ten of them and v3.0.0-rc.6 ten, eight in common. The body of
+  each release and the entries of the notes link them.
+- The releases before them: v2.8.3 (the tag on `6170e7c70`) and v3.0.0-rc.5
+  (`24ea4f3c7`), both published on 2026-12-26, with 25 advisories: 20 of this
+  repository, and one each of
   [mruby-redis](https://github.com/matsumotory/mruby-redis/security/advisories),
   [mruby-vedis](https://github.com/matsumotory/mruby-vedis/security/advisories),
   [mruby-localmemcache](https://github.com/matsumotory/mruby-localmemcache/security/advisories),
   [mruby-simplehttp](https://github.com/matsumotory/mruby-simplehttp/security/advisories)
   and
   [mruby-httprequest](https://github.com/matsumotory/mruby-httprequest/security/advisories).
-  The bodies of the two releases list those that each of them fixes, with
-  their severity. Seven advisories published earlier now start with a note
-  that names v2.8.3 or v3.0.0-rc.5 as the version to use. The entries of
-  the release notes link their advisories: those of v2.8.3 since #1077, and
-  those of v3.0.0 since #1078.
 - The five gems. The fixes were merged into their `master` branches on
   2026-12-26 at 02:02 to 02:10 JST: mruby-redis is at `71622cbcc39e`,
   mruby-vedis at `5b822f61d50b`, mruby-localmemcache at `b262d53c71bc`,
@@ -97,93 +71,25 @@
   [its two advisories](https://github.com/matsumotory/ngx-mruby-agent-kit/security/advisories)
   were published at 02:32 JST. The repository takes private reports of
   vulnerabilities and has the alerts of Dependabot on.
-- CI of the tags. A run of every cell passed before the fixes were merged,
-  on `73b0b5f06` of `master`
-  ([run 51643763766](https://github.com/matsumotory/ngx_mruby/actions/runs/51643763766))
-  and on `1af773f77` of `next`
-  ([run 51643761946](https://github.com/matsumotory/ngx_mruby/actions/runs/51643761946)).
-  The runs on the pushes of the two tags have cells that failed for reasons
-  of the tests, not of the module:
-  - `v2.8.3`
-    ([run 51819503894](https://github.com/matsumotory/ngx_mruby/actions/runs/51819503894)):
-    2 of the 17 cells failed. In the cell under valgrind (nginx 1.31.11),
-    `test/t/cases/number_strings.rb` got no answer within its limit of time
-    for a conversion of 512,000 digits. In the sanitizer cell,
-    `test/t/cases/filter_redirect.rb` found a line in the log of the nginx
-    that it starts itself, for a load that x86-64 defines and that
-    `test/ubsan.supp` lists.
-  - `v3.0.0-rc.5`
-    ([run 51819970560](https://github.com/matsumotory/ngx_mruby/actions/runs/51819970560)):
-    the sanitizer cell failed in the same way, in the case that checks
-    `Content-Length` without an output filter, in the log of the second
-    nginx (`workers_content_length`). The other 10 cells, the cell under
-    valgrind among them, and `soak` passed.
-  - The nightly runs of 2026-12-25 (18:27 UTC, every cell but the sanitizer
-    cell under valgrind) failed for the same two reasons, on `master`
-    ([run 51829149151](https://github.com/matsumotory/ngx_mruby/actions/runs/51829149151),
-    14 of 17 cells) and on `next`
-    ([run 51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893),
-    10 of 21 build jobs), and on `master` for a third one in the two cells with
-    the dynamic module that ran to the end: two blocks that Vedis keeps for
-    the whole process, which valgrind counts as lost once nginx has unloaded
-    the module.
-  - All three are in the test harness. #1079 corrected them on `master`, and
-    #1080 on `next`:
-    `test.sh` links `test/ubsan_options.c` into the nginx of a sanitizer
-    build, so that `test/ubsan.supp` applies in worker processes as well; a
-    request of `test/t/cases/_tcp_client.rb` may take `NGINX_HEATTIME`
-    seconds, which the cells under valgrind set to 180; and valgrind keeps
-    the names of the functions of an unloaded module
-    (`--keep-debuginfo=yes`), which the two entries for Vedis in
-    `test/valgrind.supp` of `master` need. The nightly runs of 2026-12-27
-    (18:26 UTC) passed in every cell, on `master` at `a6fb0e092`
-    ([run 52152237175](https://github.com/matsumotory/ngx_mruby/actions/runs/52152237175))
-    and on `next` at `03a0e5cd4`
-    ([run 52152227225](https://github.com/matsumotory/ngx_mruby/actions/runs/52152227225)).
+- CI of the tags. A run of every cell passed before the fixes were merged, on
+  `25dbbc8f4` of `master`
+  ([run 52241341423](https://github.com/matsumotory/ngx_mruby/actions/runs/52241341423))
+  and on `fecf05c42` of `next`
+  ([run 52241345671](https://github.com/matsumotory/ngx_mruby/actions/runs/52241345671)).
+  The runs on the pushes of the two tags
+  ([run 52246956490](https://github.com/matsumotory/ngx_mruby/actions/runs/52246956490)
+  and
+  [run 52247516557](https://github.com/matsumotory/ngx_mruby/actions/runs/52247516557))
+  build every cell again. The cells that failed for the tags of v2.8.3 and v3.0.0-rc.5 did so
+  for reasons of the test harness, which #1079 and #1080 corrected.
 - Code scanning: no alert is open, of CodeQL or of OpenSSF Scorecard. The
   alerts that stay as they are were dismissed with their reason. The newest
   of Scorecard is Pinned-Dependencies for `mruby/Dockerfile` (alert 86),
   dismissed on 2026-12-26: the file comes with the vendored tree of mruby,
   and no build of ngx_mruby uses it.
 - The site. `site.yml` deploys nothing while a guide installs a pre-release
-  older than the newest tag
-  ([run 51819456415](https://github.com/matsumotory/ngx_mruby/actions/runs/51819456415)
-  stopped there after the tag `v3.0.0-rc.5`). Since #1076 the guides
-  install v3.0.0-rc.5: the run on its merge
-  ([run 51825760970](https://github.com/matsumotory/ngx_mruby/actions/runs/51825760970),
-  success) deployed `c50f3fd94`, and the home page names v2.8.3 and
-  v3.0.0-rc.5 in both languages.
-- The corrections for `v3.0.0-rc.6`, in the pull request that brings this
-  text. The notes of v3.0.0 and the migration guide have each of them, in
-  both languages:
-  - The move from v2.8.3. Configurations, scripts and builds of v2.8.3 were
-    run on v3.0.0-rc.5 as well, and the results compared (nginx 1.31.11, the
-    static module, linux/arm64). `mruby_set` code that an exception ends after
-    a call that could answer or end the request on v2 and raises on v3
-    answers 500 ("Decisions", 2026-12-26), and `mrbgems/core-ext` corrects
-    the arguments of `Array#concat`, `Hash#merge`, `Array#fill` and others,
-    the names of `Proc#parameters`, and the methods that called a `[]` of a
-    subclass. The other differences
-    that were missing or wrong in the notes and the migration guide are
-    written there.
-  - JSON and regular expressions: `JSON.generate` writes an integer of more
-    than 63 bits as a number, and `String#match` and `#match?` take a String.
-  - Output filters and upstreams: an image above `image_filter_buffer` gets
-    415 through an output body filter, and `mruby_upstream_keepalive` keeps no
-    connection in a worker that is ending.
-  - `stream`: an exception of `mruby_stream_init` refuses the configuration
-    in place of ending the master process, and nginx warns about
-    `mruby_stream` code that does not run because nginx chooses the server by
-    `server_name`.
-  - The build takes `StringIO` from a copy, `mrbgems/mruby-stringio`.
-  - `examples/agent-proxy` charges answers without a stream, refuses
-    background responses, and takes requests of up to 128 MB.
-  - Guides: the span attributes of the OpenTelemetry semantic conventions for
-    generative AI in the observability guide, `server/discover` in the MCP
-    gateway of two tenants, and the errors of the MCP tool profiles.
-  - The test harness: two cases send fewer repeated requests under valgrind,
-    the servers of `test/conf/` listen on 127.0.0.1, and the nginx with several
-    workers waits for the end of its workers.
+  older than the newest tag. The guides install v3.0.0-rc.6 with the pull
+  request that brings this text.
 - Since 2026-12-26, the settings of the repository require a full commit SHA
   for every action that a workflow uses ("Static analysis of the workflows"
   in `docs/test/README.md`).
@@ -206,6 +112,49 @@
 - `mruby-master.yml` starts on "Run workflow" only, on both branches: the
   suite against the `master` of mruby/mruby is run by hand when it is
   needed.
+- The check before the 2.8.4 tag, recorded here because it needed no pull
+  request of its own ("Before the tag" in `docs/releases/README.md`). Four pull
+  requests were merged into `master` between `v2.8.3` and the fixes: #1077
+  (the installation guide and the links of the notes, no entry), #1079 (under
+  "Build and test changes"), #1086 (the rules for pull requests, no entry) and
+  #1092, whose body names its entries. The two files of the notes were
+  compared. The suite ran in ubuntu:22.04 containers on linux/arm64, on a tree
+  that differs from the tag in documents and `.github/CODEOWNERS` only: the
+  static module (3,180 assertions), the dynamic module (3,174), nginx 1.26.3
+  (3,167), the sanitizers and valgrind (3,180 each, no report and 0 errors),
+  all passed. In nginx-tests (511 files), no file fails with ngx_mruby only;
+  with the handlers and filters that the run adds, the same 36 files fail as
+  with v2.8.3. The code was read by reviewers that had not written it, no "must
+  fix" was open.
+
+  The comparison of performance with v2.8.3 (`sh test/perf/compare.sh`, in an
+  ubuntu:22.04 container on linux/arm64) has its 15 rows at `ok`, from -0.41%
+  (`match`, 40591 → 40424) to +1.36% (`hello`, 10826 → 10974).
+- The check before the 3.0.0-rc.6 tag, in the same way. Thirteen pull requests
+  were merged into `next` between `v3.0.0-rc.5` and the fixes: #1076, #1078
+  (the installation guides and the links of the notes, no entry), #1080 and
+  #1090 (the test harness and CI, under "Build and test changes"), #1081,
+  #1082, #1084, #1085, #1087, #1088 and #1091 (the site, no entry), #1083 (the
+  rules for pull requests, no entry), #1089 (a test case, under "Build and
+  test changes") and #1093, whose body names its entries. The two files of the
+  notes were compared. The suite ran on a tree that differs from the tag in four
+  files of `docs/releases/` only: the static module (3,807 assertions), the
+  dynamic module with nginx 1.30.9 (3,802), the same with the case of the
+  observability guide (3,809), the sanitizers and valgrind (3,807 each, no
+  report and 0 errors), and the soak (22 scenarios), all passed. In
+  nginx-tests, no file fails with ngx_mruby only, nor with the handlers and
+  filters that the run adds. In a build with mruby-encoding, 3,803 of 3,807
+  assertions pass: three compare the text of `inspect` or a list of methods,
+  and one meets the first defect of the row on this build under "Queue", which
+  v3.0.0-rc.5 has as well.
+
+  The comparison of performance with v3.0.0-rc.5 has 43 of its 44 rows at `ok`,
+  from -0.41% (`body_reader_64k`, 42813 → 42636) to +2.49% (`sub_request`,
+  43875 → 44967). `event_change_data_50` is at `WARN`, +3.87% (1090253 →
+  1132464): Ruby replaces text in 50 events with `String#sub`, about 840
+  instructions more for each call. The row is accepted for this release: its
+  limit was 5%, and the instructions belong to the fixes of
+  mruby-onig-regexp.
 - The check before the 2.8.3 tag, recorded here because it needed no pull
   request of its own ("Before the tag" in `docs/releases/README.md`). Ten
   pull requests were merged into `master` between `v2.8.2` and the fixes:
@@ -6026,9 +5975,9 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Candidate for v2.8.4: a v2 build takes fixed commits of the gems that it clones. `master` commits no gem lock, so a build takes the head of the default branch of each gem on the day of the build: two builds of one tag can differ, and a change of a gem reaches every later build of a released version without a release here. The default build clones mruby-redis, mruby-vedis, mruby-localmemcache, mruby-userdata, mruby-uname, mruby-mutex, mruby-secure-random, mruby-pointer (for mruby-redis), mruby-stringio (for `mrbgems/rack-based-api`), and mruby-forwardable and mruby-base64 (for `mrbgems/mruby-acme-client`); the `test` build also clones mruby-uname and mruby-simpletest, and mruby its list of gems (`mruby/mgem-list`). To do: name a commit for each, by a lock as on `next` or by a copy under `mrbgems/`, keep a `build_config.rb` of the users working, and rewrite the sentences of "Other repositories" in `AGENTS.md` and of the guides that say that a build takes the head | `master` | The merge of [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092), which has a table of commits in `mrbgems/v2-build.rb` for the gems of matsumotory, and copies under `mrbgems/` for the others |
-| `v3.0.0-rc.6`: the check of "Before the tag" in `docs/releases/README.md`, the release, and then the installation guides and the pages that name the newest pre-release | `next` | The merge of #1093 |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of #1092 and the tag `v2.8.4`: `next` has `master` at `ef639aa59` (#1079) and the content of #1086 through #1083 |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has the branch of v2.8.4 (`a68622afa`) |
+| String in a build with mruby-encoding, which the default build does not have, differs from Ruby where mruby 4.1.1 takes a number of bytes for one of characters: `#gsub` and `#sub` with a String as the pattern (`"aあb".gsub("あ", "x")` raises `IndexError`), `#strip` and `#rstrip` (the space behind a multibyte character stays), `#insert`, `#delete_prefix` and `#delete_suffix`, `#tr`, `#delete`, `#squeeze` and `#count`, and the width in `"%5s"`. `mrbgems/mruby3-compat` of v2.8.4 has the first three; on `next` they go into `mrbgems/core-ext`, with a job or a case that runs the suite in this build | `next` | Ready to start |
+| The source tarball of v3.0.0-rc.6 has 16.6 MB, that of v3.0.0-rc.5 10.0 MB: the difference is the pictures of the home page under `site/`, which no build of ngx_mruby reads. Leave them out of `git archive`, as `site/src/home-page/film/.gitattributes` does for those of the film | `next` | Ready to start |
 | The time of the job `perf` of `test.yml`: 32 minutes and 47 seconds in the run of [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071) ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)), of the 40 of its `timeout-minutes`: 4.5 minutes for the two builds and 28 for the scenarios, 8 of them for `event_change_pass_50` and `event_change_data_50`. These two measure a tenth of `PERF_N` now, as the `jwt_*` scenarios do, which by estimate leaves about 25 minutes. Ways to make it shorter, before a new scenario brings it near the limit again: measure the base and the head at the same time (the runner has four CPUs, and the counts are instructions, not times; the scenarios with an upstream vary with when its response arrives, so compare two such runs of one build first), or run the scenarios in two jobs | `next` | Ready to start |
 | A case of `test/t/cases/event_change.rb` in which the client leaves while changed events wait to be written (the list `busy` of the event filter). When the C code is changed so that it does not free these blocks at the end of a request, the suite passes, also with the sanitizers | `next` | Ready to start |
 | The time of the cases that run after `hash_many_names.rb` in the same nginx: under valgrind, `mcp_checks.rb` took 650 seconds in the part without that case and 1249 in the part with it. A likely cause: in an mruby 4.1.1 alone with 2,500 live objects, the heap has 3,072 slots before `test/html/hash_equal_keys.rb` runs and 23,552 after it, and every later full collection goes through them | `next` | Ready to start |
