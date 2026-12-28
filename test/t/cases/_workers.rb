@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys|content_length|failed_reload|upstream_exiting|stream_init
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|mcp_pin|signature|remote_keys|content_length|failed_reload|upstream_exiting|stream_init
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -42,6 +42,9 @@
 #   keys that it prints are in _agent_reference.rb.
 # mcp_limit: four workers and a limit of Nginx::MCP::Limit. The requests and
 #   the keys that it prints are in _mcp_limit.rb.
+# mcp_pin: four workers that share the records of Nginx::MCP::Pin, in front of
+#   servers that the script runs. The requests and the keys that it prints are
+#   in _mcp_pin.rb.
 # signature: two workers with the keys of Nginx::Signature that mruby_init
 #   reads from a file, and a reload. The requests and the keys that it prints
 #   are in _signature_workers.rb.
@@ -120,6 +123,9 @@
 #                   counter that each of them adds to 200 times
 #   counts          shared_dict: how many different counts they answered
 #   incr_workers    shared_dict: how many workers answered them
+#   adds            shared_dict: "COUNT|SUM" of 32 requests to /add, sent
+#                   eight at a time: how many answered, and how many entries
+#                   they added together
 #   lengths         shared_dict: the answers of 64 requests to /lengths, sent
 #                   eight at a time, as "COUNT*STATUS|BODY" of each answer
 #   writer          shared_dict: the answer of /set
@@ -182,6 +188,7 @@ MODES = {
   'first_byte' => { workers: 1, http: [18180, 18181, 18185], stream: [], connections: 256 },
   'agent_reference' => { workers: 2, http: [18180, 18185], stream: [] },
   'mcp_limit' => { workers: 4, http: [18180], stream: [] },
+  'mcp_pin' => { workers: 4, http: [18180], stream: [], connections: 256 },
   'signature' => { workers: 2, http: [18288], stream: [18289] },
   'remote_keys' => { workers: 2, http: [18180, 18181], stream: [], connections: 256 },
   'content_length' => { workers: 1, http: [18302], stream: [] },
@@ -670,6 +677,9 @@ def run_shared_dict(nginx)
   out 'incr_workers', answers.map { |a| a[/pid=(\d+)/, 1] }.uniq.size
   out 'sum', value.call('sum')
 
+  adds = Array.new(8) { Thread.new { Array.new(4) { get(port, '/add') } } }.flat_map(&:value)
+  out 'adds', "#{adds.grep(/\A200\|added=\d+\z/).size}|#{adds.sum { |a| a[/added=(\d+)/, 1].to_i }}"
+
   lengths = Array.new(8) { Thread.new { Array.new(8) { get(port, '/lengths') } } }.flat_map(&:value)
   out 'lengths', lengths.tally.map { |answer, n| "#{n}*#{answer}" }.sort.join(' ')
 
@@ -880,6 +890,9 @@ begin
   when 'mcp_limit'
     require_relative '_mcp_limit'
     run_mcp_limit(nginx)
+  when 'mcp_pin'
+    require_relative '_mcp_pin'
+    run_mcp_pin(nginx)
   when 'signature'
     require_relative '_signature_workers'
     run_signature(nginx)

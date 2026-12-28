@@ -50,6 +50,36 @@ t.assert('shared dictionary', 'get, set and delete of the three types') do
 end
 
 SHARED_DICT_RANGE = 'RangeError: an Integer of a shared dictionary has 64 bits'
+SHARED_DICT_KEY = 'ArgumentError: the key of an entry has 1 to 65535 bytes, not '
+SHARED_DICT_VALUE = 'TypeError: the value of an entry is a String, an Integer or a Float, not '
+SHARED_DICT_TTL = 'ArgumentError: the time to live of an entry is a number of seconds from 0.001 to 4611686018427387, not '
+
+t.assert('shared dictionary', 'add writes only a key without an entry') do
+  shared_dict_check(t, 'add',
+    'a missing key' => '[true, "first"]',
+    'a key with an entry' => '[false, "first"]',
+    'a longer and a shorter value' => '[false, false, "first"]',
+    'a value of another class' => '[false, "first"]',
+    'Integer and Float' => '[true, true, -42, 1.5]',
+    'an entry whose value is 0' => '[true, false, 0]',
+    'size' => '4',
+    'after delete' => '[true, true, "third"]',
+    'the entry stays as set and incr leave it' => '[true, 8, false, 8]',
+    'nil value' => "#{SHARED_DICT_VALUE}NilClass",
+    'Symbol value of a key with an entry' => "#{SHARED_DICT_VALUE}Symbol",
+    'value above the largest Integer' => SHARED_DICT_RANGE,
+    'ttl 0' => "#{SHARED_DICT_TTL}0",
+    'empty key' => "#{SHARED_DICT_KEY}0",
+    'Symbol key' => 'TypeError: Symbol cannot be converted to String',
+    'one argument' => 'ArgumentError: wrong number of arguments (given 1, expected 2..3)',
+    'four arguments' => 'ArgumentError: wrong number of arguments (given 4, expected 2..3)',
+    'nothing was added' => '[nil, 4]',
+    'with a ttl' => '[true, true, true]',
+    'the ttl of an entry does not change' => '[false, false, false]',
+    'after the ttl' => '[nil, 1, 1]',
+    'an expired entry is missing' => '[true, "new"]',
+    'removes 2 expired entries each time' => '[7, false, 5, true, 4]')
+end
 
 t.assert('shared dictionary', 'incr') do
   shared_dict_check(t, 'incr',
@@ -84,9 +114,6 @@ t.assert('shared dictionary', 'incr') do
     'the entry after the TypeError' => '"1"',
     'set replaces it' => '2')
 end
-SHARED_DICT_KEY = 'ArgumentError: the key of an entry has 1 to 65535 bytes, not '
-SHARED_DICT_VALUE = 'TypeError: the value of an entry is a String, an Integer or a Float, not '
-SHARED_DICT_TTL = 'ArgumentError: the time to live of an entry is a number of seconds from 0.001 to 4611686018427387, not '
 
 t.assert('shared dictionary', 'the exceptions, after which the dictionary is as before') do
   expected = {
@@ -182,6 +209,8 @@ t.assert('shared dictionary', 'a full zone without evict') do
     'the value before it' => 'true',
     'incr of a missing key with a long key' => SHARED_DICT_FULL,
     'the missing key' => 'nil',
+    'add of a missing key' => SHARED_DICT_FULL,
+    'add of a key with an entry' => '[false, true]',
     'a number over a value' => '2',
     'a value that can never fit' => SHARED_DICT_FULL,
     'no entry is gone' => 'true',
@@ -197,6 +226,7 @@ t.assert('shared dictionary', 'a full zone with evict') do
     'the ones in use' => '[5000, 201]',
     'size' => 'true',
     'an entry that grows keeps its place' => 'true',
+    'add removes the least recently used entries' => '[[true], true, 5000]',
     'what can never fit' => SHARED_DICT_FULL.sub('sd_full', 'sd_evict'),
     'removes nothing' => 'true',
     'what does not fit after the bounded removals' => SHARED_DICT_FULL.sub('sd_full', 'sd_evict'),
@@ -278,7 +308,7 @@ t.assert('shared dictionary', 'the methods raise while nginx reads the configura
   code = <<-'CODE'
     d = Nginx::SharedDict["d"]
     results = [
-      lambda { d.get "k" }, lambda { d.set "k", 1 }, lambda { d.incr "k" }, lambda { d.delete "k" },
+      lambda { d.get "k" }, lambda { d.set "k", 1 }, lambda { d.add "k", 1 }, lambda { d.incr "k" }, lambda { d.delete "k" },
       lambda { d.keys }, lambda { d.size }, lambda { Nginx::SharedDict["other"] },
     ].map do |l|
       begin
@@ -293,11 +323,11 @@ t.assert('shared dictionary', 'the methods raise while nginx reads the configura
                 "server { mruby_server_context_handler_code '#{code.sub('PLACE', 'server context')}'; }\n}")
   lines = out.split("\n")
   message = 'RuntimeError: the shared dictionary "d" cannot be used while nginx reads the configuration'
-  results = [message] * 6 + ['KeyError: no mruby_shared_dict directive with the name "other"']
+  results = [message] * 7 + ['KeyError: no mruby_shared_dict directive with the name "other"']
   ['init', 'server context'].each do |place|
     at = lines.index(place)
     t.assert_true !at.nil?, out
-    t.assert_equal results, lines[(at || 0) + 1, 7]
+    t.assert_equal results, lines[(at || 0) + 1, 8]
   end
   t.assert_true out.include?('test is successful'), out
 end
@@ -316,6 +346,8 @@ t.assert('shared dictionary - the requests of four workers that add 1 at the sam
   # no two requests got the same count
   t.assert_equal '400', first.call('counts')
   t.assert_true first.call('incr_workers').to_i > 1, 'one worker answered every request'
+  # 32 requests to /add for the same 200 keys: each key has one that added it
+  t.assert_equal '32|200', first.call('adds')
   # get while other workers change the length of the value
   t.assert_equal '64*200|wrong=0', first.call('lengths')
   status, pid = first.call('writer').to_s.split('|pid=')

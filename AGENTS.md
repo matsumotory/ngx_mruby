@@ -937,7 +937,8 @@ headers, and `test.sh` uses `wget` and the `openssl` command. Its HTTP/2 and
 HTTP/3 clients need `curl` with HTTP/2 and `python3` (3.10 or later) with
 pip, which installs aioquic into the build directory on the first run
 ("HTTP/2 and HTTP/3" in `docs/test/README.md`). `test.sh` runs
-the tests with that Ruby, with `json` and `socket` of its standard library.
+the tests with that Ruby, with `json`, `socket`, `openssl` and `fiddle` of
+its standard library.
 mruby is built with
 `rake`: if it is not on `PATH` because Ruby is managed by a version manager
 (rbenv, asdf, ...), put that Ruby's `bin` directory on `PATH` first.
@@ -1093,8 +1094,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12357,
   12379 and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
-  12393-12396 to the independent nginx and echo upstream of
-  `test/t/cases/_udp_wait_session.rb` (the cases run sequentially), 18202 to 18204
+  12393-12396 to the independent nginx and upstreams of
+  `test/t/cases/_udp_wait_session.rb` and `test/t/cases/_udp_wait_reload.rb`
+  (the cases run sequentially), 18202 to 18204
   to the nginx of `test/t/cases/_upstream_notify.rb`, 18205 to the nginx and 18206
   to the mock upstream of `test/t/cases/_upstream_earlyresp.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
@@ -1105,8 +1107,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   that of `test/t/cases/_event_change_client.rb`, 18308 to the FastCGI server that
   `test/t/cases/_filter_stop_client.rb` starts, 18232 to the
   raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18318 to the
-  server that `test/t/cases/mcp_checks.rb` starts, 18319 to that of
-  `test/t/cases/_response_framing_client.rb`, 18341 and 18342 to the upstream
+  server that `test/t/cases/mcp_checks.rb` starts, 18319 to those of
+  `test/t/cases/_response_framing_client.rb` and
+  `test/t/cases/_output_filter_range_client.rb`, 18341 and 18342 to the upstream
   servers of `test/t/cases/_upstream_server_request.rb`, 18351 and 18352 to those
   of `test/t/cases/_upstream_server_session.rb`, 18370 to 18379 to the nginx that
   the cases with `test/t/cases/_private_nginx.rb` start and to the servers of
@@ -1868,8 +1871,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     commit of mruby/mruby that upstream has published, applied as it is,
     with the tests that it changes (`git apply --directory=mruby`), in a
     commit of its own that names the upstream commit, or a change of this
-    repository (the last entry of this list). Each upstream commit is in
-    this list with the files, the commit and the reason, and goes away at
+    repository (the last two entries of this list). Each upstream commit is
+    in this list with the files, the commit and the reason, and goes away at
     the next update of `mruby/` to a release of mruby that has it:
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
@@ -1970,13 +1973,24 @@ npm run preview           # serves dist/ at http://localhost:4321/
       only: the 2.x line has a generator of its own in
       `mrbgems/mruby3-compat`. `rand(n)` of mruby 4.1.1 gives numbers below
       2**32 only, however large `n` is.
-    - Changes of this repository, in `include/mruby.h`, `include/mruby/gc.h`,
-      `include/mruby/internal.h`, `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`,
-      `src/state.c`, `src/string.c`, `src/symbol.c`, `src/vm.c`,
-      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of
-      its own, and `git log -- mruby/` shows them. Apply them again at an
-      update of `mruby/`. The one of `src/vm.c` that
-      `test/t/cases/break_wait.rb` tests is also
+    - `src/hash.c`, `include/mruby/internal.h`,
+      `mrbgems/mruby-bigint/core/bigint.c` and two tests of `test/t/hash.rb`
+      that took the places of the numbers for fixed: a change of this
+      repository, which no commit of mruby/mruby has. The place of a number
+      in the table of a Hash, and in those of `Array#uniq` and of a large
+      Set, comes from the hash function with a random key that places the
+      String keys, so that the time does not depend on what the numbers are.
+      It builds on the changes of `src/hash.c` for String keys in the entry
+      below. After an update of `mruby/`, apply it again after them, and run
+      `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
+      it.
+    - Other changes of this repository, in `include/mruby.h`,
+      `include/mruby/gc.h`, `include/mruby/internal.h`, `src/fp_uscale.c`,
+      `src/gc.c`, `src/hash.c`, `src/state.c`, `src/string.c`,
+      `src/symbol.c`, `src/vm.c`, `mrbgems/mruby-set/src/set.c` and
+      `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
+      shows them. Apply them again at an update of `mruby/`. The one of
+      `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.
   - Do not add other hand edits to these trees.

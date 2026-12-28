@@ -83,11 +83,11 @@ can live in files of its own:
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx, and 12357, 12379 and 12393 by the nginx
-  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
-  upstream, in a separate, sequential case). Every port from 12345 to 12399
-  has a user on one of the branches, so a new stream fragment takes a free
-  one of the other range, as `stream/54-match-state.conf` does (18251 to
-  18254). Write each port as five digits in these ranges, so that
+  of `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb`,
+  `_udp_wait_reload.rb` and their upstreams, in separate, sequential
+  cases). Every port from 12345 to 12399 has a user on one of the
+  branches, so a new stream fragment takes a free one of the other range,
+  as `stream/54-match-state.conf` does (18251 to 18254). Write each port as five digits in these ranges, so that
   `TEST_SH_PORT_OFFSET` moves it ("Ports" below). A case of `master`
   reaches `next` by the merge, so a new case takes a port that is free on
   both branches: `git grep` the number on `origin/master` and on
@@ -111,8 +111,8 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`,
-  `_upstream_earlyresp.rb` and `_sub_request_body.rb` are CRuby scripts that the prelude helpers and the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`,
+  `_udp_wait_reload.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb` and `_sub_request_body.rb` are CRuby scripts that the prelude helpers and the
   cases run with `ruby`, and `_wait_for_listen.rb` is the CRuby script that
   test.sh runs to wait for nginx (see "Waiting for nginx to listen" below).
   `_first_byte.rb` is the mode `first_byte` of `_workers.rb`, which loads it.
@@ -130,6 +130,13 @@ can live in files of its own:
   `_source_download.sh` is the shell script with which `source_download.rb`
   runs `build.sh` and `test.sh` up to nginx's configure, with a tarball of its
   own and no network.
+  `mruby_utf8_string.rb` builds the bundled mruby again, from
+  `test/mruby_utf8_string.rb`, under `build/nginx/mruby_utf8_string/`
+  (`build_dynamic/` with the dynamic module): this mruby has
+  `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, which the build of
+  `build_config.rb` does not. `_regexp_utf8.rb` is the script that the case
+  runs with it: it prints results, and whether the time and the memory of each
+  method stay in proportion to the length of the text.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
@@ -174,6 +181,23 @@ the pool that `main()` creates first, and its report would go to the test
 runner's `stderr.log`. `second_instance` returns the first sanitizer line of
 the second nginx's `error.log` or `stderr.log` as `sanitizer`, and the cases
 print the second nginx's `error.log` when the line is set.
+
+### Tests of waiting UDP sessions
+
+`test/t/cases/stream_async_sleep_udp_session.rb` checks sleeps that follow
+one another, the exact bytes of a binary payload and the shutdown within
+its time limit. Its CRuby helper `_udp_wait_session.rb` runs an nginx and an
+upstream that sends back what it receives on ports 12393 to 12396.
+
+`test/t/cases/stream_async_sleep_udp_reload.rb` reloads the configuration
+while UDP and TCP sessions wait, and checks what the clients and the
+upstreams receive, the access log and the exit of the workers. Its helper
+`_udp_wait_reload.rb` uses the same ports.
+
+The cases run one after another: both helpers stop their nginx before the
+case `workers`, which uses port 12393, starts. The cases start the helpers
+through `suite_path`, so the ports that `TEST_SH_PORT_OFFSET` moves work
+as well.
 
 ## Required status check
 
@@ -1308,8 +1332,8 @@ to 18399: the `listen` directives of `test/conf/`, the addresses of
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 18185, 18288, 18289, 18302, 18369, 12357, 12379 and 12393, in `test/conf/workers/`), the independent UDP
-session helper `_udp_wait_session.rb` (12393-12396, including its echo
-upstream; it finishes before the workers case starts), the
+session helpers `_udp_wait_session.rb` and `_udp_wait_reload.rb`
+(12393-12396, including their upstreams; they finish before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb`, of
 `test/t/cases/_agent_reference.rb` and of `test/t/cases/home_gateway.rb` (12372 and 12373), the MCP server of
 `test/t/cases/home_gateway.rb` (18248), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
@@ -1409,6 +1433,7 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`,
 `test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`,
 `test/t/cases/agent_reference.rb` the mode `agent_reference`,
 `test/t/cases/mcp_gateway.rb` the mode `mcp_limit`,
+`test/t/cases/mcp_pin_workers.rb` the mode `mcp_pin`,
 `test/t/cases/signature.rb` the mode `signature`,
 `test/t/cases/signature_remote_keys.rb` the mode `remote_keys`,
 `test/t/cases/content_length_no_filter.rb` the mode `content_length`,
@@ -1421,10 +1446,11 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`,
 | `isolation` | `test/conf/workers/isolation.conf` | 4 | 18180 | Requests to `/worker`, one per connection, until every worker has answered at least twice (at most 200). Each answer is `200` with the pid of its worker (`Nginx::Var#pid`), a pid of one of the four workers, and the count of each handler of the location (`mruby_set_code`, the rewrite, access and content handlers) in a global variable of the state: in the answers of one worker the counts go 1, 2, 3, ..., the same for the four handlers, so each worker has an mrb_state of its own that its requests share. Every worker answered. |
 | `reload` | `test/conf/workers/reload.conf` | 2 | 18181, stream 12379 | A request to `/sleep` and a stream session start, whose handlers sleep (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`) until the file `release` exists. The helper writes the configuration of generation 2 and a new `script.rb` (read with `mruby_content_handler ... cache`), and sends SIGHUP to the pid of the pid file. `/generation` then answers for generation 2 from a new worker, while both sleeps are still in flight, every old worker has logged `gracefully shutting down`, and the workers that hold the sleeps still run (an old worker without a sleep in flight may have ended). `/script` then answers with the new script from a new worker: it is read after the old workers have logged that they shut down, because until then an old worker may still accept a connection and answer with the script that it cached. After `release`, the old workers answer with generation 1 (`200` with the pid of the worker that started the sleep, and `stream generation 1`), each after its `gracefully shutting down` in the error log, and then end. Generation 2 answers on both protocols from two new workers. |
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
-| `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
+| `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 32 requests to `/add`, eight at a time, each call `add` for the same 200 keys: together they add 200 entries. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
 | `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
 | `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. The requests of providers b and c go over https to a TLS server of the configuration on 18185, which adds the server name, the `Host` and the path that it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider c, an error of the provider passed on unchanged, the proxy's own 400, 401, 403, 404 and 405 in the error format of each API, the 405 with `Allow: POST`, and the access log line of each request field by field. Streams of both APIs carry the tokens of prompt caching (`x-mock-cache-*`), and the log line has their count and price. A request that accepts gzip and asks the mock to compress (`x-mock-gzip: on`) arrives uncompressed, because the proxy clears `accept-encoding` (the mock reports `identity`), and is charged. Two requests have a path that nginx normalizes to the path of the API (`/v1/files/file_1/../../messages` and `/v1/organizations%2F..%2Fresponses`); the provider gets the normalized path, with the query as the client wrote it. A request without `X-Request-Id` gets the id that nginx generates in its log line. A key with the models, the budgets and the credentials of `trial` uses up its budget with a Responses stream, sent with its own credential for provider b and with tokens written to the cache for both lifetimes (`cache_write_tokens_details`), and its next Messages request gets 429. Answers without a stream are charged by their usage, on both APIs, with the tokens of prompt caching and after a 529, and by an estimate when the proxy cannot read the usage: an answer above 4 MB (`x-mock-text-bytes`), a compressed one (`x-mock-gzip: always`), and one that the client leaves after 100 bytes or before its header (`x-mock-hold-bytes`). A stream whose last event has no usage (`x-mock-terminal: failed`) is charged by its events, and a compressed one by its size. One answer uses up the budget of a key. A request with the field `safeguards` and its value of `anthropic-beta` reaches the provider byte for byte, and `safeguard_results` in its answer the client, in a stream, without one, and through an event filter with `change` that changes other events (a second server of the configuration, `change.test`). A request of the Responses API with `"background": true` gets 400 and does not reach the provider. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. The proxy charges a stream in its log handler, after the last byte has gone to the client, so the script sends the request that follows a stream that uses up a budget only once the access log has the line of that stream, which nginx writes after the log handler (at most `NGINX_HEATTIME` seconds, 60 by default). |
 | `mcp_limit` | `test/conf/workers/mcp_limit.conf` | 4 | 18180 | `Nginx::MCP::Limit` with 10 calls per principal and tool in each hour, counted in a shared dictionary. `test/t/cases/_mcp_limit.rb` sends 40 `tools/call` requests of one principal to one tool, eight at a time, each on a connection of its own (`reuseport`). The case asserts that 10 answer 200 and 30 answer 429 with `RateLimit-Policy: "mcp";q=10;w=3600`, that the answers came from more than one worker, and on the stop, the error log and the reports of the sanitizers and valgrind. When the requests ran across the end of an hour, the helper sends them again once, with another principal. |
+| `mcp_pin` | `test/conf/workers/mcp_pin.conf` | 4 | 18180 | `Nginx::MCP::Pin`, whose records the workers share in a dictionary. `test/t/cases/_mcp_pin.rb` runs the stand-in of the servers on a free port, which keeps the answers of `tools/list` until all the requests sent at once have arrived, so that the workers read tools without a record at the same time. Four requests at once of each of 20 servers with 30 tools, with a `max_size` for these records and for no more: a call of each tool then answers 200. Two requests at once of each of 20 other servers, whose two answers have other descriptions of the same 30 tools: a call of each of these tools answers 403. Two requests at once of each of 20 servers, whose answers come up to 90 ms apart: in the first, the record of each tool is larger than the `max_size`, and in the second it has room; a call of each of these tools answers 403 as well. After 10 seconds no further server of the same kind starts once two workers have answered, so that the mode runs with one or a few of each under valgrind. |
 | `signature` | `test/conf/workers/signature.conf` | 2 | 18288, stream 18289 | `Nginx::Signature::JWT` with the keys of a file that `mruby_init` and `mruby_stream_init` read once, in the master. `test/t/cases/_signature_workers.rb` makes two keys and their tokens with the `openssl` command, writes the first key into the file and starts nginx. 40 requests with a token of the first key, each on a connection of its own (`reuseport`), are accepted by both workers; a request without a token and one with a token of the second key get 401. A stream session accepts the first token and refuses the same one with another signature and that of the second key. Then the file gets the second key instead of the first, and nginx reloads: once the old workers have ended, the second token is accepted and the first refused, on both protocols. |
 | `remote_keys` | `test/conf/workers/remote_keys.conf` | 2 | 18180, 18181 | `Nginx::Signature::RemoteKeys`, whose set the workers share in a dictionary. `test/t/cases/_remote_keys_workers.rb` makes two keys and their tokens with the `openssl` command, and a key server on 18181 answers the set of a file after half a second and counts its requests. 20 requests at once, each on a connection of its own (`reuseport`), get 200 from both workers with one fetch. The key server adds the second key, and 20 requests at once with a token of it get 200 with one more fetch. After a reload, both new workers accept the token without a fetch. After a second reload with `max_age: 1`, a set that is older is fetched once and the token is accepted; then the key server withdraws the key, and both workers refuse the token after one more fetch. No step waits for `retry_after`: a location of the configuration ends it. |
 | `content_length` | `test/conf/workers/content_length.conf` | 1 | 18302 | `Content-Length` set with `Nginx::Headers_out` in a configuration without an mruby output filter. Each request and a `GET /next` go over one connection, and the case asserts on the response and on what follows it. |

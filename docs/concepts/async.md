@@ -73,7 +73,9 @@ resume: nginx calls the handler again, which resumes the fiber; when the code en
   example when `worker_shutdown_timeout` expires in a worker that shuts
   down, the fiber is not resumed: the code after the wait, an `ensure`
   clause included, does not run. On a reload, the old workers finish the
-  waits in flight before they exit.
+  waits in flight before they exit. The client of a UDP session that waits in
+  an old worker gets no reply, because the worker has closed its listening
+  sockets ([Nginx::Stream::Async#sleep](../class_and_method/README.md#nginxstreamasyncsleep)).
 - Code that waits in `sleep` of mruby-sleep, a socket of mruby-socket, a
   file, a shell command or a Redis call blocks the worker for that time
   ([Trust boundary](../security/trust-boundary.md)).

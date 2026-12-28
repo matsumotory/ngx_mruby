@@ -88,7 +88,8 @@ ngx_int_t ngx_http_mrb_fiber_status(ngx_http_mrb_fiber_t *record);
 // assignment that nginx does not take (ngx_mrb_var_assign),
 // Nginx::Upstream#server= with a host name, and a Content-Length of
 // Nginx::Headers_out that is not one length. On v2 the code after them could
-// refuse the request.
+// refuse the request. It holds as well when the exception of a search that
+// took too many steps ends the code (ngx_mrb_is_search_limit_error).
 */
 void ngx_http_mrb_fiber_mark_set_refusal(ngx_mrb_exec_t *exec);
 ngx_flag_t ngx_http_mrb_fiber_set_refusal(ngx_http_mrb_fiber_t *record);
@@ -120,6 +121,28 @@ void ngx_http_mrb_fiber_after_redirect(ngx_mrb_exec_t *exec);
 // The URI of the redirect that the run of record keeps, or NULL; *after tells
 // whether the code wrote output or set a status after the call
 ngx_str_t *ngx_http_mrb_fiber_redirect(ngx_http_mrb_fiber_t *record, ngx_flag_t *after);
+
+// The handler of the preaccess phase, for the subrequests of
+// Nginx::Async::HTTP.sub_request that run in the background.
+ngx_int_t ngx_http_mrb_background_handler(ngx_http_request_t *r);
+
+// The first handler of the two rewrite phases, for a request that goes to the
+// location of its post_action. Only a configuration with post_action has it.
+ngx_int_t ngx_http_mrb_post_action_handler(ngx_http_request_t *r);
+
+// Leaves the rest of a request body that no handler has read in the connection,
+// for the main request r, while a subrequest that a handler does not wait for
+// runs.
+void ngx_http_mrb_leave_body(ngx_http_request_t *r);
+
+// The same where it can have something to do. The header filter calls it before
+// the header of the response goes out.
+static ngx_inline void ngx_http_mrb_check_body(ngx_http_request_t *r)
+{
+  if (r->discard_body || r->post_action || r->read_event_handler == ngx_http_discarded_request_body_handler) {
+    ngx_http_mrb_leave_body(r);
+  }
+}
 
 void ngx_mrb_async_class_init(mrb_state *mrb, struct RClass *class);
 

@@ -91,9 +91,46 @@ value =
     # The bytes after the end of a part of a String are not a part of the
     # expression.
     whole = 'a' * 40 + "\xF0\x90\x8D\x88" + 'b' * 40
-    [whole[0, 41], Regexp.escape(whole[0, 41])].map do |source|
+    part = whole.byteslice(0, 41)
+    [part, Regexp.escape(part)].map do |source|
       regexp_raised { Regexp.new(source) =~ whole }
     end.join(' ')
+  when 'group-name'
+    # The name of a group, which is a part of a longer String, and names that
+    # are longer than the one of the group
+    name = 'n' * 40
+    match = /a(?<#{name}>b)/.match('ab')
+    part = "#{name}-x".split(/-/).first
+    [regexp_raised { match[part] }, regexp_raised { match.begin(part) }, regexp_raised { match.offset(part) },
+     regexp_raised { match[name + '-x'] }, regexp_raised { match[name + "\0"] }].join(' ')
+  when 'options'
+    # The options of an expression as a String, which is a part of a longer one:
+    # "n" is none, and "ixm" is after its end
+    options = "#{'n' * 40}-ixm".split(/-/).first
+    [Regexp.new('b', options), Regexp.new('b', options + 'i')].map { |regexp| regexp.options & 7 }.join(' ')
+  when 'source'
+    # Expressions whose source is a part of a longer String, also one with a
+    # NUL in it: the text of each, and another expression with it inside
+    name = 'a' * 40
+    ["(?i:#{name})", "(?i)#{name}", "(?i:#{name}\0b)"].map do |source|
+      [')', ':', '-i)'].map do |after|
+        regexp = Regexp.new("#{source}#{after}"[0, source.size])
+        text = source.sub(/\A\(\?i[:)]/, '').delete(')').upcase
+        [regexp.to_s, regexp.inspect, regexp == Regexp.new(source), "x#{text}" =~ /\Ax#{regexp}\z/, 'xzz' =~ /x#{regexp}/,
+         'xzz' =~ Regexp.new("y|#{[regexp, /b/].map(&:to_s).join('|')}")].inspect.gsub(name, 'A')
+      end.uniq.join("\n")
+    end.join("\n")
+  when 'inside'
+    # Expressions with an escaped slash, with white space that the option x
+    # leaves out, and with an escaped character that is no letter: where each
+    # matches its text, also inside another expression, and its own text
+    extended = Regexp::EXTENDED
+    [["\\Aa\\/b\\z", 0, 'a/b'], ['[\\/]a/', 0, '/a/'], ["a\tb\r\n c", extended, 'abc'], ["a # /\n b", extended, 'ab'],
+     ["(?x: a\n b)", 0, 'ab'], ["a\\\nb\\ c", extended, "a\nb c"], ["a\n\tb", 0, "a\n\tb"], ["\\\u3042\\\\", 0, "\u3042\\"]].map do |source, options, text|
+      regexp = Regexp.new(source, options)
+      texts = [regexp.to_s, regexp.inspect].map { |string| string.gsub("\u3042", 'U') }
+      [regexp =~ text, /#{regexp}/ =~ text, "-#{text}" =~ /-(?:zz|#{regexp})/, *texts].inspect
+    end.join("\n")
   when 'incomplete-character'
     # Texts with the first bytes of a character of 3 bytes, without the others,
     # and expressions with that character that do not look at the case

@@ -392,7 +392,11 @@ next run.
   The access checker calls the handler again, and
   `ngx_stream_mrb_fiber_call_again` resumes the fiber; the handler returns
   `Nginx::Stream::Connection.stream_status`, as a handler that did not wait
-  does.
+  does. A UDP session sends through the listening socket, which a worker
+  that shuts down has closed. When the fiber resumes in such a worker,
+  `ngx_stream_mrb_drop_udp_reply_on_shutdown` therefore replaces `send` and
+  `send_chain` of the connection with functions that drop what a later phase
+  sends to the client.
 - nginx calling the handler while its record is `WAITING` (a datagram of a
   UDP session, bytes from the client of a TCP session) gets `NGX_DONE`, and
   the code does not start again; the bytes stay for the phase after the

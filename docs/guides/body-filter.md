@@ -53,10 +53,16 @@ the code assigns the body last.
   on without the filter reading it
   ([Nginx::Filter](../class_and_method/README.md#nginxfilter-class)).
 - ngx_mruby sends the length of the new body in `Content-Length`.
-- A request with a `Range` header for a file or a cached response gets the
-  whole new body with 200, because nginx cannot cut a range out of a body
-  that the filter makes. A location without a body filter answers with the
-  range.
+- A request with a `Range` header for a file, a cached response or the
+  response of an upstream gets the whole new body with 200, because nginx
+  cannot cut a range out of a body that the filter makes. nginx asks the
+  upstream for the whole response, also when the client wants a few bytes of
+  a large file. A location without a body filter answers with the range. Do
+  not send the header on with `proxy_set_header Range $http_range;` in a
+  location whose filter hides or checks something in the body: the filter
+  then sees only the part for which the client asks. The same holds for an
+  upstream that takes the range from a header with another name, or from an
+  argument of the URI: remove these there.
 - With `slice`, the filter runs once, on the whole body, when nginx has all
   the parts. A range that starts after the first part gets 416, because nginx
   asks the upstream only for the parts from there on. When one of the

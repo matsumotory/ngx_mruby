@@ -274,7 +274,8 @@ of one call of `String#gsub`, `#scan` or `#split` share the limit.
 - `match`, `match?`, `=~`, `===`, `String#[]`, `#index`, `#sub`, `#gsub`,
   `#scan` and `#split` raise it. It is not `nil` or `false`, because a handler
   that refuses the requests that match, or that do not match, would take the
-  error for an answer. A handler that does not rescue it answers 500.
+  error for an answer. A handler that does not rescue it answers 500, one of
+  `mruby_set` included.
 - `Regexp.step_limit = n` sets another limit in place of the 100,000,000: 0
   for no limit, and `nil` for the default. `Regexp.step_limit` returns it. It
   belongs to the mrb_state, so set it once, in `mruby_init_code` for the
@@ -480,6 +481,26 @@ control nginx request processing flow. The status code consists of nginx interna
 Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE  # returns HTTP status 503
 ```
 
+The code goes on after the call. When a handler calls `Nginx.return` again, the
+last value counts, so a `Nginx.return Nginx::DECLINED` at its end, which lets
+the request go on, takes back a 403 from before it. In a handler that refuses
+some requests, write both cases with `if` and `else`:
+
+```nginx
+location /internal/ {
+    mruby_access_handler_code '
+         if Nginx::Connection.new.remote_ip.start_with?("192.0.2.")
+           Nginx.return Nginx::DECLINED        # the request goes on
+         else
+           Nginx.return Nginx::HTTP_FORBIDDEN  # 403
+         end
+    ';
+}
+```
+
+In an output filter, a return code below 0 leaves the status that the filter has
+set.
+
 The value is the result of the handler that calls it, not of the later handlers of the request (since v3.0.0).
 A handler that calls none of `Nginx.return`, `Nginx.send_header` and `Nginx.status_code=` has no result, whatever an earlier handler of the request returned: a content handler of the main request without output answers 200 with an empty body (below), and a post_read or access handler goes on as with `Nginx::OK`.
 On v2, a handler without a result returned the value that an earlier handler of the request had set, for example the `Nginx::DECLINED` of a server rewrite handler that runs for every request, so that a content handler without output went on to the next content handler (see [the release notes of v3.0.0](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715)).
@@ -522,6 +543,39 @@ that line. In the content handler of a subrequest
 logs that line too. A content handler of a subrequest that writes nothing and
 sets no status or another status below 300 ends the subrequest without a
 response body, and the parent request answers.
+A content handler of a subrequest that returns `Nginx::AGAIN` or `Nginx::DONE`, or
+that calls `Fiber.yield` itself, does the same; `auth_request` answers 500 then
+(since v3.0.0-rc.6; up to v3.0.0-rc.5, a parent request that waits for the
+subrequest got no response after `Nginx::DONE` or a direct `Fiber.yield` there).
+
+A post_read, server rewrite, rewrite or access handler ends the request without
+a response when it writes no output and returns a status below 300 other than
+`Nginx::HTTP_OK`, `Nginx::HTTP_CREATED` and `Nginx::HTTP_NO_CONTENT`, such as
+`Nginx::HTTP_ACCEPTED`. So does a server rewrite or rewrite handler that returns
+`Nginx::AGAIN`, or `Nginx::OK` after output, and a content handler that returns
+`Nginx::AGAIN` or `Nginx::DONE`, or that calls `Fiber.yield` itself, and any of
+these handlers that returns `Nginx::ERROR`, or `Nginx::HTTP_REQUEST_TIME_OUT` or
+`Nginx::HTTP_CLIENT_CLOSED_REQUEST` without output. nginx then closes the
+connection of the client, also when the client asked to keep it alive, and does
+not handle a request that the client has already sent after this one on the same
+connection. With HTTP/2 and HTTP/3, only the stream of the request ends. Since
+v3.0.0-rc.6; up to v3.0.0-rc.5 a kept-alive connection stayed open, after the
+last three values only in a location with a `post_action`. To let the request go
+on, end the handler with `Nginx.return Nginx::DECLINED` (with `if` and `else`,
+as above, when it also refuses requests); to answer it, write the response with
+`Nginx.rputs`, or return a status that nginx answers, such as
+`Nginx::HTTP_NO_CONTENT`.
+
+Do not end a handler with `Nginx::DONE`: nginx reads it as "the handler goes on
+with the request by itself", and nothing in a script does that. After a
+post_read, server rewrite, rewrite or access handler, of a subrequest as well,
+nginx leaves the request as it is: the client gets no response, and its
+connection stays open. A content handler ends the request, as above. The value
+means the same with and without a wait in `Nginx::Async` before it, and so does a
+`Fiber.yield` that the code calls itself. A subrequest of the handler can still
+run then, because `Nginx::Async::HTTP.sub_request` raised in a block that a
+method written in C calls and the code went on. The handler does not run again at
+its end, and nginx closes the connection of a request that has ended after it.
 
 On the v2 line, a content handler that ends without output and with no
 status or a status from 200 to 299 that nginx does not answer by itself
@@ -1546,6 +1600,7 @@ What raises `Nginx::JSONError` (a `StandardError`):
 - Arrays and objects nested more than 100 deep, as the default `max_nesting` of `JSON.parse` in CRuby.
 - A name of the path that appears more than once in its object: `the name "model" appears more than once in its object`. Receivers of JSON disagree on repeated names (RFC 8259, section 4): many keep the last pair, some the first, so a proxy that approved one `model` could send the request to an upstream that serves another. A name that the path does not take may appear more than once. Names are compared after their escapes are decoded: `"mod\u0065l"` is `"model"`.
 - In the value that the method returns, a name that appears more than once in an object and a number of more than 1024 bytes; in that value and in the names of the objects that the path goes through, a lone surrogate escape (`\ud800`). RFC 8259 allows these, so the message begins with `body_json cannot return the value` instead, for example `body_json cannot return the value: a number of more than 1024 bytes at byte 5`. They are allowed in the parts of the body that the method only checks.
+- A value that has more than 524,288 values, as `max_values:` below counts them.
 
 With the keyword argument `reject_case_variants: true` after the path, the method also raises `Nginx::JSONError` when an object that the path goes through has a name that differs only in case from the name that the path takes there, whether the object has that name itself or not: `the name "model" appears in another case in its object`. Some receivers of JSON ignore the case of names, and take `"Model"` for `"model"`; with the option, a handler decides only about bodies that both kinds of receivers read alike. The letters A to Z are compared without their case, and the other characters of Unicode that some receivers take for one of them count as that letter: `ſ` (U+017F) as `s`, the Kelvin sign (U+212A) as `k`, and `İ` (U+0130) and `ı` (U+0131) as `i`. A name that goes on after a NUL (`"model\u0000a"`) counts as the name before it, as a receiver in C may end it there. Names that the path does not take are not compared.
 
@@ -1553,7 +1608,20 @@ With the keyword argument `reject_case_variants: true` after the path, the metho
 model = r.body_json("model", reject_case_variants: true)
 ```
 
-The value that the method returns is bounded as other Ruby objects are, also when the body is larger: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) raises `ArgumentError`, and a large Array or Hash takes the memory of the worker. The number of elements has no limit of its own, and an element can take many times the bytes that it has in the body, so keep `client_max_body_size` as small as the requests of the location allow.
+The method makes up to 524,288 values for the value that it returns. Each value in it counts, the returned value itself, `null` and each array and object included, and so does each name of an object: `[1,{"b":2}]` has five. For a value that has more, the method raises `Nginx::JSONError`, for example `body_json cannot return the value: more values than max_values at byte 1048580`. The limit bounds the memory of the worker, because a value of two bytes in the body, such as `[]`, is a Ruby object of tens of bytes: the objects of 524,288 values take up to about 40 MB, and the bytes of the Strings come on top. mruby frees the values of earlier requests some requests later, so a worker that gets such bodies one after another can hold several of them, about 200 MB in all. What does not reach the limit:
+
+- A body of up to 1 MiB, the default of `client_max_body_size`. Each value takes two bytes or more with what separates it from the next one.
+- A large body whose bytes are in long Strings: a request of 32 MB or of 128 MB that is mostly images in Base64 has far fewer values.
+- Values that the method only checks: `r.body_json("model")` counts one for a `model` that is a String, whatever `messages` has.
+
+The keyword argument `max_values:` gives another limit for the call, an Integer of 1 or more: a lower one where the script expects a small value, or a higher one for a location whose clients send larger ones. A client can write an array or an object where the script expects a String or a number: with `max_values: 1`, one that has elements raises instead of being made. The method raises `TypeError` for a value that is not an Integer, and `ArgumentError` for one below 1.
+
+```ruby
+model = r.body_json("model", max_values: 1)
+metadata = r.body_json("metadata", max_values: 100)
+```
+
+The value is also bounded as other Ruby objects are: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) and an Array past the longest Array (`MRB_ARY_LENGTH_MAX`, 131,072 elements in the default build) raise `ArgumentError`. The bytes of the Strings have no limit of their own beyond that, so keep `client_max_body_size` as small as the requests of the location allow.
 
 What raises `RuntimeError`:
 
@@ -1971,7 +2039,7 @@ nginx uses some of the request headers itself. Since v3.0.0, it uses them as `de
 | Header | What nginx does with it |
 |---|---|
 | `Accept-Encoding` | `gzip`, `gzip_static` and `gunzip` decide whether the client gets a compressed response. After a delete, nginx sends it uncompressed. |
-| `Range`, `If-Range` | nginx sends a part of the response, or the whole. |
+| `Range`, `If-Range` | nginx sends a part of the response, or the whole. An upstream does not get the `Range` in a location with an mruby body filter. |
 | `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since` | nginx answers 304 or 412, or sends the response. |
 | `Authorization` | `auth_basic` checks the credentials that the client sent, and `$remote_user` has their user, also after `[]=`: a value that a script sets is for an upstream. After a delete, the client has no credentials. |
 | `X-Forwarded-For` | `$proxy_add_x_forwarded_for` begins with it, and `geo` and `geoip` read it for the proxies that they trust. |
@@ -2272,7 +2340,7 @@ Returns the data of the event: the values of its `data` fields joined with LF, a
 
 ### Nginx::Filter::Event#json(*path) -> object
 
-Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
+Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, options, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
 
 The first call for an event checks the whole data; a later call for the same event reuses that check.
 
@@ -2338,7 +2406,7 @@ Returns the kept part of the body, as bytes (a String that is not checked as UTF
 
 ### Nginx::Filter::Body#json(*path) -> object
 
-Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
+Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, options, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
 
 The first call checks the whole body; a later call reuses that check.
 
@@ -2463,8 +2531,8 @@ http {
 - A key is a String of 1 to 65535 bytes, of any bytes. A method raises `TypeError` for a key of another class, and `ArgumentError` for an empty or longer one.
 - A value is a String, an Integer or a Float. Each entry has the class of the value that it was given last. An Integer has 64 bits (from -2\*\*63 to 2\*\*63 - 1), as a value and as the `delta` of `incr`; a method raises `RangeError` for another one.
 - A time to live is a number of seconds, an Integer or a Float. It is rounded down to milliseconds and must be at least 1 ms and at most 4611686018427387 seconds (on a 64-bit machine); otherwise the method raises `ArgumentError`. An entry whose time to live has ended reads as missing.
-- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set` and `incr` while they remove many expired entries, release the lock after about 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`.
-- An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
+- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set`, `add` and `incr` while they remove many expired entries, release the lock after about 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`, and to write an entry only when there is none, use `add`.
+- An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set`, `add` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
 - While nginx reads the configuration (`mruby_init`, `mruby_server_context_handler_code`), the zone does not exist yet, and every method except `Nginx::SharedDict[]` raises `RuntimeError`.
 
 ## Class Methods
@@ -2497,6 +2565,21 @@ dict = Nginx::SharedDict["counters"]
 dict.set "cooldown:provider-a", 1, 30         # expires in 30 seconds
 ```
 
+### Nginx::SharedDict#add(key, value, ttl=nil) -> true or false
+
+Creates the entry with the value and the time to live, as `set` does, and returns `true`, when the key has none or its time to live has ended. Otherwise it returns `false` and changes neither the value nor the time to live of the entry.
+
+Of the workers that call it for the same key at the same time, one gets `true`. The others get `false`, and a `get` after that returns the value of the first one (while the entry is there: it can expire, be deleted, or be removed with `evict`).
+
+The method raises the exceptions of `set`: `TypeError` for a value that is not a String, an Integer or a Float, also when the key has an entry, and `Nginx::SharedDict::FullError` when the zone has no room for a new entry.
+
+```ruby
+dict = Nginx::SharedDict["counters"]
+dict.add "job:nightly", "worker 1", 60        #=> true
+dict.add "job:nightly", "worker 2", 60        #=> false
+dict.get "job:nightly"                        #=> "worker 1"
+```
+
 ### Nginx::SharedDict#incr(key, delta=1, ttl=nil, create: true) -> integer, float or nil
 
 Adds `delta`, an Integer or a Float, to the number of the key, and returns the sum. The sum of an Integer and a Float is a Float.
@@ -2526,16 +2609,16 @@ The method visits every entry of the zone until it has `limit` keys. It releases
 
 ### Nginx::SharedDict#size -> integer
 
-Returns the number of entries that the zone holds. An entry whose time to live has ended counts until an operation removes it: `get`, `set`, `incr`, `delete` and `keys` remove an expired entry that they meet, and each `set` and `incr` removes up to 2 more.
+Returns the number of entries that the zone holds. An entry whose time to live has ended counts until an operation removes it: `get`, `set`, `add`, `incr`, `delete` and `keys` remove an expired entry that they meet, and each `set`, `add` and `incr` removes up to 2 more.
 
 # Nginx::SharedDict::FullError Class
 
-The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has no room for an entry.
+The exception, a `RuntimeError`, that `set`, `add` and `incr` raise when the zone has no room for an entry.
 
 - Expired entries are removed first, until the new entry has room or none is left. Without `evict`, the method raises when that does not make room. A zone with many expired entries can make one call remove all of them; the call releases the lock after about 256 of them, and goes on.
-- With `evict`, the least recently used entries are removed after them; `get`, `set` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
+- With `evict`, the least recently used entries are removed after them; `get`, `set`, `add` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
 - An entry needs memory of its size class (128, 256, 512 bytes and so on) or whole pages, and a page that holds an entry of another size class is no room for it. A zone of entries of different sizes may thus have no room for an entry although the free memory in all is large enough; with `evict`, each call that raises has removed up to 30 live entries. One zone for each size of entry avoids it.
-- For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set` and `incr` removes up to 2 expired entries, whatever its result.)
+- For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set`, `add` and `incr` removes up to 2 expired entries, whatever its result.)
 - `set` writes a String into the memory of the entry when it fits there. Otherwise it needs room for the new value beside the old one, and an entry keeps the memory of its largest value until it is deleted or a larger value replaces it.
 
 # Nginx::MCP Module
@@ -2660,7 +2743,7 @@ names, and returns `false`:
 | Another HTTP method than POST, with which MCP sends every JSON-RPC message | 405, -32600 (`Invalid Request: an MCP request is a POST`), with `Allow: POST` |
 | A `Content-Type` other than `application/json`, with another `charset` than `utf-8`, or given twice; a request without the header passes | 415, -32600 (`Invalid Request: the body must be application/json in UTF-8`) |
 | A `Content-Encoding` other than `identity` | 415, -32600 (`Invalid Request: the body must have no Content-Encoding`), with `Accept-Encoding: identity` |
-| A body that is not JSON, or that has a name that the parts read twice, or also in another case or with a NUL after it (`"name"` and `"Name"` or `"name\u0000"`) | -32700, without an `id` |
+| A body that is not JSON, or that has a name that the parts read twice, or also in another case or with a NUL after it (`"name"` and `"Name"` or `"name\u0000"`), or more values in what the parts read than [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) makes (524,288) | -32700, without an `id` |
 | A body that is not a JSON-RPC request, or whose `method` differs only in case, or in what follows a NUL, from one that the parts check | -32600 |
 | A header `MCP-Protocol-Version` that differs from the protocol version in the body | -32020 |
 | A protocol version that `versions` does not hold | -32022, with `data` `{"supported": versions, "requested": the version}` |
@@ -2767,9 +2850,9 @@ its other requests. It raises
 Counts a `tools/call` and returns `true` up to `threshold`; above it, it
 answers 429 with `Retry-After` and the error -31002 (`The call repeats an
 earlier call with the same arguments`, `data` `{"retryAfter": SECONDS}`), and
-returns `false`. Arguments with a repeated name in an object, or with a
-number that a Float cannot hold, are answered with 400 and -32700. Another
-request passes uncounted. The keys come from the
+returns `false`. Arguments with a repeated name in an object, with a
+number that a Float cannot hold, or with more than 524,288 values, are
+answered with 400 and -32700. Another request passes uncounted. The keys come from the
 arguments, so use a zone of its own with `evict`. When that zone has no
 room, the method logs it at the level `error` and returns `true`: the
 detection is a heuristic, and a zone filled with the keys of some callers
@@ -2899,16 +2982,30 @@ non-String `backend` and for a `max_size` that is not an Integer of 1 or
 more.
 
 A tool for whose record `max_size`, or the zone, has no room gets none: its
-calls are refused as those of a tool that the backend does not list, and the
-number of these tools goes to the error log at the level `error`. The tools
-that have a record are still compared, and a backend that fills its
-`max_size` leaves the room of the others. Workers that read the same new tool at
-the same moment each count its record, until nginx is restarted, so leave some
-room above the size of the records.
+calls are refused as those of a tool that the backend does not list. Its
+definition then has no record to be compared with, so from that tool on, no
+tool of the backend gets a new record, also when it is smaller and would have
+room, or when a later answer defines the tool in another way. The tools that
+have a record are still compared and can be called, and a backend that fills
+its `max_size` leaves the room of the others. The error log says it once, at
+the level `error`, with the number of tools of the answer that got no record
+and with what to make larger:
 
-Declare the zone without `evict`, so that no record goes away while nginx
-runs, and with room for the `max_size` of every backend, and a few KiB
-more
+- `max_size`: after a reload with a larger one, the next answers of
+  `tools/list` record the tools that have no record. The records that are
+  there stay. The definition of such a tool that arrives then becomes its first
+  record, so look through the list of tools of the server before you make
+  `max_size` larger.
+- the zone: a reload with another size empties it, so the next answers record
+  every tool.
+
+When several workers read the same new tool at the same moment, the first
+record stays and counts once, and the definitions that the others read are
+compared with it.
+
+Declare the zone for the pinning alone and without `evict`, so that no record
+goes away while nginx runs, and with room for the `max_size` of every backend,
+and a few KiB more
 ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)). A
 restart of nginx empties the records; a reload keeps a zone of the same
 name and size.
@@ -3047,10 +3144,12 @@ goes to the error log at the level `error`:
 - it is not JSON, or, in a stream, an event is not, or it is a JSON array, or
   JSON with the type `text/event-stream`;
 - it has `result.tools`, and a repeated name, a lone surrogate escape, a number
-  of more than 1024 bytes, in a stream a number that a Float cannot hold, or a
-  nesting of more than 100 arrays and objects;
-- it has `result`, `tools` or the `name` of a tool in another case, or with a NUL
-  after it;
+  of more than 1024 bytes, in a stream a number that a Float cannot hold, a
+  nesting of more than 100 arrays and objects, or more values than
+  [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) makes (524,288);
+- it has `result`, `tools` or the `name` of a tool in another case, also with a
+  character that some clients take for a letter, such as U+017F for `s`, or with
+  a NUL after it;
 - its `Content-Type` names another charset than `utf-8`, `us-ascii`,
   `iso-8859-1` and `windows-1252`;
 - `tools` is no array, or a tool has no `name`;
@@ -4045,7 +4144,7 @@ An `mruby_set*` handler that sleeps sets its variable when the code returns, and
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since v2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to v2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the v2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A handler of the location that `Nginx.redirect` sends the request to can sleep like any handler, since v3.0.0: the redirect takes effect when the calling handler ends (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)). On v2 a content handler there ended the request at the sleep.
 After the sleep, a content handler can wait for `Nginx::Async::HTTP.sub_request` as well (since v3.0.0; v2.7.3 raises a `RuntimeError` there).
-In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method, so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block, or in one that can wait: for `sort`, use `sort_by` and wait in its block.
+In a block that a method written in C calls, such as the block of `String#gsub` or `Array#sort`, the handler cannot wait: the timer is armed, and then `Fiber.yield` raises `FiberError`. The sleep then deletes its timer, and `Nginx::Async::HTTP.sub_request` leaves its subrequest running to its end without waiting for it, before the exception leaves the method (nginx makes no body for its answer, and the body filters of its location do not run; the response of the request does not wait for that subrequest either, but the next request of the connection does; with HTTP/1.x, when a request body that no handler has read is not complete at the response, nginx closes the connection after the subrequest instead), so a handler that rescues it and waits again waits until that wait is over, and a `Fiber.yield` that the handler calls itself afterwards is handled as one without that wait (since v3.0.0). Call these methods outside such a block, or in one that can wait: for `sort`, use `sort_by` and wait in its block.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since v3.0.0 and v2.7.5; up to v2.7.4 the request went on with the status 500, see [the v2.7.5 release notes](../releases/v2.7.5.md)).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
@@ -4145,7 +4244,7 @@ A subrequest whose service cannot be reached or does not answer in time raises n
 
 The location of the subrequest is a location like any other, and its directives apply to the request, except its access checks (`allow`, `deny`, `auth_basic`, `mruby_access_handler` and the like):
 
-- `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. A location without a `proxy_set_header` takes over those of the `server` and `http` blocks, such as `proxy_set_header Host $host`: write `proxy_set_header Host $proxy_host` in the location of another service. In a call without options, `$host` is the name in the client's request, so the client would choose the name that the service is asked for. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives.
+- `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. A location without a `proxy_set_header` takes over those of the `server` and `http` blocks, such as `proxy_set_header Host $host`: write `proxy_set_header Host $proxy_host` in the location of another service. In a call without options, `$host` is the name in the client's request, so the client would choose the name that the service is asked for. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives. In a location with an mruby body filter, its own or an inherited one, the service does not get a `Range` of `headers:`, and the call returns the whole body that the filter made ([mruby_output_body_filter](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)); to get a part, call a location without a body filter.
 - nginx follows `X-Accel-Redirect` in the response of a service to another location of the same `server` block, also to an `internal` one, and runs no `allow`, no `deny`, no `auth_basic` and no access handler there for a subrequest: write `proxy_ignore_headers X-Accel-Redirect;` in the location of every service that is not meant to choose one. In a location with `fastcgi_pass`, `uwsgi_pass`, `scgi_pass` or `grpc_pass`, that directive has no effect: write `fastcgi_ignore_headers`, `uwsgi_ignore_headers`, `scgi_ignore_headers` or `grpc_ignore_headers` there. The other headers that `proxy_ignore_headers` takes change only how nginx delivers and caches the response.
 - `client_max_body_size` of that location (1m by default) applies to `body:`: a larger body ends the subrequest with 413.
 - `$request_method` is the method of the client's request in a subrequest as well, also in the parameters that `fastcgi_params`, `uwsgi_params` and `scgi_params` send. `Nginx::Request#method` in a handler of the location is that of the call.
@@ -4266,6 +4365,8 @@ location /upload {
   ';
 }
 ```
+
+Check a limit that comes from the request before the call: `each` raises `ArgumentError` for the limit 0, and `each` and `gets` raise `RangeError` for one that is too large for an Integer of 64 bits (since v3.0.0-rc.6 and v2.8.4; before, `each` did not end for the limit 0).
 
 # Nginx::Stream class
 
@@ -4546,6 +4647,8 @@ A session runs its code once (since v3.0.0 and v2.7.5): datagrams received while
 Once the code has resumed and the session reaches `proxy_pass`, nginx handles subsequent datagrams of that session normally; they do not run the Ruby code again. A configuration that needs every datagram to reach its upstream must avoid sleeping in the UDP stream handler, or arrange retransmission in its application protocol. Use the handler for session-level decisions, not processing that must run once for each datagram.
 
 When `worker_shutdown_timeout` expires in a worker that shuts down, a session whose code waits ends: the code after the sleep does not run, and `error.log` gets `shutdown timeout` at the `info` level (since v3.0.0). In v2, a TCP session ends during the wait since v2.7.4, and a UDP session since v2.7.5; the TCP path logs `the session ends during the wait of its code` instead. See the entries ["A UDP stream session runs its code once"](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727) and ["A stream session that waits when `worker_shutdown_timeout` expires ends then"](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727) of the release notes of v3.0.0, and [the v2.7.5 release notes](../releases/v2.7.5.md).
+
+When nginx reloads its configuration or stops with `QUIT` while the code of a UDP session sleeps, the code and the later phases go on after the sleep, but the client gets no reply (since v3.0.0-rc.6 and v2.8.4): the worker that shuts down has closed its listening sockets, and a UDP session has no socket of its own. The text of `return` is not sent, and nginx ends a session that reaches `proxy_pass` before it sends anything to the upstream. In the access log, both have the status 200 and 0 bytes sent. A session that ends with another status, such as one that the code sets or that of an exception, keeps it. A client that sends its datagram again reaches a new worker. A TCP session goes on as it does without the reload.
 
 ```ruby
 # sleep 3000 millisec

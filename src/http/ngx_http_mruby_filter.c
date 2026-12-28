@@ -37,6 +37,7 @@ static mrb_value ngx_mrb_set_filter_body(mrb_state *mrb, mrb_value self)
   ngx_http_request_t *r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER), "Nginx::Filter#");
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(mrb, r);
   mrb_value body;
+  u_char *data;
 
   /*
    * The body filter reads the response into ctx->body and sends ctx->body
@@ -55,9 +56,14 @@ static mrb_value ngx_mrb_set_filter_body(mrb_state *mrb, mrb_value self)
     mrb_exc_raise(mrb, body);
   }
 
+  data = ngx_palloc(r->pool, RSTRING_LEN(body));
+  if (data == NULL) {
+    mrb_exc_raise(mrb, mrb_obj_value(mrb->nomem_err));
+  }
+  ngx_memcpy(data, RSTRING_PTR(body), RSTRING_LEN(body));
+
+  ctx->body = data;
   ctx->body_length = RSTRING_LEN(body);
-  ctx->body = ngx_palloc(r->pool, ctx->body_length);
-  ngx_memcpy(ctx->body, RSTRING_PTR(body), ctx->body_length);
   ctx->body_replaced = 1;
 
   return mrb_fixnum_value(ctx->body_length);

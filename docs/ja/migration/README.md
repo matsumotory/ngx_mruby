@@ -155,7 +155,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
 - [mrubyのヘッダフィルタだけを持ち、ボディフィルタを持たないlocationが、ファイルをメモリに読み込まない](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを持ちボディフィルタを持たないlocationがファイルをメモリに読み込まない847)：変えるものはありません。レスポンスは変わりません。`mruby_output_header_filter`か`mruby_output_header_filter_code`を持ち、mrubyのボディフィルタを持たないlocationでは、静的なファイルのようにファイルを返すレスポンスについて、nginxがそのファイルを`output_buffers`のバッファへ読み込まなくなります。ボディフィルタを持たないとは、location自身のボディフィルタも、引き継いだボディフィルタも無いことです。`sendfile on`のとき、nginxは、mrubyのフィルタの無いlocationと同じように、先に読み込まずにファイルを`sendfile`で送ります。`sendfile off`のとき、カーネルTLSを使わないHTTPSの接続のとき、gzip、SSI、subのようなフィルタがレスポンスを処理するときは、何も変わりません。
 - [mrubyのヘッダフィルタだけを通るHEADのレスポンスの後と、`Content-Length`の無いレスポンスでmrubyのボディフィルタを通るHEADのレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを通るheadのレスポンスの後とcontent-lengthの無いレスポンスでmrubyのボディフィルタを通るheadのレスポンスの後も接続を使える848)：変えるものはありません。mrubyのヘッダフィルタを持ち、mrubyのボディフィルタを持たないlocationへのHEADのリクエストと、mrubyのボディフィルタを持つlocationへの、`Content-Length`の無いレスポンスになるHEADのリクエストで、nginxはヘッダの後に接続を閉じなくなります。`Content-Length`の無いレスポンスには、`autoindex`の一覧や、`Content-Length`の無いupstreamのレスポンスがあります。nginxは、再利用できる接続を次のリクエストのために開いておきます。クライアントが受け取るヘッダは変わりません。v2.7.12も同じです。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
 - [mrubyの出力フィルタを通る204と304のレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyの出力フィルタを通る204と304のレスポンスの後も接続を使える849)：変えるものはありません。mrubyのヘッダフィルタかボディフィルタを通る204と304のレスポンスで、nginxはヘッダの後に接続を閉じなくなります。こうしたレスポンスには、静的なファイルへの`If-Modified-Since`か`If-None-Match`の付いたGETにnginxが返す304と、`return 204;`の204があります。クライアントが受け取るステータスとヘッダは変わらず、ヘッダの後にボディは続きません。v2.7.12も同じです。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
-- [出力ボディフィルタのあるlocationは、`Range`つきのリクエストに、フィルタの作ったボディの全体を返す](../../releases/v3.0.0.ja.md#出力ボディフィルタのあるlocationはrangeつきのリクエストにフィルタの作ったボディの全体を返す)：`mruby_output_body_filter`か`mruby_output_body_filter_code`を自分で持つか、上のブロックから受け継ぐlocationのうち、クライアントが一部だけを求めるファイルやキャッシュされたレスポンスを返すものを探してください。たとえば、ダウンロードの再開や動画です。そこでは、クライアントにボディの全体が200で届きます。範囲で答えるには、このようなファイルを、ボディフィルタの無いlocationから返してください。範囲で答えるupstreamでは、フィルタはその範囲だけを受け取ります。フィルタにボディの全体を渡すには、このヘッダをupstreamに渡さないでください。v2.8.3も同じです。
+- [出力ボディフィルタのあるlocationは、`Range`つきのリクエストに、フィルタの作ったボディの全体を返す](../../releases/v3.0.0.ja.md#出力ボディフィルタのあるlocationはrangeつきのリクエストにフィルタの作ったボディの全体を返す)：`mruby_output_body_filter`か`mruby_output_body_filter_code`を自分で持つか、上のブロックから受け継ぐlocationのうち、クライアントが一部だけを求めるファイル、キャッシュされたレスポンス、upstreamのレスポンスを返すものを探してください。たとえば、ダウンロードの再開や動画です。そこでは、クライアントにボディの全体が200で届き、nginxはリクエストごとにレスポンスの全体をupstreamから取ります([出力ボディフィルタのあるlocationは、`Range`つきのリクエストでも、upstreamからレスポンスの全体を取る](../../releases/v3.0.0.ja.md#出力ボディフィルタのあるlocationはrangeつきのリクエストでもupstreamからレスポンスの全体を取る))。範囲で答えるには、このようなファイルを、ボディフィルタの無いlocationから返してください。設定が自分で送る`Range`は、今までどおりupstreamに届き、フィルタはその範囲だけを受け取ります。ボディの中の何かを隠すフィルタや確かめるフィルタのあるlocationでは、その行を消してください。v2.8.4も同じです。v2.8.3は、ファイルとキャッシュされたレスポンスで同じように動きます。
 
   ```nginx
   location /download/ {              # no body filter, here or in a block above: 206 with the range
@@ -163,9 +163,8 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
   }
 
   location /pages/ {
-      proxy_set_header Range "";     # the upstream sends the whole body
-      proxy_set_header If-Range "";
-      proxy_pass http://backend;
+      # not here: proxy_set_header Range $http_range;
+      proxy_pass http://backend;     # the upstream sends the whole body
       mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
   }
   ```
@@ -182,6 +181,7 @@ v2.7.22までのngx_mruby v2系は、mruby 3.3.0を同梱しています。v2.8�
       mruby_access_handler_code 'Nginx::Request.new.headers_in.delete("Range"); Nginx.return Nginx::DECLINED';
   }
   ```
+- [`slice`で組み立てるレスポンスの範囲は、ヘッダフィルタが別のステータスを設定すると416になる](../../releases/v3.0.0.ja.md#sliceで組み立てるレスポンスの範囲はヘッダフィルタが別のステータスを設定すると416になる)：変えるものはありません。`slice`のあるlocationでリクエストを断るには、ヘッダフィルタのステータスではなく、accessハンドラで答えてください。v2.8.4も同じです。
 - [出力ヘッダフィルタが101か`CONNECT`のレスポンスにステータスを設定すると、upstreamとの接続を終える](../../releases/v3.0.0.ja.md#出力ヘッダフィルタが101かconnectのレスポンスにステータスを設定するとupstreamとの接続を終える)：upstreamが101を返せるlocation(`proxy_set_header Upgrade`、WebSocket)と、`tunnel_pass`のあるlocationで動く、出力ヘッダフィルタを読んでください。`http`のブロックか`server`のブロックに書いたものも含みます。200以上のステータスと例外は、そこで接続を終えます。クライアントの確認は、upstreamにリクエストが届く前に動くaccessハンドラで行ってください。v2.8.3も同じです。
 
   ```nginx
@@ -293,7 +293,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   s.to_a.sort[0]   # "web1" on both
   ```
 
-- [224個を超える文字列を持つSetの順が、起動とリロードで変わる](../../releases/v3.0.0.ja.md#224個を超える文字列を持つsetの順が起動とリロードで変わる)：順が要るところでは、`set.to_a.sort.join(",")`のように、要素を並べ替えてください。追加した順が要るときは、配列かHashのキーを使ってください。
+- [224個を超える文字列を持つSetの順が、起動とリロードで変わる](../../releases/v3.0.0.ja.md#224個を超える文字列を持つsetの順が起動とリロードで変わる)：数値、シンボル、配列、Struct、Hashの要素でも同じです。順が要るところでは、`set.to_a.sort.join(",")`のように、要素を並べ替えてください。追加した順が要るときは、配列かHashのキーを使ってください。
 
 - [文字列を入れたキーが、その文字列の代わりになるオブジェクトを入れたキーでは見つからなくなる](../../releases/v3.0.0.ja.md#文字列を入れたキーがその文字列の代わりになるオブジェクトを入れたキーでは見つからなくなる)：キーに入れているのが文字列や数値などの組み込みの値だけなら、必要な変更はありません。文字列と等しくなるように`hash`と`eql?`を定義したクラスのオブジェクトを入れているときは、`table[[name.downcase]]`のように、すべてのキーで同じ種類の値を使ってください。v2.8.3も同じです。
 
@@ -589,6 +589,14 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   StringIO.new(text, "r+")   # keeps the content on both
   ```
 
+- [`StringIO`が、`each`と`readlines`の上限0、数でない上限、大きすぎる上限、読めないオブジェクトの`eof?`に例外を出す](../../releases/v3.0.0.ja.md#stringioがeachとreadlinesの上限0数でない上限大きすぎる上限読めないオブジェクトのeofで例外を出す)：上の検索で見つかったスクリプトで、上限を渡している`each`、`each_line`、`readlines`、`gets`を確かめてください。リクエストから受け取った上限は、渡す前に確かめます。0は`ArgumentError`、大きすぎる数は`RangeError`になります。v2.8.4も同じです。
+
+  ```ruby
+  n = params["n"].to_i
+  return [400, {}, []] unless (1..4096).include?(n)     # in the method call of the application
+  env["rack.input"].each(n) { |part| digest << part }   # 0: no end up to v2.8.3   v3.0.0: ArgumentError
+  ```
+
 - [`IPSocket.pton`が、NULを含むアドレスに`ArgumentError`を出す](../../releases/v3.0.0.ja.md#ipsocketptonがnulを含むアドレスにargumenterrorを出す)：上の検索で、`IPSocket.pton`が見つかります。NULを含みうる値を渡すところでは、`ArgumentError`をrescueしてください。このメソッドは、アドレスではないほかの文字列には、これまでも`ArgumentError`を出しています。v2.8.3も同じです。
 
 - [`String#to_f`と`Float`が、長い数の文字を最後まで読む](../../releases/v3.0.0.ja.md#stringto_fとfloatが長い数の文字を最後まで読む)：`to_f`と`Float(`を検索してください。80文字より短い文字列の結果は変わりません。リクエストの数を検査した後は、文字列ではなく、`amount.to_s`のように、検査した数を渡してください。v2.8.3も同じです。
@@ -721,6 +729,15 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   mruby_set_code $b '"B"';                                                        # v2.8.2: $b is "A"     v3.0.0: "B"
   ```
 
+- [`mruby_set`の変数が、コードが待つ間は前の値のままで、ステータスのあるときにコードが`nil`を返すと空になる](../../releases/v3.0.0.ja.md#mruby_setの変数がコードが待つ間は前の値のままでステータスのあるときにコードがnilを返すと空になる)：`mruby_set`か`mruby_set_code`の変数でリクエストを断る`if`を探してください。ステータスを設定して`nil`を返すコードは、前の`set`が変数に値を設定していると、v2.8.3まではリクエストを断っていました。文字列を返すか、accessハンドラで断ってください。v2.8.4も、v3.0.0と同じ動きです。
+
+  ```nginx
+  set $deny 1;
+  mruby_set_code $deny 'Nginx.return 403; nil';   # v2.8.3: $deny is "1"   v3.0.0: empty
+  mruby_set_code $deny '"1"';                     # "1" on both
+  if ($deny) { return 403; }
+  ```
+
 - [結果なしで終わるrewriteハンドラとserver rewriteハンドラが、次のフェーズのハンドラへ進む](../../releases/v3.0.0.ja.md#結果なしで終わるrewriteハンドラとserver-rewriteハンドラが次のフェーズのハンドラへ進む720)：`Nginx.return`無しか`Nginx.return Nginx::OK`で終わることのある`mruby_rewrite_handler*`と`mruby_server_rewrite_handler*`のハンドラを見てください。v2系では、nginxはこのリクエストに応答せずに終えていました。v3.0.0では、リクエストはlocationのcontentへ進みます。リクエストを終えるハンドラは、意図するステータスを返してください。
 
   ```ruby
@@ -728,6 +745,18 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   Nginx::Var.new.set "backend", "a"          # no result: v2 sends no response   v3.0.0 goes on
   Nginx.return Nginx::HTTP_FORBIDDEN if deny # 403 on both
   ```
+
+- [ハンドラが応答なしでリクエストを終えると、nginxは接続を閉じる](../../releases/v3.0.0.ja.md#ハンドラが応答なしでリクエストを終えるとnginxは接続を閉じる)：`mruby_post_read_handler*`、`mruby_server_rewrite_handler*`、`mruby_rewrite_handler*`、`mruby_access_handler*`で、300未満で200、201、204のどれでもないステータスの`Nginx.return`を探してください。何も出力しないこのようなハンドラは、応答なしでリクエストを終え、クライアントの接続は閉じます。リクエストを先へ進めるには`Nginx::DECLINED`を返し、応答するにはテキストを書いてください。最後の`Nginx.return`が使われるので、リクエストを断ることもあるハンドラでは、[Nginx.return](../../class_and_method/README.md#nginxreturnnginx_status_code)の例のように`if`と`else`に分けてください。v2.8.4も接続を閉じます。
+
+  ```ruby
+  # mruby_access_handler_code
+  Nginx.return 202                           # v2.8.3: no response, and the connection stays open   v3.0.0: the connection closes
+
+  Nginx.rputs "accepted"                     # v3.0.0: 202 with the text
+  Nginx.return 202
+  ```
+
+- [ハンドラが`Nginx::DONE`で終えるリクエストは、サブリクエストとともに終わる](../../releases/v3.0.0.ja.md#nginxdoneで終えるリクエストはサブリクエストとともに終わる)：ハンドラで、`Nginx::DONE`と、自分で呼ぶ`Fiber.yield`を探してください。どちらも応答を返しません。リクエストを先へ進めるには`Nginx::DECLINED`を、ボディの無い応答には`Nginx::HTTP_NO_CONTENT`を返してください。リクエストを断ることもあるハンドラでは、上の項目と同じように`if`と`else`に分けます。v2系では、v2.8.4から、contentハンドラがこのように終わるサブリクエストが終わります。
 
 - [`Nginx::Async::HTTP.sub_request`がcontentハンドラで、`Nginx::Async.sleep`の後でも動く](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがcontentハンドラでnginxasyncsleepの後でも動く722)：`mruby_content_handler*`のコードで、`sub_request`の周りの`RuntimeError`の`rescue`を探して削除してください。呼び出しはレスポンスを返します。
 
@@ -741,6 +770,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
 
 - [UDPのstreamのセッションがコードを1回だけ実行し、コードが待っている間に届いたデータグラムでは始め直さない](../../releases/v3.0.0.ja.md#udpのstreamのセッションがコードを1回だけ実行しコードが待っている間に届いたデータグラムでは始め直さない727)：`listen ... udp`のサーバーのコードで`Nginx::Stream::Async.sleep`を探してください。v3.0.0では、コードはセッションにつき1回だけ動き、sleepの間に届いたデータグラムでは始め直しません。v2.7.5も同じです。
 - [`worker_shutdown_timeout`が切れたときに待っているstreamのセッションが、そこで終わる](../../releases/v3.0.0.ja.md#worker_shutdown_timeoutが切れたときに待っているstreamのセッションがそこで終わる727)：変えるものはありません。`worker_shutdown_timeout`がある設定で、タイムアウトが切れたときにまだsleepしているstreamのセッションは、sleepの後のコードを実行せずに終わります。
+- [nginxのリロードの間に待っていたUDPのstreamのセッションは、応答を送らずに捨てる](../../releases/v3.0.0.ja.md#nginxのリロードの間に待っていたudpのstreamのセッションは応答を捨てる)：変えるものはありません。nginxがリロードする間にセッションがsleepしているUDPのクライアントには、これまでと同じく応答が届きません。`error.log`には、`sendmsg() failed`の代わりに`info`のレベルの行が出ます。v2.8.4も同じです。
 - [ポートを返すメソッドが、`listen unix:`では0を返す](../../releases/v3.0.0.ja.md#ポートを返すメソッドがlisten-unixでは0を返す)：`listen unix:`のあるserverで、`mruby_stream*`と`mruby_ssl_handshake_handler*`のコードから、`local_port`と`remote_port`を探してください。どちらも0を返します。v2系とv3.0.0の両方でこのような接続を見分けるには、`Nginx::Stream::Connection.remote_ip`が`"unix:"`で始まるかどうかを確かめてください。v2.8.3も同じです。
 - [ローカルのURIへの`Nginx.redirect`が、ハンドラが終わったときに効く](../../releases/v3.0.0.ja.md#ローカルのuriへのnginxredirectがハンドラが終わったときに効く728)：ハンドラで、パスを渡す`Nginx.redirect`を探してください。v3.0.0では、呼び出しの後のコードがリダイレクト先より先に動き、書いた出力と設定したステータスはクライアントへ送られません。そのコードが設定したレスポンスのヘッダと、変えたリクエストの引数は、リダイレクト先に届きます。1つのハンドラが2回呼ぶと、v3.0.0では最後の呼び出し、v2.8.3では最初の呼び出しが効きます。呼び出しの後で、毎回`return`してください。
 
@@ -750,7 +780,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   return                        # leave the handler when the code after the call should not run
   ```
 - [引数の`to_s`がString以外を返すと、`Nginx.rputs`、`Nginx.echo`、`Nginx.redirect`、`Nginx::Filter#body=`が`TypeError`を出す](../../releases/v3.0.0.ja.md#引数のto_sがstring以外を返すとnginxrputsnginxechonginxredirectnginxfilterbodyがtypeerrorを出す776)：これらのメソッドと`Nginx::Filter#output`に、Stringでない引数を渡す呼び出しを探してください。その引数は、String、`nil`、`to_s`がStringを返す値のどれかに替えてください。v2.7.6も同じです。
-- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。v2系で応答を返したり、リクエストを終えたりできた呼び出しが、v3の`mruby_set`のコードで例外になり、コードが例外で終わると、それが呼び出しの例外でも別の例外でも、リクエストは500になります。この呼び出しは、`Nginx::Async::HTTP.sub_request`、パスを渡した`Nginx.redirect`、`Nginx.rputs`、`Nginx.echo`と、`SystemExit`でコードが終わったときの`exit`です。ホスト名を渡した`Nginx::Upstream#server=`のように、v2系では動くか何もしなかった呼び出しの後でも、同じように500になるものがあります。すべての一覧は[mruby_set](../../directives/README.md#mruby_set-and-mruby_set_code)にあります。これらの呼び出しを囲む`rescue`も探してください。`Nginx.redirect("/denied") rescue nil`のように、例外を捕まえて例外なしで終わるコードは、v2.8.3ではリクエストを断りますが、v3.0.0ではリクエストがupstreamへ進みます。ほかの例外では、変数が空になり、その後のコードが動かないまま、リクエストが続きます。v3で新しく出る例外では、v2.8.3は後のコードを動かすので、そこでリクエストを断れます。`mruby_set`のコードで、v3.0.0で例外になるとこの手引きが書いている呼び出しを探してください。`Cache`、`Vedis`、`ENV.to_hash`、`system`、`String#valid_encoding?`、privateのメソッドの外からの呼び出し、Floatの`&`、`sort`のブロックの中の`Nginx::Async.sleep`などです。`sub_request`は、サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。リクエストを断るコードは、accessハンドラに書きます。
+- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。v2系で応答を返したり、リクエストを終えたりできた呼び出しが、v3の`mruby_set`のコードで例外になり、コードが例外で終わると、それが呼び出しの例外でも別の例外でも、リクエストは500になります。この呼び出しは、`Nginx::Async::HTTP.sub_request`、パスを渡した`Nginx.redirect`、`Nginx.rputs`、`Nginx.echo`と、`SystemExit`でコードが終わったときの`exit`です。ホスト名を渡した`Nginx::Upstream#server=`のように、v2系では動くか何もしなかった呼び出しの後でも、同じように500になるものがあります。すべての一覧は[mruby_set](../../directives/README.md#mruby_set-and-mruby_set_code)にあります。これらの呼び出しを囲む`rescue`も探してください。`Nginx.redirect("/denied") rescue nil`のように、例外を捕まえて例外なしで終わるコードは、v2.8.3ではリクエストを断りますが、v3.0.0ではリクエストがupstreamへ進みます。ほかの例外では、ステップの多すぎる検索の`RegexpError`を除いて、変数が空になり、その後のコードが動かないまま、リクエストが続きます。v3で新しく出る例外では、v2.8.3は後のコードを動かすので、そこでリクエストを断れます。`mruby_set`のコードで、v3.0.0で例外になるとこの手引きが書いている呼び出しを探してください。`Cache`、`Vedis`、`ENV.to_hash`、`system`、`String#valid_encoding?`、privateのメソッドの外からの呼び出し、Floatの`&`、`sort`のブロックの中の`Nginx::Async.sleep`などです。`sub_request`は、サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。リクエストを断るコードは、accessハンドラに書きます。
 
   ```nginx
   # v2: the code of mruby_set refuses the request   v3.0.0: 500 for every request
@@ -801,7 +831,7 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   names.sort_by { |name| load(name) }         # the sorted names on both
   ```
 - [`mruby_set`の値をStringに変換できないと500で応答する](../../releases/v3.0.0.ja.md#mruby_setの値をstringに変換できないと500で応答する735)：コードがString以外の値を返しうる`mruby_set`と`mruby_set_code`を探し、Stringを返すようにしてください。
-- [正規表現の`if`が、`mruby_set`の空の変数を、空の値として読む](../../releases/v3.0.0.ja.md#正規表現のifがmruby_setの空の変数を空の値として読む)：`~`、`~*`、`!~`、`!~*`を使い、`mruby_set`か`mruby_set_code`の変数を比べる`if`を探してください。v2.8.3までは、コードが`nil`を返すか例外で終わると、PCRE1とPCRE2 10.39のnginxで、このような`if`が500を返していました。v3.0.0では、空の値を比べます。v2.8.4も同じです。値の無いリクエストを先へ進めてはいけない所では、`if ($user = "") { return 403; }`のような確認を、その`if`の前に置いてください。
+- [正規表現の`if`が、`mruby_set`の空の変数を、空の値として読む](../../releases/v3.0.0.ja.md#正規表現のifがmruby_setの空の変数を空の値として読む)：`~`、`~*`、`!~`、`!~*`を使い、`mruby_set`か`mruby_set_code`の変数を比べる`if`を探してください。v2.8.3までは、コードが`nil`を返すか例外で終わると、PCRE1か10.40より前のPCRE2のnginxで、このような`if`が500を返していました。v3.0.0では、空の値を比べます。v2.8.4も同じです。値の無いリクエストを先へ進めてはいけない所では、`if ($user = "") { return 403; }`のような確認を、その`if`の前に置いてください。
 
   ```nginx
   mruby_set_code $user 'Nginx::Request.new.headers_in["X-User"]';
@@ -1031,6 +1061,14 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
   path.match?(Regexp.escape(value))   # the text of the value, on v3.0.0
   path.include?(value)                # the same on both
   ```
+- [長い文字列から切り出した正規表現でも、`Regexp#to_s`が正規表現の全体を返す](../../releases/v3.0.0.ja.md#長い文字列から切り出した正規表現でもregexpto_sが全体を返す)、[正規表現を別の正規表現に埋め込んでも、`\/`と、オプション`x`の空白の意味が変わらない](../../releases/v3.0.0.ja.md#別の正規表現に入れてもとオプションxの空白の意味は同じ)：正規表現の中の`#{}`と、正規表現の`to_s`を探してください。正規表現の一部をほかの文字列から切り出しているか、`\/`が入っているときは、その正規表現で扱う文字列を確かめてください。何にでもマッチしていた部分や、一度もマッチしなかった部分が、書いたとおりにマッチするようになります。v2.8.4も同じです。
+
+  ```ruby
+  admin = %r{\/admin}
+  "/admin" =~ %r{\A#{admin}}     # up to v2.8.3: nil   v3.0.0: 0
+  ```
+- [`MatchData#[]`、`#begin`、`#end`、`#offset`と`Regexp.new`が、グループの名前とオプションの文字列を最後まで使う](../../releases/v3.0.0.ja.md#matchdatabeginendoffsetとregexpnewがグループの名前とオプションを最後まで読む)：途中にNULのあるグループの名前を渡すスクリプトでなければ、変えるものはありません。このような名前は`IndexError`になります。v2.8.4も同じです。
+- [mruby-encodingか`MRB_UTF8_STRING`を使うビルドで、マッチから得た文字列が、元の文字列全体のメモリを残す](../../releases/v3.0.0.ja.md#mruby-encodingかmrb_utf8_stringを使うビルドでマッチから得た文字列が元の文字列全体のメモリを残す)：このビルドでは、`$1`など、マッチから得た文字列をリクエストの後も残すスクリプトを探し、コピーの`$1 + ''`を残してください。デフォルトのビルドには影響しません。v2.8.4も同じです。
 - [`Nginx::Request#uri_args`と`#post_args`で、`=`の無い引数の値が`""`になる](../../releases/v3.0.0.ja.md#nginxrequesturi_argsとpost_argsでの無い引数の値がになる)：上の検索で、`uri_args`と`post_args`が見つかります。`=`の無い引数があるかどうかは、`key?`で調べるか、値を`""`と比べてください。v2.8.3も同じです。
 
   ```ruby

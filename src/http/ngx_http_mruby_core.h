@@ -208,6 +208,12 @@ typedef struct ngx_http_mruby_ctx_t {
   // again when nginx has selected another location for the URI
   unsigned uri_outside_location : 1;
   unsigned uri_outside_changes : 4;
+  // the functions of nginx that ngx_http_mruby_upstream_content_handler and
+  // ngx_http_mruby_upstream_create_request call without Range
+  ngx_http_handler_pt content_handler;
+  ngx_int_t (*create_request)(ngx_http_request_t *r);
+  // the content handler that ngx_http_mrb_content_handler calls
+  ngx_http_handler_pt left_content_handler;
 } ngx_http_mruby_ctx_t;
 
 /*
@@ -297,6 +303,9 @@ static ngx_inline mrb_sym ngx_http_mruby_sym(mrb_state *mrb, ngx_http_mruby_sym_
 #define NGX_HTTP_MRUBY_SYM(mrb, id) ngx_http_mruby_sym((mrb), NGX_HTTP_MRUBY_SYM_##id)
 
 void ngx_mrb_raise_error(mrb_state *mrb, mrb_value obj, ngx_http_request_t *r);
+// true for the exception of a search with a regular expression that took more
+// steps than its limit (mrbgems/mruby-onig-regexp)
+ngx_flag_t ngx_mrb_is_search_limit_error(mrb_state *mrb, mrb_value exc);
 
 void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
 void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
@@ -312,6 +321,7 @@ void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list
 // gave it, or 0 (ngx_http_mrb_fiber_status).
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind,
                                  ngx_flag_t has_result, ngx_int_t result, ngx_int_t status);
+ngx_int_t ngx_mrb_end_unanswered(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind, ngx_int_t rc);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_request_t *r);
 
