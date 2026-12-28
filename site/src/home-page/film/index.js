@@ -153,8 +153,8 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
       };
       reel = createReel(found.indexes, screen, { guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE,
-        // The pictures of the way have the pixels of the screen themselves at this time.
-        isWhole: (time) => found.indexes[FINE - 1]?.height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });
+        // This window gets fine pictures at this time, and they have the pixels of its screen.
+        isWhole: (time) => sizeFor(wanted, found.indexes) === FINE && found.indexes[FINE - 1].height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });
       if (scheme) paint(scheme);
     } catch (error) {
       if (form === wanted) onFail(error.message);
