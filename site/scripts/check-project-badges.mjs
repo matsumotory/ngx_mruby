@@ -74,8 +74,8 @@ for (const file of pages) {
   assert.equal(textContent(footerLinks.at(-1)), 'MIT', `${file}: real MIT license link`);
   // The LICENSE file has the copyright and its years.
   assert.ok(!/©|developers/.test(textContent(footer)), `${file}: a copyright beside the link to the license`);
-  // The header holds five things, and the menu the section links with what a
-  // phone's header leaves out. The version link stands in the footer only
+  // The header holds five things, and the menu what a phone's header leaves out,
+  // with the section links where no sidebar has them as its groups. The version link stands in the footer only
   // (check-v2.mjs checks its target). The header of a home page has the button
   // that hands over an ask in place of the search and the theme, and what it
   // leaves out is in the footer, so there is no menu.
@@ -85,7 +85,9 @@ for (const file of pages) {
   const linksOf = part => elements(part).filter(el => el.tagName === 'a' && el.properties.href).map(el => hasClass(el, 'language-link') ? 'language' : el.properties.href);
   const root = lang === 'ja' ? '/ja/' : '/';
   assert.deepEqual(linksOf(header), [root, docs, 'language', isHome ? '#agent' : github], `${file}: the links of the header`);
-  if (menu) assert.deepEqual(linksOf(menu).filter(Boolean), ['language', docs, releases, security, contributing, github], `${file}: the links of the menu`);
+  const sections = [docs, releases, security, contributing], sidebar = all.find(el => hasClass(el, 'top-level'));
+  if (menu) assert.deepEqual(linksOf(menu).filter(Boolean), ['language', github, ...(sidebar ? [] : sections)], `${file}: the links of the menu`);
+  if (sidebar) assert.deepEqual(sections.filter(href => !linksOf(sidebar).includes(href)), [], `${file}: the sidebar has the sections that the menu leaves out`);
   assert.equal(elements(header).filter(el => el.properties.dataOpenModal !== undefined).length, isHome ? 0 : 1, `${file}: search in the header`);
   // The home pages have one palette, so there is no theme to choose.
   const themes = isHome ? 0 : 1;
