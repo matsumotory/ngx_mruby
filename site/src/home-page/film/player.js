@@ -90,9 +90,9 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!film) return;
     if (!view) measure();
     film.screen.resize();
-    const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time);
+    const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place);
     const part = [view.width / wide, view.height / high, left / wide, above / high], turn = Math.round(place);
-    let { a, b, k: shown } = reel.around(time);
+    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = place - i;
     if (!a || !b) { // They are late. The machine goes on all the same, with the colors of the nearest picture that is there.
       const near = reel.nearest(place), sign = film.signs ? signAt(time) : -1, [comes, , , goes] = Object.values(WORDS)[partAt(time)];
       // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its
@@ -155,10 +155,13 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       time += (to - time) * (1 - Math.exp(-passed / (rests ? 190 : SOFT)));
       if (Math.abs(to - time) < 0.004) time = to;
       isDone = rests && time === to;
-      if (isDone) film?.reel.rest();
+      if (isDone) {
+        film?.reel.rest();
+        ease.rest();
+      }
     }
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
-    if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
+    if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease.frame(passed); // The checks say how many pixels they want.
     const moved = time - before;
     if (!('ngxFilmAnyway' in window)) film?.screen.ease(isDone ? 1 : share); // Who rests sees all pixels of the screen.
     draw(moved);
@@ -184,9 +187,18 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
 
   // ---- The play button ----
 
+  // A phone goes dark after half a minute without a finger, which is sooner than a run ends.
+  let light = null; // the promise of a lock that keeps the screen on, which a browser gives for a press
+  const keepLit = () => { light ??= navigator.wakeLock?.request('screen').catch(() => null); };
+  const letGo = () => {
+    light?.then((lock) => lock?.release());
+    light = null;
+  };
+
   /** The reader takes over: the page is where the film is. */
   function stop(why = 'hand') {
     if (mode !== 'play') return;
+    letGo();
     mode = 'hand';
     goal = time;
     movedAt = performance.now();
@@ -214,6 +226,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     parked = null;
     film?.reel.aim(null);
     mode = 'play';
+    keepLit();
     last = 0;
     remote.set('play');
     wake();

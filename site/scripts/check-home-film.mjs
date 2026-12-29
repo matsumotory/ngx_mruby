@@ -704,13 +704,19 @@ const CASES = {
   },
   async 'the measurement has all files first, and then goes on by itself, for who asks for it only'(context) {
     const page = await open(context, { url: `${home}#measure` }), says = (words, ms) => page.waitForFunction((text) => document.querySelector('#measure')?.textContent.includes(text), words, { timeout: ms }).catch(async () => assert.fail(`the measurement does not say "${words}": ${await page.locator('#measure').textContent()}`));
-    await says('1/10', 40_000);
+    await says('画面に1回触れると', 40_000);
     const asked = page.asked.filter((url) => BUNDLE.test(url)).length, { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
     assert.ok(asked >= runs.length, `it has asked for ${asked} files, and there are ${runs.length} on the way`);
-    await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 8, null, { timeout: 15_000 }).catch(() => assert.fail('nothing goes on by itself'));
-    assert.equal(page.asked.filter((url) => BUNDLE.test(url)).length, asked, 'a file has come while it measures');
-    await page.mouse.wheel(0, 10); // Whoever touches it ends the run, and the next one begins.
-    await says('2/10', 10_000);
+    await page.mouse.click(200, 400);
+    for (const n of [1, 2, 3]) {
+      await says(`${n}/3`, 10_000);
+      await page.waitForFunction(() => { const time = Number(document.documentElement.dataset.time); return time > 8 && time < 30; }, null, { timeout: 15_000 }).catch(() => assert.fail(`run ${n}: nothing goes on by itself`));
+      assert.equal(page.asked.filter((url) => BUNDLE.test(url)).length, asked, 'a file has come while it measures');
+      await page.mouse.wheel(0, 10); // Whoever touches it ends the run, and the next one begins.
+    }
+    await says('おわり', 10_000);
+    const table = await page.locator('#measure').textContent();
+    assert.equal(table.match(/^[.\d+]+$/gm)?.length, 3, `the table has no line for each run: ${table}`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/measure\./.test(url)), 'every reader loads the measurement');
   },
@@ -876,8 +882,8 @@ const CASES = {
       const widthNow = () => page.evaluate(() => document.querySelector('canvas.screen').width), full = await widthNow();
       await page.evaluate((width) => { window.full = width; }, full);
       await round(page).click();
-      await page.waitForFunction((width) => document.querySelector('canvas.screen').width < width, full, { timeout: 10_000 }).catch(() => assert.fail('a device that is late draws all pixels'));
-      await page.waitForTimeout(isSlow ? 3000 : 6000); // 60 frames later one knows whether it has helped.
+      await page.waitForFunction((width) => document.querySelector('canvas.screen').width < width, full, { timeout: 20_000 }).catch(() => assert.fail('a device that is late draws all pixels'));
+      await page.waitForTimeout(isSlow ? 3000 : 8000); // 90 frames later one knows whether it has helped.
       if (isSlow) assert.ok(await widthNow() < 0.8 * full, `a slow device draws ${await widthNow()} px across, of ${full}`);
       else assert.equal(await widthNow(), full, 'fewer pixels do not help, and all of them do not come back');
       await page.close();
@@ -1054,6 +1060,25 @@ const CASES = {
     await round(page).tap();
     await runs(page, 'on after a finger');
     await other.close();
+  },
+  async 'a run keeps the screen on, and nothing else does'(context) {
+    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => {
+      window.lit = 0;
+      let wait = 120;
+      // The first lock comes later than the second one.
+      Object.defineProperty(navigator, 'wakeLock', { value: { async request() { await new Promise((after) => { setTimeout(after, wait /= 2); }); window.lit++; return { async release() { window.lit--; } }; } } });
+    }) }), isLit = async (wanted, when) => { await page.waitForTimeout(200); assert.equal(await page.evaluate(() => window.lit), wanted, when); };
+    await start(page);
+    await isLit(0, 'the page keeps the screen on for whoever does nothing');
+    await round(page).click();
+    await isLit(1, 'a phone goes dark while the page goes on by itself');
+    await page.mouse.wheel(0, 10);
+    await isLit(0, 'the screen stays on when the reader has stopped the run');
+    const press = (times) => page.evaluate((times) => { for (let n = 0; n < times; n++) document.querySelector('.rounds [data-run]').click(); }, times);
+    await press(2);
+    await isLit(0, 'the screen stays on after a run that ended at once');
+    await press(3);
+    await isLit(1, 'a phone goes dark in a run that begins right after another one');
   },
   async 'the end of the film, and again from the start'(context) {
     const page = await inFilm(context, 113);

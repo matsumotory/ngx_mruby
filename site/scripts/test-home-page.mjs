@@ -16,7 +16,7 @@ import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { MOST, QUARTER, paceOf, speedsOf, steepest } from '../art/film/pace.mjs';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
-import { SHARES, createEase } from '../src/home-page/film/ease.js';
+import { createEase } from '../src/home-page/film/ease.js';
 import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, ROUNDS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
@@ -38,14 +38,18 @@ const constantOf = (name, file) => {
 
 // ---- How many pixels a device draws ----
 {
-  /** What a device gets in two minutes: the shares of the pixels in their order, and how many of its frames were late in the second one. `took` gives the ms of a frame, from the share and the second. */
-  const minutesOf = (took, least) => {
-    const got = [1], ease = createEase((share) => got.push(share), least);
+  /** What a device gets in two minutes: the shares of the pixels in their order, and how many of its frames were late in the second one. `took` gives the ms of a frame, from the share and the second. The reader rests at the seconds `rests`. */
+  const minutesOf = (took, { least, rests = [] } = {}) => {
+    const got = [1], ease = createEase((share) => got.push(share), least), left = [...rests];
     let all = 0, late = 0;
     for (let now = 0; now < 120_000;) {
       const ms = took(got.at(-1), now / 1000);
-      ease(ms);
+      ease.frame(ms);
       now += ms;
+      if (now > 1000 * left[0]) {
+        left.shift();
+        ease.rest();
+      }
       if (now > 60_000) [all, late] = [all + 1, late + (ms > 24)];
     }
     return { shares: got, last: got.at(-1), late: late / all };
@@ -55,34 +59,29 @@ const constantOf = (name, file) => {
   const chance = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   assert.deepEqual(minutesOf((share) => shown(12 * share ** 2)).shares, [1], 'a device that is in time draws all pixels');
   assert.deepEqual(minutesOf((share) => shown(12 * share ** 2 + (chance() < 0.05 ? 30 : 0))).shares, [1], 'a late frame now and then changes nothing');
-  assert.deepEqual(minutesOf((share, second) => (second % 6 < 1.2 && chance() < 0.5 ? 33.3 : 16.7)).shares, [1], 'nor does a fast scene in which every other frame is late');
-  assert.deepEqual(minutesOf(() => 33.3).shares, [...SHARES, 1], 'a phone that saves its battery draws all pixels again, and for good');
-  assert.deepEqual(minutesOf(() => (chance() < 0.4 ? 40 : 16.7)).shares, [...SHARES, 1], 'so does a device that something else holds up');
-  assert.equal(minutesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).last, 1, 'one that was very busy gets all pixels back, too');
-  for (const often of [15, 8, 6]) { // One of so many frames is late from then on, with which a device keeps all pixels from the start.
-    let count = 0;
-    assert.equal(minutesOf((share, second) => (second < 3 ? shown(50 * share ** 2) : ++count % often ? 16.7 : 33.3)).last, 1, `one that was very busy, and is late with one of ${often} frames afterwards, gets all pixels back`);
+  assert.deepEqual(minutesOf((share, second) => (second % 6 < 3 && chance() < 0.35 ? 33.3 : 16.7)).shares, [1], 'nor do scenes in which every third frame is late');
+  assert.deepEqual(minutesOf((share, second) => (second % 6 < 1.4 ? 33.3 : 16.7)).shares, [1], 'nor a fast scene in which all of them are');
+  for (const [what, ms] of [['a phone that saves its battery', () => 33.3], ['a device that something else holds up', () => (chance() < 0.7 ? 40 : 16.7)]]) {
+    const { shares } = minutesOf(ms, { rests: [30, 50, 70] });
+    assert.ok(shares.length === 3 && shares[1] < 1 && shares[2] === 1, `${what} draws all pixels again, and for good: ${shares}`);
   }
-  { // Three times in time count for more pixels when no late ones are between them.
-    const got = [], ease = createEase((share) => got.push(share), 0.85), look = (ms, times = 1) => { for (let i = 0; i < 30 * times; i++) ease(ms); };
-    look(60);
-    for (let i = 0; i < 3; i++) ease(16.7);
-    look(16.7, 2);
-    look(33.3, 6);
-    look(16.7);
-    assert.deepEqual(got, [0.85], 'the device was late a moment ago, and gets no more pixels yet');
-    look(16.7, 2);
-    assert.deepEqual(got, [0.85, 1], 'it was in time three times in a row, and gets them');
+  // What a slow device draws is what it can: it gets there in one step, and stays there.
+  for (const [takes, from, to] of [[18, 0.6, 0.9], [25, 0.6, 0.75], [33, 0.6, 0.65], [50, 0.5, 0.55]]) {
+    const { shares, last, late } = minutesOf((share) => shown(takes * share ** 2));
+    assert.ok(shares.length === 2 && last >= from && last <= to && !late, `a device that needs ${takes} ms draws ${shares} of the pixels, and is late with ${(100 * late).toFixed(0)} % of its frames`);
   }
-  const slow = minutesOf((share) => shown(25 * share ** 2)), verySlow = minutesOf((share) => shown(50 * share ** 2));
-  assert.ok(slow.last >= 0.7 && slow.last < 1 && slow.late < 0.05, `a slow device draws ${slow.last} of the pixels, and is late with ${(100 * slow.late).toFixed(0)} % of its frames`);
-  assert.ok(verySlow.last <= 0.6 && verySlow.late < 0.05, `a very slow one draws ${verySlow.last}, and is late with ${(100 * verySlow.late).toFixed(0)} %`);
-  assert.equal(Math.min(...minutesOf((share) => shown(50 * share ** 2), 0.7).shares), 0.7, 'a computer never draws less than 0.7 of its pixels along each side');
-  // A phone that is late in some scenes only: the first of them do not decide for all.
-  for (const [first, second] of [[26, 12], [12, 26], [40, 20]]) {
+  assert.deepEqual(minutesOf((share) => shown(50 * share ** 2), { least: 0.7 }).shares, [1, 0.7], 'a computer never draws less than 0.7 of its pixels along each side');
+  assert.deepEqual(minutesOf((share) => shown(20 + 20 * share ** 2)).shares, [1, 0.5], 'a device that is late all the same, but less, gets another number of pixels twice');
+  for (const [first, second] of [[26, 12], [12, 26], [40, 20]]) { // late in some scenes only, but for as long as they take
     const { late, shares } = minutesOf((share, now) => shown((now % 16 < 8 ? first : second) * share ** 2));
-    assert.ok(late < 0.08 && shares.includes(0.7), `scenes that take ${first} and ${second} ms: ${(100 * late).toFixed(0)} % of the frames are late`);
+    assert.ok(!late && shares.length === 2, `scenes that take ${first} and ${second} ms: ${shares}, and ${(100 * late).toFixed(0)} % of the frames are late`);
   }
+  // Where the reader rests, the device tries all pixels once more.
+  const busy = (share, second) => shown((second < 9 ? 50 : 12) * share ** 2);
+  assert.deepEqual(minutesOf(busy).shares, [1, 0.5], 'the number of pixels changes on the way');
+  assert.deepEqual(minutesOf(busy, { rests: [20, 40] }).shares, [1, 0.5, 1], 'a device that was busy when the page came gets all pixels back');
+  assert.deepEqual(minutesOf(busy, { least: 0.7, rests: [20, 40] }).shares, [1, 0.7, 1], 'so does one that was late with the fewest as well');
+  assert.deepEqual(minutesOf((share) => shown(50 * share ** 2), { rests: [20, 40, 60] }).shares, [1, 0.5, 1, 0.5], 'a slow one tries them once');
 }
 
 // ---- Curves ----

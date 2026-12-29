@@ -677,20 +677,24 @@ goes on by itself.
   a change of `film/screen.js`, `film/machine.js` or the lights.
 - **Nothing is asked of the graphics processor.** A picture that it has got stays open
   for some frames, and is not closed when it says that it has read it. For the answer,
-  Safari waits until it has done all that it was told before: an iPhone 17 Pro needed 5
-  to 9 ms for that with each picture, and the frames with a new picture were the ones
-  that came late (48 of 1107; none without new pictures).
+  Safari waits until it has done all that it was told before, up to 9 ms on an iPhone 17
+  Pro. How many frames are late does not depend on it: 0 to 3 of 1190 with the question,
+  and 0 to 8 without it.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, unless the device goes on being late with them.** A device that is late with
-  a fifth of its frames in three windows of 30 frames in a row, or with two thirds of them
-  in one, draws fewer pixels, step by step, and more of them again when it has been in time
-  for a while. One that is late in a fast scene only keeps them: another size of the canvas
-  makes it late as well. A phone goes
+- **All pixels, and as many all the way.** A change of their number costs more frames
+  than fewer pixels save. An iPhone 17 Pro that got fewer when it was late, and more again
+  when it was in time, changed them four times in a run and was late with 4 to 5 % of its
+  frames. In 19 runs in which their number stayed, it was late with 1 % at most. So a
+  device keeps all pixels, also when it is late in a scene. Only one that is late with half
+  of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
+  draw, by the time that a frame has taken, and no more of them on the way. A phone goes
   down to half of them along each side, and a computer or a tablet to 0.7, because one
-  sees its pixels. Who rests sees all of them. A device that is in time never draws fewer. When the fewest do not help, something else holds the device up, such
-  as a phone that saves its battery, and all pixels come back (`film/ease.js`).
+  sees its pixels. Who rests sees all of them, and there the device tries once more to go on
+  with them: it may have been busy with something else. When fewer do not help, something
+  else holds the device up, such as a phone that saves its battery, and all pixels come
+  back for good (`film/ease.js`).
 - **A frame costs a phone little.** An iPhone was late with half of its frames
   (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
   and not for every point of the window. The machine is drawn once for a frame, also
@@ -701,6 +705,8 @@ goes on by itself.
   one file that comes after the first picture of the way, takes the place of one
   that belongs to other words (`SIGNS` in `film/plan.js`). From then on, none of
   another part comes back until the pictures of the way are there again.
+- **A run keeps the screen on.** It takes 40 seconds, and a phone may go dark after 30
+  without a finger (`film/player.js`).
 - **Nobody passes by an answer, and nothing hangs.** Where something has happened,
   the way is slower, for who scrolls and for who lets the page go on by itself. An
   answer stays for at least a third of a window of scrolling and 1.35 seconds, and the
@@ -806,11 +812,12 @@ screenshot of it with the report of a problem. It sends nothing, and nobody else
 loads it.
 
 **What holds the frames up on a device** says `#measure` (`measure.js`). All files
-come first, so that the line has no part in it. Then the page goes on by itself in
-about four minutes: once as it is, with what its longest frames were for, and then in
-the ways that are to be compared, in turns and three times each, because a phone gets
-warm and no two runs are the same. To find a reason, leave one thing out in each of
-these ways: where the late frames go, that was it. Look at it before anything is made
+come first, so that the line has no part in it. After one touch, which lets the page
+keep the screen on, it goes on by itself from its start to its end, three times in about
+two minutes, because no two runs are the same. The table has the late frames of each
+second, how often the number of pixels changed, and what the longest frames were for. To
+find the reason of late frames, add runs that leave one thing out each, in turns with the
+others: where the late frames go, that was it. Look at it before anything is made
 lighter: a guess at the reason has been wrong more than once.
 
 **The photograph comes first.** No picture of the way is asked for until it is
@@ -888,7 +895,7 @@ fast the reader goes say whether the size of the window or a smaller one comes n
   that one.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
-has. A device that is late with them draws fewer while the picture moves
+has. A device that cannot draw them draws fewer while the picture moves
 (`film/ease.js`): a softer picture that moves is better than a
 sharp one that jerks. A file brings six pictures at once,
 and each frame of the screen takes one of them, the next one that is seen, and three
