@@ -60,7 +60,7 @@ const COLORS = /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 in vec4 vA, vB; in vec3 vRoom; flat in vec2 vIsThere; out vec4 color;
 uniform sampler2D uA, uB, uColorA, uColorB, uDepthA, uDepthB; uniform float uMix, uAspect; uniform vec2 uSize; uniform vec3 uEye;
-uniform sampler2D uSeen; uniform float uFloor; uniform int uCount; uniform vec2 uSpan[${MOST_LIGHTS}]; uniform vec4 uFrom[${MOST_LIGHTS}], uTo[${MOST_LIGHTS}], uLight[${MOST_LIGHTS}]; uniform vec3 uStart[${MOST_LIGHTS}], uEnd[${MOST_LIGHTS}];
+uniform sampler2D uSeen; uniform float uFloor; uniform int uCount, uDirect; uniform vec2 uSpan[${MOST_LIGHTS}], uReach[${MOST_LIGHTS}]; uniform vec4 uFrom[${MOST_LIGHTS}], uTo[${MOST_LIGHTS}], uLight[${MOST_LIGHTS}], uLine[${MOST_LIGHTS}], uPower[${MOST_LIGHTS}]; uniform vec3 uStart[${MOST_LIGHTS}], uEnd[${MOST_LIGHTS}], uTint[${MOST_LIGHTS}];
 uniform vec4 uViewA[4], uViewB[4];
 ${COMMON}
 ${VIEW}vec2 place(vec4 c) { return vec2(c.x / c.w * 0.5 + 0.5, 0.5 - 0.5 * c.y / c.w); }
@@ -97,51 +97,52 @@ vec3 beside(sampler2D map, sampler2D light, sampler2D tint, vec2 at, float own) 
 // The curve of all pictures (art/lib/grade.py), and the way back from it to the light
 vec3 tone(vec3 x) { return pow(clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }
 vec3 light(vec3 c) { vec3 y = pow(clamp(c, 0.0, 0.985), vec3(2.2)), a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; return (-b + sqrt(b * b + 0.56 * a * y)) / (2.0 * a); }
-float half_(float x) { return 1.0 / (1.0 + exp(-1.7 * clamp(x, -30.0, 30.0))); }
 bool isFloor() { return abs(vRoom.z - uFloor) < 0.004; }
 // How near the floor is to a camera on the way to a point behind it
 float floorBefore(vec3 image, vec4 view[4]) {
   float eye = -(view[0].z * view[0].w + view[1].z * view[1].w + view[2].z * view[2].w);
   return ${NEAR.toFixed(2)} * (image.z - eye) / (uFloor - eye) / -dot(view[2], vec4(image, 1.0));
 }
-vec3 lit(vec3 c, vec2 at, float near) {
-  vec3 x = light(c), sum = vec3(0.0), side = cross(dFdx(vRoom), dFdy(vRoom)); side = normalize(length(side) > 0.0 ? side : vec3(0.0, 0.0, 1.0)); if (dot(side, uEye - vRoom) < 0.0) side = -side;
-  vec3 skin = 0.05 + 0.4 * x / (max(x.r, max(x.g, x.b)) + 0.12);
-  for (int i = 0; i < uCount; i++) {
-    vec4 a = uFrom[i], b = uTo[i], own = uLight[i]; vec2 way = b.xy - a.xy; vec3 line = uEnd[i] - uStart[i]; bool isMirrored = own.z > 3.5; // the image of a light in the black floor
-    if (isMirrored) { if (!isFloor()) continue; own.z -= 4.0; }
-    float u = clamp(dot(at - a.xy, way) / max(dot(way, way), 1e-9), 0.0, 1.0), d = length(at - a.xy - way * u), aside = d; // how far a point is from the light, and from its glow
-    float r = mix(a.w, b.w, u), broad = r, strength = own.x, isBefore, kind = floor(own.z), cut = fract(own.z), open_ = 0.0, e = 0.7 / uSize.y * uFit.y;
-    vec3 tint = own.y < 0.5 ? vec3(1.0, 0.97, 0.92) : own.y < 1.5 ? vec3(1.0, 0.56, 0.14) : own.y < 2.5 ? vec3(1.0, 0.10, 0.06) : vec3(1.0, 0.72, 0.60);
-    if (kind > 1.5) { // A ring, in the plane that the line stands on
-      vec3 ray = vRoom - uEye; float along = dot(ray, line), to = dot(uStart[i] - uEye, line) / (abs(along) > 1e-5 ? along : 1e-5);
-      aside = d = abs(length(uEye + ray * to - uStart[i]) / own.w - 1.0) * a.w; broad = r = 0.063 * a.w; isBefore = step(0.0, to) * step(to, 1.0); open_ = 1.0; line = vec3(0.0);
-    } else {
-      float narrow = 1.0, end = u; // the share of its radius that it has here, and where its glow ends
-      if (kind < 0.5) { // It has a tail, and a head that gets narrow: its glow ends where it is still wide.
-        float s = cut + (1.0 - cut) * u * b.z / max(1e-6, (1.0 - u) * a.z + u * b.z), t = s * s * (3.0 - 2.0 * s);
-        narrow = s > 0.88 ? sqrt(max(0.0, 1.0 - pow((s - 0.88) / 0.12, 2.0))) : pow(s / 0.88, 1.3);
-        broad *= pow(min(s / 0.88, 1.0), 1.3) * 0.81; end = min(u, 0.95 * a.z / (b.z * 0.05 + 0.95 * a.z)); aside = length(at - a.xy - way * end); strength *= t * t;
-      }
-      r *= narrow; isBefore = isMirrored ? 1.0 : step(near, 1.0 / max(1.0 / mix(a.z, b.z, u) - own.w * narrow * sqrt(max(0.0, 1.0 - pow(min(d / max(r, 1e-6), 1.0), 2.0))), 0.001)); // its surface, and not its middle
-      if (isMirrored) open_ = 1.0;
-      else for (int j = -2; j <= 2; j++) { // Its glow comes from what is seen of it, a little before this point and after it.
-        float v = (clamp(end + float(j) * 0.014 / max(length(way), 1e-3), 0.0, 1.0) - uSpan[i].x) / uSpan[i].y;
-        open_ += (3.0 - abs(float(j))) / 9.0 * texture(uSeen, vec2((clamp(v, 0.0, 1.0) * ${ALONG - 1}.0 + 0.5) / ${ALONG}.0, (float(i) + 0.5) / ${MOST_LIGHTS}.0)).r;
-      }
+// What a light looks like at a place of the picture: itself, where nothing stands before it, and its glow, as far as one sees it
+vec3 shown(int i, vec2 at, float near, bool isMirrored) {
+  vec4 a = uFrom[i], b = uTo[i], own = uLight[i]; vec2 way = b.xy - a.xy; float u = clamp(dot(at - a.xy, way) / max(dot(way, way), 1e-9), 0.0, 1.0), d = length(at - a.xy - way * u);
+  if (d > uReach[i].y) return vec3(0.0); // Most of the picture is farther away, also where there are many lights.
+  float r = mix(a.w, b.w, u), broad = r, strength = own.x, cut = own.y, kind = own.z, aside = d, end = u, isBefore = 1.0, e = 0.7 / uSize.y * uFit.y; // how far the place is from the glow: aside; where that ends: end
+  if (kind > 1.5) { // A ring, in the plane that the line stands on
+    vec3 ray = vRoom - uEye, line = uEnd[i] - uStart[i]; float along = dot(ray, line), to = dot(uStart[i] - uEye, line) / (abs(along) > 1e-5 ? along : 1e-5);
+    aside = d = abs(length(uEye + ray * to - uStart[i]) / own.w - 1.0) * a.w; broad = r = 0.063 * a.w; isBefore = step(0.0, to) * step(to, 1.0);
+  } else {
+    float narrow = 1.0; // the share of its radius that it has here
+    if (kind < 0.5) { // It has a tail, and a head that gets narrow: its glow ends where it is still wide.
+      float s = cut + (1.0 - cut) * u * b.z / max(1e-6, (1.0 - u) * a.z + u * b.z), t = s * s * (3.0 - 2.0 * s);
+      narrow = s > 0.88 ? sqrt(max(0.0, 1.0 - pow((s - 0.88) / 0.12, 2.0))) : pow(s / 0.88, 1.3);
+      broad *= pow(min(s / 0.88, 1.0), 1.3) * 0.81; end = min(u, 0.95 * a.z / (b.z * 0.05 + 0.95 * a.z)); aside = length(at - a.xy - way * end); strength *= t * t;
     }
-    sum += tint * strength * isBefore * (isMirrored ? exp(-1.2 * d * d / max(r * r, 1e-9)) : 1.0 - smoothstep(r - e, r + e, d)); // the light itself, where nothing stands before it
-    float shine = clamp(strength - 0.9, 0.0, 14.0); // and its glow on the picture, as far as one sees it
-    if (shine > 0.0 && aside < 0.3) {
-      vec3 wide = vec3(0.00333, 0.01333, 0.0511), to = vec3(half_((aside + broad) / wide.x) - half_((aside - broad) / wide.x), half_((aside + broad) / wide.y) - half_((aside - broad) / wide.y), half_((aside + broad) / wide.z) - half_((aside - broad) / wide.z));
-      sum += tint * shine * open_ * dot(to, vec3(0.22, 0.16, 0.10)) * smoothstep(0.3, 0.14, aside);
-    }
-    if (isMirrored) continue;
-    float l = length(line), v = l > 0.0 ? clamp(dot(vRoom - uStart[i], line) / (l * l), 0.0, 1.0) : 0.0; // and what it lights up
-    vec3 to = uStart[i] + line * max(v, kind < 0.5 ? 0.7 : 0.0) - vRoom; float far = max(length(to), 0.02), wide_ = max(min(l, 0.6), own.w);
-    x += skin * tint * own.x * 2.0 * own.w * wide_ / (far * (far + wide_)) * max(0.0, dot(side, to) / far) * 0.32;
+    r *= narrow; if (!isMirrored) isBefore = step(near, 1.0 / max(1.0 / mix(a.z, b.z, u) - own.w * narrow * sqrt(max(0.0, 1.0 - pow(min(d / max(r, 1e-6), 1.0), 2.0))), 0.001)); // its surface, and not its middle
   }
-  return tone(x + sum);
+  float shine = clamp(strength - 0.9, 0.0, 14.0), glow = 0.0;
+  if (shine > 0.0 && aside < 0.3) {
+    float open_ = 1.0;
+    if (!isMirrored && kind < 1.5) { // It comes from what is seen of the light, a little before this point and after it.
+      float v = (end - uSpan[i].x) / uSpan[i].y, more = 0.014 / max(length(way), 1e-3) / uSpan[i].y; open_ = 0.0;
+      for (int j = -2; j <= 2; j++) open_ += (3.0 - abs(float(j))) / 9.0 * textureLod(uSeen, vec2((clamp(v + float(j) * more, 0.0, 1.0) * ${ALONG - 1}.0 + 0.5) / ${ALONG}.0, (float(i) + 0.5) / ${MOST_LIGHTS}.0), 0.0).r;
+    }
+    vec3 wide = 1.7 / vec3(0.00333, 0.01333, 0.0511), from = 1.0 / (1.0 + exp(clamp((broad - aside) * wide, -51.0, 51.0))), to = 1.0 / (1.0 + exp(clamp((-broad - aside) * wide, -51.0, 51.0)));
+    glow = shine * open_ * dot(to - from, vec3(0.22, 0.16, 0.10)) * smoothstep(0.3, 0.14, aside);
+  }
+  return uTint[i] * (strength * isBefore * (isMirrored ? exp(-1.2 * d * d / max(r * r, 1e-9)) : 1.0 - smoothstep(r - e, r + e, d)) + glow);
+}
+// The lights of the moment, and what they light up. Each loop has one thing to do and goes through to its end: all of it in
+// one loop, with ways out of it, took twice as long.
+vec3 lit(vec3 c, vec2 at, float near) {
+  vec3 x = light(c), sum = vec3(0.0), got = sum, side = cross(dFdx(vRoom), dFdy(vRoom)); side = normalize(length(side) > 0.0 ? side : vec3(0.0, 0.0, 1.0)); if (dot(side, uEye - vRoom) < 0.0) side = -side;
+  for (int i = 0; i < uDirect; i++) {
+    vec4 line = uLine[i], power = uPower[i]; vec3 to = uStart[i] - vRoom; to += line.xyz * clamp(-dot(to, line.xyz) * line.w, power.w, 1.0);
+    float far = max(length(to), 0.02); got += power.rgb * max(0.0, dot(side, to)) / (far * far * (far + uReach[i].x));
+  }
+  for (int i = 0; i < uDirect; i++) sum += shown(i, at, near, false);
+  if (isFloor()) for (int i = uDirect; i < uCount; i++) sum += shown(i, at, near, true); // their images in the black floor
+  return tone(x * (1.0 + 0.4 * got / (max(x.r, max(x.g, x.b)) + 0.12)) + 0.05 * got + sum);
 }
 void main() {
   vec2 window = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize, uv = window * uFit.xy + uFit.zw, a = place(vA), b = place(vB);
@@ -192,6 +193,15 @@ void main() {
 const STEPS = 33; // of a paint along each color
 const MOST = 9.5e6; // pixels of the canvas: a screen of 3840 x 2160 has 8.3 million
 const MAP = { pc: [1440, 720], phone: [640, 1280] }; // how near everything is in a picture
+
+const TINTS = [[1, 0.97, 0.92], [1, 0.56, 0.14], [1, 0.1, 0.06], [1, 0.72, 0.6]]; // of the lights
+/** What the points of the picture need to know of a light: its line in the room, how wide it shines, and how far from it one sees anything of it */
+function measure(one) {
+  const { kind, strength, radius, start, end, from, to, lens, blur } = one, isRing = kind % 4 > 1.5, line = isRing ? [0, 0, 0] : end.map((n, i) => n - start[i]), long = Math.hypot(...line);
+  const across = Math.max((radius + blur[0]) / from[2], (radius + blur[1]) / to[2]) * lens, broad = isRing ? 0.063 * across : across;
+  const glow = Math.log(2000 * Math.max(0, strength - 0.9) * Math.sinh(33.3 * broad)) / 33.3; // There the widest part of it (shown) is down to 0.0001.
+  return { ...one, line, long, wide: Math.max(Math.min(long, 0.6), radius), reach: across * (kind > 3.5 ? 3.2 : 1.3) + Math.min(0.3, Math.max(0.004, glow)) };
+}
 
 /** The name of what draws. Chromium and Safari tell it through an extension only, and Firefox warns where a page asks for that one. */
 function rendererOf(gl) {
@@ -310,10 +320,14 @@ export async function createScreen(canvas) {
     const all = (name, numbers, of) => at[name] && gl[`uniform${of}fv`](at[name], lights.flatMap(numbers));
     all('uFrom', ({ from: [x, y, far], radius, lens, blur: [one] }) => [x, y, 1 / far, (radius + one) * lens / far], 4);
     all('uTo', ({ to: [x, y, far], radius, lens, blur: [, one] }) => [x, y, 1 / far, (radius + one) * lens / far], 4);
-    all('uLight', ({ strength, color, kind, cut, radius }) => [strength, color, kind + Math.min(cut, 0.99), radius], 4);
+    all('uLight', ({ strength, cut, kind, radius }) => [strength, cut, kind % 4, radius], 4);
     all('uSpan', ({ span: [from, long] }) => [from, Math.max(long, 1e-4)], 2);
     all('uStart', ({ start }) => start, 3);
     all('uEnd', ({ end }) => end, 3);
+    all('uTint', ({ color }) => TINTS[Math.round(color)], 3);
+    all('uLine', ({ line, long }) => [...line, 1 / Math.max(1e-9, long * long)], 4);
+    all('uPower', ({ color, strength, radius, wide, kind }) => [...TINTS[Math.round(color)].map((one) => one * strength * radius * wide * 0.64), kind < 0.5 ? 0.7 : 0], 4);
+    all('uReach', ({ wide, reach }) => [wide, reach], 2);
   }
   const SAME = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   /** Draws a picture as it is over the whole canvas. */
@@ -412,7 +426,7 @@ export async function createScreen(canvas) {
      * shows of the picture, in shares: how much across and down, and what is left of it and above it.
      */
     show({ time, a, b = a, k = 0, part, turn = 0, isLit = true }) {
-      const camera = cameraAt(machine, time), { at } = colors, lights = isLit ? lightsAt(machine, time, camera) : [], [w, h] = size;
+      const camera = cameraAt(machine, time), { at } = colors, lights = isLit ? lightsAt(machine, time, camera).map(measure) : [], [w, h] = size;
       if (lights.length) {
         drawMap(now.depth, now.form !== machine.form, time, camera);
         now.form = machine.form;
@@ -447,6 +461,7 @@ export async function createScreen(canvas) {
       const [r, u, b_] = [0, 4, 8].map((n) => camera.subarray(n, n + 4)); // The eye is where all three rows of the view give 0.
       gl.uniform3f(at.uEye, ...[0, 1, 2].map((n) => -(r[n] * r[3] + u[n] * u[3] + b_[n] * b_[3])));
       gl.uniform1i(at.uCount, lights.length);
+      gl.uniform1i(at.uDirect, lights.filter(({ kind }) => kind < 3.5).length);
       gl.uniform1f(at.uFloor, machine.floor);
       setLights(at, lights);
       drawMachine(colors, [time, a.time, b.time], part, camera);
