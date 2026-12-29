@@ -699,10 +699,10 @@ goes on by itself.
   the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
   seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
   most). Nothing flashes more than once a second.
-- **One light goes on** as long as one looks at the first screen: the one that
-  runs down to the lower edge of the window and says where the page goes on. It
-  needs 2.2 seconds, and comes again 0.6 seconds later. The first move of the
-  reader takes it away (WCAG 2.2, 2.2.2).
+- **One light goes on** on the first screen: the one that runs down to the lower
+  edge of the window and says where the page goes on. It needs 2.2 seconds, and
+  comes again 0.6 seconds later, until the first press, key or turn of a wheel:
+  then it runs to the edge once more and does not come back (WCAG 2.2, 2.2.2).
 - **Nothing else runs at rest.** While nothing changes, nothing is drawn and no
   frame is asked for. The light on the first screen is a layer that the browser
   moves by itself.

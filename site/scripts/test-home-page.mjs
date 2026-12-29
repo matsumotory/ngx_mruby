@@ -58,6 +58,21 @@ const constantOf = (name, file) => {
   assert.deepEqual(minutesOf(() => 33.3).shares, [...SHARES, 1], 'a phone that saves its battery draws all pixels again, and for good');
   assert.deepEqual(minutesOf(() => (chance() < 0.4 ? 40 : 16.7)).shares, [...SHARES, 1], 'so does a device that something else holds up');
   assert.equal(minutesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).last, 1, 'one that was very busy gets all pixels back, too');
+  for (const often of [15, 8, 6]) { // One of so many frames is late from then on, with which a device keeps all pixels from the start.
+    let count = 0;
+    assert.equal(minutesOf((share, second) => (second < 3 ? shown(50 * share ** 2) : ++count % often ? 16.7 : 33.3)).last, 1, `one that was very busy, and is late with one of ${often} frames afterwards, gets all pixels back`);
+  }
+  { // Three times in time count for more pixels when no late ones are between them.
+    const got = [], ease = createEase((share) => got.push(share), 0.85), look = (ms, times = 1) => { for (let i = 0; i < 30 * times; i++) ease(ms); };
+    look(60);
+    for (let i = 0; i < 3; i++) ease(16.7);
+    look(16.7, 2);
+    look(33.3, 6);
+    look(16.7);
+    assert.deepEqual(got, [0.85], 'the device was late a moment ago, and gets no more pixels yet');
+    look(16.7, 2);
+    assert.deepEqual(got, [0.85, 1], 'it was in time three times in a row, and gets them');
+  }
   const slow = minutesOf((share) => shown(25 * share ** 2)), verySlow = minutesOf((share) => shown(50 * share ** 2));
   assert.ok(slow.last >= 0.7 && slow.last < 1 && slow.late < 0.05, `a slow device draws ${slow.last} of the pixels, and is late with ${(100 * slow.late).toFixed(0)} % of its frames`);
   assert.ok(verySlow.last <= 0.6 && verySlow.late < 0.05, `a very slow one draws ${verySlow.last}, and is late with ${(100 * verySlow.late).toFixed(0)} %`);

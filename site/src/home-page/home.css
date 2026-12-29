@@ -37,7 +37,6 @@
   --bar: 64px;
   /* The ruby of the first screen is on this line. In a wide window the engine makes room for the title beside it. */
   --line: 62%;
-  --beam-at: 62vw;  /* the same line where a percentage would be one of something smaller */
   --first-line: var(--line);
   /* The first screen, and the stage, which on a phone goes on under the bars of the browser */
   --first: max(100svh, 35rem);
@@ -402,9 +401,14 @@
     --dark-from: var(--above-title);
   }
 }
-/* The lens below the ruby, out of which the red light falls, in shares of the height of the photograph */
+/* The lens below the ruby, out of which the red light falls: so many shares of the height of the photograph below the ruby */
 .see {
-  --lens: calc(var(--first) * 0.46 + 0.187 * max(var(--whole), 100vw * 900 / 1920));
+  --lens: calc(var(--low-at) + 0.187 * max(100vw, var(--low-wide) * 1.6) * 900 / 1920);
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .see {
+    --lens: calc(var(--first) * 0.46 + 0.187 * max(var(--whole), 100vw * 900 / 1920));
+  }
 }
 @media (max-aspect-ratio: 17/20) {
   .see {
@@ -416,7 +420,6 @@
 }
 :root[data-low] {
   --first-line: max(51%, 100% - 0.379 * var(--low-wide));  /* The whole engine is in the window, and no edge of the photograph. */
-  --beam-at: max(51vw, 100vw - 0.379 * var(--low-wide));
 }
 [data-low] .photo {
   --width: 1200;
@@ -721,7 +724,7 @@
   bottom: calc(var(--floor) - 1px);
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: min(0.875rem, 4vw);  /* With a much larger text they fill their column. */
   font-weight: 400;
   line-height: 1.25rem;
   letter-spacing: 0.05em;
@@ -732,14 +735,23 @@
   display: none;
 }
 @media (min-width: 22.5em) and (max-width: 37.4375em) {
+  /* The first column ends at the light, whose place is a share of the whole width. */
   [data-film] .see .words {
-    grid-template-columns: calc(var(--beam-at) - var(--edge)) auto;
+    --whole-width: calc(100% + var(--edge) + var(--edge-end));
+    right: var(--edge-end);
+    grid-template-columns: calc(0.62 * var(--whole-width) - var(--edge)) 1fr;
     column-gap: 0;
+  }
+  [data-low] .see .words {
+    grid-template-columns: calc(max(0.51 * var(--whole-width), var(--whole-width) - 0.379 * var(--low-wide)) - var(--edge)) 1fr;
   }
   [data-film] .see .schemes {
     margin-left: 20px;  /* The ring of the chosen paint, and the words, begin 14 px beside the light. */
   }
-  /* In a high window the light is further to the right, and the words stand on its other side. */
+  /* In a high window the light is further to the right: the paints stand closer together, and the words on its other side. */
+  :root:not([data-low]) .see .schemes {
+    gap: 8px;
+  }
   :root:not([data-low]) .see .scroll {
     right: calc(100% - var(--first-line) + 14px);
     left: auto;
@@ -1244,7 +1256,7 @@
     --edge-end: 0px;
     color-scheme: light;
   }
-  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .handover, .more, .pill, .icon) {
+  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .scroll, .handover, .more, .pill, .icon) {
     display: none !important;
   }
   .home,

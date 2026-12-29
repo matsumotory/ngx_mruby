@@ -2,7 +2,7 @@
 const LATE = 24;     // ms from one frame to the next
 const LOOK = 30;     // frames that are looked at together
 const MANY = 1 / 5;  // of them are late: there are too many pixels
-const CALM = 3;      // times in a row with one late frame at most: it may get more again
+const CALM = 3;      // times with one late frame at most, or four times as many with more of them: it may get more again
 const WAIT = 4000;   // ms until it gets as many as were too many, twice as long after each time
 const USELESS = 0.8; // of the time for a frame, with the fewest pixels
 export const SHARES = [1, 0.85, 0.7, 0.6, 0.5]; // of the pixels along each side
@@ -34,6 +34,7 @@ export function createEase(set, least = 0) {
     frames = all = late = 0;
     if (!step) full = mean;
     if (share >= MANY) {
+      calm = 0;
       if (step === shares.length - 1) {
         isUseless = mean > USELESS * full;
         if (isUseless) go(0);
@@ -42,7 +43,6 @@ export function createEase(set, least = 0) {
       until[step] = clock + waits[step];
       waits[step] *= 2;
       go(step + 1);
-    } else if (share > 1 / LOOK) calm = 0;
-    else if (step && ++calm >= CALM && clock >= until[step - 1]) go(step - 1);
+    } else if (step && (calm += share > 1 / LOOK ? 1 / 4 : 1) >= CALM && clock >= until[step - 1]) go(step - 1);
   };
 }
