@@ -1101,6 +1101,31 @@ async function checkRoute(browser, engine, route) {
     assert.deepEqual(errors, [], 'no page exception');
   }, allowFilm));
 
+  // A tablet that is turned. Safari on iPadOS tells the new size of the window before its shape, for which matchMedia() still
+  // has the old answer then. Here every browser does so.
+  if (!phone) jobs.push(look(browser, at('a tablet that is turned'), { viewport: { width: 1032, height: 1244 } }, async (page) => {
+    await page.addInitScript(() => {
+      const { matchMedia } = window;
+      window.matchMedia = (query) => {
+        const list = matchMedia.call(window, query);
+        let known = list.matches;
+        list.addEventListener('change', ({ matches }) => { known = matches; });
+        return Object.defineProperty(list, 'matches', { get: () => known });
+      };
+    });
+    await page.goto(url);
+    await isOpen(page);
+    await page.setViewportSize({ width: 1376, height: 900 });
+    await page.waitForTimeout(400);
+    const { photo, stage, isLow } = await page.evaluate(() => {
+      const [photo, stage] = ['.photo', '.stage'].map((name) => { const { left, top, right, bottom } = document.querySelector(name).getBoundingClientRect(); return [left, top, right, bottom].map(Math.round); });
+      return { photo, stage, isLow: 'low' in document.documentElement.dataset };
+    });
+    assert.ok(!isLow && photo[0] <= 0 && photo[2] >= stage[2] && photo[3] >= stage[3], `the photograph has an edge in the window: ${photo} in ${stage}`);
+    await goToTime(page, 42.8);
+    assert.equal(await page.evaluate(() => window.ngxHome.film.film.form), 'pc', 'the pictures of the way');
+  }, allowFilm));
+
   // The parts below each other. The page has one palette: the theme of the system changes nothing, which the light one shows here.
   jobs.push(look(browser, at('the parts below each other'), { ...calm, colorScheme: 'light' }, async (page) => {
     const errors = errorsOf(page), asked = requestsOf(page);
