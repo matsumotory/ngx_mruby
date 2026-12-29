@@ -113,7 +113,7 @@ const measure = (page) => page.evaluate((rubies) => {
     viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
     isFilm: 'film' in dataset, hasScripts: 'homeScript' in dataset, scroll: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
     header: edges('.home-header'), footer: edges('.home-footer'), topics: shown('.handover').map(box)[0]?.top, items: shown('.home-header > *').map(box),
-    title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), samples: shown('.schemes label').map(box),
+    title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), hints: shown('.scroll').map(line), samples: shown('.schemes label').map(box),
     ruby: { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width },
     left: [...shown(':is(.home h1, .scene h2) .phrase').map((el) => [el.textContent, line(el).left]), ...shown('.home-header .site-title, .watch').map((el) => [el.className, box(el).left])],
     parts: shown('.part').map((part) => ({
@@ -139,15 +139,15 @@ async function checkSideways(page, what) {
 // Two boxes that meet may share a pixel through rounding.
 const overlaps = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
 /**
- * The first screen: the header, the title, what one can press and the ruby,
+ * The first screen: the header, the title, what one can press, the line that says that one can scroll, and the ruby,
  * none over another. A low window scrolls, and there a much larger text may
  * stand on the ruby, which is dark behind it.
  */
 function checkFirst(got, isLow, isLargeText = false) {
-  const { viewport, title, buttons, samples, items, ruby } = got;
-  assert.deepEqual([title.length >= 2, samples.length, buttons.length], [true, got.hasScripts ? SCHEMES.length : 0, got.isFilm ? 1 : 0], 'the title, with scripts the samples of the paints, and for the film its button are there');
+  const { viewport, title, buttons, hints, samples, items, ruby } = got;
+  assert.deepEqual([title.length >= 2, samples.length, buttons.length, hints.length], [true, got.hasScripts ? SCHEMES.length : 0, ...(got.isFilm ? [1, 1] : [0, 0])], 'the title, with scripts the samples of the paints, and for the film its button and the line below it are there');
   const stone = { left: ruby.x - ruby.radius, right: ruby.x + ruby.radius, top: ruby.y - ruby.radius, bottom: ruby.y + ruby.radius };
-  const parts = [['the ruby', stone], ...title.map((line) => ['the title', line]), ...buttons.map((button) => ['the button', button]), ...samples.map((box) => ['a sample of paint', box]), ...items.map((box) => ['the header', box])];
+  const parts = [['the ruby', stone], ...title.map((line) => ['the title', line]), ...buttons.map((button) => ['the button', button]), ...hints.map((hint) => ['the line on scrolling', hint]), ...samples.map((box) => ['a sample of paint', box]), ...items.map((box) => ['the header', box])];
   for (const [i, [what, part]] of parts.entries()) {
     if (!i && isLargeText) continue;
     if (i) assert.ok(part.left >= 0 && part.right <= viewport.client + 0.5, `${what} is cut at the edge of the screen (${part.left.toFixed(0)} to ${part.right.toFixed(0)})`);
@@ -251,7 +251,7 @@ const layers = (page) => page.evaluate(() => {
     isBlurredOver: 'film' in document.documentElement.dataset && blurred.display !== 'none' && blurred.opacity !== '0',
     extra: [...document.querySelectorAll('.photo > :not(.lit, noscript)')].filter((element) => element.checkVisibility()).length,
     isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
-    dim: [...document.querySelectorAll('.see .words :is(h1, .phrase, .watch, .schemes)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
+    dim: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
   };
 });
 const FINISHED = { isBlurredOver: false, extra: 0, isWhole: true, dim: 0 };
@@ -286,7 +286,7 @@ async function checkFirstPaint(page, url) {
   const got = await page.evaluate(() => {
     const isSeen = (element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }), photo = getComputedStyle(document.querySelector('.photo'), '::before');
     return {
-      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
+      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
       others: [...document.querySelectorAll('.part:not(.see) :is(.phrase, button, a)')].filter(isSeen).map((element) => element.textContent.trim()),
       isBlurredThere: photo.display !== 'none' && photo.backgroundImage.startsWith('url("data:'),
     };
@@ -731,7 +731,7 @@ async function checkCardContrast(page) {
 // ---- Browsers that can do less ----
 /** Without scripts, the page has all of its parts, and its asks open their cards. */
 async function checkNoScript(page, lang) {
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
+  assert.equal(await page.locator(':is(.watch, .schemes, .scroll, .rounds, .handover, .more, .try):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
   assert.deepEqual(await layers(page), FINISHED, 'without scripts, the first picture is finished');
   await page.emulateMedia({ reducedMotion: 'reduce' }); // The cards come and go at once.
   await pillOf(page).click();
@@ -791,7 +791,7 @@ async function checkLateScript(page, lang, url) {
   const list = page.locator('.ask-list button'), card = page.locator(`#card-${IDS[1]}`);
   await list.first().waitFor({ timeout: 15_000 }).catch(() => assert.fail('when the script of the page does not come, there is no list of the asks'));
   assert.equal(await list.count(), IDS.length, 'the list has all asks');
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'there is nothing to press that needs the script');
+  assert.equal(await page.locator(':is(.watch, .schemes, .scroll, .rounds, .handover, .more, .try):visible').count(), 0, 'there is nothing to press that needs the script');
   assert.equal(await isFilm(page), false, 'without its script, the page has no film');
   await list.nth(1).click();
   await card.waitFor();

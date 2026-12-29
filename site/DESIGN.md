@@ -375,7 +375,10 @@ One machine, whose pictures go on with the scroll position. From the top:
 
 1. The engine in its studio. With it stands the title, which says what the
    software is, the button that lets the page go on by itself (約1分で見る,
-   Watch in a minute) and three paints to choose from.
+   Watch in a minute) and three paints to choose from. A small line at the lower edge
+   says that one can scroll, too (スクロールでも見られます, Or just scroll). It stands
+   beside the red light of the engine, and below the button where the title is below the
+   engine, with a thin line of its own. Both go on below the window.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many
    tokens is refused, and an MCP tool that a client may not call is refused, but
@@ -445,8 +448,8 @@ which come from the git tags:
 
 | | Japanese | English |
 |---|---|---|
-| First screen, computer / phone | 65 / 60 | 85 / 80 |
-| Page, computer / phone | 370 / 365 | 580 / 575 |
+| First screen, computer / phone | 75 / 70 | 95 / 90 |
+| Page, computer / phone | 385 / 380 | 580 / 575 |
 | Title / the two lines of another part | 24 / 22 | 40 / 40 |
 | Sentences besides the asks | 0 | 0 |
 | Topic / first line / rule / text of an ask | 13 / 32 / 28 / 200 | 24 / 60 / 60 / 360 |
@@ -458,7 +461,9 @@ other words away; it does not raise a limit. Three were raised once, on
 to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
 40, and that of the links, from 15 to 16. A scene did not say which problem of
 the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. Those of an ask, which stands on its card
+source where it says what one tries. Those of the first screen were raised by 10 on
+2026-12-29, and that of the page by 15 in Japanese, for the line that says that one can
+scroll: with the button alone, one could take the page for a video. Those of an ask, which stands on its card
 only, were raised on 2026-12-29: an ask that talks something over says what the
 agent asks first and what it compares. The rules behind the numbers:
 

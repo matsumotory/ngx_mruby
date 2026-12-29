@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (15:20 JST)
+## State as of 2026-12-29 (17:15 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `8f47235ec1`, the merge of
-  [#1125](https://github.com/matsumotory/ngx_mruby/pull/1125), when the pull
+  at `047612692c`, the merge of
+  [#1126](https://github.com/matsumotory/ngx_mruby/pull/1126), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,9 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, on how the way around the
-  machine starts, stops and goes fast (`site/DESIGN.md`, "The way through the
-  home page").
+- Open pull requests: the one that brings this text, on the line of the first
+  screen that says that one can scroll (`site/DESIGN.md`, "The home page").
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)

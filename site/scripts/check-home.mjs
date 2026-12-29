@@ -60,8 +60,8 @@ function args() {
 // below it, and the footer. The texts on the cards have limits of their own. A
 // change that needs more removes other words; it does not raise these numbers.
 const BUDGET = {
-  ja: { pc: { first: 65, page: 370 }, phone: { first: 60, page: 365 } },
-  en: { pc: { first: 85, page: 580 }, phone: { first: 80, page: 575 } },
+  ja: { pc: { first: 75, page: 385 }, phone: { first: 70, page: 380 } },
+  en: { pc: { first: 95, page: 580 }, phone: { first: 90, page: 575 } },
 };
 // Of the title, and of what a part of the film says in its two lines
 const MAX_HEADING = { ja: { h1: 24, h2: 22 }, en: { h1: 40, h2: 40 } };
