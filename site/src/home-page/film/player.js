@@ -23,7 +23,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   let parked = null, hasSign = false; // a small picture stands for a part of the way
   let taken = 0; // the bytes that have come for the film in the other form, before the window got this one
   let share = 1; // of the pixels along each side, while something moves (ease.js)
-  const ease = createEase((to) => { share = to; });
+  // One sees the pixels of a computer and of a tablet, and not those of a phone: only that goes down to half of them.
+  const ease = createEase((to) => { share = to; }, devicePixelRatio < 2.5 ? 0.7 : 0.5);
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */

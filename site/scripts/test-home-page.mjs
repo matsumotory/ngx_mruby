@@ -39,8 +39,8 @@ const constantOf = (name, file) => {
 // ---- How many pixels a device draws ----
 {
   /** What a device gets in two minutes: the shares of the pixels in their order, and how many of its frames were late in the second one. `took` gives the ms of a frame, from the share and the second. */
-  const minutesOf = (took) => {
-    const got = [1], ease = createEase((share) => got.push(share));
+  const minutesOf = (took, least) => {
+    const got = [1], ease = createEase((share) => got.push(share), least);
     let all = 0, late = 0;
     for (let now = 0; now < 120_000;) {
       const ms = took(got.at(-1), now / 1000);
@@ -61,6 +61,7 @@ const constantOf = (name, file) => {
   const slow = minutesOf((share) => shown(25 * share ** 2)), verySlow = minutesOf((share) => shown(50 * share ** 2));
   assert.ok(slow.last >= 0.7 && slow.last < 1 && slow.late < 0.05, `a slow device draws ${slow.last} of the pixels, and is late with ${(100 * slow.late).toFixed(0)} % of its frames`);
   assert.ok(verySlow.last <= 0.6 && verySlow.late < 0.05, `a very slow one draws ${verySlow.last}, and is late with ${(100 * verySlow.late).toFixed(0)} %`);
+  assert.equal(Math.min(...minutesOf((share) => shown(50 * share ** 2), 0.7).shares), 0.7, 'a computer never draws less than 0.7 of its pixels along each side');
   // A phone that is late in some scenes only: the first of them do not decide for all.
   for (const [first, second] of [[26, 12], [12, 26], [40, 20]]) {
     const { late, shares } = minutesOf((share, now) => shown((now % 16 < 8 ? first : second) * share ** 2));

@@ -8,20 +8,21 @@ const USELESS = 0.8; // of the time for a frame, with the fewest pixels
 export const SHARES = [1, 0.85, 0.7, 0.6, 0.5]; // of the pixels along each side
 
 /**
- * `set` gets the share from now on. Give the result the ms of each frame in which something moves.
+ * `set` gets the share from now on, which is never less than `least`. Give the result the ms of each frame in which something
+ * moves.
  *
  * Some scenes take much longer to draw than others. So a device that is late gets fewer pixels at once, step by step, and
  * more of them again when it has been in time for a while. When the fewest do not help, something else holds it up, such as
  * a phone that saves its battery and gives 30 frames a second, and all pixels come back for good.
  */
-export function createEase(set) {
-  const waits = SHARES.map(() => WAIT), until = SHARES.map(() => 0);
+export function createEase(set, least = 0) {
+  const shares = SHARES.filter((share) => share >= least), waits = shares.map(() => WAIT), until = shares.map(() => 0);
   let step = 0, frames = 0, all = 0, late = 0, calm = 0, clock = 0, full = 0, isUseless = false; // `full` is the time for a frame with all pixels.
   const go = (to) => {
     step = to;
     frames = -3; // The canvas gets another size first, which takes some time as well.
     all = late = calm = 0;
-    set(SHARES[step]);
+    set(shares[step]);
   };
   return (ms) => {
     clock += ms;
@@ -33,7 +34,7 @@ export function createEase(set) {
     frames = all = late = 0;
     if (!step) full = mean;
     if (share >= MANY) {
-      if (step === SHARES.length - 1) {
+      if (step === shares.length - 1) {
         isUseless = mean > USELESS * full;
         if (isUseless) go(0);
         return;

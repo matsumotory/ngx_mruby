@@ -656,8 +656,9 @@ goes on by itself.
   picture that is there.
 - **All pixels, unless the device is late with them.** Some scenes take much longer to draw
   than others. A device that is late with a fifth of its frames draws fewer pixels at once,
-  step by step, and more of them again when it has been in time for a while. Who rests
-  sees all of them. When the fewest do not help, something else holds the device up, such
+  step by step, and more of them again when it has been in time for a while. A phone goes
+  down to half of them along each side, and a computer or a tablet to 0.7, because one
+  sees its pixels. Who rests sees all of them. A device that is in time never draws fewer. When the fewest do not help, something else holds the device up, such
   as a phone that saves its battery, and all pixels come back (`film/ease.js`).
 - **A frame costs a phone little.** An iPhone was late with half of its frames
   (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
@@ -819,8 +820,8 @@ fast the reader goes say whether the size of the window or a smaller one comes n
   that one.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
-has. A device that is late with them draws fewer while the picture moves, down to half
-of them along each side (`film/ease.js`): a softer picture that moves is better than a
+has. A device that is late with them draws fewer while the picture moves
+(`film/ease.js`): a softer picture that moves is better than a
 sharp one that jerks. A file brings six pictures at once,
 and each frame of the screen takes one of them, the next one that is seen, and three
 while the decoder is busy, so that no frame is late (`film/reel.js`). A picture is kept
