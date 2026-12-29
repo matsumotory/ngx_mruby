@@ -16,8 +16,8 @@ export const ANSWER = 122.6;
 const SCROLL = [
   [0, 0], [0.18, 2.5], [0.34, 4.6], [0.80, 8.4], [1.05, 12], [1.30, 16.4], [1.48, 17.8], [1.92, 25],
   [2.33, 30.9], [2.43, 31.6], [2.62, 32.3], [2.77, 33.4], [2.92, 34], [3.06, 34.5], [3.16, 35.6], [3.42, 38.6],
-  [3.96, 43.95], [4.22, 47], [4.57, 51], [5.02, 54], [5.82, 62.0], [6.18, 64.9],
-  [6.26, 65.5], [6.60, 66.05], [6.74, 66.8], [6.88, 68.5], [7.28, 78], [7.54, 82],
+  [3.96, 43.95], [4.22, 47], [4.57, 51], [5.02, 54], [5.82, 62.0], [6.18, 65.1],
+  [6.30, 66.25], [6.35, 66.45], [6.73, 66.9], [6.83, 67.6], [6.94, 69.2], [7.28, 78], [7.54, 82],
   [7.92, 86.2], [7.98, 86.42], [8.34, 87.9], [8.46, 88.5], [8.62, 90.5], [8.83, 92.4], [9.08, 94.8], [9.18, 95.3], [9.54, 97.15], [9.74, 99.5],
   [10.18, 106.2], [10.53, 108.6], [10.66, 110.1], [11.02, 111.25], [11.36, 114], [11.70, 117.4], [12.00, 119], [12.20, 120],
 ];
@@ -29,18 +29,20 @@ export const WORDS = {
   see: [-2, -1, 0.3, 2.3],
   enter: [3.2, 4.6, 8.4, 10.2],
   route: [21.4, 23.2, 44.0, 46.0],
-  budget: [48.8, 50.6, 66.7, 68.3],
+  budget: [48.8, 50.6, 67.2, 68.6],
   tools: [77.4, 79.4, 88.2, 89.0],
   key: [92.4, 93.4, 97.2, 98.9],
   name: [108.6, 109.2, 111.3, 112.8],
   hand: [116.4, 119.0, 999, 1000],
 };
 /** When what a part says happens: its second line comes at that moment, and not before */
-export const ANSWERS = { route: [34.0, 34.2], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
+export const ANSWERS = { route: [34.0, 34.2], budget: [65.25, 66.0], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
 /** When the reader reads what stands on the machine: from then on, until the second line comes, the first one steps back. Two bright lines at a time draw the eyes to and fro. */
 export const READS = { route: [31.0, 31.5] };
+/** When the round buttons come: while the large one of the first screen goes. So there is one at every moment, and the ring around it says how far one is. */
+export const ROUNDS = [0.5, 1.6];
 /** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
-export const OFFERS = { route: [38.6, 39.1], budget: [65.39, 65.49], tools: [86.27, 86.35] };
+export const OFFERS = { route: [38.6, 39.1], budget: [66.3, 66.45], tools: [86.27, 86.35] };
 /** Which part a time belongs to: from the middle between the words of the one before and its own */
 const FROM = Object.values(WORDS).map(([comes], i, all) => (i ? (all[i - 1][3] + comes) / 2 : -Infinity));
 export const partAt = (time) => FROM.findLastIndex((from) => time >= from);
@@ -79,7 +81,7 @@ const LEAST = { pc: 0.6, phone: 0.56 }, LARGER = 1.65;
  * first to the second of these times, and every step of the reader moves something. It comes back from the third to the
  * fourth one, where the camera is fast.
  */
-const NEARER = [[38.6, 45.2, 46.6, 50.5], [83.8, 88.8, 89.4, 92.2], [94.2, 97.4, 97.8, 99.4]], MOST = 1.045;
+const NEARER = [[38.6, 45.2, 46.6, 50.5], [66.25, 66.95, 67.6, 70.5], [83.8, 88.8, 89.4, 92.2], [94.2, 97.4, 97.8, 99.4]], MOST = 1.045;
 export const nearerAt = (time) => mix(1, MOST, Math.max(...NEARER.map(([from, to, back, gone]) => smooth(from, to, time) * (1 - smooth(back, gone, time)))));
 const AIR = 8; // px between a scene and the words or the header, where there is room
 const OVER = 4; // px by which a scene may reach over the letters of its heading when the picture then covers the stage

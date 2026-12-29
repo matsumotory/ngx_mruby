@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 61500ms
+    duration: 40000ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -314,7 +314,7 @@ From the first screen to the last one the page is one work: one machine, one
 light and one camera that goes around the machine and comes to its ruby. It is
 a page that one scrolls, not a video: the pictures go on with the scroll
 position, forwards and back, as fast as the reader likes. A button lets the
-page go on by itself, through all of it in a minute. Every moment has the
+page go on by itself, through all of it in 40 seconds. Every moment has the
 quality of the first photograph, so all pictures are rendered from one model,
 and none is drawn while the page is read.
 
@@ -373,9 +373,15 @@ understand the page.
 
 One machine, whose pictures go on with the scroll position. From the top:
 
-1. The engine in its studio. With it stands the title, which says what the
-   software is, the button that lets the page go on by itself (約1分で見る,
-   Watch in a minute) and three paints to choose from.
+1. The engine in its studio. The first screen has three lines that everything stands on:
+   the left edge, the end of the title, and the red light that falls from the engine. That
+   light is what leads down. It goes on behind the title to the lower edge of the window,
+   and a brighter one runs down in it, again and again, out of the lens below the ruby. On
+   a phone it is the line between two columns. On its left is the button 40秒で見る, Play
+   (40 s), which lets the page go on by itself. On its right are the three paints and,
+   below them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll
+   to move it). In a wide window the title and the button stand beside the engine, and the
+   quiet words at the light, near the lower edge.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many
    tokens is refused, and an MCP tool that a client may not call is refused, but
@@ -393,8 +399,10 @@ One machine, whose pictures go on with the scroll position. From the top:
    license. Until v3.0.0, the stable number leads to the v2 documentation.
 
 The header stays in the window: the logo, the documentation, the other
-language, and a button that opens the list of all topics. Two round buttons at the lower right let the page go on by itself and
-lead back to the start.
+language, and a button that opens the list of all topics. Two round buttons at the lower
+right let the page go on by itself and lead back to the start. The ring around the first
+one says how far one is, for who scrolls, too. They come while the button of the first
+screen goes, so that there is one at every moment.
 
 The links to documents, releases
 and the state of CI are on the [documentation index](../docs/README.md) and
@@ -445,8 +453,8 @@ which come from the git tags:
 
 | | Japanese | English |
 |---|---|---|
-| First screen, computer / phone | 65 / 60 | 85 / 80 |
-| Page, computer / phone | 370 / 365 | 580 / 575 |
+| First screen, computer / phone | 70 / 65 | 95 / 90 |
+| Page, computer / phone | 380 / 375 | 580 / 575 |
 | Title / the two lines of another part | 24 / 22 | 40 / 40 |
 | Sentences besides the asks | 0 | 0 |
 | Topic / first line / rule / text of an ask | 13 / 32 / 28 / 200 | 24 / 60 / 60 / 360 |
@@ -458,8 +466,11 @@ other words away; it does not raise a limit. Three were raised once, on
 to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
 40, and that of the links, from 15 to 16. A scene did not say which problem of
 the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. Those of an ask, which stands on its card
-only, were raised on 2026-12-29: an ask that talks something over says what the
+source where it says what one tries. Those of the first screen were raised on
+2026-12-29, by 5 in Japanese and by 10 in English, and that of the page by 10 in
+Japanese, for the words that say that one can scroll: with the button alone, one
+could take the page for a video. Those of an ask, which stands on its card only, were
+raised on 2026-12-29: an ask that talks something over says what the
 agent asks first and what it compares. The rules behind the numbers:
 
 - One thing is said once. A heading has no text under it.
@@ -641,6 +652,13 @@ goes on by itself.
   have made. What stands before a light hides it, and its glow with it. Right before the
   camera a light comes out of the dark, with a soft edge: there, one was wider than the
   window for five frames, which looked like a flash.
+- **Whatever flies is gone before the time goes slower.** The run nearly stops where one
+  reads. What a closed intake threw back was in the air then, for four seconds at a
+  fiftieth of its speed, and looked like pictures that come late. Now it bursts at its own
+  speed, in half a second, and the time goes slower when nothing flies any more. The
+  picture itself goes on a little towards the reader meanwhile (`nearerAt` in
+  `film/plan.js`), so that it does not look stopped. `test-home-page.mjs` fails when a
+  light is there while the run is slower than a third of its mean speed.
 - **The floor is a mirror.** What one sees in it moves as the machine behind it would, and
   not as the floor, or it would be there twice between two pictures.
 - **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
@@ -649,11 +667,17 @@ goes on by itself.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, unless the device is late with them.** A device that is late with a
-  third of its frames draws fewer pixels for a moment, in at most two steps. When its
-  frames do not come sooner then, something else holds it up, such as a phone that saves
-  its battery, and the pixels of that step come back. When it has been in time for some
-  seconds, it gets those of the step before once more (`film/ease.js`).
+- **All pixels, unless the device is late with them.** Some scenes take much longer to draw
+  than others. A device that is late with a fifth of its frames draws fewer pixels at once,
+  step by step, and more of them again when it has been in time for a while. A phone goes
+  down to half of them along each side, and a computer or a tablet to 0.7, because one
+  sees its pixels. Who rests sees all of them. A device that is in time never draws fewer. When the fewest do not help, something else holds the device up, such
+  as a phone that saves its battery, and all pixels come back (`film/ease.js`).
+- **A frame costs a phone little.** An iPhone was late with half of its frames
+  (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
+  and not for every point of the window. The machine is drawn once for a frame, also
+  where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
+  one of CSS, where nobody sees a step. Together that is a third of the time less.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
@@ -661,23 +685,24 @@ goes on by itself.
   another part comes back until the pictures of the way are there again.
 - **Nobody passes by an answer, and nothing hangs.** Where something has happened,
   the way is slower, for who scrolls and for who lets the page go on by itself. An
-  answer stays for at least a third of a window of scrolling and 2 seconds, and the
-  button below it for 0.4 to 0.55 of a window and 2.4 to 3.4 seconds
+  answer stays for at least a third of a window of scrolling and 1.4 seconds, and the
+  button below it for 0.4 to 0.55 of a window and 1.2 to 1.7 seconds
   (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
   nothing moves thinks that the page hangs. So something always goes on: a light is
   on its way, and the page itself moves towards the pictures by up to 4.5 % while
   their camera hardly does (`NEARER` in `film/plan.js`). Where a window has no room
   for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
-  it as it was for 1.5 seconds, its letter turns, the new line is there alone for
-  a second, and only then the heading goes on. It can be read for a second before
+  it as it was for a second, its letter turns, the new line is there alone for half
+  a second, and only then the heading goes on. It can be read for 0.7 seconds before
   the camera moves away. A letter that turns while a line of words comes is not
   seen, and neither are the words. While the reader reads the machine, the first
   line of the heading steps back to 0.6 of its light, or it would be the brightest
   thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  61.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  40 seconds. It once took a minute, and a reader waited at two lines that are read in a
+  second. Whoever wants to look longer stops it. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -686,8 +711,13 @@ goes on by itself.
   the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
   seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
   most). Nothing flashes more than once a second.
-- **Nothing runs at rest.** While nothing changes, nothing is drawn and no
-  frame is asked for.
+- **One light goes on** on the first screen: the one that runs down to the lower
+  edge of the window and says where the page goes on. It needs 2.2 seconds, and
+  comes again 0.6 seconds later, until the first press, key or turn of a wheel:
+  then it runs to the edge once more and does not come back (WCAG 2.2, 2.2.2).
+- **Nothing else runs at rest.** While nothing changes, nothing is drawn and no
+  frame is asked for. The light on the first screen is a layer that the browser
+  moves by itself.
 - **A window that changes** keeps its moment: another size, a phone that is
   turned, and the change to the parts below each other show the same scene.
   Nothing follows the bars of a browser that come and go while the reader
@@ -713,7 +743,7 @@ the screen are drawn, on a computer, a tablet and a phone. The weight is not kep
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
 reader who sees all of the way on a fast line loads 45 MB at most, for which
-5.9 Mbit/s are enough over its 61.5 seconds.
+9 Mbit/s are enough over its 40 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -747,7 +777,8 @@ photograph (`lights.js`, `scripts/settle-home.mjs`).
 the address, a corner of the window has the browser, the pixels of the screen and
 those that are drawn, how evenly the frames come, and of those that move how many
 came late, had to do without their picture or had a fine one. It says how long the
-page takes for a frame, and the device for the pictures of a file, how much has been
+page takes for a frame, and the graphics processor, which scenes have the fewest frames
+a second (at a time of the film), how long the device takes for the pictures of a file, how much has been
 loaded, and when the first screen was there (`gauge.js`). What has been loaded is what
 the pictures of the way weigh, from the line or from the cache, and what everything
 else has taken from the line. `CONTRIBUTING.md` asks for a
@@ -808,9 +839,9 @@ fast the reader goes say whether the size of the window or a smaller one comes n
   that one.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
-has. A device that is late with them draws fewer when that helps, down to half of them
-along each side (`film/ease.js`): a softer picture that moves is better than a sharp one
-that jerks. A file brings six pictures at once,
+has. A device that is late with them draws fewer while the picture moves
+(`film/ease.js`): a softer picture that moves is better than a
+sharp one that jerks. A file brings six pictures at once,
 and each frame of the screen takes one of them, the next one that is seen, and three
 while the decoder is busy, so that no frame is late (`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the

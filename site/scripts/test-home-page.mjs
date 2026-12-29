@@ -17,7 +17,7 @@ import { QUARTER, paceOf, steepest } from '../art/film/pace.mjs';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
 import { SHARES, createEase } from '../src/home-page/film/ease.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, ROUNDS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
 import { HOME, RUBY } from '../src/home-page/text.mjs';
@@ -38,28 +38,50 @@ const constantOf = (name, file) => {
 
 // ---- How many pixels a device draws ----
 {
-  /** The shares of the pixels in the order in which a device gets them, in a minute. `took` gives the ms of a frame, from the share and the second. */
-  const sharesOf = (took) => {
-    const got = [1], ease = createEase((share) => got.push(share));
-    for (let now = 0; now < 60_000;) {
+  /** What a device gets in two minutes: the shares of the pixels in their order, and how many of its frames were late in the second one. `took` gives the ms of a frame, from the share and the second. */
+  const minutesOf = (took, least) => {
+    const got = [1], ease = createEase((share) => got.push(share), least);
+    let all = 0, late = 0;
+    for (let now = 0; now < 120_000;) {
       const ms = took(got.at(-1), now / 1000);
       ease(ms);
       now += ms;
+      if (now > 60_000) [all, late] = [all + 1, late + (ms > 24)];
     }
-    return got;
+    return { shares: got, last: got.at(-1), late: late / all };
   };
   const shown = (ms) => Math.max(1, Math.ceil(ms / 16.7)) * 16.7; // The screen waits for the next of its frames.
   let seed = 1;
   const chance = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
-  assert.deepEqual(sharesOf((share) => shown(12 * share ** 2)), [1], 'a device that is in time draws all pixels');
-  assert.deepEqual(sharesOf((share) => shown(12 * share ** 2 + (chance() < 0.1 ? 30 : 0))), [1], 'a late frame now and then changes nothing');
-  assert.deepEqual(sharesOf(() => 33.3), [1, SHARES[1], 1], 'a phone that saves its battery draws all pixels again, and for good');
-  assert.deepEqual(sharesOf(() => (chance() < 0.4 ? 40 : 16.7)), [1, SHARES[1], 1], 'so does a device that something else holds up');
-  assert.deepEqual(sharesOf((share, second) => (second < 1.5 ? 40 : shown(12 * share ** 2))), [1, SHARES[1], 1], 'and one that was busy for a moment');
-  assert.deepEqual(sharesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).at(-1), 1, 'one that was very busy gets all pixels back, too');
-  assert.deepEqual(sharesOf((share, second) => (second < 3 ? 50 : second < 7 ? 33.3 : 16.7)).at(-1), 1, 'and one that fewer pixels have helped only at first');
-  assert.deepEqual(sharesOf((share) => shown(25 * share ** 2)), [1, SHARES[1], 1, SHARES[1]], 'a slow device draws fewer, and asks for all of them once more');
-  assert.deepEqual(sharesOf((share) => shown(50 * share ** 2)).at(-1), SHARES[2], 'a very slow one gets the least');
+  assert.deepEqual(minutesOf((share) => shown(12 * share ** 2)).shares, [1], 'a device that is in time draws all pixels');
+  assert.deepEqual(minutesOf((share) => shown(12 * share ** 2 + (chance() < 0.05 ? 30 : 0))).shares, [1], 'a late frame now and then changes nothing');
+  assert.deepEqual(minutesOf(() => 33.3).shares, [...SHARES, 1], 'a phone that saves its battery draws all pixels again, and for good');
+  assert.deepEqual(minutesOf(() => (chance() < 0.4 ? 40 : 16.7)).shares, [...SHARES, 1], 'so does a device that something else holds up');
+  assert.equal(minutesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).last, 1, 'one that was very busy gets all pixels back, too');
+  for (const often of [15, 8, 6]) { // One of so many frames is late from then on, with which a device keeps all pixels from the start.
+    let count = 0;
+    assert.equal(minutesOf((share, second) => (second < 3 ? shown(50 * share ** 2) : ++count % often ? 16.7 : 33.3)).last, 1, `one that was very busy, and is late with one of ${often} frames afterwards, gets all pixels back`);
+  }
+  { // Three times in time count for more pixels when no late ones are between them.
+    const got = [], ease = createEase((share) => got.push(share), 0.85), look = (ms, times = 1) => { for (let i = 0; i < 30 * times; i++) ease(ms); };
+    look(60);
+    for (let i = 0; i < 3; i++) ease(16.7);
+    look(16.7, 2);
+    look(33.3, 6);
+    look(16.7);
+    assert.deepEqual(got, [0.85], 'the device was late a moment ago, and gets no more pixels yet');
+    look(16.7, 2);
+    assert.deepEqual(got, [0.85, 1], 'it was in time three times in a row, and gets them');
+  }
+  const slow = minutesOf((share) => shown(25 * share ** 2)), verySlow = minutesOf((share) => shown(50 * share ** 2));
+  assert.ok(slow.last >= 0.7 && slow.last < 1 && slow.late < 0.05, `a slow device draws ${slow.last} of the pixels, and is late with ${(100 * slow.late).toFixed(0)} % of its frames`);
+  assert.ok(verySlow.last <= 0.6 && verySlow.late < 0.05, `a very slow one draws ${verySlow.last}, and is late with ${(100 * verySlow.late).toFixed(0)} %`);
+  assert.equal(Math.min(...minutesOf((share) => shown(50 * share ** 2), 0.7).shares), 0.7, 'a computer never draws less than 0.7 of its pixels along each side');
+  // A phone that is late in some scenes only: the first of them do not decide for all.
+  for (const [first, second] of [[26, 12], [12, 26], [40, 20]]) {
+    const { late, shares } = minutesOf((share, now) => shown((now % 16 < 8 ? first : second) * share ** 2));
+    assert.ok(late < 0.08 && shares.includes(0.7), `scenes that take ${first} and ${second} ms: ${(100 * late).toFixed(0)} % of the frames are late`);
+  }
 }
 
 // ---- Curves ----
@@ -91,8 +113,9 @@ for (const [name, table, length] of [['the scroll position', scroll, WINDOWS], [
   }
   for (const time of steps(0, END, 480)) near(table.at(table.inverse(time)), time, 1e-6, `${name}: back to the time ${time}`);
 }
-// "Watch in a minute", says the button.
-assert.ok(SECONDS >= 50 && SECONDS <= 65, `the film takes ${SECONDS} seconds, not about a minute`);
+// "Play (40 s)", says the button.
+assert.equal(SECONDS.toFixed(1), '40.0', `the film takes ${SECONDS} seconds, and the button says 40`);
+for (const time of steps(0, 6, 120)) assert.ok(Math.max(1 - smooth(...WORDS.see.slice(2), time), smooth(...ROUNDS, time)) > 0.5, `at ${time} there is no button that lets the page go on`);
 {
   const made = through(paceOf()), off = Math.max(...Array.from({ length: Math.ceil(SECONDS * 10) }, (_, i) => Math.abs(made.at(i / 10) - play.at(i / 10))));
   assert.ok(off < 0.1, `the pace of the film that goes on by itself is ${off.toFixed(2)} away from what its timetable and the machine give (node art/film/make.mjs pace)`);
@@ -118,8 +141,9 @@ for (const name of NAMES) {
   if (answer) assert.ok(isThere <= answer[0] && answer[0] < answer[1] && answer[1] <= goes, `the answer of ${name} comes from ${answer.join(' to ')}, not while its first line is there`);
   if (offer) assert.ok(answer[1] <= offer[0] && offer[0] < offer[1] && offer[1] <= goes, `the button of ${name} comes from ${offer.join(' to ')}, not after the answer`);
   // The reader who lets the page scroll by itself has the time to read each of them, and the one who scrolls does not pass
-  // by them. But nobody waits for them either: two lines are read in a second.
-  for (const [table, unit, least] of [[play, 'seconds', { first: 1, both: 1.9, answer: 2, button: 2.4 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.35, button: 0.4 }]]) {
+  // by them. But nobody waits for them either: two lines are read in a second. Whoever wants to look longer stops the film
+  // with a press anywhere, and the button stays.
+  for (const [table, unit, least] of [[play, 'seconds', { first: 0.8, both: 1.3, answer: 1.4, button: 1.2 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.35, button: 0.4 }]]) {
     const for_ = (from, to) => table.inverse(Math.min(END, to)) - table.inverse(from), tell = (what, long, most) => assert.ok(long >= most, `${what} of ${name} for ${long.toFixed(2)} ${unit}, under ${most}`);
     if (SCENES.includes(name)) tell('one sees the first line alone', for_(comes, answer[0]), least.first);
     if (name !== 'see' && name !== 'hand') tell('one sees both lines', for_(answer?.[1] ?? isThere, goes), answer ? least.answer : least.both);
@@ -135,11 +159,11 @@ for (const name of NAMES) {
   const [, from, to] = /\['lines'\] = dict\(\s*route=k\(t, \(([\d.]+), 0\), \(([\d.]+), 1\)\)/.exec(read('art/film/timeline.py')).map(Number);
   const turned = (time) => smooth(0, 1, smooth(from, to, time)), at = (share) => steps(from, to, 1000).find((time) => turned(time) >= share); // set_line() in art/film/rig.py
   const [turns, stands] = [at(0.1), at(0.9)], sec = (time) => play.inverse(time);
-  assert.ok(sec(turns) - sec(31.6) >= 1.4, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 1.4`);
+  assert.ok(sec(turns) - sec(31.6) >= 0.85, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 0.85`);
   assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
-  assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.9, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.9`);
+  assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.5, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.5`);
   // The camera is still while the heading goes on and is read, and leaves at 34.5.
-  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 1.1, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 1.1`);
+  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 0.65, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 0.65`);
   // The first line of the heading can be read before it steps back for the line on the machine.
   assert.ok(sec(READS.route[0]) - sec(WORDS.route[1]) >= 1 && READS.route[1] <= 31.6, `the heading steps back from ${READS.route.join(' to ')}`);
 }
@@ -172,13 +196,13 @@ assert.ok(isWhole('hand', END) && isWhole('hand', ANSWER), 'the words at the end
     if (i) assert.ok(from[i] >= WORDS[PARTS[i - 1]].at(-1) && from[i] <= WORDS[name][0], `for page.js, ${name} starts at ${from[i]}, not between the words of ${PARTS[i - 1]} and its own`);
   });
 }
-// Where the parts stand below each other, a scene has a picture of the moment after its answer, and the scenes with more
-// to see one of the moment before it. The whole heading is there in both.
+// Where the parts stand below each other, a scene has a picture of a moment at which what its second line says has happened,
+// and the scenes with more to see one of the moment before it. The whole heading is there in both.
 assert.deepEqual(Object.keys(PANELS), [...SCENES, 'hand'], 'every scene and the end of the page have their pictures');
 for (const name of SCENES) {
   Object.entries(PANELS[name]).forEach(([picture, time], i, all) => {
     const isAfter = i === all.length - 1;
-    assert.ok(isWhole(name, time) && (isAfter ? time >= ANSWERS[name][1] : time < ANSWERS[name][0]), `the picture ${picture} is of ${time}, not of ${isAfter ? 'after' : 'before'} the answer of ${name}`);
+    assert.ok(isWhole(name, time) && (isAfter ? time > ANSWERS[name][0] : time < ANSWERS[name][0]), `the picture ${picture} is of ${time}, not of ${isAfter ? 'after' : 'before'} the answer of ${name}`);
   });
 }
 assert.deepEqual(PANELS.hand, { hand: END });
@@ -416,6 +440,9 @@ try {
     assert.ok(far > 1 && Math.hypot(right / PICTURE[form].shape + 0.5 - first[0], 0.5 - up - first[1]) < 0.05, `the camera of ${form} sees the middle of the machine at ${right}, ${up}`);
     // The lights that fly: none in the first screen, one on its way into the intake, and nothing that ends behind the camera
     const lit = (time) => lightsAt(machine, time, cameraAt(machine, time)), own = (time) => lit(time).filter(({ kind }) => kind < 4);
+    // What flies while the run goes slower looks like pictures that come late.
+    const mean = END / SECONDS / 3, slow = steps(0, SECONDS - 0.1, 10 * SECONDS).map((second) => [play.at(second), (play.at(second + 0.1) - play.at(second)) / 0.1]).find(([time, speed]) => speed < mean && own(time).some(({ strength }) => strength > 0.2));
+    assert.ok(!slow, `${form}: at ${slow?.[0].toFixed(1)}, a light flies while the run has ${slow?.[1].toFixed(2)} of the time of the film in a second, under ${mean.toFixed(2)}`);
     assert.deepEqual([own(0).length, own(11.2).length], [0, 1], `the lights of ${form} at 0 and at 11.2`);
     let last = [], images = 0;
     for (const time of steps(0, END, 6000)) {

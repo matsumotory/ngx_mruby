@@ -65,6 +65,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
     <section class="part see" data-words="see" aria-labelledby="_top">
       <p class="sr-only">{t.engine}</p>
       <i class="behind" data-paint aria-hidden="true"></i>
+      <i class="fall" data-paint aria-hidden="true"><i></i></i>
       <div class="words">
         <h1 id="_top" set:html={large(t.title)} />
         <button type="button" class="pill watch" data-run><Fragment set:html={ICONS.start} /><span>{t.watch}</span></button>
@@ -80,6 +81,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
           ))}
         </div>
       </div>
+      <div class="scroll">{t.scroll}</div>
     </section>
 
     <div class="part film-only" data-words="enter">

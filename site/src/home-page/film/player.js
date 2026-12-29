@@ -5,7 +5,7 @@
 import { clamp, mix, smooth } from './curve.js';
 import { createEase } from './ease.js';
 import { FAR } from './line.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, ROUNDS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -22,7 +22,9 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   let film = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
   let parked = null, hasSign = false; // a small picture stands for a part of the way
   let taken = 0; // the bytes that have come for the film in the other form, before the window got this one
-  const ease = createEase((share) => film.screen.ease(share));
+  let share = 1; // of the pixels along each side, while something moves (ease.js)
+  // One sees the pixels of a computer and of a tablet, and not those of a phone: only that goes down to half of them.
+  const ease = createEase((to) => { share = to; }, devicePixelRatio < 2.5 ? 0.7 : 0.5);
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -56,6 +58,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       style.setProperty('--k', shown);
       part.element.toggleAttribute('data-goes', time > part.at[2]);
       part.element.toggleAttribute('data-shown', shown > 0.5);
+      part.element.toggleAttribute('data-gone', !shown);
     }
     // In a tall window the title goes and the next words come over the floor, in which one sees the ruby once more. The dark
     // behind both of them stays in between, or that light would be the first thing to look at.
@@ -65,7 +68,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     }
     shade.style.opacity = most;
     shade.parentElement.style.setProperty('--names', words.at(-1).shown);
-    remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
+    remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(...ROUNDS, time) * 100) / 100, isAtEnd: time > END - 0.4 });
   }
   const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, topics, license, behind] = ['.scene .words', '.handover', '.more', '.see .behind'].map((part) => stage.querySelector(part));
   const isNarrow = matchMedia('(max-width: 37.4375em)'); // There the topics stand below the last ruby, and not in it (home.css).
@@ -157,6 +160,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
     if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
     const moved = time - before;
+    if (!('ngxFilmAnyway' in window)) film?.screen.ease(isDone ? 1 : share); // Who rests sees all pixels of the screen.
     draw(moved);
     showWords();
     dataset.time = time.toFixed(2);

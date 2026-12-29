@@ -14,7 +14,8 @@
 //
 // The motion is checked against "The pictures of the home page": the lights
 // after the load are painted layers and the words of the first screen, run
-// once and end within five seconds in the finished photograph. Reduced motion,
+// once and end within five seconds in the finished photograph. One light goes
+// on: the one that runs down to the lower edge of the window. Reduced motion,
 // a low window, print, a page without JavaScript and a browser without WebGL 2
 // or without a decoder show the finished pictures and load nothing of the film.
 //
@@ -113,7 +114,7 @@ const measure = (page) => page.evaluate((rubies) => {
     viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
     isFilm: 'film' in dataset, hasScripts: 'homeScript' in dataset, scroll: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
     header: edges('.home-header'), footer: edges('.home-footer'), topics: shown('.handover').map(box)[0]?.top, items: shown('.home-header > *').map(box),
-    title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), samples: shown('.schemes label').map(box),
+    title: shown('.home h1 .phrase').map(line), buttons: shown('.watch').map(box), hints: shown('.scroll').map(line), samples: shown('.schemes label').map(box),
     ruby: { x: photo.left + x * photo.width, y: photo.top + y * photo.height, radius: radius * photo.width },
     left: [...shown(':is(.home h1, .scene h2) .phrase').map((el) => [el.textContent, line(el).left]), ...shown('.home-header .site-title, .watch').map((el) => [el.className, box(el).left])],
     parts: shown('.part').map((part) => ({
@@ -139,15 +140,15 @@ async function checkSideways(page, what) {
 // Two boxes that meet may share a pixel through rounding.
 const overlaps = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
 /**
- * The first screen: the header, the title, what one can press and the ruby,
+ * The first screen: the header, the title, what one can press, the line that says that one can scroll, and the ruby,
  * none over another. A low window scrolls, and there a much larger text may
  * stand on the ruby, which is dark behind it.
  */
 function checkFirst(got, isLow, isLargeText = false) {
-  const { viewport, title, buttons, samples, items, ruby } = got;
-  assert.deepEqual([title.length >= 2, samples.length, buttons.length], [true, got.hasScripts ? SCHEMES.length : 0, got.isFilm ? 1 : 0], 'the title, with scripts the samples of the paints, and for the film its button are there');
+  const { viewport, title, buttons, hints, samples, items, ruby } = got;
+  assert.deepEqual([title.length >= 2, samples.length, buttons.length, hints.length], [true, got.hasScripts ? SCHEMES.length : 0, ...(got.isFilm ? [1, 1] : [0, 0])], 'the title, with scripts the samples of the paints, and for the film its button and the line below it are there');
   const stone = { left: ruby.x - ruby.radius, right: ruby.x + ruby.radius, top: ruby.y - ruby.radius, bottom: ruby.y + ruby.radius };
-  const parts = [['the ruby', stone], ...title.map((line) => ['the title', line]), ...buttons.map((button) => ['the button', button]), ...samples.map((box) => ['a sample of paint', box]), ...items.map((box) => ['the header', box])];
+  const parts = [['the ruby', stone], ...title.map((line) => ['the title', line]), ...buttons.map((button) => ['the button', button]), ...hints.map((hint) => ['the line on scrolling', hint]), ...samples.map((box) => ['a sample of paint', box]), ...items.map((box) => ['the header', box])];
   for (const [i, [what, part]] of parts.entries()) {
     if (!i && isLargeText) continue;
     if (i) assert.ok(part.left >= 0 && part.right <= viewport.client + 0.5, `${what} is cut at the edge of the screen (${part.left.toFixed(0)} to ${part.right.toFixed(0)})`);
@@ -243,18 +244,68 @@ async function checkHeader(page, what, least) {
 const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
   const { endTime, iterations } = a.effect.getComputedTiming(), target = a.effect.target;
   const isLight = !!target.closest('.photo[data-paint]');
-  return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
+  return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, isFall: !!target.closest('.fall[data-paint]'), end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
 }));
+// The light that runs down on the first screen is the one thing that does not end by itself.
+const others = async (page) => (await animations(page)).filter(({ isFall }) => !isFall);
 const layers = (page) => page.evaluate(() => {
   const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit), blurred = getComputedStyle(document.querySelector('.photo'), '::before');
   return {
     isBlurredOver: 'film' in document.documentElement.dataset && blurred.display !== 'none' && blurred.opacity !== '0',
     extra: [...document.querySelectorAll('.photo > :not(.lit, noscript)')].filter((element) => element.checkVisibility()).length,
     isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
-    dim: [...document.querySelectorAll('.see .words :is(h1, .phrase, .watch, .schemes)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
+    dim: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
   };
 });
 const FINISHED = { isBlurredOver: false, extra: 0, isWhole: true, dim: 0 };
+
+/** The red light in the photograph, down from the lens below the ruby: where it begins, in px of the window. The words are away meanwhile. */
+async function lensIn(page) {
+  await page.waitForFunction(() => document.documentElement.dataset.lights === 'done', null, { timeout: 20_000 }); // Until then it can be the small blurred one.
+  const { x, from } = await page.evaluate(() => {
+    const photo = document.querySelector('.photo'), { left, top } = getComputedStyle(photo), { width, height } = photo.getBoundingClientRect();
+    return { x: Math.round(parseFloat(left)), from: Math.round(parseFloat(top) + height * (width < height ? 0.09 : 0.15)) }; // The ruby is red, too.
+  });
+  const style = await page.addStyleTag({ content: '.see > *, .home-header { visibility: hidden !important; }' });
+  const { data, info: { width, height, channels } } = await sharp(await page.screenshot({ scale: 'css' })).raw().toBuffer({ resolveWithObject: true });
+  await style.evaluate((element) => element.remove());
+  const isRed = (y) => { for (let i = (y * width + x - 3) * channels, end = i + 7 * channels; i < end; i += channels) if (data[i] - Math.max(data[i + 1], data[i + 2]) > 70) return true; return false; };
+  let first = from, longest = [0, 0];
+  for (let y = from; y <= height; y++) if (y === height || !isRed(y)) { if (y - first > longest[1] - longest[0]) longest = [first, y]; first = y + 1; }
+  return longest[0];
+}
+
+/** What leads down: a light runs from the lens below the ruby to the lower edge of the window, on the red light there, and moves nothing else. */
+async function checkFall(page) {
+  if (!await page.evaluate(() => document.querySelector('.fall').getClientRects().length)) { // no room for it beside the button
+    await page.waitForFunction(() => document.documentElement.dataset.lights === 'done', null, { timeout: 20_000 });
+    return assert.deepEqual(await animations(page), [], 'a light that is not there runs on');
+  }
+  await page.waitForFunction(() => document.querySelector('.fall i').getAnimations().length, null, { timeout: 10_000 }).catch(() => assert.fail('no light runs down'));
+  const { runs, ways, box, isStill, height } = await page.evaluate(() => {
+    const at = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return [left, top, right, bottom]; }, fall = document.querySelector('.fall'), light = fall.firstElementChild, runs = light.getAnimations();
+    const places = () => [...document.querySelectorAll('.see :is(h1, .watch, .schemes, .scroll)')].map(at).join(' '), before = places(), ways = [];
+    for (const share of [0.1, 0.3, 0.5, 0.7]) {
+      for (const run of runs) { const { delay, duration } = run.effect.getTiming(); run.pause(); run.currentTime = delay + share * duration; }
+      ways.push(at(light)[3]);
+    }
+    const isStill = before === places();
+    for (const run of runs) run.play();
+    const NOT_MOVED = ['offset', 'computedOffset', 'easing', 'composite'];
+    return { runs: runs.map(({ effect }) => [effect.getTiming().iterations === Infinity, Object.keys(effect.getKeyframes()[0]).filter((name) => !NOT_MOVED.includes(name)).join()]), ways, box: at(fall), isStill, height: innerHeight };
+  });
+  assert.deepEqual(runs, [[true, 'transform']], 'one light runs down, again and again, and only its place changes');
+  assert.ok(isStill, 'the light that runs down moves something else');
+  assert.ok(ways.every((way, n) => !n || way > ways[n - 1] + 10), `the light does not run down: ${ways.map(Math.round)}`);
+  const lens = await lensIn(page);
+  assert.ok(Math.abs(box[1] - lens) <= 12, `the light begins ${Math.round(box[1])} px below the upper edge of the window, and the lens is at ${lens}`);
+  if (height >= 560) assert.ok(box[3] >= height - 1, `the light ends ${Math.round(box[3])} px below the upper edge of the window, which is ${height} px high`);
+}
+/** The first thing that a reader does ends it, after one more way to the edge. */
+async function checkFallEnds(page, act) {
+  await act();
+  await page.waitForFunction(() => !document.getAnimations().length, null, { timeout: 6000 }).catch(() => assert.fail('a light goes on although the reader has done something'));
+}
 
 async function checkMotion(page, isCalm) {
   if (isCalm) {
@@ -271,8 +322,10 @@ async function checkMotion(page, isCalm) {
   assert.equal((await layers(page)).dim, 0, 'the words of the first screen do not wait for the light');
   await page.waitForTimeout(MOTION_END);
   // A processor that imitates a graphics processor makes the programs of the film meanwhile, and holds the frames up.
-  for (let i = 0; i < 10 && (await animations(page)).length; i++) await page.waitForTimeout(MOTION_END / 10);
-  assert.deepEqual(await animations(page), [], 'nothing moves on its own when the light has passed');
+  for (let i = 0; i < 10 && (await others(page)).length; i++) await page.waitForTimeout(MOTION_END / 10);
+  assert.deepEqual(await others(page), [], 'nothing moves on its own when the light has passed, but the one that runs down');
+  await checkFall(page);
+  await checkFallEnds(page, () => page.keyboard.press('Shift'));
   assert.deepEqual(await layers(page), FINISHED, 'the light ends in the finished photograph, with all of the words');
 }
 
@@ -286,7 +339,7 @@ async function checkFirstPaint(page, url) {
   const got = await page.evaluate(() => {
     const isSeen = (element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }), photo = getComputedStyle(document.querySelector('.photo'), '::before');
     return {
-      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
+      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
       others: [...document.querySelectorAll('.part:not(.see) :is(.phrase, button, a)')].filter(isSeen).map((element) => element.textContent.trim()),
       isBlurredThere: photo.display !== 'none' && photo.backgroundImage.startsWith('url("data:'),
     };
@@ -731,7 +784,7 @@ async function checkCardContrast(page) {
 // ---- Browsers that can do less ----
 /** Without scripts, the page has all of its parts, and its asks open their cards. */
 async function checkNoScript(page, lang) {
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
+  assert.equal(await page.locator(':is(.watch, .schemes, .scroll, .rounds, .handover, .more, .try):visible').count(), 0, 'without scripts, there is nothing to press that needs them');
   assert.deepEqual(await layers(page), FINISHED, 'without scripts, the first picture is finished');
   await page.emulateMedia({ reducedMotion: 'reduce' }); // The cards come and go at once.
   await pillOf(page).click();
@@ -791,7 +844,7 @@ async function checkLateScript(page, lang, url) {
   const list = page.locator('.ask-list button'), card = page.locator(`#card-${IDS[1]}`);
   await list.first().waitFor({ timeout: 15_000 }).catch(() => assert.fail('when the script of the page does not come, there is no list of the asks'));
   assert.equal(await list.count(), IDS.length, 'the list has all asks');
-  assert.equal(await page.locator(':is(.watch, .schemes, .rounds, .handover, .more, .try):visible').count(), 0, 'there is nothing to press that needs the script');
+  assert.equal(await page.locator(':is(.watch, .schemes, .scroll, .rounds, .handover, .more, .try):visible').count(), 0, 'there is nothing to press that needs the script');
   assert.equal(await isFilm(page), false, 'without its script, the page has no film');
   await list.nth(1).click();
   await card.waitFor();
@@ -1095,6 +1148,7 @@ async function checkRoute(browser, engine, route) {
       await checkSideways(page, what);
       if (await isFilm(page)) {
         await checkCuts(page, what, '.home-header, .see');
+        await checkFall(page);
         for (const [name, [, isThere, goes]] of Object.entries(WORDS).slice(1)) {
           // With its answer and its button, where it has them
           await goToTime(page, Math.min(END, goes, Math.max(isThere, ANSWERS[name]?.[1] ?? 0, OFFERS[name]?.[1] ?? 0) + 0.1));
