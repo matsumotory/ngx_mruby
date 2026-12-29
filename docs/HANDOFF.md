@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (15:20 JST)
+## State as of 2026-12-29 (20:15 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `8f47235ec1`, the merge of
-  [#1125](https://github.com/matsumotory/ngx_mruby/pull/1125), when the pull
+  at `1bd3cb8113`, the merge of
+  [#1133](https://github.com/matsumotory/ngx_mruby/pull/1133), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,9 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, on how the way around the
-  machine starts, stops and goes fast (`site/DESIGN.md`, "The way through the
-  home page").
+- Open pull requests: the one that brings this text, with a correction of
+  `site/scripts/check-css.mjs`.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -6048,14 +6047,18 @@ checking whether a decision fits the evidence and requirements.
 ## Work in progress
 
 - **The way around the machine on the home page.** Since #1124, its pictures have
-  the pixels of the screen, and the browser draws the machine between them. What is
-  still soft where the camera turns is not the compression, but the blur of the
-  camera, the last number of each line of `PC` and `PHONE` in
-  `site/art/film/timeline.py`: with about a third of it, the letters on the machine
-  can be read there. Next step: the pictures with that blur, first for a phone, then
-  for a computer, with up to 10 MB more for a reader who sees the whole way. After
-  that, motion that is not needed goes. `site/art/README.md` says how the pictures are
-  made again.
+  the pixels of the screen, and the browser draws the machine between them. #1126 to
+  #1133 followed: how it starts, stops and goes fast, the light that leads down on the
+  first screen, less work for each frame, a run of 40 seconds, and pictures for a phone
+  with a third of the blur of the camera. Next step: the pictures for a computer in the
+  same way: a third of the last number of each line of `PC` in
+  `site/art/film/timeline.py`, with 48 light paths a pixel up to 9 of the time of the
+  film, 6 up to 103 and 16 from there (`paths` in `site/art/film/make.mjs`), and with
+  45 MB at most for a reader who sees the whole way. After that, the places where one
+  scene goes over into the next (at 55, 70, 100 and 105 of that time): two scenes are
+  drawn there, and a phone with 402 x 690 px at 3 pixels each showed 44 to 52 frames a
+  second. In a whole run, 91 of its 3527 frames came late. `site/art/README.md` says
+  how the pictures are made again.
 - To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
   `next` (the check reads each commit of the branch).
