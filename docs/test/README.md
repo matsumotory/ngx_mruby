@@ -1115,8 +1115,8 @@ written (`test/t/cases/_event_change_busy.rb`) has an nginx of its own, too. An 
 8 MiB waits behind `limit_rate 1`, the debug log says that it has reached the write
 filter, and then the client closes the connection. The blocks of these events come from
 `malloc`, which neither the count of the request pool nor that of mruby has, so that the
-case compares the memory of the process: after four requests, sixteen more may add 32 MiB,
-and add 128 MiB when the blocks are not given back.
+case compares the memory of the process: after four requests, sixteen more may add 32 MiB.
+They added 128 MiB in a build that did not give the blocks back.
 
 `sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
 value other than `K/N` stops, that `test.yml` runs every part of a cell under
