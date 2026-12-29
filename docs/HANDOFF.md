@@ -6084,9 +6084,10 @@ checking whether a decision fits the evidence and requirements.
   needs once only done there, and a run that keeps the screen on.
   `https://ngx.mruby.org/#measure` says for each second how many frames are late. With the
   version of #1145, an iPhone 17 Pro (402 x 690 px at 3 pixels each) had none for 19
-  seconds, and then 32, 83 and 151 of about 1190 until the end of three runs. In that
-  second the token limit bursts, with eight lights at once. So neither the answer of the
-  graphics processor (#1144) nor the number of pixels (#1145) had been the reason. #1146
+  seconds, and then late ones until the end of each run: 83 of 2283, 151 of 2149 and, with
+  fewer pixels from the start, 32 of 2338. In the 19th
+  second the token limit bursts, with eight lights at once. The number of pixels, which
+  #1145 took for the reason, changed only after the first late frames. #1146
   takes 21 to 43 % off the time of the heavy scenes on a phone, and up to 33 % on a
   computer, with the same picture: the dark beyond the edge of a picture had taken up to
   half of it. On a screen with 120 frames a second and 3024 x 1714 pixels, 2 of 4793

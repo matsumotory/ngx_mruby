@@ -700,7 +700,8 @@ goes on by itself.
   where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
   one of CSS, where nobody sees a step. Together that is a third of the time less.
 - **No scene costs much more than the others.** An iPhone 17 Pro was late with none of its
-  frames for 19 seconds, and then with 32 to 151 of 1190 until the end of the run. In
+  frames for 19 seconds, and then until the end of the run: with 83 of 2283, 151 of 2149
+  and, with fewer pixels from the start, 32 of 2338. In
   that second the token limit bursts, with eight lights at once. Their glow is made in a
   sixteenth of the points now, and what the weak ones light up comes from the places of the
   strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:

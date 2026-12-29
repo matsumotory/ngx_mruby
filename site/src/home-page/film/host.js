@@ -42,7 +42,7 @@ async function askMedia(url, options, length) {
   try {
     const answer = await fetch(MEDIA + url, { ...options, signal: own.signal });
     hear();
-    if (answer.ok) return { ok: true, arrayBuffer: () => read(answer) };
+    if (answer.ok) return { ok: true, url: answer.url, arrayBuffer: () => read(answer) };
   } catch { /* It goes on with the host of the page. */ }
   end();
   return null;

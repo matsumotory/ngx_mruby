@@ -108,6 +108,7 @@ async function measure() {
   lines.push('', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
   tell();
   box.dataset.done = '';
+  player.goTo(0); // Whoever loads the page again measures from the first screen on.
   (await light)?.release();
 }
 measure().catch((error) => tell(`${error.name}: ${error.message}`));
