@@ -89,7 +89,7 @@ vec3 colorOf(sampler2D light, sampler2D tint, vec2 at) { return whole(sharp(ligh
 vec3 beside(sampler2D map, sampler2D light, sampler2D tint, vec2 at, float own) {
   vec2 e = 1.0 / vec2(textureSize(map, 0)); vec4 sum = vec4(textureLod(light, at, 0.0).r, textureLod(tint, at, 0.0).rg, 1.0) * 1e-6;
   for (int i = 0; i < 40; i++) {
-    float t = float(i % 8) * 0.7853982 + 0.39, r = exp2(float(i / 8 + 1)); vec2 way = e * vec2(cos(t), sin(t)), p = clamp(at + way * (r + 3.0), 0.0, 1.0);
+    float t = float(i % 8) * 0.7853982 + 0.39, r = 2.0 * exp2(float(i / 8) * 1.04); vec2 way = e * vec2(cos(t), sin(t)), p = clamp(at + way * (r + 3.0), 0.0, 1.0);
     sum += vec4(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg, 1.0) * step(max(nearAt(map, at + way * r), nearAt(map, at + way * (r + 5.0))), own * 1.012) / (r * r * r);
   }
   return whole(sum.x / sum.w, sum.yz / sum.w);

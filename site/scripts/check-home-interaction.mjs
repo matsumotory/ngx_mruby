@@ -26,7 +26,7 @@ import { chromium, webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './lib/serve.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
-import { allowFilm, areWhole, isFilm, turnTo } from './lib/home-film.mjs';
+import { allowFilm, areWhole, GRAPHICS, isFilm, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
 import { contrasts, linesOf } from './lib/text-contrast.mjs';
 import { themeColors } from './lib/tokens.mjs';
@@ -1172,7 +1172,7 @@ async function checkEngine(browser, engine) {
 
 try {
   await Promise.all(engines.map(async (engine) => {
-    const browser = await engine.launch();
+    const browser = await engine.launch(engine === chromium ? { args: GRAPHICS } : {});
     try {
       await Promise.all([...routes.map((route) => checkRoute(browser, engine, route)), checkEngine(browser, engine)]);
     } finally {
@@ -1180,7 +1180,7 @@ try {
     }
   }));
   // Text of twice the size through the setting of the browser, which the widths and heights of the styles follow
-  const large = await chromium.launch({ args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] });
+  const large = await chromium.launch({ args: [...GRAPHICS, '--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] });
   try {
     if (engines.includes(chromium)) for (const route of routes) for (const [width, height] of LARGE_TEXT) for (const reducedMotion of ['reduce', 'no-preference']) {
       const what = `with text of twice the size at ${width}x${height}`;

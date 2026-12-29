@@ -17,7 +17,7 @@ import { serve } from './lib/serve.mjs';
 import { PC, PHONE } from './lib/patterns.mjs';
 import { serveBadgeFixture } from './lib/project-badges.mjs';
 import { loadPictures } from './lib/home-stills.mjs';
-import { lightsAreOn } from './lib/home-film.mjs';
+import { GRAPHICS, lightsAreOn } from './lib/home-film.mjs';
 import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -143,7 +143,7 @@ async function main() {
       }
     }
     // The film, which has one palette, so that the theme changes nothing
-    const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'] });
+    const browser = await chromium.launch({ args: GRAPHICS });
     try {
       for (const [width, height] of [[PC.width, PC.height], [PHONE.width, 874]]) for (const lang of ['en', 'ja']) {
         const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 640 ? 2 : 1 });

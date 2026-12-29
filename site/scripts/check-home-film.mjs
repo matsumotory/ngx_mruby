@@ -37,7 +37,7 @@ import { LIST, askText } from '../src/home-page/asks.mjs';
 import { mix } from '../src/home-page/film/curve.js';
 import { ANSWER, ANSWERS, END, OFFERS, READS, SECONDS, WINDOWS, WORDS, play, scroll } from '../src/home-page/film/plan.js';
 import { HOME } from '../src/home-page/text.mjs';
-import { areWhole, turnTo } from './lib/home-film.mjs';
+import { areWhole, GRAPHICS, turnTo } from './lib/home-film.mjs';
 import { PHOTOGRAPHS } from './lib/home-photograph.mjs';
 import { serve } from './lib/serve.mjs';
 import { contrasts, linesOf } from './lib/text-contrast.mjs';
@@ -65,7 +65,7 @@ const TOGETHER = 6; // pages at the same time, which wait for the film for most 
 
 fs.mkdirSync(options.out, { recursive: true });
 const server = await serve(options.dist), home = `${server.url}/${LANG}/`;
-const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: GRAPHICS });
 const notes = [];
 
 // ---- The page ----
