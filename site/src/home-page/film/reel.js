@@ -32,6 +32,7 @@ const LEAD = 30;       // ms from a picture that is asked of the decoder to the 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
 const ALL_TOGETHER = 8; // files that come at the same time while the first screen waits for all of them
 const PATIENT = 8000;  // ms that it waits for the largest ones
+const LENT = [6, 90];  // frames of the screen, and ms, for which a picture stays open after the graphics processor has got it
 const ROOMS = 18;      // pictures that are on the graphics processor at the same time: those of three runs
 const LONGEST = 12000; // ms that it waits at all
 const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
@@ -47,7 +48,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
   const pictures = new Map(); // picture => { room, size }
   const arrived = [];         // pictures that are taken apart and not yet on the graphics processor: { i, size, frame }
-  const lent = [];            // those that the graphics processor may still have to read: { frame, isRead }
+  const lent = [];            // those that the graphics processor may still have to read: { frame, since, at }
   const free = [], decoders = [], work = []; // rooms for pictures, and for each size its decoder and the ms that it needs for a run
   const runOf = (i) => {
     let run = runs.length - 1;
@@ -106,10 +107,10 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       await new Promise((after) => { requestAnimationFrame(after); });
       if (!isBringingAll || isBroken) break; // The window has got other pictures meanwhile, or the page shows its parts.
       const room = screen.room();
-      lent.push({ frame: frame.clone(), isRead: screen.take(room, frame, times[i]) });
+      screen.take(room, frame, times[i]);
       free.push(room);
     }
-    frame.close();
+    lend(frame);
     giveRestBack();
     furnished();
   }
@@ -233,7 +234,8 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       if (!old || old.size < size) {
         const room = old?.room ?? free.pop() ?? screen.room();
         try {
-          lent.push({ frame, isRead: screen.take(room, frame, times[i]) });
+          screen.take(room, frame, times[i]);
+          lend(frame);
           pictures.set(i, { room, size });
           if (isBringingAll && !isFurnishing) furnish(frame.clone(), i, room);
           continue;
@@ -246,11 +248,17 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     }
   }
   /**
-   * Gives those back that the graphics processor has read. It does so later than the page asks for it, and the decoder puts
-   * the next picture in the place of one that is closed: on a busy phone, a picture then had what a later one shows.
+   * The graphics processor reads a picture later than the page asks for it, and the decoder puts the next one in the place of
+   * one that is closed: on a busy phone, a picture then had what a later one shows. So each stays open for as long as the
+   * graphics processor can be behind. To ask it whether it has read one, Safari waits until it has done all that it was told
+   * before. An iPhone needed 5 to 9 ms for that with each picture, and was late with those frames.
    */
+  let frames = 0;
+  function lend(frame) { lent.push({ frame, since: frames, at: performance.now() }); }
   function giveBack() {
-    for (let n = lent.length - 1; n >= 0; n--) if (lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
+    const now = performance.now(), [most, ms] = LENT;
+    frames++;
+    while (lent.length && frames - lent[0].since > most && now - lent[0].at > ms) lent.shift().frame.close();
   }
   /** No frame of the screen gives them back any more: the page shows its parts, or another form of the pictures. */
   function giveRestBack() {
