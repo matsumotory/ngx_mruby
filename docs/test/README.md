@@ -1976,7 +1976,8 @@ purpose (`ngx_cleanup_environment()` and
 `ngx_cleanup_environment_variable()` in `nginx.c`), and the connection and
 event arrays that
 `ngx_event_process_init()` allocates in a worker process (the nginx of
-`test/t/cases/_workers.rb`, "Several workers and reloads" above). The
+`test/t/cases/_workers.rb`, "Several workers and reloads" above) or in a single
+one. The
 environment is an array, definitely lost in every cell (8 bytes, or 16
 bytes with the 1.30 line: seen on nginx 1.30.6, and `src/core/nginx.c`
 and `src/event/quic/ngx_event_quic_bpf.c` did not change up to 1.30.8),
@@ -1996,8 +1997,10 @@ pool that points at them and exits, and on the x86-64 runner valgrind
 reports them as definitely and indirectly lost (14,848 and 2 x 6,144
 bytes in each such worker, in the first CI run of #706), where the arm64
 container reports them as possibly lost. That entry needs the frame
-`ngx_worker_process_init`, so it does not cover the single process of the
-test nginx. The last entry is not a leak. In the cells that build OpenSSL from
+`ngx_worker_process_init`. The next one is for the same arrays of a single
+process: the nginx of `test/t/cases/hash_many_names.rb`, which also runs under
+valgrind, leaves no pointer to them on the x86-64 runner either (15,360 and
+2 x 6,144 bytes, in the first CI run of #1148). The last entry is not a leak. In the cells that build OpenSSL from
 source, valgrind 3.18.1 reports that the ranges of a `memcpy` overlap. The
 call is the `memmove` of mruby's `mrb_float_to_str()`, for which gcc emits a
 call to `__memmove_chk`, and `memmove` allows overlapping ranges (the nightly
