@@ -396,8 +396,10 @@ One machine, whose pictures go on with the scroll position. From the top:
    license. Until v3.0.0, the stable number leads to the v2 documentation.
 
 The header stays in the window: the logo, the documentation, the other
-language, and a button that opens the list of all topics. Two round buttons at the lower right let the page go on by itself and
-lead back to the start.
+language, and a button that opens the list of all topics. Two round buttons at the lower
+right let the page go on by itself and lead back to the start. The ring around the first
+one says how far one is, for who scrolls, too. They come while the button of the first
+screen goes, so that there is one at every moment.
 
 The links to documents, releases
 and the state of CI are on the [documentation index](../docs/README.md) and

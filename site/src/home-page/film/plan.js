@@ -39,6 +39,8 @@ export const WORDS = {
 export const ANSWERS = { route: [34.0, 34.2], budget: [65.0, 65.35], tools: [86.0, 86.25], key: [94.6, 95.3], name: [109.7, 110.1] };
 /** When the reader reads what stands on the machine: from then on, until the second line comes, the first one steps back. Two bright lines at a time draw the eyes to and fro. */
 export const READS = { route: [31.0, 31.5] };
+/** When the round buttons come: while the large one of the first screen goes. So there is one at every moment, and the ring around it says how far one is. */
+export const ROUNDS = [0.5, 1.6];
 /** When the button below it comes. It goes with the words. It is there in the larger picture at which the film rests nearby (site/art/film/times.py), or a reader who rests would lose it. */
 export const OFFERS = { route: [38.6, 39.1], budget: [65.39, 65.49], tools: [86.27, 86.35] };
 /** Which part a time belongs to: from the middle between the words of the one before and its own */

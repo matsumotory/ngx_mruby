@@ -5,7 +5,7 @@
 import { clamp, mix, smooth } from './curve.js';
 import { createEase } from './ease.js';
 import { FAR } from './line.js';
-import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
+import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, ROUNDS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
@@ -65,7 +65,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     }
     shade.style.opacity = most;
     shade.parentElement.style.setProperty('--names', words.at(-1).shown);
-    remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(2.6, 4.2, time) * 100) / 100, isAtEnd: time > END - 0.4 });
+    remote.show({ progress: play.inverse(Math.min(END, time)) / SECONDS, away: Math.round(smooth(...ROUNDS, time) * 100) / 100, isAtEnd: time > END - 0.4 });
   }
   const stage = canvas.closest('.stage'), header = document.querySelector('.home-header'), [heading, topics, license, behind] = ['.scene .words', '.handover', '.more', '.see .behind'].map((part) => stage.querySelector(part));
   const isNarrow = matchMedia('(max-width: 37.4375em)'); // There the topics stand below the last ruby, and not in it (home.css).

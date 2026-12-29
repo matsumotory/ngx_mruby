@@ -42,6 +42,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
   const pictures = new Map(); // picture => { room, size }
   const arrived = [];         // pictures that are taken apart and not yet on the graphics processor: { i, size, frame }
+  const lent = [];            // those that the graphics processor may still have to read: { frame, isRead }
   const free = [], decoders = [], work = []; // rooms for pictures, and for each size its decoder and the ms that it needs for a run
   const runOf = (i) => {
     let run = runs.length - 1;
@@ -177,8 +178,9 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       if (!old || old.size < size) {
         const room = old?.room ?? free.pop() ?? screen.room();
         try {
-          screen.take(room, frame, times[i]);
+          lent.push({ frame, isRead: screen.take(room, frame, times[i]) });
           pictures.set(i, { room, size });
+          continue;
         } catch (error) { // The browser cannot give a picture to WebGL.
           frame.close();
           return fail(error);
@@ -186,6 +188,13 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       }
       frame.close();
     }
+  }
+  /**
+   * Gives those back that the graphics processor has read. It does so later than the page asks for it, and the decoder puts
+   * the next picture in the place of one that is closed: on a busy phone, a picture then had what a later one shows.
+   */
+  function giveBack(isAll = false) {
+    for (let n = lent.length - 1; n >= 0; n--) if (isAll || lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
   }
   function fail(error) {
     if (isBroken) return;
@@ -288,6 +297,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       head = i;
       if (isElsewhere) ask();
       if (isElsewhere || !isWhole(runOf(i), SMALL)) next();
+      giveBack();
       put(place);
     },
     /** The reader will rest at the picture `place`, or goes on (null). With `isFar`, the film is about to leap over a scene to it. */
@@ -311,7 +321,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
     leave: () => drop(() => true),
     /** Pictures wait for the next frames of the screen. */
-    get isPutting() { return arrived.length > 0; },
+    get isPutting() { return arrived.length + lent.length > 0; },
     /** What is there, for the checks: the rate of the line, the time for a run of each size, and the size of the picture at `i` */
     get rate() { return line.rate; },
     work,
@@ -319,6 +329,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     close() {
       isBroken = true;
       drop(() => true);
+      giveBack(true);
       for (const { stopper } of files.values()) stopper?.abort();
       for (const decoder of decoders) if (decoder && decoder.state !== 'closed') decoder.close();
       for (const { room } of pictures.values()) screen.drop(room);
