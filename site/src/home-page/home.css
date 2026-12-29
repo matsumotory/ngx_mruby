@@ -747,6 +747,7 @@
 }
 @media (max-width: 24.9375em) {
   .watch {
+    gap: 8px;
     padding-inline: 12px 18px;
   }
 }

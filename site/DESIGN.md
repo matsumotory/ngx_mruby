@@ -377,10 +377,10 @@ One machine, whose pictures go on with the scroll position. From the top:
    the left edge, the end of the title, and the red light that falls from the engine. That
    light is what leads down. It goes on behind the title to the lower edge of the window,
    and a brighter one runs down in it, again and again, out of the lens below the ruby. On
-   a phone it is the line between two columns. On its left is the button that lets the page
-   go on by itself (約1分で見る, Play · 1 min), on its right are the three paints and, below
-   them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll to
-   move it). In a wide window the title and the button stand beside the engine, and the
+   a phone it is the line between two columns. On its left is the button 約1分で見る, Play
+   (1 min), which lets the page go on by itself. On its right are the three paints and,
+   below them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll
+   to move it). In a wide window the title and the button stand beside the engine, and the
    quiet words at the light, near the lower edge.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many

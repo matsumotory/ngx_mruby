@@ -98,7 +98,7 @@ for (const [name, table, length] of [['the scroll position', scroll, WINDOWS], [
   }
   for (const time of steps(0, END, 480)) near(table.at(table.inverse(time)), time, 1e-6, `${name}: back to the time ${time}`);
 }
-// "Play · 1 min", says the button.
+// "Play (1 min)", says the button.
 assert.ok(SECONDS >= 50 && SECONDS <= 65, `the film takes ${SECONDS} seconds, not about a minute`);
 for (const time of steps(0, 6, 120)) assert.ok(Math.max(1 - smooth(...WORDS.see.slice(2), time), smooth(...ROUNDS, time)) > 0.5, `at ${time} there is no button that lets the page go on`);
 {

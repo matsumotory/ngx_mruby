@@ -46,7 +46,7 @@ export const HOME = {
     by: 'Ryosuke Matsumoto',
     tryIt: 'Consult your agent', others: 'What to talk over',
     notes: { license: ['', 'Open source', ', MIT license'] },
-    watch: 'Play · 1 min', scroll: 'Scroll to move it', pause: 'Pause', replay: 'Watch again', top: 'Back to the start',
+    watch: 'Play (1 min)', scroll: 'Scroll to move it', pause: 'Pause', replay: 'Watch again', top: 'Back to the start',
     scheme: 'Paint', schemes: { midnight: 'Midnight', gunmetal: 'Gunmetal', candy: 'Candy' },
     enter: ['Requests from AI agents', 'go in here'],
     scenes: { route: ['To change the route,', 'edit one line of Ruby'], budget: ['Over the token limit,', 'the next call is refused'], tools: ['Without access,', 'an MCP call is refused'], key: ['With an allowed key,', 'the same call passes'] },
