@@ -131,6 +131,7 @@ async function limit(page, mbit, latency) {
   client.on('Network.dataReceived', ({ dataLength }) => { page.got.bytes += dataLength; });
   await client.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: mbit * 125_000, uploadThroughput: 125_000 });
 }
+const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
 /** Whether the first screen waits for the pictures of the way, the name of its button, and how far one can scroll and has scrolled */
 const waiting = (page) => page.evaluate(() => {
   const button = document.querySelector('.watch'), words = button.querySelector('span'), isWaiting = document.documentElement.dataset.loading === '';
@@ -515,7 +516,13 @@ const CASES = {
   async 'a window that is turned while the pictures come waits for its own ones'() {
     const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
     try {
-      const page = await open(context, { holds: true, prepare: (tab) => limit(tab, 80, 10) }), { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
+      // The list of the wide pictures comes late, when all of the tall ones are there.
+      const late = (tab) => tab.route((url) => /\/pc\.[^/]*\.json$/.test(url.pathname), async (route) => {
+        for (let i = 0; i < 300 && files('phone') < tall.length; i++) await sleep(20);
+        await sleep(600);
+        await route.continue().catch(() => {}); // The look may have ended.
+      });
+      const page = await open(context, { holds: true, prepare: async (tab) => { await limit(tab, 200, 10); await late(tab); } }), [{ runs }, { runs: tall }] = ['pc', 'phone'].map((form) => JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')));
       const files = (form) => new Set(page.asked.map((url) => BUNDLE.exec(url)).filter((found) => found?.[1] === form).map((found) => found[4])).size;
       for (let i = 0; i < 200 && files('phone') < 20; i++) await page.waitForTimeout(20);
       assert.ok((await waiting(page)).isWaiting && files('phone') >= 20, 'the pictures of the tall window do not come');
