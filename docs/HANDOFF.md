@@ -6052,13 +6052,16 @@ checking whether a decision fits the evidence and requirements.
   first screen, less work for each frame, a run of 40 seconds, and pictures for a phone
   with a third of the blur of the camera. Next step: the pictures for a computer in the
   same way: a third of the last number of each line of `PC` in
-  `site/art/film/timeline.py`, with 48 light paths a pixel up to 9 of the time of the
-  film, 6 up to 103 and 16 from there (`paths` in `site/art/film/make.mjs`), and with
-  45 MB at most for a reader who sees the whole way. After that, the places where one
-  scene goes over into the next (at 55, 70, 100 and 105 of that time): two scenes are
-  drawn there, and a phone with 402 x 690 px at 3 pixels each showed 44 to 52 frames a
-  second. In a whole run, 91 of its 3527 frames came late. `site/art/README.md` says
-  how the pictures are made again.
+  `site/art/film/timeline.py`, but for those at 0, 2.5, 117.4 and 120, where the way
+  meets the photograph and where it ends, with 48 light paths a pixel up to 9 of the
+  time of the film, 6 up to 103 and 16 from there (`paths` in `site/art/film/make.mjs`),
+  and with 45 MB at most for a reader who sees the whole way. After that, the places
+  where a phone shows fewer frames. One with 402 x 690 px at 3 pixels each had 91 late
+  frames of 3527 in a run of 61.5 seconds, and 44 to 52 frames a second at four places:
+  from 70 and from 100 on, the camera passes 43 to 60 of the largest pictures in a
+  second (52 to 69 since the run takes 40 seconds), from 105 on, up to eight lights fly,
+  and from 55 on, the glass tube fills. `site/art/README.md` says how the pictures are
+  made again.
 - To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
   `next` (the check reads each commit of the branch).
