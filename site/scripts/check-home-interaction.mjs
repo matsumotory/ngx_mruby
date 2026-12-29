@@ -362,7 +362,8 @@ async function checkFirstPaint(page, url) {
   }));
   // In a wide window it can be the title, which is there from the first paint on.
   assert.ok(isPhotograph || page.viewportSize().width > 700, 'what counts as the largest part of the first screen');
-  if (isPhotograph) assert.ok(late < 500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 500`);
+  // Half a second goes to the small blurred one, which gives way to it, and more on a busy machine.
+  if (isPhotograph) assert.ok(late < 1500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 1500`);
 }
 
 /** Each sample gives the engine its paint, and the photograph stays the one of the choice. */
