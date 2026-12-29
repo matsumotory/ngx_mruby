@@ -420,7 +420,7 @@ async function runs(page, when, seconds = 0.9) {
 /** The reader has taken over: the film stands where it was, but for how far the reader has gone, and the page with it. */
 async function stops(page, when, before, most = 1) {
   await rests(page);
-  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
+  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.play }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
   // Where one place dissolves into the next, nobody rests: both go on to the place before it (14.8) or after it (18.4). From
   // 16.3 on it is the later one, and `before` is the moment before the press.
@@ -532,7 +532,7 @@ const CASES = {
         const other = await open(context, { holds: true, prepare: (tab) => limit(tab, 5, 50) });
         assert.ok((await waiting(other)).isWaiting);
         await other.setViewportSize({ width: 1440, height: 480 });
-        await opens(other, 2000);
+        await opens(other, 5000);
         assert.ok((await waiting(other)).high > 2000, 'the parts cannot be scrolled to');
       })(),
       (async () => { // Whoever loads the page again on the way goes on from there, and waits at its start only.

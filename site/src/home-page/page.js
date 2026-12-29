@@ -85,7 +85,8 @@ function hold() {
     }
     watch.removeAttribute('aria-label');
     open();
-    if ('wanted' in dataset && isFilm()) film.player.toggle();
+    // The click that belongs to the press may still come, and then it begins the run itself.
+    if ('wanted' in dataset) setTimeout(() => start().then(() => { if (isFilm() && !film?.player.isRunning) film?.player.toggle(); }), 100);
   })();
 }
 // For whoever loads the page again, or comes back to it (head.js)
@@ -170,6 +171,7 @@ const reason = isLate ? 'its script has come late' : reasonAgainst();
 if (location.hash === '#gauge') import('./gauge.js');
 if (location.hash === '#measure') import('./measure.js');
 if (reason) stayWithParts(reason);
+else if (isFilm() && !home.isHigh()) showParts(); // The window has got lower since the head was read.
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {
   // A link to the asks leads to the end of the film.
