@@ -65,7 +65,16 @@ Object.assign(globalThis, {
         this.isIdle = !this.queue.length;
         open++;
         let isOpen = true;
-        this.output({ timestamp, close: () => { assert.ok(isOpen, `the picture ${timestamp} is closed twice`); isOpen = false; open--; } });
+        const frame = {
+          timestamp,
+          close() {
+            assert.ok(isOpen, `the picture ${timestamp} is closed twice`);
+            assert.ok(!(frame.readAt > now), `the picture ${timestamp} is closed before the graphics processor has read it`);
+            isOpen = false;
+            open--;
+          },
+        };
+        this.output(frame);
         this.work();
       });
     }
@@ -74,12 +83,14 @@ Object.assign(globalThis, {
 const { times, runs, codecs } = JSON.parse(fs.readFileSync(new URL('../src/home-page/film/reel/phone.json', import.meta.url), 'utf8')), kinds = codecs.h265, widths = kinds.map(({ width }) => width);
 const indexes = kinds.map((kind) => ({ ...kind, description: undefined, times, runs: runs.map((first, n) => { const sizes = kind.sizes.slice(first, runs[n + 1]); return { first, sizes, url: `${n} ${sizes.reduce((a, b) => a + b)}` }; }) }));
 let line = null;
+/** The graphics processor reads a picture some frames after the page has asked for it. */
+const READ = 40, take = (room, frame) => { frame.readAt = now + READ; return () => now >= frame.readAt; };
 
 // ---- A reader who flicks through the film ----
 /** Six flicks, one after the other, over `far` windows each, in `ms`. Gives where the picture on the screen is from in each frame that moves. */
 async function flick(rate, wait, far, ms, pause) {
   [now, jobs, lineFree, open, line] = [0, [], 0, 0, { rate, wait }];
-  const reel = createReel(indexes, { room: () => ({}), take() {}, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => true, onPicture() {}, onError: (error) => assert.fail(error) });
+  const reel = createReel(indexes, { room: () => ({}), take, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => true, onPicture() {}, onError: (error) => assert.fail(error) });
   let at = 0, before = 0;
   const away = [], landings = [], isThere = () => Boolean(reel.get(Math.floor(before)) && reel.get(Math.min(reel.count - 1, Math.floor(before) + 1)));
   const look = async (windows) => {
