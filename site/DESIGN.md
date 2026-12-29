@@ -643,7 +643,7 @@ goes on by itself.
   color rather from the picture in which no part stands right before it, where only one
   of the two is so. A part near the camera is out of focus, and covers more of the wall
   than its edge does.
-- **On a phone, little is out of focus.** The camera has a third of the blur that it had,
+- **Little is out of focus.** The camera has a third of the blur that it had,
   but where the picture is that of a photograph. One can read what stands on the plates,
   and a part has an edge along which the browser can take it out of the picture. With
   the blur, more light paths and more bytes changed nearly nothing.
