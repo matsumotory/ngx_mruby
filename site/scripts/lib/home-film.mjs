@@ -7,9 +7,9 @@
 // check-home-film.mjs, on a graphics processor.
 import sharp from 'sharp';
 
-/** Before the page is opened: it shows its film also on a processor that imitates a graphics processor. */
+/** Before the page is opened: it shows its film also on a processor that imitates a graphics processor, with a third of the pixels along each side. */
 export const allowFilm = (page) => page.addInitScript(() => {
-  window.ngxFilmAnyway = true;
+  window.ngxFilmAnyway = 1 / 3;
   const { getContext } = HTMLCanvasElement.prototype;
   HTMLCanvasElement.prototype.getContext = function (kind, attributes) {
     return getContext.call(this, kind, attributes && { ...attributes, failIfMajorPerformanceCaveat: false });

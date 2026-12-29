@@ -155,7 +155,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       if (isDone) film?.reel.rest();
     }
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
-    if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks compare pictures, also on a busy machine.
+    if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
     draw();
     showWords();
     dataset.time = time.toFixed(2);

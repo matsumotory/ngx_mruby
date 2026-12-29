@@ -102,7 +102,7 @@ async function open(context, { prepare, url = home, waits = false, isReal = fals
   page.on('pageerror', (error) => page.said.push(`error: ${error.message}`));
   page.on('request', (request) => page.asked.push(request.url()));
   page.got = { bytes: 0 };
-  if (!isReal) await page.addInitScript(() => { window.ngxFilmAnyway = true; }); // all pixels, however busy this machine is
+  if (!isReal) await page.addInitScript(() => { window.ngxFilmAnyway = 1; }); // all pixels, however busy this machine is
   await page.addInitScript(() => {
     window.draws = window.frames = window.pending = window.textures = 0;
     const { drawArrays, createTexture, deleteTexture } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;

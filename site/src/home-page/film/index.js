@@ -26,13 +26,13 @@ async function indexOf(form) {
 const KINDS = ['small', 'full', 'fine'];
 /**
  * The film of a form. Its index is { times, machine: the bytes of its file, runs: [the first picture of each], codecs:
- * { NAME: [small, full, fine] } }. A codec can have the first of these sizes only.
+ * { NAME: [small, full, fine] } }. A codec can have the first of these sizes only. `signal` tells when nobody needs it any more.
  */
-async function filmOf(form) {
+async function filmOf(form, signal) {
   const [answer, files] = await Promise.all([indexOf(form), FILES[form]()]);
   if (!answer.ok) throw new Error(`${answer.status} for the index of the film`);
   const { times, machine: bytes, runs, codecs } = await answer.json();
-  const [machine, best] = await Promise.all([bringMachine(files.runs[`./reel/${form}-machine.bin`], bytes), bestOf(codecs)]);
+  const [machine, best] = await Promise.all([bringMachine(files.runs[`./reel/${form}-machine.bin`], bytes, signal), bestOf(codecs)]);
   if (!best) return null;
   const urlOf = (kind, n) => files.runs[`./reel/${form}-${best.name}-${kind}-${String(n).padStart(2, '0')}.bin`];
   const indexes = best.kinds.map(({ sizes, ...about }, i) => ({
@@ -64,8 +64,8 @@ async function isEasyToPlay({ codec, width, height }) {
 }
 
 /** The shape of the machine, and where its parts are */
-async function bringMachine(url, bytes) {
-  const answer = await bringFile(url, { signal: new AbortController().signal, priority: 'high' }, bytes);
+async function bringMachine(url, bytes, signal) {
+  const answer = await bringFile(url, { signal, priority: 'high' }, bytes);
   if (!answer.ok) throw new Error(`${answer.status} for the machine`);
   return readMachine(answer);
 }
@@ -139,8 +139,11 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
     const wanted = formOf();
     if (form === wanted) return;
     form = wanted;
+    const need = new AbortController(); // of the machine: there is none where nothing can draw it
     try {
-      const [made, found] = await Promise.all([making ??= createScreen(canvas), filmOf(wanted)]);
+      making ??= createScreen(canvas);
+      making.catch(() => need.abort());
+      const [made, found] = await Promise.all([making, filmOf(wanted, need.signal)]);
       screen = made;
       if (form !== wanted) return;
       if (!found) throw new Error('the browser cannot take the film apart');

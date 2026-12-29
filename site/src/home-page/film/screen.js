@@ -271,7 +271,7 @@ export async function createScreen(canvas) {
   put(UNITS.uPaint, paint, gl.TEXTURE_3D);
 
   const bench = gl.createFramebuffer(), dark = gl.createFramebuffer(), frameOf = textureOf(); // where a picture is taken apart, and where its map is drawn
-  let size = [0, 0], share = 1, isPainted = false, machine = null, parts = null;
+  let size = [0, 0], share = Number(window.ngxFilmAnyway ?? 1), isPainted = false, machine = null, parts = null;
   /** Draws the machine at the first of the times, seen by this camera. The others are those of two pictures. */
   function drawMachine({ program, at }, times, fit, camera) {
     gl.useProgram(program);
