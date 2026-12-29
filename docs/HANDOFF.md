@@ -1,16 +1,20 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-28 (19:40 JST)
+## State as of 2026-12-29 (13:00 JST)
 
-- Heads: `master` and `v2.x` are `3981dfd04`, the merge of
-  [#1094](https://github.com/matsumotory/ngx_mruby/pull/1094), and `next` was
-  at `d874c487e`, the merge of
-  [#1096](https://github.com/matsumotory/ngx_mruby/pull/1096), when the pull
-  request that brings this text was made: the home page whose scenes begin with
-  what the reader wants, with the example `examples/gateway/`. Before it,
-  [#1095](https://github.com/matsumotory/ngx_mruby/pull/1095) and #1094 wrote
-  v3.0.0-rc.6 and v2.8.4 into the installation guides. Before them came the
-  fixes of the two releases,
+- Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
+  [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
+  at `657847735f`, the merge of
+  [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121), when the pull
+  request that brings this text was made. Since the two releases of 2026-12-28,
+  `master` has two pull requests: #1094, which writes v2.8.4 into the
+  installation guide, and #1119, whose clone for a build leaves out the
+  history. `next` has #1095 (the guides install v3.0.0-rc.6), #1117 (the job
+  `files` of `test.yml` fetches the history without the contents of its files),
+  #1118 (the same as #1119, with the examples), #1121 (Strings with multibyte
+  characters, a key for each API in the test behind `examples/gateway/`, and a
+  smaller source tarball), and pull requests for the home page. Before them came
+  the fixes of the two releases,
   `04ec3b766` of v2.8.4 and `c8674ba76` of v3.0.0-rc.6, both merged on
   2026-12-28 at 16:19 JST from the private fork of an advisory, and those that
   needed no advisory:
@@ -18,10 +22,10 @@
   `master` (`25dbbc8f4`, 14:50 JST) and
   [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
-  `master` has only its merge commit and #1094, which changes its installation
-  guide and `docs/releases/README.md`, that `next` does not have.
-- Open pull requests: the one that brings this text, on Strings with multibyte
-  characters, the test behind `examples/gateway/` and the source tarball.
+  `master` has only its merge commit, #1094, which changes its installation
+  guide and `docs/releases/README.md`, and #1119, that `next` does not have.
+- Open pull requests: the one that brings this text, on the pictures of the
+  home page.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -110,6 +114,12 @@
   something over, and the end of the page has six topics to choose from (the decision
   of 2026-12-29). The trial, one of them, runs
   `examples/gateway/`, the guide `/guides/gateway/`.
+  The pictures come from their own host, `https://ngx-mruby-site-media.pages.dev`,
+  and from the site itself when that host does not send them (#1120). Since the pull
+  request that brings this text, there are fewer and larger ones: 3840 px wide for
+  a computer and 1344 px for a phone, on the whole way. The browser has the shape of
+  the machine and draws it at the frames of the screen, with the colors of the two
+  pictures between which it is.
   [The home page](../site/DESIGN.md#the-home-page) in `site/DESIGN.md` has
   its rules, and `site/art/README.md` how its pictures are made.
 - The cells under valgrind. In the run of a pull request on 2026-12-27, the
@@ -4630,6 +4640,21 @@ checking whether a decision fits the evidence and requirements.
   Written in "Review and merge" of `AGENTS.md` and in "Promoting v3 to
   master" of `docs/DEVELOPMENT.md`; #1086 writes it on `master`, whose
   pull requests read `CODEOWNERS` from there.
+- **2026-12-29, the pictures of the home page are first as they should be, and
+  get lighter afterwards.** Adopted: the way around the machine has the pixels
+  and the frames of the reader's screen, on a computer and on a phone, for the
+  whole way. Then motion that is not needed goes, and with it the weight. A
+  reader who sees all of it may load up to 45 MB, none of it comes before the
+  photograph of the first screen, and the pictures come from a host for large
+  files (`site/art/README.md`). Rationale: on a computer the pictures were 1.8 to
+  2.4 times too small for the screen and moved as a flat plane 23 times a second,
+  which one takes for lost frames, most of all where the way goes slowly behind a
+  heading; the photograph of the first screen beside them made it worse. Fewer
+  bytes had been the aim before the quality was there. Constraints: the look and
+  the scenes stay, the page does not become a video, and the browser draws no
+  machine of its own: it has the shape, and every color comes from the pictures.
+  Written in "The way through the home page" and "The weight of the home page" of
+  `site/DESIGN.md`.
 - **2026-12-29, the asks of the home page talk something over.** Adopted: an ask
   starts a conversation with the reader's agent. The agent asks how the system of
   the reader is, compares ways to do it, shows the configuration and the Ruby of
@@ -6021,8 +6046,14 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
-Nothing outside the open pull requests named in the state above and the
-rows of the queue below.
+- **The way around the machine on the home page.** With the pull request that
+  brings this text, its pictures have the pixels of the screen, and the browser
+  draws the machine between them. Next step: motion that is not needed goes. In
+  `site/art/film/timeline.py` and `site/src/home-page/film/plan.js`, that is the
+  timetable; `site/art/README.md` says how the pictures are made again.
+- To do: a line in `test/forbidden_paths.txt` for the pictures under
+  `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
+  `next` (the check reads each commit of the branch).
 
 ## Queue
 

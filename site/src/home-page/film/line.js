@@ -6,6 +6,8 @@
 //
 // Times are in ms, and rates in bytes per ms: 1000 of them are 8 Mbit/s.
 export const SMALL = 1, FULL = 2, FINE = 3;
+/** Pictures over which one that is there stands in for a late one */
+export const FAR = 6;
 
 /**
  * How fast files come, over the time in which one was coming, and how long one

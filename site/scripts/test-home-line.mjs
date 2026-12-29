@@ -201,7 +201,8 @@ for (const form of ['pc', 'phone']) {
   const percent = (share) => (100 * share).toFixed(1), MB = (bytes) => (bytes / 1e6).toFixed(1), all = (size) => index.kinds[size - 1].sizes.reduce((a, b) => a + b);
   for (const [who, reader, most] of [['the film by itself', byItself, 0.05], ['a reader in half a minute', byHand, 0.1]]) {
     const slow = read(index, { ...reader, rate: mbit(1.6), wait: 150 }), slower = read(index, { ...reader, rate: mbit(3), wait: 100 });
-    for (const own of [slow, slower]) assert.ok(own.bytes <= all(FULL), `${form}, ${who}: a slow line brings ${MB(own.bytes)} MB, more than the ${MB(all(FULL))} of the full film`);
+    // A slow line does not bring a run in all sizes, one after the other.
+    for (const own of [slow, slower]) assert.ok(own.bytes <= all(SMALL) + all(FULL), `${form}, ${who}: a slow line brings ${MB(own.bytes)} MB, more than the ${MB(all(SMALL) + all(FULL))} of the small and the full film`);
     assert.ok(slow.near <= most, `${form}, ${who} at 1.6 Mbit/s: for ${percent(slow.near)} % of the time the picture of the moment is not there`);
     const fast = read(index, { ...reader, rate: mbit(50), wait: 30 }), fewer = read(index, { ...reader, rate: mbit(50), wait: 30, most: FULL });
     assert.ok(fast.near <= 0.01 && fast.best >= 0.9, `${form}, ${who} at 50 Mbit/s: for ${percent(fast.best)} % of the time the best picture is there, and for ${percent(fast.near)} % none`);

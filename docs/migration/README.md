@@ -809,6 +809,14 @@ not enough, and show the change.
 
 - [In a build with mruby-encoding or `MRB_UTF8_STRING`, `String#sub` and `#gsub` with a Hash replace the text that matched by its own value](../releases/v3.0.0.md#in-a-build-with-mruby-encoding-or-mrb_utf8_string-stringsub-and-gsub-with-a-hash-replace-the-text-that-matched-by-its-own-value):
   nothing to change. The default build is not affected. v2.8.4 does the same.
+- [In a build with mruby-encoding or `MRB_UTF8_STRING`, more methods of String count characters](../releases/v3.0.0.md#in-a-build-with-mruby-encoding-or-mrb_utf8_string-more-methods-of-string-count-characters):
+  nothing to change for most scripts, and the default build is not affected. In such
+  a build, the width and the precision of `%s` in `sprintf` are numbers of
+  characters. Where a script means bytes, pad or cut the text with `bytesize` and
+  `byteslice`.
+- [`String#gsub` raises `TypeError` for every pattern that is neither a String nor a regular expression](../releases/v3.0.0.md#stringgsub-raises-typeerror-for-every-pattern-that-is-neither-a-string-nor-a-regular-expression):
+  look for a `#gsub` whose pattern can be `nil` or a number, in code that rescues
+  `NoMethodError`. Rescue `TypeError`, or check the pattern before the call.
 
 - [The last match and `$?` belong to the run of a handler](../releases/v3.0.0.md#the-last-match-and--belong-to-the-run-of-a-handler):
   look for handlers that read `$~`, `$1`, `$&`, `Regexp.last_match` or `$?`

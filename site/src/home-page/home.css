@@ -426,6 +426,14 @@
   inset: 0;
   background: var(--seed) 0 0 / 100% 100%;
 }
+/* The photograph lies under the blurred one, which goes when the photograph is there. A browser counts a picture as shown
+   from its first paint on. One that begins at an opacity of 0 counts only when it is painted again, seconds later. */
+[data-film] [data-paint].photo::before {
+  z-index: 1;
+}
+[data-film] [data-paint].photo :is(.glow, .band) {
+  z-index: 2;
+}
 [data-film][data-lights="done"] [data-paint].photo[data-came="lit"]::before {
   display: none;
 }
@@ -450,9 +458,6 @@
    costs a phone the least. */
 .photo .lit.next {
   visibility: hidden;
-}
-[data-film]:not([data-lights]) .photo .lit {
-  opacity: 0;
 }
 /* What the ruby adds when it is brightest, where it is in the photograph */
 [data-paint].photo .glow {
@@ -484,7 +489,7 @@
   display: none;
 }
 @media screen and (prefers-reduced-motion: no-preference) {
-  [data-lights="on"] [data-paint].photo .lit:not(.next, .passes) {
+  [data-lights="on"] [data-paint].photo::before {
     animation: light-comes 0.4s ease-out 0s both;
   }
   [data-lights="on"] [data-paint].photo .glow {
@@ -504,8 +509,8 @@
   }
 }
 @keyframes light-comes {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @keyframes light-glows {
   0%, 100% { opacity: 0; }

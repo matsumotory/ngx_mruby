@@ -435,6 +435,8 @@ grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|[Hh]eaders_(in|out)|Ng
 - [`String#sub`と`#gsub`の置換の後方参照が、マッチしたグループになる](../../releases/v3.0.0.ja.md#stringsubとgsubの置換の後方参照がマッチしたグループになる)：必要な変更はありません。`String#sub`と`#gsub`の置き換えの文字列の`\1`と`\k<name>`は、マッチしたグループになります。v2.8.3も同じです。
 
 - [mruby-encodingか`MRB_UTF8_STRING`を使うビルドで、Hashを渡した`String#sub`と`#gsub`が、マッチした文字列の値で置き換える](../../releases/v3.0.0.ja.md#mruby-encodingかmrb_utf8_stringを使うビルドでhashを渡したstringsubとgsubがマッチした文字列の値で置き換える)：必要な変更はありません。デフォルトのビルドには影響しません。v2.8.4も同じです。
+- [mruby-encodingか`MRB_UTF8_STRING`を使うビルドで、バイトでなく文字を数えるStringのメソッドが増える](../../releases/v3.0.0.ja.md#mruby-encodingかmrb_utf8_stringを使うビルドでバイトでなく文字を数えるstringのメソッドが増える)：ほとんどのスクリプトでは、必要な変更はありません。デフォルトのビルドには影響しません。このようなビルドでは、`sprintf`の`%s`の幅と精度が文字の数になります。バイト数のつもりで書いているスクリプトは、`bytesize`と`byteslice`で文字列をそろえるか切ってください。
+- [Stringでも正規表現でもないパターンでは、いつも`String#gsub`が`TypeError`を発生させる](../../releases/v3.0.0.ja.md#stringでも正規表現でもないパターンではいつもstringgsubがtypeerrorを発生させる)：パターンが`nil`か数値になりうる`#gsub`のうち、`NoMethodError`を`rescue`しているものを探してください。`TypeError`を`rescue`するか、呼び出しの前にパターンを確かめてください。
 
 - [最後のマッチと`$?`がハンドラの1回の実行に属する](../../releases/v3.0.0.ja.md#最後のマッチとがハンドラの1回の実行に属する)：自分のマッチや子プロセスが無いのに、`$~`、`$1`、`$&`、`Regexp.last_match`、`$?`を読むハンドラを探してください。`mruby_set`のハンドラの`$1`を読むcontentハンドラがその例です。文字列は、[`Nginx::Request#store`](../../class_and_method/README.md#nginxrequeststore---hash)かnginxの変数で渡してください。v2.8.0からのv2系でも、ほかのリクエストの値は見えません。ただし、同じリクエストの前のハンドラの値は、v2系ではまだ見えます。
 - [自分自身を持つ`Array`、`Hash`、`Struct`を比べられる](../../releases/v3.0.0.ja.md#自分自身を持つarrayhashstructを比べられる678)：上の検索は`SystemStackError`を見つけます。書き換える必要があるのは、そうした比較の周りでこの例外を`rescue`するスクリプトだけです。v2.8.3も同じです。

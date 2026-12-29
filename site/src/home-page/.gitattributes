@@ -2,7 +2,6 @@
 # tarball of a release (dist/make_tarball.sh), from which one builds
 # ngx_mruby, do without them.
 /film/reel/ export-ignore
-/film/rests/ export-ignore
 /stills/*.avif export-ignore
 /stills/*.webp export-ignore
 /film/reel/* -diff

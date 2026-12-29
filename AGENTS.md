@@ -1397,14 +1397,17 @@ npm run preview           # serves dist/ at http://localhost:4321/
   page into its HTML and gives `head.js` the addresses of the scripts of the film,
   so that no file waits for another one. `gauge.js` says what a device does with
   the page, for whoever puts `#gauge` at the end of the address.
-  `film/` shows pictures that were made before, and draws nothing itself.
+  `film/` draws the machine at every moment, and takes its colors from pictures
+  that were made before.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
   words are there, and where a picture lies in the window.
   `player.js` is the only file that knows the time, and moves the words with
   the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
   pictures, of which a window loads its own. `reel.js` takes the files of
-  `reel/` apart with WebCodecs, and `host.js` says from which host each comes, `line.js` decides which one comes next and
-  in which size; `screen.js` lays a picture on the canvas with WebGL 2;
+  `reel/` apart with WebCodecs, `host.js` says from which host each comes, and `line.js` decides which one comes next and
+  in which size. `machine.js` has the shape of the machine, where its parts are, and
+  the lights that fly, `screen.js` draws them with WebGL 2, and `ease.js` says how many
+  of the pixels of its screen a device draws;
   `remote.js` has the round buttons. A shader in `src/home-page/` is a template
   string marked `/* glsl */` in a `.js` file: the build takes its comments and
   whitespace away (`scripts/lib/glsl.mjs`), and `npm test` fails on a shader
@@ -1540,8 +1543,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     and in the program that makes the pictures, and the rules of
     `examples/gateway/`, which are those of that script, the
     pictures of each part in the forms for every window with one
-    description each, the index and the files of the film in both sizes and
-    codecs with a larger picture for every place at which it rests, the weight of
+    description each, the index and the files of the film in its sizes and
+    codecs with the shape of the machine, the weight of
     the page, of each picture and of the film, and the
     engine that the photographs show. It rejects performance figures and SVG
     animation elements.

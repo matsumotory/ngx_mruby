@@ -1,6 +1,6 @@
-"""pictures.py FORM WIDTH HEIGHT SAMPLES TIMES.json OUT [FROM TO] : the pictures of the film at the times of a list.
+"""pictures.py FORM WIDTH HEIGHT SAMPLES TIMES.json OUT [without-lights] : the pictures of the film at the times of a list.
 
-Those that are there already stay."""
+Those that are there already stay. The page draws the lights that fly by itself, over pictures without them."""
 
 import sys, os
 
@@ -10,11 +10,13 @@ from rig import *
 from shoot import *
 import timeline as film
 
-form, w, h, n, times, out, *span = sys.argv[sys.argv.index('--') + 1 :]
-a, b = map(float, span) if span else (0, film.ANSWER)
+form, w, h, n, times, out, *more = sys.argv[sys.argv.index('--') + 1 :]
+if more == ['without-lights']:
+    whole = film.state
+    film.state = lambda t, form: {**whole(t, form), 'flows': {}, 'comets': [], 'embers': [], 'splash': (0, 0)}
 os.makedirs(out, exist_ok=True)
 name = lambda t: f'{out}/{form}-{round(t * 100):05d}'
-todo = [t for t in json.load(open(times)) if a <= t <= b and not os.path.exists(f'{name(t)}.png')]
+todo = [t for t in json.load(open(times)) if not os.path.exists(f'{name(t)}.png')]
 print(len(todo), 'to do', flush=True)
 if todo:
     r = Rig(form=form)

@@ -15,6 +15,7 @@ import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
+import { SHARES, createEase } from '../src/home-page/film/ease.js';
 import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, SHEET, SIGNS, WINDOWS, WORDS, barAt, frameOf, heldAt, nearerAt, partAt, placeOfSign, play, scroll, signAt } from '../src/home-page/film/plan.js';
 import { SCHEMES } from '../src/home-page/film/schemes.mjs';
 import { PANELS } from '../src/home-page/panels.mjs';
@@ -33,6 +34,32 @@ const constantOf = (name, file) => {
   assert.ok(found, `${file} has no ${name}`);
   return new Function(`const ${found[0]} return ${name};`)();
 };
+
+// ---- How many pixels a device draws ----
+{
+  /** The shares of the pixels in the order in which a device gets them, in a minute. `took` gives the ms of a frame, from the share and the second. */
+  const sharesOf = (took) => {
+    const got = [1], ease = createEase((share) => got.push(share));
+    for (let now = 0; now < 60_000;) {
+      const ms = took(got.at(-1), now / 1000);
+      ease(ms);
+      now += ms;
+    }
+    return got;
+  };
+  const shown = (ms) => Math.max(1, Math.ceil(ms / 16.7)) * 16.7; // The screen waits for the next of its frames.
+  let seed = 1;
+  const chance = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  assert.deepEqual(sharesOf((share) => shown(12 * share ** 2)), [1], 'a device that is in time draws all pixels');
+  assert.deepEqual(sharesOf((share) => shown(12 * share ** 2 + (chance() < 0.1 ? 30 : 0))), [1], 'a late frame now and then changes nothing');
+  assert.deepEqual(sharesOf(() => 33.3), [1, SHARES[1], 1], 'a phone that saves its battery draws all pixels again, and for good');
+  assert.deepEqual(sharesOf(() => (chance() < 0.4 ? 40 : 16.7)), [1, SHARES[1], 1], 'so does a device that something else holds up');
+  assert.deepEqual(sharesOf((share, second) => (second < 1.5 ? 40 : shown(12 * share ** 2))), [1, SHARES[1], 1], 'and one that was busy for a moment');
+  assert.deepEqual(sharesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).at(-1), 1, 'one that was very busy gets all pixels back, too');
+  assert.deepEqual(sharesOf((share, second) => (second < 3 ? 50 : second < 7 ? 33.3 : 16.7)).at(-1), 1, 'and one that fewer pixels have helped only at first');
+  assert.deepEqual(sharesOf((share) => shown(25 * share ** 2)), [1, SHARES[1], 1, SHARES[1]], 'a slow device draws fewer, and asks for all of them once more');
+  assert.deepEqual(sharesOf((share) => shown(50 * share ** 2)).at(-1), SHARES[2], 'a very slow one gets the least');
+}
 
 // ---- Curves ----
 assert.deepEqual([clamp(-1), clamp(0.3), clamp(7), clamp(7, 0, 5)], [0, 0.3, 1, 5]);
@@ -72,7 +99,7 @@ const SCENES = Object.keys(HOME.en.scenes), PARTS = ['see', ...SCENES, 'hand'], 
 assert.deepEqual(Object.keys(WORDS), NAMES, 'the words of the film are those of the parts of the page, in their order');
 assert.deepEqual(Object.keys(ANSWERS), [...SCENES, 'name'], 'what every scene and the name of the software say has its moment');
 assert.deepEqual(Object.keys(OFFERS), Object.keys(SCENE_ASKS), 'the button of every scene that has one comes at a moment');
-const RESTS = JSON.parse(`[${/^RESTS = \[([^\]]*?),?\s*\]/m.exec(read('art/film/times.py'))[1]}]`), REACH = constantOf('REACH', 'src/home-page/film/player.js');
+const RESTS = JSON.parse(`[${/^RESTS = \[([^\]]*?),?\s*\]/m.exec(read('art/film/times.py'))[1]}]`);
 let gone = -Infinity;
 for (const name of NAMES) {
   const [comes, isThere, goes, isGone] = WORDS[name], answer = ANSWERS[name], offer = OFFERS[name];
@@ -93,11 +120,6 @@ for (const name of NAMES) {
       tell('one sees the button', for_(offer[1], goes), least.button);
       assert.ok(for_(offer[1], goes) <= 1.4 * least.button, `the button of ${name} for ${for_(offer[1], goes).toFixed(2)} ${unit}, over ${(1.4 * least.button).toFixed(2)}`);
     }
-  }
-  // Where the film rests, it goes to a larger picture nearby. The answer and the button are there in that one, too.
-  for (const at of offer ? steps(offer[1], goes, 200) : []) {
-    const near = RESTS.reduce((best, time) => (Math.abs(time - at) < Math.abs(best - at) ? time : best), Infinity);
-    if (Math.abs(near - at) <= REACH) assert.ok(near >= offer[1] && near <= goes, `at ${at.toFixed(2)} the film rests at ${near}, where the button of ${name} is not there`);
   }
 }
 // One thing at a time: the line of Ruby can be read as it was, its letter turns, the new line is there alone, and then the
@@ -352,34 +374,44 @@ try {
   fs.rmSync(cacheDir, { recursive: true, force: true });
 }
 
-// ---- Between two pictures, both are moved to the same place (film/screen.js) ----
+// ---- The machine that the canvas draws between the pictures (film/machine.js) ----
 {
-  const { between, carried } = await import('../src/home-page/film/screen.js');
-  const move = [1200, -300, 500, 100, 900, -700, 20, -10], wholeOf = (move) => [1, 0, 0, 0, 1, 0, 0, 0, 1].map((one, i) => one + (move[i] ?? 0) / 1e5), whole = wholeOf(move);
-  const by = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
-  const isAt = (got, want, what) => assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 1e-9, `${what}: ${got}, not ${want}`);
-  for (const place of [[0, 0], [0.3, 0.7], [1, 0.4]]) {
-    for (const k of [0, 0.25, 0.5, 1]) {
-      const [toA, toB] = between(move, k);
-      isAt(by(whole, by(toA, place)), by(toB, place), `a place between two pictures, at ${k}`);
+  const { ROWS, cameraAt, lightsAt, putParts, readMachine, seenBy } = await import('../src/home-page/film/machine.js');
+  for (const form of ['pc', 'phone']) {
+    const file = fs.readFileSync(new URL(`../src/home-page/film/reel/${form}-machine.bin`, import.meta.url)), machine = await readMachine(new Response(file)), { times, parts, points, faces, owners } = machine;
+    const index = JSON.parse(read(`src/home-page/film/reel/${form}.json`));
+    assert.deepEqual(index.times.filter((time) => !times.includes(time)), [], `the machine of ${form} is not known at the times of these pictures: make both from the same way (art/film/make.mjs)`);
+    assert.ok(faces.length > 1e5 && faces.every((point) => point < owners.length) && owners.every((part) => part < parts) && points.every(Number.isFinite), `the shape of ${form} is not whole`);
+    // A part that is there is a stiff one: the rows of where it is have a length of 1 and stand at right angles, but for what gets longer.
+    const tableAt = (time) => { const table = new Float32Array(parts * ROWS * 4); putParts(machine, time, table, 0); return table; };
+    const rowsOf = (table, part) => [0, 1, 2].map((n) => [...table.subarray((n * parts + part) * 4, (n * parts + part) * 4 + 4)]), isThere = (table, part) => table[((ROWS - 1) * parts + part) * 4] > 0.5;
+    for (const time of steps(0, ANSWER, 60)) {
+      const table = tableAt(time), all = Array.from({ length: parts }, (_, part) => part), seen = all.filter((part) => isThere(table, part)), dot = (a, b) => [0, 1, 2].reduce((sum, n) => sum + a[n] * b[n], 0);
+      const stiff = seen.map((part) => rowsOf(table, part)).filter((rows) => rows.every((row, n) => Math.abs(dot(row, row) - 1) < 2e-3 && Math.abs(dot(row, rows[(n + 1) % 3])) < 2e-3)).length;
+      assert.ok(table.every(Number.isFinite) && seen.length >= 40, `${seen.length} of the ${parts} parts of ${form} are there at ${time.toFixed(1)}`);
+      assert.ok(stiff > seen.length * 0.9, `${stiff} of the ${seen.length} parts of ${form} that are there at ${time.toFixed(1)} are stiff`);
     }
-    isAt(by(between(move, 0)[0], place), place, 'the first picture alone stays as it is');
-    isAt(by(between(move, 1)[1], place), place, 'the second picture alone stays as it is');
-    isAt(by(between([], 0.5)[1], place), place, 'pictures that do not move stay as they are');
-    // A picture that stands in for a later one, or for an earlier one, lies where the camera has taken it.
-    const moves = [move, [-800, 200, 900, 0, -500, 400, 0, 30], [300, 0, -600, -100, 700, 200, -20, 0]];
-    for (const k of [0, 0.4, 1]) {
-      isAt(by(carried(moves, 1, 1 + k), place), by(between(moves[1], k)[0], place), `the picture before a place, at ${k}`);
-      isAt(by(carried(moves, 2, 1 + k), place), by(between(moves[1], k)[1], place), `the picture after a place, at ${k}`);
+    // Between two of its times the camera is on the way, and so is a part.
+    const i = times.findIndex((time) => time > 40), half = (times[i] + times[i + 1]) / 2, between = (of) => { const [a, now, b] = [times[i], half, times[i + 1]].map(of); return now.every((one, n) => Math.abs(one - (a[n] + b[n]) / 2) < 2e-3); };
+    assert.ok(between((time) => cameraAt(machine, time)) && between(tableAt), `the camera and the parts of ${form} are not in the middle between two times`);
+    // The ruby is in the middle of the first picture's ruby, and the camera is before it.
+    const [right, up, far] = seenBy(cameraAt(machine, 0), [0, 0, 0]), { first } = PICTURE[form];
+    assert.ok(far > 1 && Math.hypot(right / PICTURE[form].shape + 0.5 - first[0], 0.5 - up - first[1]) < 0.05, `the camera of ${form} sees the middle of the machine at ${right}, ${up}`);
+    // The lights that fly: none in the first screen, one on its way into the intake, and nothing that ends behind the camera
+    const lit = (time) => lightsAt(machine, time, cameraAt(machine, time)), own = (time) => lit(time).filter(({ kind }) => kind < 4);
+    assert.deepEqual([own(0).length, own(11.2).length], [0, 1], `the lights of ${form} at 0 and at 11.2`);
+    let last = [], images = 0;
+    for (const time of steps(0, END, 6000)) {
+      const now = lit(time);
+      images += now.length - own(time).length;
+      for (const { from, to, strength, radius, span } of now) assert.ok([...from, ...to, strength, radius, ...span].every(Number.isFinite) && from[2] > 0 && to[2] > 0, `a light of ${form} at ${time.toFixed(2)}`);
+      // One that arrives does not turn into the next one: none crosses the room from one fiftieth of the time to the next.
+      const heads = own(time).filter(({ kind }) => kind < 1).map(({ end }) => end);
+      for (const head of heads) if (heads.length <= last.length) assert.ok(Math.min(...last.map((one) => Math.hypot(...one.map((value, n) => value - head[n])))) < 0.5, `a light of ${form} jumps at ${time.toFixed(2)}`);
+      last = heads;
     }
-    isAt(by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), by(carried(moves, 0, 3), place)))), place, 'a picture for the third one after it');
-    isAt(by(carried(moves, 3, 0), place), by(wholeOf(moves[2]), by(wholeOf(moves[1]), by(wholeOf(move), place))), 'a picture for the third one before it');
-    isAt(by(carried(moves, 3, 3), place), place, 'a picture for itself');
+    assert.ok(images > 0, `the floor of ${form} mirrors no light`);
   }
-  // It never goes so far that much of the window lies beside it.
-  const fast = Array(20).fill([0, 0, 3000, 0, 0, 0, 0, 0]), beside = (place) => -by(carried(fast, 0, place), [0, 0.5])[0];
-  assert.ok(Math.abs(beside(20) - 0.08) < 0.0005, `a picture that is late by twenty is looked for ${(100 * beside(20)).toFixed(1)} % beside its edge`);
-  for (const place of steps(0, 20, 400)) assert.ok(beside(place) >= beside(Math.max(0, place - 0.05)) - 2e-4, `a picture that is late goes back at ${place.toFixed(2)}`);
 }
 
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);

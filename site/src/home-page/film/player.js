@@ -3,15 +3,13 @@
 // scroll by itself, by a timetable of its own (plan.js), and a reader who
 // touches it goes on from exactly there.
 import { clamp, mix, smooth } from './curve.js';
-import { FINE } from './line.js';
-import { FAR, between, carried } from './screen.js';
+import { createEase } from './ease.js';
+import { FAR } from './line.js';
 import { ANSWER, ANSWERS, END, OFFERS, PICTURE, READS, SECONDS, WINDOWS, WORDS, frameOf, heldAt, partAt, placeOfSign, play, scroll, signAt } from './plan.js';
 
 const { dataset } = document.documentElement;
 const SOFT = 85;      // ms: how the playhead follows the scroll position
 const REST = 170;     // ms without a new position: the reader rests
-const REACH = 0.42;   // the furthest way to a sharp picture, in its own time
-const STILL = 2.5;    // Until then all pictures are the same, and every moment is sharp.
 const LEAP = 8; // Whoever goes so far at once, about a window, has gone to another place, and not through what lies between.
 const HAZE = [15.6, 17.9], CLEAR = [14.8, 18.4]; // One place dissolves into the next here. Nobody rests in it, but before or after it.
 const PER_SECOND = 1.7; // of its own time, while the ruby answers
@@ -21,8 +19,10 @@ const there = ([a, b, c, d], time) => smooth(a, b, time) * (1 - smooth(c, d, tim
 
 /** `photo` is the photograph of the first screen (photo-way.js), `parts` the elements with data-words, `windowHeight` gives a window in px. */
 export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight, isTurning, formOf }) {
-  let film = null, still = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
-  let clear = 0, sharp = null, parked = null, hasSign = false; // a small picture stands for a part of the way
+  let film = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
+  let parked = null, hasSign = false; // a small picture stands for a part of the way
+  let taken = 0; // the bytes that have come for the film in the other form, before the window got this one
+  const ease = createEase((share) => film.screen.ease(share));
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -88,27 +88,22 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!view) measure();
     film.screen.resize();
     const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
-    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k, ways = between(film.moves[i] ?? [], k);
-    if (!a || !b) { // They are late. The nearest one that is there goes on as the camera does, or the film would stop and leap.
+    const part = [view.width / wide, view.height / high, left / wide, above / high], turn = Math.round(place);
+    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k;
+    if (!a || !b) { // They are late. The machine goes on all the same, with the colors of the nearest picture that is there.
       const near = reel.nearest(place), sign = film.signs ? signAt(time) : -1, [comes, , , goes] = Object.values(WORDS)[partAt(time)];
       // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its
       // place. Then none of another part comes back, also where no words are, until the pictures of the way are there again.
       const isOther = near === null || (Math.abs(near - place) > FAR && partAt(reel.timeOf(near)) !== partAt(time));
       hasSign = sign >= 0 && isOther && (hasSign || (time >= comes && time <= goes));
-      if (hasSign) {
-        a = b = film.signs;
-        [shown, ways] = [0, Array(2).fill(placeOfSign(sign, form))];
-      } else {
+      if (!hasSign) {
         if (near === null) return;
         a = b = reel.get(near);
-        [shown, ways] = [0, Array(2).fill(carried(film.moves, near, place))];
+        shown = 0;
       }
     } else hasSign = false;
-    screen.show({
-      a, b, k: shown, ways, sharp: sharp?.texture, clear,
-      turn: Math.round(place),
-      part: [view.width / wide, view.height / high, left / wide, above / high],
-    });
+    if (hasSign) screen.flat({ room: film.signs, to: placeOfSign(signAt(time), form), part, turn });
+    else screen.show({ time, a, b, k: shown, part, turn });
     // The photograph of the first screen is the first picture of the film, but sharper. In some windows it stands elsewhere: it goes over to the film.
     const [across, down] = PICTURE[form].first, start = placeAt(0), way = smooth(0, 1.1, time);
     const { x, y, scale } = photo.wayTo(start.high, [across * start.wide - start.left, down * start.high - start.above]);
@@ -121,50 +116,21 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     behind.style.opacity = (1 - smooth(1.5, 2.3, time)).toFixed(3); // It hides the lower edge of the photograph.
   }
 
-  // ---- A sharp picture while the film rests ----
-
-  /** Brings the one for the place at which the film rests, or will rest. */
-  let doubt = 0;
-  async function sharpen(place, isNeeded = false) {
-    const near = film?.stills.find(({ time: at }) => Math.abs(at - place) < 0.02);
-    if (!near || mode !== 'hand' || sharp?.near === near) return;
-    // Its way to the graphics processor holds the page up for some frames. A fine picture does without it, but for a slow line.
-    // Where that one has not come after a second, the larger one does.
-    if (!isNeeded && film.isWhole(near.time) && !film.reel.isSlow) {
-      clearTimeout(doubt);
-      doubt = setTimeout(() => { if (film && time === near.time && film.reel.sizeAt(film.reel.placeOf(time)) < FINE) sharpen(place, true); }, 1000);
-      return;
-    }
-    const own = sharp = { near, texture: null };
-    try {
-      const answer = await fetch((film.isLarge() && near.large) || near.url);
-      if (!answer.ok) return;
-      const picture = await createImageBitmap(await answer.blob()); // It is taken apart beside the page, which an <img> would hold up.
-      if (sharp === own) {
-        film.screen.put(still ??= film.screen.texture(), picture);
-        own.texture = still;
-      }
-      picture.close();
-      wake();
-    } catch { /* The film is still there. */ }
-  }
-
   // ---- The playhead ----
 
   const isInHaze = (at) => at > HAZE[0] && at < HAZE[1], clearOf = (at) => (at < 16.3 ? CLEAR[0] : CLEAR[1]);
-  /** Where the film rests: at the nearest sharp picture, or at one of its own */
+  /** Where the film rests: where the reader does, but not while one place dissolves into the next */
   function placeToRest() {
-    if (!film || goal < STILL || goal > END - 0.3) return goal < 0.3 ? 0 : goal;
+    if (!film || goal < 0.3) return goal < 0.3 ? 0 : goal;
     if (isInHaze(goal)) return parked ??= clearOf(goal);
-    const near = film.stills.reduce((best, { time: at }) => (Math.abs(at - goal) < Math.abs(best - goal) ? at : best), Infinity);
-    return Math.abs(near - goal) <= REACH ? near : film.reel.timeOf(film.reel.placeOf(goal));
+    return goal;
   }
   function tick(now) {
     frame = 0;
     if (!('film' in dataset)) return; // The page shows its parts.
     const passed = Math.min(64, now - (last || now - 16)), before = time;
     last = now;
-    let isDone = false, restsAt = null;
+    let isDone = false;
     if (mode === 'answer') {
       time = Math.min(ANSWER, time + (passed / 1000) * PER_SECOND);
       if (time > ANSWER - 0.7) delete dataset.answers;
@@ -185,20 +151,15 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       film?.reel.aim(rests || isFar ? film.reel.placeOf(to) : null, isFar);
       time += (to - time) * (1 - Math.exp(-passed / (rests ? 190 : SOFT)));
       if (Math.abs(to - time) < 0.004) time = to;
-      if (rests) restsAt = to;
-      // On a slow line the large one waits until the film is there: a finger that stops for a moment would hold up the small ones.
-      if (rests && (time === to || !film?.reel.isSlow)) sharpen(to);
       isDone = rests && time === to;
       if (isDone) film?.reel.rest();
     }
-    const isStill = isDone && sharp?.texture && Math.abs(sharp.near.time - time) < 0.02;
-    clear = clamp(clear + (isStill ? passed / 260 : -passed / 90));
-    if (!isStill && clear === 0 && sharp?.texture && sharp.near.time !== restsAt) sharp = null; // One that has come before the film is there stays.
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
+    if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
     draw();
     showWords();
     dataset.time = time.toFixed(2);
-    if (!isDone || (isStill ? clear < 1 : clear > 0) || film?.reel.isPutting) wake();
+    if (!isDone || film?.reel.isPutting) wake();
     else last = 0;
   }
   function wake() { frame ||= requestAnimationFrame(tick); }
@@ -231,7 +192,6 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   /** The page is about to show its parts, which have no button that would end a run: neither a run nor the answer of the ruby goes on. */
   function leave() {
     stop();
-    clearTimeout(doubt);
     film?.reel.leave();
     isWaiting = false;
     if (mode !== 'answer') return;
@@ -302,20 +262,17 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     /** The same, also before the film knows that the page has been scrolled */
     get place() { return timeOfScroll(); },
     get isRunning() { return mode === 'play'; },
-    /** Which picture is on the screen, for the checks: a sharp one, a fine, full or small one of the film, or one from before or after */
-    get shown() {
-      if (clear > 0.5) return 'sharp';
-      return ['near', 'small', 'full', 'fine'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0];
-    },
+    /** Which picture is on the screen, for the checks: a fine, full or small one of the film, or one from before or after */
+    get shown() { return ['near', 'small', 'full', 'fine'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0]; },
     /** How long this device takes for a run of each size, in ms, for the gauge */
     get work() { return film?.reel.work ?? {}; },
     /** The bytes that have come for the film. Safari does not say how much another host has sent. */
-    get taken() { return film?.reel.taken ?? 0; },
-    /** The film has been loaded: { reel, screen, stills, moves, form }, and whether the window has the pixels for the larger stills */
+    get taken() { return taken + (film ? film.bytes + film.reel.taken : 0); },
+    /** The film has been loaded: { reel, screen, form, and the bytes of the machine } */
     give(loaded) {
+      if (film) taken += film.bytes + film.reel.taken;
       film = loaded;
-      sharp = view = null;
-      clear = 0;
+      view = null;
       film.reel.seek(film.reel.placeOf(time), 0);
       wake();
     },

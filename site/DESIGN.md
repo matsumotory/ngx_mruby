@@ -590,29 +590,45 @@ shows them (`check-css.mjs`, `check-styles.mjs`,
 
 ### The way through the home page
 
-The way around the engine is a row of about 1,400 pictures in a wide and in a
-tall form, compressed in files of twelve. A script takes them apart when the
-reader comes near, and lays them on a canvas (`src/home-page/film/`; the code
-calls this way the film). Its time goes from 0 to 120, and `film/plan.js` says
-which time belongs to a scroll position, and when the words are there.
+The way around the engine is a row of pictures, 592 for a wide window and 696 for a
+tall one, and the machine itself. The browser has its shape, with few triangles and
+without paint, and knows where each part is on the whole way. For each frame of
+the screen it draws the machine as it stands at that moment, and takes the color
+of every point from the picture before and from the one after
+(`src/home-page/film/`; the code calls this way the film). Its time goes from 0 to
+120, and `film/plan.js` says which time belongs to a scroll position, and when the
+words are there.
 
-- **The scroll position is the time.** The pictures follow it softly in both
+- **The scroll position is the time.** The film follows it softly in both
   directions, one position always gives the same picture, and the page never
-  holds the reader back. Where the reader rests, they go on to the nearest
-  place that was made for it, at most 0.4 of the time away, and a picture with more
-  light paths and less loss comes there, which is on its way as soon as the reader
-  has stopped. It does not where the pictures of the way are fine and have the pixels
-  of the screen: one sees no difference, and it holds a phone up for 50 ms. Nobody rests where one place dissolves into the next (15.6 to
-  17.9): the pictures go on to the place before it or after it.
-- **An edge is there once.** Between two pictures, the page moves both to the
-  place between them: for each one it knows how it lies over the next
-  (`art/film/moves.py`). One takes the place of the other in the middle fifth of the
-  way only, because what is nearer or farther than the rest still lies a little
-  beside itself, and is a blur while both are there (`film/screen.js`).
+  holds the reader back. It rests where the reader rests, and every moment is as
+  sharp as a photograph. Nobody rests where one place dissolves into the next (15.6
+  to 17.9): the film goes on to the place before it or after it.
+- **What is near passes what is far.** A picture that moves as one plane lets the
+  parts jump against each other with every new picture, and that is what one sees
+  as dropped frames, however many there are. So the browser moves the parts and not
+  the pictures (`film/machine.js`, `film/screen.js`). What another part hides in one
+  of the two pictures comes from the other one. That is so at 60 frames a second and
+  at 120, slowly and fast, on the way down and up.
+- **A light that flies is drawn, and not a picture.** A request crosses the window in
+  a sixth of a second, and there would be four pictures of it. The pictures are made
+  without these lights. The browser adds each as light, with its glow, with what it
+  lights up and with its image in the floor, before the curve that makes a picture from
+  light (`tone` in `art/lib/grade.py`), so that it looks like the one that Blender would
+  have made. What stands before a light hides it, and its glow with it.
+- **The floor is a mirror.** What one sees in it moves as the machine behind it would, and
+  not as the floor, or it would be there twice between two pictures.
+- **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
+  what the page draws beside pictures of moments of which it has none. Look at them after
+  a change of `film/screen.js`, `film/machine.js` or the lights.
 - **A late picture does not hold the film up.** Where the reader is faster than the
-  line or the device, the nearest picture that is there goes on as the camera does,
-  by the same matrices and for at most twelve pictures. A picture that stands still
-  until the right one comes, and then leaps, is what one sees as jerking.
+  line or the device, the machine goes on all the same, with the colors of the nearest
+  picture that is there.
+- **All pixels, unless the device is late with them.** A device that is late with a
+  third of its frames draws fewer pixels for a moment, in at most two steps. When its
+  frames do not come sooner then, something else holds it up, such as a phone that saves
+  its battery, and the pixels of that step come back. When it has been in time for some
+  seconds, it gets those of the step before once more (`film/ease.js`).
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
@@ -680,10 +696,10 @@ limit):
 | Part | At most |
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
-| All scripts for one window, with the names of the files with its pictures | 28 kB |
-| One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 520 kB |
+| All scripts for one window, with the names of the files with its pictures | 34 kB |
+| One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 900 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
-| One of the larger pictures at which it rests | 200 kB |
+| The shape of the machine, and where its parts are | 1.2 MB |
 | The small pictures that stand for the parts of the way, all in one file | 160 kB |
 | One photograph, by its form and width | 50 kB (960px) to 402 kB (4608px) |
 | All photographs in the repository | 10 MB |
@@ -707,7 +723,9 @@ the address, a corner of the window has the browser, the pixels of the screen an
 those that are drawn, how evenly the frames come, and of those that move how many
 came late, had to do without their picture or had a fine one. It says how long the
 page takes for a frame, and the device for the pictures of a file, how much has been
-loaded, and when the first screen was there (`gauge.js`). `CONTRIBUTING.md` asks for a
+loaded, and when the first screen was there (`gauge.js`). What has been loaded is what
+the pictures of the way weigh, from the line or from the cache, and what everything
+else has taken from the line. `CONTRIBUTING.md` asks for a
 screenshot of it with the report of a problem. It sends nothing, and nobody else
 loads it.
 
@@ -724,18 +742,16 @@ that host has sent nothing for 2.5 seconds, does not have a file, or sends one t
 not as long as the index says, the page takes the files from the site. A copy of the
 page elsewhere does so from the start.
 
-**Three sizes.** Each picture of the way is there small (896 by 448, or 480 by
-960 on a phone) and full (1792 by 896, or 720 by 1440). Those for a phone and a
-tablet that stands upright are there fine as well (1216 by 2432), from the first
-screen to the end of the scene of the budget (74.0), and the others follow
-(`FINE_RUNS` in `check-home.mjs`). A window
-gets the smallest size that it shows at most 1.25 times as large as it is, and the
-full one where that is not there yet. Those for a wide window are there in AV1 and
-in H.265, and a browser takes the codec that costs its device less. Those for a
-tall one are there in H.265, which nearly every phone plays, and small in AV1 for
-the others. Whether the size of the window or a smaller one comes next follows
-from how fast files have come so far, how fast the device takes them apart and how
-fast the reader goes, not from the kind of the device or of its line
+**Three sizes.** Each picture of the way is there small (960 by 480, or 480 by
+960 on a phone), full (1920 by 960, or 720 by 1440) and fine: 3840 by 1920, and 1344
+by 2688 for a phone and a tablet that stands upright. A window gets the smallest size
+from the full one on that it shows at most 1.25 times as large as it is. A device that
+names less than 4 GB of memory gets no fine ones, and a line that the browser knows as
+slow (2G or 3G) the small ones only. All sizes are there in H.265, up to the full one
+in AV1 for a wide window, and the small one in AV1 for a tall one. The browser gets
+H.265, or AV1 when it cannot play that, or when only AV1 saves its battery. Within all
+of this, how fast files have come so far, how fast the device takes them apart and how
+fast the reader goes say whether the size of the window or a smaller one comes next
 (`film/line.js`):
 
 - Up to 2 Mbit/s only the small files come, and a reader who rests gets eight
@@ -763,21 +779,22 @@ fast the reader goes, not from the kind of the device or of its line
   run is over. The device takes that picture apart first which will be seen when it is
   ready, 30 ms later.
 - A small picture beside larger ones is seen as a blur. While a larger file of its run
-  is on its way, and a larger picture is at most twelve away, that one goes on as the
-  camera does.
+  is on its way, and a larger picture is at most six away, the machine keeps the colors of
+  that one.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
-has. A file brings a dozen pictures at once, and each frame of the screen takes one
-of them, the next one that is seen, and three while the decoder is busy, so that no
-frame is late (`film/reel.js`). A
-picture is kept on the graphics processor as its light in full and its color in a
-quarter of the pixels, which is what the file has, 1.5 bytes a pixel and not 4
-(`film/screen.js`).
+has. A device that is late with them draws fewer when that helps, down to half of them
+along each side (`film/ease.js`): a softer picture that moves is better than a sharp one
+that jerks. A file brings six pictures at once,
+and each frame of the screen takes one of them, the next one that is seen, and three
+while the decoder is busy, so that no frame is late (`film/reel.js`). A picture is kept
+on the graphics processor as its light in full and its color in a quarter of the
+pixels, which is what the file has, 1.5 bytes a pixel and not 4 (`film/screen.js`).
 
 **Who flicks through it sees where the camera is.** A finger passes a file in 0.05
-seconds, and a device needs longer to take its twelve pictures apart. Then only the
-first picture of each file is taken apart, which is a whole one, and the way of the
-camera stands in for the others. Without that, the device gives up each file before
+seconds, and a device needs longer to take its pictures apart. Then only the
+first picture of each file is taken apart, which is a whole one, and the machine
+goes on with its colors. Without that, the device gives up each file before
 a picture of it is seen. One picture is always there: the last one goes when another
 has come. `test-home-reel.mjs` flicks through the film without a browser, with a
 device that needs 6 ms for a picture.
@@ -789,9 +806,8 @@ in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
 the time.
 
 Nothing but the files of the way comes from another origin, and there is no
-library. The photographs, and the larger pictures at which the way rests, are in the
-repository, but not in its source archives and tarballs
-(`src/home-page/.gitattributes`), because nobody needs them to build ngx_mruby.
+library. The photographs are in the repository, but not in its source archives and
+tarballs (`src/home-page/.gitattributes`), because nobody needs them to build ngx_mruby.
 
 ## Color and typography
 

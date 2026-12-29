@@ -8,14 +8,14 @@
 //   node scripts/test-home-reel.mjs
 //
 // It exits 1 when a frame has no picture at all, when the nearest one that is there is too far away for the way of the
-// camera to stand in for the right one (FAR in screen.js), when the right pictures come too late where a flick ends, when
+// camera to stand in for the right one (FAR in line.js), when the right pictures come too late where a flick ends, when
 // the film does not come to rest with the pictures of its place, or when a picture of the decoder is not given back.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
 
 const { createReel } = await import('../src/home-page/film/reel.js');
-const { FAR } = await import('../src/home-page/film/screen.js');
+const { FAR } = await import('../src/home-page/film/line.js');
 const FRAME = 1000 / 60, START = 10, MS = {};
 
 // ---- The world around the reel ----

@@ -17,7 +17,7 @@ import { serve } from './lib/serve.mjs';
 import { PC, PHONE } from './lib/patterns.mjs';
 import { serveBadgeFixture } from './lib/project-badges.mjs';
 import { loadPictures } from './lib/home-stills.mjs';
-import { lightsAreOn } from './lib/home-film.mjs';
+import { GRAPHICS, lightsAreOn } from './lib/home-film.mjs';
 import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -143,7 +143,7 @@ async function main() {
       }
     }
     // The film, which has one palette, so that the theme changes nothing
-    const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'] });
+    const browser = await chromium.launch({ args: GRAPHICS });
     try {
       for (const [width, height] of [[PC.width, PC.height], [PHONE.width, 874]]) for (const lang of ['en', 'ja']) {
         const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 640 ? 2 : 1 });
@@ -152,12 +152,12 @@ async function main() {
           await tab.goto(`${server.url}${lang === 'ja' ? '/ja/' : '/'}`);
           await lightsAreOn(tab);
           await tab.evaluate(() => { dispatchEvent(new Event('wheel')); });
-          hasFilm = await tab.waitForFunction(() => (!('film' in document.documentElement.dataset) ? 'parts' : ['full', 'sharp'].includes(window.ngxHome.film?.shown) && 'film'), null, { timeout: 30_000 }).then((found) => found.jsonValue()) === 'film';
+          hasFilm = await tab.waitForFunction(() => (!('film' in document.documentElement.dataset) ? 'parts' : ['full', 'fine'].includes(window.ngxHome.film?.shown) && 'film'), null, { timeout: 30_000 }).then((found) => found.jsonValue()) === 'film';
           if (!hasFilm) break;
           for (const time of FILM) {
             await tab.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.min(WINDOWS, scroll.inverse(time)) * height);
-            await tab.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && ['full', 'sharp'].includes(window.ngxHome.film.shown), time, { timeout: 30_000 });
-            await tab.waitForTimeout(900); // The sharp picture comes over the one of the film.
+            await tab.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && ['full', 'fine'].includes(window.ngxHome.film.shown), time, { timeout: 30_000 });
+            await tab.waitForTimeout(300);
             const file = path.join(reviewDir, `film-${lang}-${width}x${height}-${String(Math.round(time * 100)).padStart(5, '0')}.png`);
             await tab.screenshot({ path: file });
             files.push(path.relative(opt.out, file));

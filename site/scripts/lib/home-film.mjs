@@ -2,14 +2,17 @@
 //
 // The film needs a graphics processor. page.js leaves it out where a processor
 // only imitates one, as in most browsers without a window, because it would be
-// slow there. A check that looks at the words and at what one can press shows
+// slow there. GRAPHICS gives Chromium the one of the machine, where there is one. A check that looks at the words and at what one can press shows
 // it all the same; what the film itself shows is checked by
 // check-home-film.mjs, on a graphics processor.
 import sharp from 'sharp';
 
-/** Before the page is opened: it shows its film also on a processor that imitates a graphics processor. */
+/** The options with which Chromium without a window uses the graphics processor of this machine */
+export const GRAPHICS = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'];
+
+/** Before the page is opened: it shows its film also on a processor that imitates a graphics processor, with a third of the pixels along each side. */
 export const allowFilm = (page) => page.addInitScript(() => {
-  window.ngxFilmAnyway = true;
+  window.ngxFilmAnyway = 1 / 3;
   const { getContext } = HTMLCanvasElement.prototype;
   HTMLCanvasElement.prototype.getContext = function (kind, attributes) {
     return getContext.call(this, kind, attributes && { ...attributes, failIfMajorPerformanceCaveat: false });

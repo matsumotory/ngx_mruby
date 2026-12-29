@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 //
-// The pictures of the way around the engine of the home pages (src/home-page/film/reel/*.bin). They are not in this
+// The pictures of the way around the engine of the home pages, and the shape of the machine that moves between them
+// (src/home-page/film/reel/*.bin). They are not in this
 // repository: they are tens of megabytes, more with each version of them, and a clone has all versions of all branches, also
 // for somebody who only builds ngx_mruby. reel/source.json names the host that serves them to the readers (film/host.js), and
 // the SHA-256 of the list of this version, which has that of each file. So what comes is what was made, wherever it comes from.
@@ -27,7 +28,7 @@ if (process.env.NGX_MRUBY_SITE_VERSION === '2') process.exit(0); // The 2.x page
 const site = path.resolve(fileURLToPath(import.meta.url), '../..'), reel = process.env.NGX_MRUBY_SITE_REEL || path.join(site, 'src/home-page/film/reel'), [what, into] = process.argv.slice(2);
 const SIZES = ['small', 'full', 'fine'], TOGETHER = 12, COMING = '.pictures-', SOURCE = path.join(reel, 'source.json'), LIST = path.join(reel, '.list.json'); // the list that has come last
 const { host, list } = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
-const NAME = /^((?:pc|phone)-(?:av1|h265)-(?:small|full|fine)-\d+)\.[\w-]+\.bin$/, plain = (name) => `${NAME.exec(name)[1]}.bin`;
+const NAME = /^((?:pc|phone)-(?:machine|(?:av1|h265)-(?:small|full|fine)-\d+))\.[\w-]+\.bin$/, plain = (name) => `${NAME.exec(name)[1]}.bin`;
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex'), binsOf = (folder) => fs.readdirSync(folder).filter((name) => name.endsWith('.bin'));
 const end = (message, status) => { (status ? console.error : console.log)(`pictures: ${message}`); process.exit(status); };
 
@@ -35,7 +36,8 @@ const end = (message, status) => { (status ? console.error : console.log)(`pictu
 function wanted() {
   const all = new Map();
   for (const form of ['pc', 'phone']) {
-    const { runs, codecs } = JSON.parse(fs.readFileSync(path.join(reel, `${form}.json`), 'utf8'));
+    const { runs, codecs, machine } = JSON.parse(fs.readFileSync(path.join(reel, `${form}.json`), 'utf8'));
+    if (machine) all.set(`${form}-machine.bin`, machine);
     for (const [codec, kinds] of Object.entries(codecs)) {
       kinds.forEach(({ sizes }, kind) => runs.forEach((first, n) => {
         const length = sizes.slice(first, runs[n + 1]).reduce((sum, one) => sum + one, 0);
