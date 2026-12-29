@@ -373,13 +373,15 @@ understand the page.
 
 One machine, whose pictures go on with the scroll position. From the top:
 
-1. The engine in its studio. With it stands the title, which says what the
-   software is, the button that lets the page go on by itself (約1分で見る,
-   Watch in a minute) and three paints to choose from. Below them, a few quiet words say
-   that one can move the engine oneself (スクロールで動かす, Scroll to move it). What
-   leads the eye down is the red light of the engine: it goes on below the window. Where
-   the title hides it, it comes out again below the button. In a wide window the words
-   stand beside it.
+1. The engine in its studio. The first screen has three lines that everything stands on:
+   the left edge, the end of the title, and the red light that falls from the engine. That
+   light is what leads down. It goes on behind the title to the lower edge of the window,
+   and a brighter one runs down in it, again and again, out of the lens below the ruby. On
+   a phone it is the line between two columns. On its left is the button that lets the page
+   go on by itself (約1分で見る, Play · 1 min), on its right are the three paints and, below
+   them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll to
+   move it). In a wide window the title and the button stand beside the engine, and the
+   quiet words at the light, near the lower edge.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many
    tokens is refused, and an MCP tool that a client may not call is refused, but
@@ -691,8 +693,13 @@ goes on by itself.
   the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
   seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
   most). Nothing flashes more than once a second.
-- **Nothing runs at rest.** While nothing changes, nothing is drawn and no
-  frame is asked for.
+- **One light goes on** as long as one looks at the first screen: the one that
+  runs down to the lower edge of the window and says where the page goes on. It
+  needs 2.2 seconds, and comes again 0.6 seconds later. The first move of the
+  reader takes it away (WCAG 2.2, 2.2.2).
+- **Nothing else runs at rest.** While nothing changes, nothing is drawn and no
+  frame is asked for. The light on the first screen is a layer that the browser
+  moves by itself.
 - **A window that changes** keeps its moment: another size, a phone that is
   turned, and the change to the parts below each other show the same scene.
   Nothing follows the bars of a browser that come and go while the reader

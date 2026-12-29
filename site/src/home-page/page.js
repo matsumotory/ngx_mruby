@@ -153,6 +153,12 @@ if (isFilm()) {
   // The photograph comes first. Its light has begun when the page gets busy with the film.
   if (scrollY > 8) now();
   else home.photograph.then(() => setTimeout(now, 120));
+  // The ruby glows, and its light runs down to the edge of the window: there the page goes on. It does so as long as one looks
+  // at the first screen (home.css).
+  home.photograph.then(() => document.querySelector('.fall i').animate(
+    { transform: ['translateY(-100%)', 'translateY(45%)', 'translateY(45%)'], offset: [0, 0.8, 1], easing: ['cubic-bezier(0.5, 0, 0.4, 1)', 'linear'] },
+    { delay: 1800, duration: 2800, iterations: Infinity, fill: 'backwards' },
+  ));
 } else {
   home.showStills();
   last ??= look();

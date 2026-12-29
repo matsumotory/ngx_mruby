@@ -37,6 +37,7 @@
   --bar: 64px;
   /* The ruby of the first screen is on this line. In a wide window the engine makes room for the title beside it. */
   --line: 62%;
+  --beam-at: 62vw;  /* the same line where a percentage would be one of something smaller */
   --first-line: var(--line);
   /* The first screen, and the stage, which on a phone goes on under the bars of the browser */
   --first: max(100svh, 35rem);
@@ -137,7 +138,7 @@
 }
 :root[data-home][data-film] {
   --whole: max(100lvh, 35rem);
-  --scroll: calc(1.25rem + 14px);
+  --scroll: calc(1.25rem + 18px);
 }
 
 /* ---- The header ----
@@ -401,8 +402,21 @@
     --dark-from: var(--above-title);
   }
 }
+/* The lens below the ruby, out of which the red light falls, in shares of the height of the photograph */
+.see {
+  --lens: calc(var(--first) * 0.46 + 0.187 * max(var(--whole), 100vw * 900 / 1920));
+}
+@media (max-aspect-ratio: 17/20) {
+  .see {
+    --lens: calc(max(var(--first) * 0.37, 74.5vw) + 0.112 * max(var(--whole), 100vw * 940 / 402));
+  }
+}
+[data-low] .see {
+  --lens: calc(var(--low-at) + 0.187 * var(--low-wide) * 900 / 1200);
+}
 :root[data-low] {
   --first-line: max(51%, 100% - 0.379 * var(--low-wide));  /* The whole engine is in the window, and no edge of the photograph. */
+  --beam-at: max(51vw, 100vw - 0.379 * var(--low-wide));
 }
 [data-low] .photo {
   --width: 1200;
@@ -663,48 +677,96 @@
 .see h1 {
   grid-column: 1 / -1;
 }
-[data-film] .see[style] :is(.watch, .schemes, .scroll, .ray) {
+[data-film] .see[style] :is(.watch, .schemes, .scroll, .fall) {
   opacity: var(--k);
 }
-/* That one can move the engine without the button. The words stand on the edge of the title, and are quieter than all others.
-   The red light of the engine, which the title hides, comes out again beside them and goes on below the window. In a wide
-   window it does so by itself, and the words stand beside it. */
+/* What leads down is the red light of the engine. It goes on behind the title to the lower edge of the window, and again and
+   again a brighter one runs down in it, out of the lens below the ruby (page.js). In a window that is not wide it is also
+   the line between the two columns of the first screen: the button on its left, the paints and the words on its right. */
+.see .fall {
+  position: absolute;
+  z-index: 0;
+  top: var(--lens);
+  bottom: calc(100svh - 100lvh);  /* also behind a bar of the browser that goes when one scrolls */
+  left: calc(var(--first-line) - 10px);
+  width: 20px;
+  overflow: hidden;
+  --beam: transparent, color-mix(in srgb, var(--light-red) 10%, transparent) 25%, color-mix(in srgb, var(--light-red) 34%, transparent) 42%, var(--light-red) 46%, var(--light-red) 54%, color-mix(in srgb, var(--light-red) 34%, transparent) 58%, color-mix(in srgb, var(--light-red) 10%, transparent) 75%, transparent;
+}
+.see .fall::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--floor) + var(--scroll) + 72px + 100lvh - 100svh);
+  opacity: 0.4;
+}
+[data-paint].fall::before {
+  background: linear-gradient(90deg, var(--beam));
+  mask: linear-gradient(transparent, currentColor 40px);
+}
+.see .fall i {
+  position: absolute;
+  inset: 0;
+  transform: translateY(-100%);
+}
+[data-paint].fall i {
+  background: linear-gradient(90deg, transparent 44%, var(--light-white) 47%, var(--light-white) 53%, transparent 56%), linear-gradient(90deg, var(--beam));
+  mask: linear-gradient(transparent 58%, currentColor 97%, transparent);
+}
+/* The words stand at the light, and are quieter than all others. */
 .see .scroll {
   position: absolute;
   z-index: 1;
-  left: var(--edge);
-  bottom: calc(var(--floor) - 2px);
+  left: calc(var(--first-line) + 14px);
+  bottom: calc(var(--floor) - 1px);
   margin: 0;
   color: var(--color-text-muted);
-  font-size: min(0.875rem, 5.4vw);
+  font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.25rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
-.see .ray {
-  position: absolute;
-  z-index: 1;
-  left: calc(var(--first-line) - 10px);
-  bottom: calc(100svh - 100lvh);  /* also behind a bar of the browser that goes when one scrolls */
-  width: 20px;
-  height: calc(var(--floor) + var(--scroll) - 10px + 100lvh - 100svh);
-}
-[data-paint].ray {
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--light-red) 10%, transparent) 25%, color-mix(in srgb, var(--light-red) 34%, transparent) 42%, var(--light-red) 46%, var(--light-red) 54%, color-mix(in srgb, var(--light-red) 34%, transparent) 58%, color-mix(in srgb, var(--light-red) 10%, transparent) 75%, transparent);
-  mask: linear-gradient(transparent, currentColor 28px);
-}
-:root:not([data-film]) .see :is(.scroll, .ray) {
+:root:not([data-film]) .see :is(.scroll, .fall),
+.see[data-gone] .fall {
   display: none;
 }
+@media (min-width: 22.5em) and (max-width: 37.4375em) {
+  [data-film] .see .words {
+    grid-template-columns: calc(var(--beam-at) - var(--edge)) auto;
+    column-gap: 0;
+  }
+  [data-film] .see .schemes {
+    margin-left: 20px;  /* The ring of the chosen paint, and the words, begin 14 px beside the light. */
+  }
+  /* In a high window the light is further to the right, and the words stand on its other side. */
+  :root:not([data-low]) .see .scroll {
+    right: calc(100% - var(--first-line) + 14px);
+    left: auto;
+  }
+}
+@media (max-width: 24.9375em) {
+  .watch {
+    padding-inline: 12px 18px;
+  }
+}
+/* No room for two columns */
+@media (max-width: 22.4375em) {
+  .see .fall {
+    display: none;
+  }
+  .see .scroll {
+    left: var(--edge);
+  }
+}
 @media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .see .fall::before {
+    display: none;
+  }
   .see .scroll {
     left: calc(var(--first-line) + 18px);
     bottom: calc(var(--floor) - 2px);
     font-size: 1rem;
-  }
-  .see .ray {
-    display: none;
   }
 }
 /* The link that skips the header leads to the title, and not to where it stands at the top of the window. */

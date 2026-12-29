@@ -14,7 +14,8 @@
 //
 // The motion is checked against "The pictures of the home page": the lights
 // after the load are painted layers and the words of the first screen, run
-// once and end within five seconds in the finished photograph. Reduced motion,
+// once and end within five seconds in the finished photograph. One light goes
+// on: the one that runs down to the lower edge of the window. Reduced motion,
 // a low window, print, a page without JavaScript and a browser without WebGL 2
 // or without a decoder show the finished pictures and load nothing of the film.
 //
@@ -243,8 +244,11 @@ async function checkHeader(page, what, least) {
 const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
   const { endTime, iterations } = a.effect.getComputedTiming(), target = a.effect.target;
   const isLight = !!target.closest('.photo[data-paint]');
-  return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
+  return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, isFall: !!target.closest('.fall[data-paint]'), end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
 }));
+// The light that runs down on the first screen is the one thing that does not end by itself.
+const isQuiet = () => document.getAnimations().every(({ effect }) => effect.target.closest('.fall'));
+const others = async (page) => (await animations(page)).filter(({ isFall }) => !isFall);
 const layers = (page) => page.evaluate(() => {
   const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit), blurred = getComputedStyle(document.querySelector('.photo'), '::before');
   return {
@@ -255,6 +259,27 @@ const layers = (page) => page.evaluate(() => {
   };
 });
 const FINISHED = { isBlurredOver: false, extra: 0, isWhole: true, dim: 0 };
+
+/** What leads down: a light runs from the lens below the ruby to the lower edge of the window, on the red light there, and moves nothing else. */
+async function checkFall(page) {
+  const { runs, ways, box, line, words, height } = await page.evaluate(async () => {
+    const fall = document.querySelector('.fall'), light = fall.firstElementChild, runs = light.getAnimations(), at = ({ left, top, right, bottom }) => [left, top, right, bottom];
+    const places = () => [...document.querySelectorAll('.see :is(h1, .watch, .schemes, .scroll)')].map((element) => at(element.getBoundingClientRect()).join()).join(' '), before = places();
+    const ways = [];
+    for (const share of [0.1, 0.3, 0.5, 0.7]) {
+      for (const run of runs) { run.pause(); run.currentTime = run.effect.getTiming().delay + share * 0.8 * run.effect.getTiming().duration; }
+      ways.push(light.getBoundingClientRect().bottom);
+    }
+    const isStill = before === places();
+    for (const run of runs) run.play();
+    return { runs: runs.map(({ effect }) => [effect.getTiming().iterations === Infinity, Object.keys(effect.getKeyframes()[0]).filter((name) => !['offset', 'computedOffset', 'easing', 'composite'].includes(name)).join()]), ways, box: at(fall.getBoundingClientRect()), line: document.querySelector('.photo').offsetLeft, words: isStill, height: innerHeight };
+  });
+  if (box[2] === box[0]) return; // no room for it beside the button
+  assert.deepEqual(runs, [[true, 'transform']], 'one light runs down, again and again, and only its place changes');
+  assert.ok(words, 'the light that runs down moves nothing else');
+  assert.ok(ways.every((way, n) => !n || way > ways[n - 1] + 10), `the light runs down: ${ways.map(Math.round)}`);
+  assert.ok(box[3] >= height - 1, `the light goes on to the lower edge of the window: ${Math.round(box[3])} of ${height}`);
+}
 
 async function checkMotion(page, isCalm) {
   if (isCalm) {
@@ -271,8 +296,9 @@ async function checkMotion(page, isCalm) {
   assert.equal((await layers(page)).dim, 0, 'the words of the first screen do not wait for the light');
   await page.waitForTimeout(MOTION_END);
   // A processor that imitates a graphics processor makes the programs of the film meanwhile, and holds the frames up.
-  for (let i = 0; i < 10 && (await animations(page)).length; i++) await page.waitForTimeout(MOTION_END / 10);
-  assert.deepEqual(await animations(page), [], 'nothing moves on its own when the light has passed');
+  for (let i = 0; i < 10 && (await others(page)).length; i++) await page.waitForTimeout(MOTION_END / 10);
+  assert.deepEqual(await others(page), [], 'nothing moves on its own when the light has passed, but the one that runs down');
+  await checkFall(page);
   assert.deepEqual(await layers(page), FINISHED, 'the light ends in the finished photograph, with all of the words');
 }
 
@@ -442,7 +468,7 @@ async function press(page, button, way = 'click') {
 /** The button of a card: its text is copied to the letter, the button and a screen reader say so, and nothing moves. */
 async function checkCopied(page, engine, { card, way, text, lang, when }) {
   const button = card.locator('[data-copy]'), { copied } = HOME[lang];
-  await page.waitForFunction(() => !document.getAnimations().length); // The card has come to its place.
+  await page.waitForFunction(isQuiet); // The card has come to its place.
   const before = await places(page);
   await alone(async () => {
     await page.evaluate(() => { window.copied = null; });
@@ -1026,7 +1052,7 @@ async function checkRoute(browser, engine, route) {
     }
     await goToTime(page, END);
     await checkCard(page, engine, { open: topicOf(page, 'docker'), name: 'docker', lang, when: 'a topic at the end' });
-    await page.waitForFunction(() => !('answers' in document.documentElement.dataset) && !document.getAnimations().length, null, { timeout: 10_000 });
+    await page.waitForFunction(() => !('answers' in document.documentElement.dataset) && document.getAnimations().every(({ effect }) => effect.target.closest('.fall')), null, { timeout: 10_000 });
     await checkPrint(page);
     assert.deepEqual(errors, [], 'no page exception');
     counts.film++;
@@ -1157,7 +1183,7 @@ async function checkEngine(browser, engine) {
     await open(page, url);
     assert.equal(await isFilm(page), isLate, `without ${what}, the page knows ${isLate ? 'only when the film comes' : 'at once'} that it has no film`);
     // The film comes after the photograph, or with the first sign of the reader.
-    await page.waitForFunction(() => !('film' in document.documentElement.dataset) && document.querySelector('.photo .lit img')?.complete && !document.getAnimations().length, null, { timeout: 15_000 });
+    await page.waitForFunction(() => !('film' in document.documentElement.dataset) && document.querySelector('.photo .lit img')?.complete && document.getAnimations().every(({ effect }) => effect.target.closest('.fall')), null, { timeout: 15_000 });
     assert.deepEqual(await layers(page), FINISHED, `without ${what}, one sees the finished photograph`);
     await checkLayout(page, phone);
     await checkParts(page, asked, isLate);
