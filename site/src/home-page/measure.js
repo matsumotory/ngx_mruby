@@ -1,12 +1,11 @@
-// With #measure at the end of the address, the page finds out by itself what holds its frames up on this device. All files
-// come first, so that the line has no part in it. Then the page goes on by itself, once as it is, and then in the ways that
-// are to be compared, in turns. It takes about four minutes, and a screenshot of the table says it all. Nothing of it is
-// sent, and no other reader loads this file.
+// With #measure at the end of the address, the page finds out by itself how even its frames are on this device. All files
+// come first, so that the line has no part in it. Then the page goes on by itself from its start to its end, three times,
+// because no two runs are the same. The table has the late frames of each second, and what the longest ones were for. It
+// takes about two minutes, and a screenshot says it all. Nothing of it is sent, and no other reader loads this file.
 //
-// The first question was what it is that holds the frames up. Each run left one thing out: other pictures, the words, the
-// scroll position, the pixels or the machine. An iPhone 17 Pro had no late frames without other pictures, without the
-// machine or with 0.7 of the pixels, and as many as before without the words.
-import { play } from './film/plan.js';
+// To find out what it is that holds frames up, add runs that leave one thing out each, in turns with the others. That is how
+// one knows that an iPhone 17 Pro was late because the number of its pixels changed (ease.js), and not for the pictures.
+import { SECONDS } from './film/plan.js';
 
 const isJapanese = document.documentElement.lang === 'ja', say = (ja, en) => (isJapanese ? ja : en), box = document.createElement('pre');
 box.id = 'measure';
@@ -33,100 +32,81 @@ window.VideoDecoder = class extends VideoDecoder {
   constructor({ output, error }) { super({ output: timed('decoded', output), error }); }
 };
 
+const RUNS = 3;
+
 async function measure() {
   tell(say('準備しています', 'getting ready'));
   while (!window.ngxHome.film?.film || 'loading' in document.documentElement.dataset) await sleep(100); // The first screen loads them itself.
   const player = window.ngxHome.film, { reel, screen } = player.film, { seek } = reel, { show, ease, resize } = screen;
-  navigator.wakeLock?.request('screen').catch(() => {}); // or a phone goes dark meanwhile
   // In the largest size, however long it takes: nothing may come while it measures.
   const all = { patient: Infinity, longest: 120_000 };
   await reel.bringAll(Infinity, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)), all);
+  // A phone goes dark meanwhile, unless the page may keep the screen on, and Safari lets it do that only after a touch.
+  const cover = document.createElement('button');
+  cover.style.cssText = 'position: fixed; z-index: 99; inset: 0; width: 100%; height: 100%; opacity: 0;';
+  cover.setAttribute('aria-label', say('測り始める', 'Begin'));
+  document.body.append(cover);
+  tell(say('画面に1回触れると始まります。そのあと約2分、触らずに待ってください', 'Touch the screen once to begin. Then please wait for two minutes, and do not touch it'));
+  await new Promise((after) => { cover.addEventListener('click', after, { once: true }); });
+  cover.remove();
+  navigator.wakeLock?.request('screen').catch(() => {});
+
   const name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
   Object.assign(screen, { show: timed('show', show), resize: timed('resize', resize) });
   reel.seek = timed('seek', seek);
+  let changes = 0, last = 1; // of the number of pixels
+  screen.ease = (to) => { if (to !== last) changes++; last = to; ease.call(screen, to); };
 
-  /** The page goes on by itself from one second of its timetable to the end. Gives its frames: { gap, busy, spent, time }. */
-  async function run(first, leaveOut) {
-    player.goTo(play.at(first));
+  /** The page goes on by itself from its start to its end. Gives its frames: { at, gap, busy, spent, time }. */
+  async function run() {
+    player.goTo(0);
     await sleep(2500);
-    const back = leaveOut?.(), all = [], done = new MessageChannel();
+    changes = 0;
+    const all = [], done = new MessageChannel();
     done.port1.onmessage = ({ data }) => { // The page and the browser have done their part of the frame.
       Object.assign(all[data.n], { busy: performance.now() - data.now, spent });
       spent = {};
     };
     player.toggle();
     await new Promise((after) => {
-      let last = 0;
+      let last = 0, first = 0;
       (function look(now) {
         if (last && !player.isRunning) return after();
         if (now) {
-          all.push({ gap: last ? now - last : 0, time: player.time, busy: 0, spent: {} });
+          first ||= now;
+          all.push({ at: (now - first) / 1000, gap: last ? now - last : 0, time: player.time, busy: 0, spent: {} });
           done.port2.postMessage({ n: all.length - 1, now });
         }
         last = now ?? 0;
         ownFrame(look);
       })();
     });
-    back?.();
     await sleep(300);
     return all.slice(2, -2);
   }
-  /** All pixels, however late the device is, and `what` besides */
-  const allPixels = (what) => () => {
-    window.ngxFilmAnyway = 1;
-    ease.call(screen, 1);
-    const back = what?.();
-    return () => {
-      delete window.ngxFilmAnyway;
-      back?.();
-    };
-  };
-  // Three ways to give the pictures to the graphics processor, in turns: a phone gets warm, and no two runs are the same.
-  const WAYS = [
-    // It is asked for each picture whether it has read it. Safari waits for the answer.
-    [say('毎回たずねる (前)', 'asking (before)'), () => {
-      const { take } = screen, { seek: go } = reel, gl = document.querySelector('.screen').getContext('webgl2'), asked = [];
-      screen.take = (...all) => { take.apply(screen, all); asked.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); };
-      reel.seek = (...all) => {
-        for (let n = asked.length - 1; n >= 0; n--) if (gl.getSyncParameter(asked[n], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(asked.splice(n, 1)[0]);
-        go(...all);
-      };
-      return () => {
-        Object.assign(screen, { take });
-        reel.seek = go;
-        for (const fence of asked) gl.deleteSync(fence);
-      };
-    }],
-    [say('たずねない (今)', 'not asking (now)')],
-    [say('速い所は1枚おき', 'every other one'), () => {
-      reel.isSparing = true;
-      return () => { reel.isSparing = false; };
-    }],
-  ];
-  const middle = (some) => some.toSorted((a, b) => a - b)[some.length >> 1] ?? 0, longest = (some) => Math.round(Math.max(0, ...some)), wait = (n, what) => tell(say(`${n}/${3 * WAYS.length + 1} ${what}: 触らずに待ってください`, `${n}/${3 * WAYS.length + 1} ${what}: please wait, and do not touch it`));
-  // As it is, the whole way, and what its longest frames were for. What `frame` does not have of it is for the browser.
-  let changes = 0, last = 1;
-  screen.ease = (to) => { if (to !== last) changes++; last = to; ease.call(screen, to); };
-  wait(1, say('いまのまま', 'as it is'));
-  const whole = await run(0), usual = middle(whole.map(({ gap }) => gap)), isLate = ({ gap }) => gap > 1.5 * usual;
-  screen.ease = ease;
-  const heavy = whole.map((one, i) => ({ ...one, gap: Math.max(one.gap, whole[i + 1]?.gap ?? 0) })).sort((a, b) => b.gap - a.gap).slice(0, 5).map(({ gap, busy, time, spent: own }) => {
-    const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 4).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
-    return ` ${time.toFixed(1)}: ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
-  });
-  lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`絵 ${(player.taken / 1e6).toFixed(1)}MB、全部読み込み済み`, `pictures ${(player.taken / 1e6).toFixed(1)} MB, all loaded`), '');
-  lines.push(say('いまのまま、40秒', 'as it is, 40 s'), say(` 遅れたコマ ${whole.filter(isLate).length}/${whole.length}, 最長 ${longest(whole.map(({ gap }) => gap))}ms, 画素の変更 ${changes}回`, ` late ${whole.filter(isLate).length}/${whole.length}, longest ${longest(whole.map(({ gap }) => gap))}ms, changes of the pixels ${changes}`), ...heavy, '');
-  // Then the ways, three times each
-  const got = WAYS.map(() => []), rows = () => WAYS.flatMap(([what], n) => (got[n].length ? [`${what}:`, ` ${got[n].map(({ late, all }) => `${late}/${all}`).join(' ')}, ${longest(got[n].map(({ most }) => most))}ms | ${Math.round(middle(got[n].map(({ busy }) => busy)))}, ${longest(got[n].map(({ heaviest }) => heaviest))}ms`] : []));
-  lines.push(say('比べる: 遅れたコマ/全部 (3回), 最長 | 1コマの処理, 最長', 'to compare: late/all (three runs), longest | work for a frame, longest'));
-  const head = lines.length;
-  for (let n = 0; n < 3 * WAYS.length; n++) {
-    const [what, how] = WAYS[n % WAYS.length];
-    wait(n + 2, what);
-    const all = await run(20, allPixels(how));
-    got[n % WAYS.length].push({ late: all.filter(isLate).length, all: all.length, most: longest(all.map(({ gap }) => gap)), busy: middle(all.map(({ busy }) => busy)), heaviest: longest(all.map(({ busy }) => busy)) });
-    lines.splice(head, Infinity, ...rows());
+  const middle = (some) => some.toSorted((a, b) => a - b)[some.length >> 1] ?? 0, longest = (some) => Math.round(Math.max(0, ...some)), frames = [];
+  let usual = 0;
+  const isLate = ({ gap }) => gap > 1.5 * usual;
+  /** The late frames of each second, as one sign each */
+  const strip = (all) => Array.from({ length: SECONDS }, (_, second) => { const late = all.filter((one) => isLate(one) && Math.floor(one.at) === second).length; return late > 9 ? '+' : late || '.'; }).join('');
+  for (let n = 1; n <= RUNS; n++) {
+    tell(say(`${n}/${RUNS} 触らずに待ってください`, `${n}/${RUNS} please wait, and do not touch it`));
+    const all = await run(), gaps = all.map(({ gap }) => gap);
+    if (!usual) {
+      usual = middle(gaps);
+      lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`絵 ${(player.taken / 1e6).toFixed(1)}MB、全部読み込み済み`, `pictures ${(player.taken / 1e6).toFixed(1)} MB, all loaded`), '');
+      lines.push(say('1秒ごとの遅れたコマ (.は0、+は10以上)', 'late frames of each second (. is 0, + is 10 or more)'), Array.from({ length: SECONDS / 10 }, (_, i) => String(10 * i).padEnd(10)).join(''));
+    }
+    const late = all.filter(isLate).length;
+    lines.push(strip(all), say(` 遅れたコマ ${late}/${all.length}, 最長 ${longest(gaps)}ms, 画素の変更 ${changes}回`, ` late ${late}/${all.length}, longest ${longest(gaps)} ms, the number of pixels changed ${changes} times`));
+    // A frame that takes long makes the one after it late.
+    frames.push(...all.map((one, i) => ({ ...one, gap: Math.max(one.gap, all[i + 1]?.gap ?? 0) })));
   }
+  // What `frame` does not have of the work is for the browser.
+  lines.push('', say('長かったコマ', 'the longest frames'), ...frames.sort((a, b) => b.gap - a.gap).slice(0, 6).map(({ gap, busy, at, time, spent: own }) => {
+    const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 3).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
+    return ` ${at.toFixed(1)}${say('秒', ' s')} (${time.toFixed(1)}): ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
+  }));
   lines.push('', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
   tell();
   box.dataset.done = '';
