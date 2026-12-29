@@ -171,6 +171,7 @@ const reason = isLate ? 'its script has come late' : reasonAgainst();
 if (location.hash === '#gauge') import('./gauge.js');
 if (location.hash === '#measure') import('./measure.js');
 if (reason) stayWithParts(reason);
+else if (isFilm() && !home.isHigh()) showParts(); // The window has got lower since the head was read.
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {
   // A link to the asks leads to the end of the film.

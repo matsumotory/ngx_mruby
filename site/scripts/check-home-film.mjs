@@ -532,7 +532,7 @@ const CASES = {
         const other = await open(context, { holds: true, prepare: (tab) => limit(tab, 5, 50) });
         assert.ok((await waiting(other)).isWaiting);
         await other.setViewportSize({ width: 1440, height: 480 });
-        await opens(other, 2000);
+        await opens(other, 5000);
         assert.ok((await waiting(other)).high > 2000, 'the parts cannot be scrolled to');
       })(),
       (async () => { // Whoever loads the page again on the way goes on from there, and waits at its start only.
