@@ -64,9 +64,6 @@ const LANG = 'ja', words = HOME[LANG];
 const TOGETHER = 6; // pages at the same time, which wait for the film for most of it
 
 fs.mkdirSync(options.out, { recursive: true });
-// The page takes smaller pictures where the large ones come too slowly. Right after a build a machine may look into each new
-// file for a while before it gives it, so that all of them are read once first.
-for (const name of fs.readdirSync(path.join(options.dist, '_astro'))) fs.readFileSync(path.join(options.dist, '_astro', name));
 const server = await serve(options.dist), home = `${server.url}/${LANG}/`;
 const browser = await chromium.launch({ args: GRAPHICS });
 const notes = [];
@@ -519,6 +516,16 @@ const CASES = {
       assert.match(await page.evaluate(() => window.ngxHome.film.shown), /full|fine/, `the picture at ${time}`);
     }
     assert.deepEqual(files().slice(before), [], 'pictures have come on the way');
+  },
+  async 'a fast line from a far server gets the largest pictures from the first one on'(context) {
+    await context.close();
+    for (const [size, largest] of [[{ viewport: { width: 1512, height: 860 }, deviceScaleFactor: 2 }, 'fine'], [{ viewport: { width: 402, height: 690 }, deviceScaleFactor: 3 }, 'fine'], [PHONE, 'full']]) {
+      const other = await browser.newContext(size), page = await open(other, { holds: true, prepare: (tab) => limit(tab, 300, 120) });
+      await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: 25_000 });
+      const sizes = page.asked.filter((url) => BUNDLE.test(url)).map((url) => /-(small|full|fine)-/.exec(url)[1]);
+      assert.ok(sizes.length > 50 && sizes.every((one) => one === largest), `${size.viewport.width} x ${size.viewport.height} px: the pictures come in these sizes: ${sizes.join(', ')}`);
+      await other.close();
+    }
   },
   async 'whoever presses the button while the pictures come gets the run when they are there'(context) {
     // The scripts of the page come late: the button is there before them, and a press on it counts.

@@ -120,14 +120,16 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
    * `longest` ms the way opens all the same, and what is missing comes on it, as the larger ones of a slow line do.
    */
   async function bringAll(largest, onShare = () => {}, { patient = PATIENT, longest = LONGEST } = {}) {
-    const from = performance.now(), before = taken, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
+    const from = performance.now(), before = taken, guess = line.rate, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
+    let there = 0;
     const sizeInTime = () => {
-      const passed = performance.now() - from, rate = taken > before ? (taken - before) / passed : line.rate;
+      // The files come side by side: when the first one is there, nearly all of the others are as well, and the line looks many
+      // times slower than it is. So it is judged when as many have come, and those that are on their way count for a half.
+      const passed = performance.now() - from, rate = there >= ALL_TOGETHER ? (taken - before) * (1 + ALL_TOGETHER / 2 / there) / passed : guess;
       let size = Math.min(largest, indexes.length);
       while (size > SMALL && rate && left.reduce((sum, run) => sum + bytesOf(run, own(run, size)), 0) / rate > patient - passed) size--;
       return size;
     };
-    let there = 0;
     const bringSome = async () => {
       while (left.length && isBringingAll && !isBroken) {
         const wanted = sizeInTime(), run = left.shift(), file = fileOf(run), size = own(run, wanted);
