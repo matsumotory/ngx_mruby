@@ -64,9 +64,6 @@ const LANG = 'ja', words = HOME[LANG];
 const TOGETHER = 6; // pages at the same time, which wait for the film for most of it
 
 fs.mkdirSync(options.out, { recursive: true });
-// The page takes smaller pictures where the large ones come too slowly. Right after a build a machine may look into each new
-// file for a while before it gives it, so that all of them are read once first.
-for (const name of fs.readdirSync(path.join(options.dist, '_astro'))) fs.readFileSync(path.join(options.dist, '_astro', name));
 const server = await serve(options.dist), home = `${server.url}/${LANG}/`;
 const browser = await chromium.launch({ args: GRAPHICS });
 const notes = [];
@@ -520,6 +517,21 @@ const CASES = {
     }
     assert.deepEqual(files().slice(before), [], 'pictures have come on the way');
   },
+  async 'a fast line from a far server gets the largest pictures from the first one on'(context) {
+    await context.close();
+    for (const [size, largest] of [[{ viewport: { width: 1512, height: 860 }, deviceScaleFactor: 2 }, 'fine'], [{ viewport: { width: 402, height: 690 }, deviceScaleFactor: 3 }, 'fine'], [PHONE, 'full']]) {
+      const other = await browser.newContext(size), got = new Set(), { runs } = JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${size.viewport.width < size.viewport.height ? 'phone' : 'pc'}.json`), 'utf8'));
+      const page = await open(other, { holds: true, prepare: async (tab) => {
+        tab.on('requestfinished', (request) => { const found = BUNDLE.exec(request.url()); if (found) got.add(found[4]); });
+        await limit(tab, 300, 120);
+      } });
+      await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: 25_000 });
+      assert.equal(got.size, runs.length, `${size.viewport.width} x ${size.viewport.height} px: so many files have come when the way opens`);
+      const sizes = page.asked.filter((url) => BUNDLE.test(url)).map((url) => /-(small|full|fine)-/.exec(url)[1]);
+      assert.ok(sizes.every((one) => one === largest), `${size.viewport.width} x ${size.viewport.height} px: the pictures come in these sizes: ${sizes.join(', ')}`);
+      await other.close();
+    }
+  },
   async 'whoever presses the button while the pictures come gets the run when they are there'(context) {
     // The scripts of the page come late: the button is there before them, and a press on it counts.
     const press = async (tab) => { const { x, y, width, height } = await tab.evaluate(() => document.querySelector('.watch').getBoundingClientRect().toJSON()); await tab.mouse.click(x + width / 2, y + height / 2); };
@@ -574,6 +586,25 @@ const CASES = {
       await page.setViewportSize({ width: 1366, height: 1024 });
       await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: 20_000 }).catch(() => assert.fail('the first screen still waits'));
       assert.equal(files('pc'), runs.length, 'the way is open before the pictures of the wide window are there');
+    } finally { await context.close(); }
+  },
+  async 'a window that is turned there and back keeps its film when what it needed first comes later'() {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
+    try {
+      let isTurned = false;
+      const held = [];
+      const page = await open(context, { prepare: (tab) => tab.route((url) => /\/phone\.[^/]*\.json$/.test(url.pathname), (route) => (isTurned ? route.continue() : held.push(route))) });
+      for (let i = 0; i < 100 && !held.length; i++) await page.waitForTimeout(50);
+      await page.waitForTimeout(500);
+      await page.setViewportSize({ width: 1366, height: 1024 });
+      await page.waitForTimeout(300);
+      isTurned = true;
+      await page.setViewportSize({ width: 1024, height: 1366 });
+      await page.waitForFunction(() => window.ngxHome.film?.film?.form === 'phone', null, { timeout: 15_000 }).catch(() => assert.fail(`the film of the tall window does not come; ${held.length} requests are held`));
+      await page.evaluate(() => { window.own = window.ngxHome.film.film.reel; });
+      for (const route of held) await route.continue().catch(() => {});
+      await page.waitForTimeout(1500);
+      assert.ok(await page.evaluate(() => 'film' in document.documentElement.dataset && window.ngxHome.film.film.reel === window.own), 'the pictures that are there go, and all of them come once more');
     } finally { await context.close(); }
   },
   async 'the first screen does not wait for ever, and not for whoever goes elsewhere'(context) {
@@ -856,15 +887,14 @@ const CASES = {
   async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
     await context.close();
     for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
-      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
-      await start(page);
+      const other = await browser.newContext(own), page = await open(other, { holds: true }), { width, height } = own.viewport;
+      await page.waitForFunction(() => !('loading' in document.documentElement.dataset), null, { timeout: 30_000 });
       await goTo(page, BETWEEN); // where the film itself is seen
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
       const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor);
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
-      // The first three bundles come before one knows how fast the line is, and after them the small ones for the first flick.
-      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== best ? [`${size} ${run}`] : []; });
-      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
+      const smaller = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best ? [`${size} ${run}`] : []; });
+      assert.deepEqual(smaller, [], `${name} loads smaller pictures as well as the ${best} ones`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();
     }

@@ -138,17 +138,18 @@ export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFai
       picture.close();
     } catch { /* The film goes on without them. */ }
   }
+  let latest = null; // what the window of now needs: one that is turned there and back asks twice for the same form
   async function load() {
     const wanted = formOf();
     if (form === wanted) return;
     form = wanted;
-    const need = new AbortController(); // of the machine: there is none where nothing can draw it
+    const need = latest = new AbortController(), isLatest = () => latest === need; // of the machine: there is none where nothing can draw it
     try {
       making ??= createScreen(canvas);
       making.catch(() => need.abort());
       const [made, found] = await Promise.all([making, filmOf(wanted, need.signal)]);
       screen = made;
-      if (form !== wanted) return;
+      if (!isLatest()) return;
       if (!found) throw new Error('the browser cannot take the film apart');
       reel?.close();
       screen.machine(found.machine);
@@ -161,11 +162,11 @@ export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFai
       reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, form: wanted, bytes: found.bytes });
       if (scheme) paint(scheme);
-      const own = reel, isOurs = () => reel === own && form === wanted; // and not that of a window which has been turned meanwhile
+      const own = reel, isOurs = () => reel === own && isLatest(); // and not that of a window which has been turned meanwhile
       if (isHeldBack()) await own.bringAll(sizeFor(wanted, found.indexes), (share) => { if (isOurs()) onShare(share); });
       if (isOurs()) onShare(1);
     } catch (error) {
-      if (form === wanted) onFail(error.message);
+      if (isLatest()) onFail(error.message);
     }
   }
   canvas.addEventListener('webglcontextlost', () => onFail('the graphics processor has gone'));

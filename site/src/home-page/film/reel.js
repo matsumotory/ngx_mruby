@@ -63,6 +63,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   // ---- The files ----
 
   let failures = 0, refusedSince = 0, taken = 0; // the bytes of the files that have come
+  const came = { files: 0, bytes: 0, from: 0, to: 0 }; // and how many since the first screen waits, from when to when
   const fileOf = (run) => files.get(run) ?? files.set(run, { size: 0, data: null, coming: 0 }).get(run);
   async function bring(run, size) {
     const file = fileOf(run), stopper = new AbortController();
@@ -81,6 +82,8 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       const data = await answer.arrayBuffer();
       got = data.byteLength;
       taken += got;
+      const when = answer.url && performance.getEntriesByName(answer.url).findLast(({ startTime }) => startTime > asked - 5); // A page that is busy hears of a file much later than it came.
+      Object.assign(came, { files: came.files + 1, bytes: came.bytes + got, from: Math.min(came.from, when?.startTime || asked), to: Math.max(came.to, when?.responseEnd || performance.now()) });
       failures = refusedSince = 0;
       if (size > file.size) Object.assign(file, { size, data });
     } catch { // Without a connection, the film stays where it is, and goes on when there is one again.
@@ -120,14 +123,16 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
    * `longest` ms the way opens all the same, and what is missing comes on it, as the larger ones of a slow line do.
    */
   async function bringAll(largest, onShare = () => {}, { patient = PATIENT, longest = LONGEST } = {}) {
-    const from = performance.now(), before = taken, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
+    const from = performance.now(), guess = line.rate, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
+    let there = 0;
     const sizeInTime = () => {
-      const passed = performance.now() - from, rate = taken > before ? (taken - before) / passed : line.rate;
-      let size = Math.min(largest, indexes.length);
+      // The files come side by side. When the first one is there, nearly all of the others are as well, and from then on those
+      // on their way are half there. Without them, a fast line looks many times slower than it is, and gets smaller pictures.
+      const passed = performance.now() - from, { files: n, bytes } = came, rate = n ? bytes / n * Math.max(ALL_TOGETHER, n + ALL_TOGETHER / 2) / Math.max(1, came.to - came.from) : guess;
+      let size = passed > patient ? SMALL : Math.min(largest, indexes.length);
       while (size > SMALL && rate && left.reduce((sum, run) => sum + bytesOf(run, own(run, size)), 0) / rate > patient - passed) size--;
       return size;
     };
-    let there = 0;
     const bringSome = async () => {
       while (left.length && isBringingAll && !isBroken) {
         const wanted = sizeInTime(), run = left.shift(), file = fileOf(run), size = own(run, wanted);
@@ -138,7 +143,9 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
         onShare(++there / (runs.length + 1));
       }
     };
+    Object.assign(came, { files: 0, bytes: 0, from, to: 0 });
     isBringingAll = true;
+    if (pictures.size) furnished(); // The way is open already.
     await Promise.race([Promise.all([isFurnished, ...Array.from({ length: ALL_TOGETHER }, bringSome)]), sleep(longest)]);
     isBringingAll = false;
     ask();
