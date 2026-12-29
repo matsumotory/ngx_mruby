@@ -1,9 +1,9 @@
 // The pace of the film that goes on by itself: the step `pace` of make.mjs
 //
 // PLAY says when what happens. Read as it is, the picture starts and stops at once wherever the camera does: from rest to
-// 7 px in a frame within a quarter of a second, which looks like a jerk. So this goes through the way with the shape of the
+// 9 px in a frame within a quarter of a second, which looks like a jerk. So this goes through the way with the shape of the
 // machine, sees how far the points of the picture move, and gives each start and each stop the time that it needs: their
-// speed changes by no more than CHANGE. The page reads the table that comes out of it, src/home-page/film/pace.js (plan.js),
+// speed changes by CHANGE, or less. The page reads the table that comes out of it, src/home-page/film/pace.js (plan.js),
 // and scripts/test-home-page.mjs fails when that is another one.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -30,7 +30,8 @@ const CHANGE = 7;             // px in a frame of 1/60 s, more or less after a s
 const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120;
 const REST = 0.15;            // px in a frame: so slow that nobody sees where it starts
 const COVERED = [15.8, 19];   // On the way into the ruby, nothing but light is seen.
-const NEAR = 0.035, APART = 0.12; // how well the table keeps to the way, in the time of the film, and the seconds between two of its lines
+const NEAR = 0.05, CLOSE = 1.2, APART = 0.1; // how well the table keeps to the way, in the time of the film and in px, and the seconds between two of its lines
+export const QUARTER = 3.5;   // px in a frame: by no more does the speed change within a quarter of a second, in the way that comes out
 
 /** How far the points of the picture move within each STEP, in px: the larger way of the two forms */
 function moves() {
@@ -51,8 +52,8 @@ function moves() {
 }
 
 /** [seconds, time of the film] at each STEP, with starts and stops that take their time */
-function eased() {
-  const play = through(PLAY), way = moves(), took = Array.from(way, (_, i) => play.inverse((i + 1) * STEP) - play.inverse(i * STEP));
+function eased(way) {
+  const play = through(PLAY), took = Array.from(way, (_, i) => play.inverse((i + 1) * STEP) - play.inverse(i * STEP));
   const wanted = Array.from(way, (one, i) => one / 60 / Math.max(1e-6, took[i])), speed = [...wanted];
   // Whoever has come so far from rest, with this change of the speed, is as fast as this: v * v = 2 * a * way.
   const from = (i, last) => {
@@ -66,7 +67,7 @@ function eased() {
 }
 
 /** The fewest lines through which the page finds the same way: those of PLAY, and more where it would leave it */
-function linesOf(all) {
+function linesOf(all, moved) {
   const between = (from, to) => (x) => {
     let [a, b] = [0, all.length - 1];
     while (b - a > 1) { const middle = (a + b) >> 1; if (all[middle][from] <= x) a = middle; else b = middle; }
@@ -75,9 +76,9 @@ function linesOf(all) {
   const secondsAt = between(1, 0), timeAt = between(0, 1), round = (x) => Math.round(x * 100) / 100, lines = PLAY.map(([, time]) => [round(secondsAt(time)), time]);
   for (;;) {
     const way = through(lines);
-    let most = NEAR, worst = null;
+    let most = 1, worst = null;
     for (let s = 0; s < all.at(-1)[0]; s += STEP) {
-      const off = Math.abs(way.at(s) - timeAt(s));
+      const time = timeAt(s), late = Math.abs(way.at(s) - time), off = late * Math.max(1 / NEAR, moved[Math.min(moved.length - 1, Math.floor(time / STEP))] / STEP / CLOSE);
       if (off > most && lines.every(([other]) => Math.abs(other - s) > APART)) [most, worst] = [off, s];
     }
     if (worst === null) return lines;
@@ -87,7 +88,21 @@ function linesOf(all) {
 }
 
 /** The table, [seconds, time of the film] */
-export const paceOf = () => linesOf(eased());
+export function paceOf() {
+  const way = moves();
+  return linesOf(eased(way), way);
+}
+/** By how much the speed changes at most within a quarter of a second, in px in a frame, and at which second */
+export function steepest(play) {
+  const way = moves(), all = [0], isCovered = (time) => time > COVERED[0] && time < COVERED[1];
+  way.forEach((one, i) => all.push(all[i] + one));
+  const wayTo = (time) => { const at = Math.min(way.length - 1, Math.max(0, time / STEP)), i = Math.floor(at); return all[i] + (all[i + 1] - all[i]) * (at - i); };
+  const times = Array.from({ length: Math.floor(play.last[0] * 60) + 1 }, (_, n) => play.at(n / 60)), speeds = times.map((time, n) => (n ? wayTo(time) - wayTo(times[n - 1]) : 0));
+  return speeds.reduce((most, speed, n) => {
+    const change = n < 15 || isCovered(times[n]) || isCovered(times[n - 15]) ? 0 : Math.abs(speed - speeds[n - 15]);
+    return change > most[0] ? [change, n / 60] : most;
+  }, [0, 0]);
+}
 export function writePace() {
   const lines = paceOf(), rows = Array.from({ length: Math.ceil(lines.length / 10) }, (_, i) => `  ${lines.slice(i * 10, i * 10 + 10).map((line) => `[${line.join(', ')}]`).join(', ')},\n`);
   fs.writeFileSync(reel('pace.js'), `// Made by the step \`pace\` of art/film/make.mjs. The timetable is in art/film/pace.mjs, which says why the page does not go by it.\n/** [seconds, time of the film] */\nexport const PACE = [\n${rows.join('')}];\n`);

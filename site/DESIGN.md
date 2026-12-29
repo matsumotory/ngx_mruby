@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 58500ms
+    duration: 61500ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -613,12 +613,12 @@ goes on by itself.
   at 120, slowly and fast, on the way down and up. What one sees through the glass tube
   of the arm lies on the far half of the glass, which is a part of the machine for that:
   taken from where it is, far behind the machine, it fell apart between the ribs.
-- **Nothing starts or stops at once.** Where the page goes on by itself, the speed of
-  what one sees changes by at most 7px a frame within a second, in a window that is
-  810px high. The camera takes 0.6 to 1.2 seconds from rest to its full speed, and as
-  long to come to rest. In a quarter of a second, it looked like a jerk. The step `pace`
-  of `art/film/make.mjs` works that out from the timetable and the machine, and
-  `npm test` fails when `film/pace.js` has another way.
+- **Nothing starts or stops at once.** Where the page goes on by itself, the camera
+  takes 0.6 to 1.2 seconds from rest to its full speed, and as long to come to rest.
+  Within a quarter of a second, the speed of what one sees changes by at most 3.5px a
+  frame, in a window that is 810px high. It was up to 9px, which looked like a jerk. The
+  step `pace` of `art/film/make.mjs` works that out from the timetable and the machine,
+  and `npm test` fails when `film/pace.js` has another way or changes faster.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
   frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that

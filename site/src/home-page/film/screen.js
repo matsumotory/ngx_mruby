@@ -138,7 +138,7 @@ vec3 shown(int i, vec2 at, float near, bool isMirrored) {
       for (int j = -2; j <= 2; j++) open_ += (3.0 - abs(float(j))) / 9.0 * textureLod(uSeen, vec2((clamp(v + float(j) * more, 0.0, 1.0) * ${ALONG - 1}.0 + 0.5) / ${ALONG}.0, (float(i) + 0.5) / ${MOST_LIGHTS}.0), 0.0).r;
     }
     vec3 wide = 1.7 / vec3(0.00333, 0.01333, 0.0511), from = 1.0 / (1.0 + exp(clamp((broad - aside) * wide, -51.0, 51.0))), to = 1.0 / (1.0 + exp(clamp((-broad - aside) * wide, -51.0, 51.0)));
-    glow = shine * open_ * dot(to - from, vec3(0.22, 0.16, 0.10)) * smoothstep(0.3, 0.14, aside);
+    glow = shine * open_ * dot(to - from, vec3(0.22, 0.16, 0.10)) * (1.0 - smoothstep(0.14, 0.3, aside));
   }
   return uTint[i] * (strength * isBefore * (isMirrored ? exp(-1.2 * d * d / max(r * r, 1e-9)) : 1.0 - smoothstep(r - e, r + e, d)) + glow);
 }
@@ -156,14 +156,14 @@ vec3 lit(vec3 c, vec2 at, float near) {
 }
 void main() {
   vec2 window = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize, uv = window * uFit.xy + uFit.zw, a = place(vA), b = place(vB);
-  float na = ${NEAR.toFixed(2)} / vA.w, nb = ${NEAR.toFixed(2)} / vB.w; bool canA = vA.w > ${NEAR.toFixed(2)} && vIsThere.x > 0.5, canB = uMix > 0.0 && vB.w > ${NEAR.toFixed(2)} && vIsThere.y > 0.5;
+  float na = ${NEAR.toFixed(2)} / vA.w, nb = ${NEAR.toFixed(2)} / vB.w; bool canA = vA.w > ${NEAR.toFixed(2)} && vIsThere.x > 0.5, isInB = vB.w > ${NEAR.toFixed(2)} && vIsThere.y > 0.5, canB = uMix > 0.0 && isInB;
   if (isFloor()) { // What one sees in the black floor is behind it, about as far away as the machine itself is.
     vec3 ray = vRoom - uEye; vec2 way = -uEye.xy; vec3 image = uEye + ray * max(1.0, dot(way, way) / max(dot(ray.xy, way), 1e-3));
     a = place(seen(image, uViewA)); b = place(seen(image, uViewB)); na = floorBefore(image, uViewA); nb = floorBefore(image, uViewB);
   }
   float oa = canA ? open(uDepthA, a, na) : 0.0, ob = canB ? open(uDepthB, b, nb) : 0.0, wa = oa * (1.0 - uMix) * inside(a), wb = ob * uMix * inside(b); vec3 c;
   if (max(oa, ob) > 0.3 && wa + wb > 0.0) {
-    vec2 way = canA && canB ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
+    vec2 way = canA && isInB ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
     wa /= wa + wb;
     c = wa > 0.996 ? colorOf(uA, uColorA, a, way, isFast) : wa < 0.004 ? colorOf(uB, uColorB, b, way, isFast) : mix(colorOf(uB, uColorB, b, way, isFast), colorOf(uA, uColorA, a, way, isFast), wa);
   } else if (canA || canB) { // Neither shows it well: what is behind goes on from beside the part that hides it.
@@ -191,7 +191,7 @@ void main() {
   int i = int(gl_FragCoord.y); float v = clamp(uSpan[i].x + uSpan[i].y * (gl_FragCoord.x - 0.5) / ${ALONG - 1}.0, 0.0, 1.0); vec4 a = uFrom[i], b = uTo[i]; vec2 q = mix(a.xy, b.xy, v);
   float near = (1.0 - texture(uDepth, vec2(q.x / uAspect, q.y) + 0.5).r) / ${NEAR.toFixed(2)}, front = 1.0 / max(1.0 / mix(a.z, b.z, v) - uLight[i].w * 0.97, 0.001);
   // What leaves the picture takes its glow with it, but little by little: one would see an edge in the glow.
-  color = vec4(smoothstep(0.53, 0.44, abs(q.y)) * smoothstep(0.03, -0.06, abs(q.x) - 0.5 * uAspect) * step(near, front), 0.0, 0.0, 1.0);
+  color = vec4((1.0 - smoothstep(0.44, 0.53, abs(q.y))) * (1.0 - smoothstep(-0.06, 0.03, abs(q.x) - 0.5 * uAspect)) * step(near, front), 0.0, 0.0, 1.0);
 }`;
 // Takes a picture apart into its light, and into its color, which is 128 where there is none.
 const SPLIT = /* glsl */`#version 300 es
