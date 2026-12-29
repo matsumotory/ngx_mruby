@@ -22,6 +22,14 @@ build_log = `cd mruby && #{build_env} MRUBY_CONFIG=../test/mruby_utf8_string.rb 
 regexp_out = `#{mruby} #{suite_path('test/t/cases/_regexp_utf8.rb')} 2>&1`.split("\n")
 puts build_log unless File.exist?(mruby)
 
+# The String methods of mruby itself count characters as Ruby does.
+script = suite_path('test/t/cases/_string_utf8.rb')
+t.assert('mruby with MRB_UTF8_STRING', 'the String methods that mruby has count characters') do
+  want = `#{RbConfig.ruby} -Ku #{script} 2>&1`.split("\n")
+  t.assert_equal 23, want.size
+  t.assert_equal want, `#{mruby} #{script} 2>&1`.split("\n")
+end
+
 t.assert('mruby with MRB_UTF8_STRING', 'the parts of a String around a match') do
   t.assert_equal [
     '[true, true, 20, 20, "-"]',

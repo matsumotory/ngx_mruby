@@ -136,7 +136,10 @@ can live in files of its own:
   `mrbgems/mruby-onig-regexp` and defines `MRB_UTF8_STRING`, which the build of
   `build_config.rb` does not. `_regexp_utf8.rb` is the script that the case
   runs with it: it prints results, and whether the time and the memory of each
-  method stay in proportion to the length of the text.
+  method stay in proportion to the length of the text. `_string_utf8.rb` prints
+  what the String methods of mruby itself give for characters of three bytes:
+  the case runs it with this mruby and with the Ruby of the suite, and compares
+  the two.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 - `test/nginx_module/` is a small module of nginx that `test.sh` builds into the
@@ -3403,7 +3406,7 @@ in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit without the pictures of the home page that go on with the scroll position (`export-ignore` in `site/src/home-page/film/.gitattributes`, which the source archives of GitHub follow as well: they are tens of megabytes that no build of ngx_mruby needs), each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit without the pictures of the home page (`export-ignore` in `site/src/home-page/.gitattributes`, which the source archives of GitHub follow as well: they are tens of megabytes that no build of ngx_mruby needs), each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
 | `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their licenses and, where they are known, their commits: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
 | `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
 | `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |

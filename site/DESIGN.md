@@ -789,9 +789,9 @@ in half a minute, and at 50 Mbit/s a full picture is there for at least 90% of
 the time.
 
 Nothing but the files of the way comes from another origin, and there is no
-library. The larger pictures at which the way rests are in the repository, but not
-in its source archives and tarballs (`src/home-page/film/.gitattributes`), because
-nobody needs them to build ngx_mruby.
+library. The photographs, and the larger pictures at which the way rests, are in the
+repository, but not in its source archives and tarballs
+(`src/home-page/.gitattributes`), because nobody needs them to build ngx_mruby.
 
 ## Color and typography
 
