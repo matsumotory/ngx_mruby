@@ -72,6 +72,10 @@
 \.gpg$
 (^|/)id_(rsa|dsa|ecdsa|ed25519)$
 
+# The pictures of the home page, which have a repository of their own
+# (site/scripts/pictures.mjs)
+^site/src/home-page/film/reel/.*\.bin$
+
 # Editor and OS leftovers
 (^|/)\.DS_Store$
 \.swp$
