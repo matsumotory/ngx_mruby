@@ -641,6 +641,8 @@ goes on by itself.
   one reads them while the camera goes on. The step `pace` of `art/film/make.mjs` works
   that out from the timetable and the machine, and `npm test` fails when `film/pace.js` has
   another way or changes faster.
+  Out of the light of the ruby, the next place comes with 8px a frame and is as slow as
+  the rest a quarter of a second later.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
   frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
@@ -694,7 +696,7 @@ goes on by itself.
   another part comes back until the pictures of the way are there again.
 - **Nobody passes by an answer, and nothing hangs.** Where something has happened,
   the way is slower, for who scrolls and for who lets the page go on by itself. An
-  answer stays for at least a third of a window of scrolling and 1.4 seconds, and the
+  answer stays for at least a third of a window of scrolling and 1.35 seconds, and the
   button below it for 0.4 to 0.55 of a window and 1 to 1.4 seconds
   (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
   nothing moves thinks that the page hangs. So something always goes on: a light is

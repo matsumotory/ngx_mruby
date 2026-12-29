@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
-import { QUARTER, paceOf, steepest } from '../art/film/pace.mjs';
+import { MOST, QUARTER, paceOf, speedsOf, steepest } from '../art/film/pace.mjs';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
 import { SHARES, createEase } from '../src/home-page/film/ease.js';
@@ -119,6 +119,12 @@ for (const time of steps(0, 6, 120)) assert.ok(Math.max(1 - smooth(...WORDS.see.
 {
   const made = through(paceOf()), off = Math.max(...Array.from({ length: Math.ceil(SECONDS * 10) }, (_, i) => Math.abs(made.at(i / 10) - play.at(i / 10))));
   assert.ok(off < 0.1, `the pace of the film that goes on by itself is ${off.toFixed(2)} away from what its timetable and the machine give (node art/film/make.mjs pace)`);
+  // The table has fewer lines than the way, and may be a little faster between them. Out of the light, where one place has
+  // become the next, the way is already as slow as elsewhere.
+  for (const form of ['pc', 'phone']) {
+    const [second, speed] = speedsOf(play, form).reduce((most, one) => (one[1] > most[1] && !(play.at(one[0]) > 15.8 && play.at(one[0]) < 18) ? one : most), [0, 0]);
+    assert.ok(speed <= 1.15 * MOST, `the picture goes ${speed.toFixed(1)} px in a frame at ${second.toFixed(1)} s (${form}), and at most ${MOST} are wanted`);
+  }
   const [change, second] = steepest(play);
   assert.ok(change <= QUARTER, `the picture starts or stops too fast at ${second.toFixed(1)} s: ${change.toFixed(1)} px a frame more or less within a quarter of a second`);
 }

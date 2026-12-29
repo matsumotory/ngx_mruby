@@ -23,18 +23,19 @@ import { reel } from '../lib/paths.mjs';
  */
 const PLAY = [
   [0, 0], [0.3, 0.6], [0.8, 3.0], [2.52, 8.0], [3.32, 11.6], [3.82, 14.6], [4.22, 16.4], [4.62, 18.2], [5.12, 21.4], [5.52, 25],
-  [6.22, 30.9], [6.52, 31.6], [7.32, 32.3], [7.82, 33.4], [8.32, 34], [8.92, 34.5], [9.32, 37], [9.37, 38.6],
-  [10.47, 43.9], [10.87, 48], [11.37, 51.2], [11.87, 54],
-  [13.47, 62.0], [14.47, 65.2], [15.02, 66.25], [15.22, 66.45], [16.37, 66.85], [16.62, 67.6], [16.77, 69.2], [17.17, 76], [17.77, 81.5],
-  [18.82, 86.0], [19.17, 86.25], [19.32, 86.28], [19.47, 86.36], [20.52, 87.9], [20.92, 89.6],
-  [21.52, 92.4], [22.32, 94.8], [22.72, 95.6], [23.87, 96.8], [24.27, 98.8], [24.92, 105.6], [25.72, 108.4], [26.12, 109.6], [27.87, 111.1], [28.92, 117.4], [29.53, 120],
+  [6.22, 30.9], [6.52, 31.6], [7.34, 32.3], [7.84, 33.4], [8.34, 34], [8.94, 34.5], [9.34, 37], [9.39, 38.6],
+  [10.49, 43.9], [10.89, 48], [11.39, 51.2], [11.89, 54],
+  [13.49, 62.0], [14.49, 65.2], [15.04, 66.25], [15.24, 66.45], [16.32, 66.85], [16.57, 67.6], [16.72, 69.2], [17.12, 76], [17.72, 81.5],
+  [18.77, 86.0], [19.12, 86.25], [19.27, 86.28], [19.42, 86.36], [20.47, 87.9], [20.87, 89.6],
+  [21.47, 92.4], [22.27, 94.8], [22.67, 95.6], [23.82, 96.8], [24.22, 98.8], [24.87, 105.6], [25.67, 108.4], [26.07, 109.6], [27.82, 111.1], [28.87, 117.4], [29.48, 120],
 ];
 
 const CHANGE = 6;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
-const MOST = 6.5;             // px in a frame: the camera goes no faster, but for the way into the ruby
+export const MOST = 6.5;             // px in a frame: the camera goes no faster, but for the way into the ruby
 const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120, FORMS = ['pc', 'phone'];
 const REST = 0.15;            // px in a frame: so slow that nobody sees where it starts
 const COVERED = [15.8, 19];   // On the way into the ruby, nothing but light is seen.
+const COMES = 17.2, SOONER = 3; // From here on the next place comes out of the light, and gets slower so many times as fast as anywhere else.
 const NEAR = 0.05, CLOSE = 1.2, APART = 0.1; // how well the table keeps to the way, in the time of the film and in px, and the seconds between two of its lines
 export const QUARTER = 3.5;   // px in a frame: by no more does the speed change within a quarter of a second or less, in the way that comes out
 
@@ -59,8 +60,9 @@ function eased(way) {
   const wanted = Array.from(way, (one, i) => one / 60 / Math.max(1e-6, took[i])), speed = wanted.map((one, i) => (i * STEP > COVERED[0] && i * STEP < COVERED[1] - 1 ? one : Math.min(one, MOST)));
   // Whoever has come so far from rest, with this change of the speed, is as fast as this: v * v = 2 * a * way.
   const from = (i, last) => {
-    if (i * STEP > COVERED[0] && i * STEP < COVERED[1]) return;
-    speed[i] = Math.min(speed[i], Math.max(REST, Math.sqrt(speed[last] ** 2 + 2 * CHANGE / 60 * way[i])));
+    const time = i * STEP, isCovered = time > COVERED[0] && time < COVERED[1], change = isCovered ? CHANGE * SOONER : CHANGE;
+    if (isCovered && (last < i || time < COMES)) return;
+    speed[i] = Math.min(speed[i], Math.max(REST, Math.sqrt(speed[last] ** 2 + 2 * change / 60 * way[i])));
   };
   for (let i = 1; i < way.length; i++) from(i, i - 1);
   for (let i = way.length - 2; i >= 0; i--) from(i, i + 1);
@@ -94,17 +96,22 @@ export function paceOf() {
   const [one, other] = FORMS.map(movesOf), way = one.map((moved, i) => Math.max(moved, other[i]));
   return linesOf(eased(way), way);
 }
+/** [seconds, px in a frame] for each frame of the way: how fast the picture moves in one form, where one sees it */
+export function speedsOf(play, form) {
+  const way = movesOf(form), sums = [0];
+  way.forEach((one, i) => sums.push(sums[i] + one));
+  const wayTo = (time) => { const at = Math.min(way.length, Math.max(0, time / STEP)), i = Math.min(way.length - 1, Math.floor(at)); return sums[i] + way[i] * (at - i); };
+  const times = Array.from({ length: Math.floor(play.last[0] * 60) + 1 }, (_, n) => play.at(n / 60));
+  return times.map((time, n) => [n / 60, n ? wayTo(time) - wayTo(times[n - 1]) : 0]);
+}
+const isCovered = (time) => time > COVERED[0] && time < COVERED[1] - 1;
 /** By how much the speed changes at most within a quarter of a second or less: in px in a frame, at which second, in which form */
 export function steepest(play) {
-  const times = Array.from({ length: Math.floor(play.last[0] * 60) + 1 }, (_, n) => play.at(n / 60)), isCovered = times.map((time) => time > COVERED[0] && time < COVERED[1]);
   let most = [0, 0, ''];
   for (const form of FORMS) {
-    const way = movesOf(form), sums = [0];
-    way.forEach((one, i) => sums.push(sums[i] + one));
-    const wayTo = (time) => { const at = Math.min(way.length, Math.max(0, time / STEP)), i = Math.min(way.length - 1, Math.floor(at)); return sums[i] + way[i] * (at - i); };
-    const speeds = times.map((time, n) => (n ? wayTo(time) - wayTo(times[n - 1]) : 0));
-    speeds.forEach((speed, n) => {
-      for (let i = n; i >= Math.max(0, n - 15) && !isCovered[i]; i--) if (Math.abs(speed - speeds[i]) > most[0]) most = [Math.abs(speed - speeds[i]), n / 60, form];
+    const speeds = speedsOf(play, form);
+    speeds.forEach(([second, speed], n) => {
+      for (let i = n; i >= Math.max(0, n - 15) && !isCovered(play.at(i / 60)); i--) if (Math.abs(speed - speeds[i][1]) > most[0]) most = [Math.abs(speed - speeds[i][1]), second, form];
     });
   }
   return most;
