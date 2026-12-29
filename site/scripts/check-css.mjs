@@ -272,10 +272,10 @@ function main() {
     }
   }
 
-  // A color that nobody has named is that of the text around it, and nothing says so.
+  // A color that nobody has named is that of the text around it, and nothing says so. `var(--name, other)` does not name it.
   const named = new Set(), files = walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|mdx)$/).map((f) => [f, fs.readFileSync(f, 'utf8')]);
   for (const text of [...files.map(([, text]) => text), ...sheets.map(({ css }) => css)]) {
-    for (const [, name] of text.matchAll(/(--[\w-]+)['"]?\s*[:,](?!:)/g)) named.add(name);
+    for (const [, name] of text.matchAll(/(?<!var\(\s*)(--[\w-]+)['"]?\s*[:,](?!:)/g)) named.add(name);
     for (const [, names] of text.matchAll(/define:vars=\{\{([^}]*)\}\}/g)) for (const [, name] of names.matchAll(/['"]?([\w-]+)['"]?\s*(?=[:,}]|$)/g)) named.add(`--${name}`);
   }
   for (const [f, text] of files) for (const { 1: name, index } of text.matchAll(/var\((--[\w-]+)\)/g)) {
