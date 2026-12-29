@@ -686,6 +686,10 @@ mobile-site-toc a {
 site-toc a {
   padding-block: var(--space-2);
 }
+mobile-site-toc a {
+  align-items: center;
+  min-height: 44px;
+}
 site-toc a[aria-current="true"],
 mobile-site-toc a[aria-current="true"] {
   color: var(--color-text-primary);

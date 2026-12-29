@@ -976,7 +976,8 @@ from where the text stands, and not from rules, frames or signs.
   line, and 44px for a finger. A text that needs two lines has them 20px apart, much
   closer than it is to the next text.
 - **Groups by distance.** What belongs together stands together, and 16px more than
-  between two lines lie before the next group. No rule separates two lines.
+  between two lines lie before the next group, or less in the ruby of a low window. No
+  rule separates two lines.
 - **Two strengths.** What one can choose has the color of text. The name of an open
   group is only a label: smaller and muted. A closed group is something to choose, too.
 - **The current line** has the weight 600 on a quiet ground, which goes out by 8px to
