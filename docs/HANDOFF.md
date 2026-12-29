@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (01:30 JST)
+## State as of 2026-12-30 (05:00 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `4b57c411a7`, the merge of
-  [#1142](https://github.com/matsumotory/ngx_mruby/pull/1142), when the pull
+  at `b95df98919`, the merge of
+  [#1146](https://github.com/matsumotory/ngx_mruby/pull/1146), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,8 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, with what a review of #1136 to
-  #1142 found.
+- Open pull requests: the one that brings this text, with which the home page judges a
+  line by more than its first file.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -4574,6 +4574,14 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-30, a phone and a computer each get the best picture of the home page.**
+  Adopted: neither has fewer pixels or smaller pictures because of the other, and what
+  makes a device late is made lighter where one does not see it. Only a device that is
+  late all the time draws fewer pixels. Rationale: a lower quality on all screens for the
+  sake of some of them is seen by everybody, and what took the longest was work for places
+  that are dark. Constraints: measure each on its own screen, a computer with its 120
+  frames a second as well, and compare the pictures before and after. Written in "The way
+  through the home page" and "The weight of the home page" of `site/DESIGN.md`.
 - **2026-12-27, no date and no period for v3.0.0.** Adopted: when v3.0.0 is
   released is decided at that time, from the state of the last release
   candidate and the reports against it. It replaces the two weeks that the
@@ -6069,18 +6077,22 @@ checking whether a decision fits the evidence and requirements.
 
 - **The way around the machine on the home page.** Since #1124, its pictures have
   the pixels of the screen, and the browser draws the machine between them. #1126 to
-  #1142 followed: how it starts, stops and goes fast, the light that leads down on the
+  #1146 followed: how it starts, stops and goes fast, the light that leads down on the
   first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
   for a computer with a third of the blur of the camera (35 and 36 MB), fewer words, a
-  first screen that waits for all pictures, and everything that the graphics processor
-  needs once only done there. An iPhone 17 Pro (402 x 690 px at 3 pixels each) had 41 late
-  frames of 2312 in a run of 40 seconds while the pictures still came on the way (#1135),
-  the longest with 99 ms. With all of them there, `https://ngx.mruby.org/#measure` gave 48
-  of 1107 in the second half of the run, the longest with 33 ms, and none without other
-  pictures, without the machine, or with 0.7 of the pixels along each side; the words and
-  the scroll position had no part in it. The late frames are those with a new picture: the
-  page then waits 5 to 9 ms for the answer whether the graphics processor has read it.
-  Next step: do without that question, and change the number of pixels less often.
+  first screen that waits for all pictures, everything that the graphics processor
+  needs once only done there, and a run that keeps the screen on.
+  `https://ngx.mruby.org/#measure` says for each second how many frames are late. With the
+  version of #1145, an iPhone 17 Pro (402 x 690 px at 3 pixels each) had none for 19
+  seconds, and then 32, 83 and 151 of about 1190 until the end of three runs. In that
+  second the token limit bursts, with eight lights at once. So neither the answer of the
+  graphics processor (#1144) nor the number of pixels (#1145) had been the reason. #1146
+  takes 21 to 43 % off the time of the heavy scenes on a phone, and up to 33 % on a
+  computer, with the same picture: the dark beyond the edge of a picture had taken up to
+  half of it. On a screen with 120 frames a second and 3024 x 1714 pixels, 2 of 4793
+  frames were late with it.
+  Next step: measure that version on a phone. If frames are late from the 19th second on
+  all the same, give the work for a new picture to two frames (`take` in `film/screen.js`).
   `site/art/README.md` says how the pictures are made again.
 - To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, which `site/.gitignore` keeps out already. It goes into
