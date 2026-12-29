@@ -57,7 +57,8 @@
   --below-name: calc(0.74 * var(--heading));
   /* In a low window, the height of the title gives the engine its size. */
   --name-high: calc(var(--title) * 2.8);
-  --below-title: 6.5rem;
+  --below-title: calc(6.5rem + var(--scroll));
+  --scroll: 0px;  /* the line below the button that says that one can scroll */
   --row: 44px;  /* a topic at the end */
   /* The middle of the ruby at the end, in shares of the stage */
   --ruby-top: 42.5%;
@@ -67,7 +68,7 @@
 }
 @media (max-width: 22.4375em) {
   :root[data-home] {
-    --below-title: 9.75rem;
+    --below-title: calc(9.75rem + var(--scroll));
     --below: calc(var(--floor) + 122px);  /* The button of a scene has no room beside the round ones. */
   }
   [data-film] .home .try {
@@ -136,6 +137,7 @@
 }
 :root[data-home][data-film] {
   --whole: max(100lvh, 35rem);
+  --scroll: calc(1.25rem + 14px);
 }
 
 /* ---- The header ----
@@ -562,7 +564,7 @@
   bottom: var(--below);
 }
 .see .words {
-  bottom: calc(var(--floor) + 4px);
+  bottom: calc(var(--floor) + 4px + var(--scroll));
 }
 :root[data-home][lang] .home :is(h1, h2, .large) {
   margin: 0;
@@ -661,8 +663,42 @@
 .see h1 {
   grid-column: 1 / -1;
 }
-[data-film] .see[style] :is(.watch, .schemes) {
+[data-film] .see[style] :is(.watch, .schemes, .scroll) {
   opacity: var(--k);
+}
+/* That one can go on without the button. The line beside it goes on below the window. In a wide one, the red light of the
+   engine is that line. */
+.see .scroll {
+  position: absolute;
+  z-index: 1;
+  left: var(--edge);
+  bottom: 0;
+  height: calc(var(--floor) + 1.25rem - 2px);
+  margin: 0;
+  padding: 0 0 0 14px;
+  color: var(--color-text-secondary);
+  font-size: min(0.875rem, 6.5vw);
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.see .scroll::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: currentColor;
+}
+:root:not([data-film]) .see .scroll {
+  display: none;
+}
+@media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
+  .see .scroll {
+    left: calc(var(--first-line) + 4px);
+    font-size: 1rem;
+  }
+  .see .scroll::before {
+    display: none;
+  }
 }
 /* The link that skips the header leads to the title, and not to where it stands at the top of the window. */
 [data-film] .see h1 {
