@@ -140,6 +140,7 @@ for (const card of cards) {
       } else stay();
       origin?.focus({ preventScroll: true });
     }
+    window.ngxHome.isCovered = isNowOpen;
     document.dispatchEvent(new CustomEvent('ngx:card', { detail: isNowOpen }));
     if (!isNowOpen && isHanded) document.dispatchEvent(new Event('ngx:handed'));
     if (!isNowOpen) isHanded = false;

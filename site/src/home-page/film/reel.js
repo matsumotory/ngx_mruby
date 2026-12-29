@@ -92,7 +92,8 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     ask();
     next();
   }
-  let isBringingAll = false, isFurnishing = false, furnished = () => {}; // `furnished` tells that all is ready on the graphics processor.
+  let isBringingAll = false, isFurnishing = false, furnished;
+  const isFurnished = new Promise((after) => { furnished = after; }); // All is ready on the graphics processor.
   /**
    * Whatever the way needs there once only is done while the first screen waits: the memory for all pictures that are there
    * at the same time, and the programs. A phone takes many ms for each, which a frame of the way does not have. It is done
@@ -103,6 +104,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     screen.warm(first);
     while (isBringingAll && !isBroken && pictures.size + free.length < ROOMS) {
       await new Promise((after) => { requestAnimationFrame(after); });
+      if (!isBringingAll || isBroken) break; // The window has got other pictures meanwhile, or the page shows its parts.
       const room = screen.room();
       lent.push({ frame: frame.clone(), isRead: screen.take(room, frame, times[i]) });
       free.push(room);
@@ -113,19 +115,18 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   }
   /**
    * Brings all of them before the way opens, several at a time: in this size as far as they come in time on this line, and
-   * otherwise in a smaller one. `onShare` gets the share of the runs that are there. After LONGEST the way opens all the
-   * same, and what is missing comes on it, as the larger ones of a slow line do.
+   * otherwise in a smaller one. `onShare` gets the share of what is done, which is less than 1 until all is ready. After
+   * `longest` ms the way opens all the same, and what is missing comes on it, as the larger ones of a slow line do.
    */
-  async function bringAll(largest, onShare = () => {}) {
+  async function bringAll(largest, onShare = () => {}, { patient = PATIENT, longest = LONGEST } = {}) {
     const from = performance.now(), before = taken, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
     const sizeInTime = () => {
       const passed = performance.now() - from, rate = taken > before ? (taken - before) / passed : line.rate;
-      let size = largest;
-      while (size > SMALL && rate && left.reduce((sum, run) => sum + bytesOf(run, own(run, size)), 0) / rate > PATIENT - passed) size--;
+      let size = Math.min(largest, indexes.length);
+      while (size > SMALL && rate && left.reduce((sum, run) => sum + bytesOf(run, own(run, size)), 0) / rate > patient - passed) size--;
       return size;
     };
     let there = 0;
-    const isFurnished = new Promise((after) => { furnished = after; });
     const bringSome = async () => {
       while (left.length && isBringingAll && !isBroken) {
         const wanted = sizeInTime(), run = left.shift(), file = fileOf(run), size = own(run, wanted);
@@ -133,11 +134,11 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
           if (file.coming || file.waitUntil > performance.now()) await sleep(30);
           else await bring(run, size);
         }
-        onShare(++there / runs.length);
+        onShare(++there / (runs.length + 1));
       }
     };
     isBringingAll = true;
-    await Promise.race([Promise.all([isFurnished, ...Array.from({ length: ALL_TOGETHER }, bringSome)]), sleep(LONGEST)]);
+    await Promise.race([Promise.all([isFurnished, ...Array.from({ length: ALL_TOGETHER }, bringSome)]), sleep(longest)]);
     isBringingAll = false;
     ask();
   }

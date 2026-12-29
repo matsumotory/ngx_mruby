@@ -526,6 +526,28 @@ const CASES = {
     assert.equal((await waiting(page)).isWaiting, false, 'the first screen still waits');
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 3, null, { timeout: 8000 }).catch(() => assert.fail('the run does not go on'));
   },
+  async 'the way opens when the graphics processor is ready, also after a slow decoder, and not behind a card'(context) {
+    // The files are there long before the first of their pictures.
+    const slow = (tab) => tab.addInitScript(() => {
+      const Own = window.VideoDecoder;
+      window.VideoDecoder = class extends Own { constructor({ output, error }) { super({ output: (frame) => { setTimeout(output, 1500, frame); }, error }); } };
+      window.opened = null;
+      requestAnimationFrame(function look() {
+        if (document.documentElement?.dataset.loading === 'over') window.opened = window.made;
+        else requestAnimationFrame(look);
+      });
+    });
+    const page = await open(context, { holds: true, prepare: async (tab) => { await noteNew(tab); await slow(tab); } }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
+    await page.locator('.watch').click();
+    await page.locator('.home-header .pill').click(); // The reader looks at the topics meanwhile.
+    await page.waitForFunction(() => window.opened !== null, null, { timeout: 20_000 }).catch(() => assert.fail('the first screen still waits'));
+    await page.waitForTimeout(1200);
+    const { opened, made } = await page.evaluate(() => ({ opened: window.opened, made: window.made }));
+    assert.equal(opened, made, 'the way is open before the graphics processor has all of its memory');
+    assert.equal(await isRunning(), false, 'the page goes on by itself behind a card');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.ngxHome.film.isRunning, null, { timeout: 5000 }).catch(() => assert.fail('the run does not begin when the card is closed'));
+  },
   async 'a window that is turned while the pictures come waits for its own ones'() {
     const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
     try {

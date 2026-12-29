@@ -35,7 +35,9 @@ async function measure() {
   const player = window.ngxHome.film, { reel, screen } = player.film, { seek, get } = reel, { show, ease, resize } = screen;
   navigator.wakeLock?.request('screen').catch(() => {}); // or a phone goes dark meanwhile
   const from = performance.now(), before = player.taken;
-  await reel.bringAll(3, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)));
+  // In the largest size, however long it takes: nothing may come while it measures.
+  const all = { patient: Infinity, longest: 2 ** 31 - 1 };
+  await reel.bringAll(Infinity, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)), all);
   const took = (performance.now() - from) / 1000, bytes = (player.taken - before) / 1e6, name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
   Object.assign(screen, { show: timed('show', show), resize: timed('resize', resize) });
   reel.seek = timed('seek', seek);
