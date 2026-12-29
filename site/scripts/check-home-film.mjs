@@ -132,6 +132,19 @@ async function limit(page, mbit, latency) {
   await client.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: mbit * 125_000, uploadThroughput: 125_000 });
 }
 const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
+/** Notes what the graphics processor gets for the first time, which takes a phone long: memory, and each program with and without blending */
+const noteNew = (page) => page.addInitScript(() => {
+  const { prototype } = WebGL2RenderingContext, { useProgram, createTexture } = prototype, names = new Map();
+  let program = 0;
+  window.kinds = new Set();
+  window.made = 0;
+  prototype.createTexture = function () { window.made++; return createTexture.call(this); };
+  prototype.useProgram = function (one) { program = names.get(one) ?? names.set(one, names.size).get(one); return useProgram.call(this, one); };
+  for (const name of ['drawArrays', 'drawElements']) {
+    const draw = prototype[name];
+    prototype[name] = function (...all) { window.kinds.add(`${program} ${this.isEnabled(this.BLEND)}`); return draw.apply(this, all); };
+  }
+});
 /** Whether the first screen waits for the pictures of the way, the name of its button, and how far one can scroll and has scrolled */
 const waiting = (page) => page.evaluate(() => {
   const button = document.querySelector('.watch'), words = button.querySelector('span'), isWaiting = document.documentElement.dataset.loading === '';
@@ -1037,14 +1050,17 @@ const CASES = {
   async 'the whole film takes the seconds of its timetable'(context) {
     const page = await context.newPage(), { height } = PC.viewport;
     await page.clock.install();
+    await noteNew(page);
     await page.goto(home);
     await page.clock.runFor(4000); // The film comes on its own.
-    await page.waitForFunction(() => 'time' in document.documentElement.dataset, null, { polling: 100, timeout: 15_000 });
+    await page.waitForFunction(() => 'time' in document.documentElement.dataset && !('loading' in document.documentElement.dataset), null, { polling: 100, timeout: 30_000 });
+    const got = () => page.evaluate(() => ({ made: window.made, kinds: [...window.kinds].sort() })), first = await got();
     await page.locator('.watch').click();
     await page.clock.runFor((SECONDS - 1) * 1000);
     assert.equal((await stateOf(page)).state, 'play', `the film ends before ${SECONDS - 1} seconds`);
     await page.clock.runFor(1500);
     assert.deepEqual([(await stateOf(page)).state, await page.evaluate(() => Math.round(scrollY))], ['end', Math.round(WINDOWS * height)], `the film is not at its end after ${SECONDS} seconds`);
+    assert.deepEqual(await got(), first, 'the graphics processor has got something for the first time on the way');
   },
   async 'the header offers all topics, wherever the reader is'(context) {
     const page = await open(context), pill = page.locator('.home-header .pill');

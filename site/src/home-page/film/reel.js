@@ -32,6 +32,7 @@ const LEAD = 30;       // ms from a picture that is asked of the decoder to the 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
 const ALL_TOGETHER = 8; // files that come at the same time while the first screen waits for all of them
 const PATIENT = 8000;  // ms that it waits for the largest ones
+const ROOMS = 18;      // pictures that are on the graphics processor at the same time: those of three runs
 const LONGEST = 12000; // ms that it waits at all
 const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
 
@@ -91,7 +92,25 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     ask();
     next();
   }
-  let isBringingAll = false;
+  let isBringingAll = false, isFurnishing = false, furnished = () => {}; // `furnished` tells that all is ready on the graphics processor.
+  /**
+   * Whatever the way needs there once only is done while the first screen waits: the memory for all pictures that are there
+   * at the same time, and the programs. A phone takes many ms for each, which a frame of the way does not have. It is done
+   * with the first picture, for one room in each frame of the screen, and nobody sees it.
+   */
+  async function furnish(frame, i, first) {
+    isFurnishing = true;
+    screen.warm(first);
+    while (isBringingAll && !isBroken && pictures.size + free.length < ROOMS) {
+      await new Promise((after) => { requestAnimationFrame(after); });
+      const room = screen.room();
+      lent.push({ frame: frame.clone(), isRead: screen.take(room, frame, times[i]) });
+      free.push(room);
+    }
+    frame.close();
+    giveRestBack();
+    furnished();
+  }
   /**
    * Brings all of them before the way opens, several at a time: in this size as far as they come in time on this line, and
    * otherwise in a smaller one. `onShare` gets the share of the runs that are there. After LONGEST the way opens all the
@@ -106,6 +125,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       return size;
     };
     let there = 0;
+    const isFurnished = new Promise((after) => { furnished = after; });
     const bringSome = async () => {
       while (left.length && isBringingAll && !isBroken) {
         const wanted = sizeInTime(), run = left.shift(), file = fileOf(run), size = own(run, wanted);
@@ -117,7 +137,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       }
     };
     isBringingAll = true;
-    await Promise.race([Promise.all(Array.from({ length: ALL_TOGETHER }, bringSome)), sleep(LONGEST)]);
+    await Promise.race([Promise.all([isFurnished, ...Array.from({ length: ALL_TOGETHER }, bringSome)]), sleep(LONGEST)]);
     isBringingAll = false;
     ask();
   }
@@ -214,6 +234,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
         try {
           lent.push({ frame, isRead: screen.take(room, frame, times[i]) });
           pictures.set(i, { room, size });
+          if (isBringingAll && !isFurnishing) furnish(frame.clone(), i, room);
           continue;
         } catch (error) { // The browser cannot give a picture to WebGL.
           frame.close();
