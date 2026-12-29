@@ -75,6 +75,7 @@ to a scroll position, and when the words of a scene are there.
 | Step | Time for a form | Writes |
 |---|---|---|
 | `machine` | 4 min | `FORM-machine.bin` among the files of the page: the shape of the machine with few triangles, where each part and the camera are on the whole way, and the lights that fly. The page draws the machine at every moment, and takes the colors from the pictures before and after it. |
+| `pace` | 20 s, once | `src/home-page/film/pace.js`: which time belongs to a second of the way that goes on by itself, from the timetable in `film/pace.mjs` and both shapes of the machine |
 | `times` | 1 min | `film/times-FORM.json`: when a picture is taken. They are closer where the camera goes around the machine, so that nearly nothing is hidden in both of two pictures that follow each other, where a light comes and goes, and where the large wheel runs (`film/choose.mjs`). |
 | `pictures` | 2 h | `film/FORM/`, 592 pictures for a wide window and 696 for a tall one, of 3840 x 1920 for a wide window, without the lights that fly. It goes on where it stopped. |
 | `sharp` | 20 to 40 min | `film/FORM-sharp/`, some with more light paths, for `panel-*` and `signs` |
@@ -98,6 +99,7 @@ build, and `npm run build` in a new checkout while the host does not serve them.
 | To change | Look in |
 |---|---|
 | what happens when, and the two cameras | `film/timeline.py` |
+| what a second of the way that goes on by itself shows | `PLAY` in `film/pace.mjs` |
 | the parts that move: the hub, the outlets, the meter, the lines of Ruby | `film/rig.py` |
 | the disc with the tools at the back, and its plugs | `film/magazine.py` |
 | shapes, paints and lights that they share | `film/kit.py` |

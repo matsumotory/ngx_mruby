@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
+import { paceOf } from '../art/film/pace.mjs';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
 import { SHARES, createEase } from '../src/home-page/film/ease.js';
@@ -92,6 +93,10 @@ for (const [name, table, length] of [['the scroll position', scroll, WINDOWS], [
 }
 // "Watch in a minute", says the button.
 assert.ok(SECONDS >= 50 && SECONDS <= 65, `the film takes ${SECONDS} seconds, not about a minute`);
+{
+  const made = through(paceOf()), off = Math.max(...Array.from({ length: Math.ceil(SECONDS * 10) }, (_, i) => Math.abs(made.at(i / 10) - play.at(i / 10))));
+  assert.ok(off < 0.1, `the pace of the film that goes on by itself is ${off.toFixed(2)} away from what its timetable and the machine give (node art/film/make.mjs pace)`);
+}
 assert.ok(ANSWER > END, 'the ruby answers after the end of the way');
 
 // ---- What stands on the page at each moment ----

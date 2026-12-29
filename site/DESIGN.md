@@ -596,8 +596,9 @@ without paint, and knows where each part is on the whole way. For each frame of
 the screen it draws the machine as it stands at that moment, and takes the color
 of every point from the picture before and from the one after
 (`src/home-page/film/`; the code calls this way the film). Its time goes from 0 to
-120, and `film/plan.js` says which time belongs to a scroll position, and when the
-words are there.
+120, `film/plan.js` says which time belongs to a scroll position, and when the
+words are there, and `film/pace.js` which time belongs to a second of the way that
+goes on by itself.
 
 - **The scroll position is the time.** The film follows it softly in both
   directions, one position always gives the same picture, and the page never
@@ -609,13 +610,27 @@ words are there.
   as dropped frames, however many there are. So the browser moves the parts and not
   the pictures (`film/machine.js`, `film/screen.js`). What another part hides in one
   of the two pictures comes from the other one. That is so at 60 frames a second and
-  at 120, slowly and fast, on the way down and up.
+  at 120, slowly and fast, on the way down and up. What one sees through the glass tube
+  of the arm lies on the far half of the glass, which is a part of the machine for that:
+  taken from where it is, far behind the machine, it fell apart between the ribs.
+- **Nothing starts or stops at once.** Where the page goes on by itself, the speed of
+  what one sees changes by at most 7px a frame within a second, in a window that is
+  810px high. The camera takes 0.6 to 1.2 seconds from rest to its full speed, and as
+  long to come to rest. In a quarter of a second, it looked like a jerk. The step `pace`
+  of `art/film/make.mjs` works that out from the timetable and the machine, and
+  `npm test` fails when `film/pace.js` has another way.
+- **What goes fast has the blur of a film.** Where a point of the picture goes farther
+  than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
+  frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
+  rests has none of it.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it
   lights up and with its image in the floor, before the curve that makes a picture from
   light (`tone` in `art/lib/grade.py`), so that it looks like the one that Blender would
-  have made. What stands before a light hides it, and its glow with it.
+  have made. What stands before a light hides it, and its glow with it. Right before the
+  camera a light comes out of the dark, with a soft edge: there, one was wider than the
+  window for five frames, which looked like a flash.
 - **The floor is a mirror.** What one sees in it moves as the machine behind it would, and
   not as the floor, or it would be there twice between two pictures.
 - **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
@@ -652,7 +667,7 @@ words are there.
   thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  58.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  61.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -688,7 +703,7 @@ the screen are drawn, on a computer, a tablet and a phone. The weight is not kep
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
 reader who sees all of the way on a fast line loads 45 MB at most, for which
-6.2 Mbit/s are enough over its 58.5 seconds.
+5.9 Mbit/s are enough over its 61.5 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):

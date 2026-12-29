@@ -83,7 +83,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     const { form } = film, { high, above } = frameOf(form, view, at), wide = high * PICTURE[form].shape;
     return { high, wide, above, left: (wide - view.width) * heldAt(at, form) };
   }
-  function draw() {
+  function draw(moved = 0) {
     if (!film) return;
     if (!view) measure();
     film.screen.resize();
@@ -103,7 +103,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
       }
     } else hasSign = false;
     if (hasSign) screen.flat({ room: film.signs, to: placeOfSign(signAt(time), form), part, turn });
-    else screen.show({ time, a, b, k: shown, part, turn });
+    else screen.show({ time, a, b, k: shown, part, turn, moved });
     // The photograph of the first screen is the first picture of the film, but sharper. In some windows it stands elsewhere: it goes over to the film.
     const [across, down] = PICTURE[form].first, start = placeAt(0), way = smooth(0, 1.1, time);
     const { x, y, scale } = photo.wayTo(start.high, [across * start.wide - start.left, down * start.high - start.above]);
@@ -156,10 +156,11 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     }
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
     if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
-    draw();
+    const moved = time - before;
+    draw(moved);
     showWords();
     dataset.time = time.toFixed(2);
-    if (!isDone || film?.reel.isPutting) wake();
+    if (!isDone || moved || film?.reel.isPutting) wake(); // The last frame of a movement still has its blur.
     else last = 0;
   }
   function wake() { frame ||= requestAnimationFrame(tick); }
