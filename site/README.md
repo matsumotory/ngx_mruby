@@ -395,7 +395,9 @@ push to `next`.
   every clone would have all versions, so they are not here:
   `scripts/pictures.mjs` brings them before the build from the host that serves
   them to the readers, checks each by its SHA-256 (`reel/source.json` has that of
-  their list), and says how new ones get there.
+  their list), and says how new ones get there. The source archives
+  and tarballs, from which one builds ngx_mruby, do without the others
+  (`src/home-page/.gitattributes`).
 - `docs/` stays the English source, `docs/ja/` the Japanese one, both
   readable on GitHub. The drawings of the [diagrams](#diagrams) are
   `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`

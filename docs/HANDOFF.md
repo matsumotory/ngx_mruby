@@ -1,18 +1,20 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (11:00 JST)
+## State as of 2026-12-29 (11:50 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `6be8d19793`, the merge of
-  [#1123](https://github.com/matsumotory/ngx_mruby/pull/1123), when the pull
+  at `657847735f`, the merge of
+  [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
   history. `next` has #1095 (the guides install v3.0.0-rc.6), #1117 (the job
   `files` of `test.yml` fetches the history without the contents of its files),
-  #1118 (the same as #1119, with the examples), and pull requests for the home
-  page. Before them came the fixes of the two releases,
+  #1118 (the same as #1119, with the examples), #1121 (Strings with multibyte
+  characters, a key for each API in the test behind `examples/gateway/`, and a
+  smaller source tarball), and pull requests for the home page. Before them came
+  the fixes of the two releases,
   `04ec3b766` of v2.8.4 and `c8674ba76` of v3.0.0-rc.6, both merged on
   2026-12-28 at 16:19 JST from the private fork of an advisory, and those that
   needed no advisory:
@@ -23,9 +25,7 @@
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
 - Open pull requests: the one that brings this text, on the pictures of the
-  home page, and
-  [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121) ("Work in
-  progress" below).
+  home page.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -110,9 +110,9 @@
 - The home page. Since #1091, it goes around one machine as the reader
   scrolls, or plays. A scene says what the reader wants, gives the answer when it
   has happened, and then offers the one button that takes it to the reader's agent
-  (the decision of 2026-12-28 under "Decisions"). With the pull request that brings
-  this text, the asks talk something over, and the end of the page has six topics to
-  choose from (the decision of 2026-12-29). The trial, one of them, runs
+  (the decision of 2026-12-28 under "Decisions"). Since #1116, the asks talk
+  something over, and the end of the page has six topics to choose from (the decision
+  of 2026-12-29). The trial, one of them, runs
   `examples/gateway/`, the guide `/guides/gateway/`.
   The pictures come from their own host, `https://ngx-mruby-site-media.pages.dev`,
   and from the site itself when that host does not send them (#1120). Since the pull
@@ -6051,14 +6051,7 @@ checking whether a decision fits the evidence and requirements.
   draws the machine between them. Next step: motion that is not needed goes. In
   `site/art/film/timeline.py` and `site/src/home-page/film/plan.js`, that is the
   timetable; `site/art/README.md` says how the pictures are made again.
-- [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121) (Strings with
-  multibyte characters). Its local checks pass on the head `62ebe7192b`, valgrind
-  included, and the comparison on linux/arm64 has all 44 scenarios at `ok`. The run
-  of its CI on the head before that had one row at `WARN` (`event_change_data_50`,
-  +4.10%), from two methods that share a place of the method cache of mruby. Next
-  step: the run on the new head. When a row is at `WARN` there again, it needs the
-  acceptance that "Design principles" in `AGENTS.md` asks for.
-- After it: a line in `test/forbidden_paths.txt` for the pictures under
+- To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
   `next` (the check reads each commit of the branch).
 
@@ -6067,9 +6060,8 @@ checking whether a decision fits the evidence and requirements.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has the branch of v2.8.4 (`a68622afa`) |
-| String in a build with mruby-encoding, which the default build does not have, differs from Ruby where mruby 4.1.1 takes a number of bytes for one of characters: `#gsub` and `#sub` with a String as the pattern (`"aあb".gsub("あ", "x")` raises `IndexError`), `#strip` and `#rstrip` (the space behind a multibyte character stays), `#insert`, `#delete_prefix` and `#delete_suffix`, `#tr`, `#delete`, `#squeeze` and `#count`, and the width in `"%5s"`. `mrbgems/mruby3-compat` of v2.8.4 has the first three; on `next` they go into `mrbgems/core-ext`, with a job or a case that runs the suite in this build | `next` | Ready to start |
+| `String#tr`, `#delete`, `#squeeze` and `#count` in a build with mruby-encoding, which the default build does not have, take the bytes of a character for characters. The other methods that differed from Ruby there have the fixes of mruby ("Do not" in [AGENTS.md](../AGENTS.md)). The commit 160079367 of mruby supports these four, but writes them anew for every build, and the default one, where they work, would become slower | `next` | A release of mruby that has the commit |
 | The pictures of the home page, when they are made again from the model (`site/art/`). The change of 2026-12-28 kept all of them. (a) `"tokens" => 200` on the machine can be read as the status 200 of HTTP: show a number that cannot, with whose limit it is and for which period, also in `test/html/home_gateway.rb` and `examples/gateway/`. (b) On a phone, the letters on the name plates of the tools are about 6px high, and in a wide window the header covers the plate of `search`. (c) The scenes of the route, the limit and the tools have the same composition and the same weight: tell them apart, with a short one, a long one and a close one. (d) Where the machine runs at full speed, light its cylinders one after another, the first three for the route, the limit and the access, and the fourth for the name | `next` | The next change of the model or of a scene that needs new pictures |
-| The source tarball of v3.0.0-rc.6 has 16.6 MB, that of v3.0.0-rc.5 10.0 MB: the difference is the pictures of the home page under `site/`, which no build of ngx_mruby reads. Leave them out of `git archive`, as `site/src/home-page/film/.gitattributes` does for those of the film | `next` | Ready to start |
 | The time of the job `perf` of `test.yml`: 32 minutes and 47 seconds in the run of [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071) ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)), of the 40 of its `timeout-minutes`: 4.5 minutes for the two builds and 28 for the scenarios, 8 of them for `event_change_pass_50` and `event_change_data_50`. These two measure a tenth of `PERF_N` now, as the `jwt_*` scenarios do, which by estimate leaves about 25 minutes. Ways to make it shorter, before a new scenario brings it near the limit again: measure the base and the head at the same time (the runner has four CPUs, and the counts are instructions, not times; the scenarios with an upstream vary with when its response arrives, so compare two such runs of one build first), or run the scenarios in two jobs | `next` | Ready to start |
 | A case of `test/t/cases/event_change.rb` in which the client leaves while changed events wait to be written (the list `busy` of the event filter). When the C code is changed so that it does not free these blocks at the end of a request, the suite passes, also with the sanitizers | `next` | Ready to start |
 | The time of the cases that run after `hash_many_names.rb` in the same nginx: under valgrind, `mcp_checks.rb` took 650 seconds in the part without that case and 1249 in the part with it. A likely cause: in an mruby 4.1.1 alone with 2,500 live objects, the heap has 3,072 slots before `test/html/hash_equal_keys.rb` runs and 23,552 after it, and every later full collection goes through them | `next` | Ready to start |

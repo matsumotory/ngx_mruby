@@ -205,6 +205,29 @@ class String
       self.old_index(pattern, pos)
     end
   end
+
+  # The methods of mruby ask with #byteindex whether the pattern is there, and
+  # it takes no Regexp.
+  alias_method :string_sub!, :sub!
+
+  def sub!(*args, &block)
+    return string_sub!(*args, &block) unless OnigRegexp === args[0] || Regexp === args[0]
+    raise FrozenError, "can't modify frozen String" if frozen?
+    str = self.sub(*args, &block)
+    return nil unless self.index(args[0])
+    self.replace(str)
+  end
+
+  alias_method :string_gsub!, :gsub!
+
+  def gsub!(*args, &block)
+    return string_gsub!(*args, &block) unless OnigRegexp === args[0] || Regexp === args[0]
+    raise FrozenError, "can't modify frozen String" if frozen?
+    return to_enum(:gsub!, *args) if args.length == 1 && !block
+    str = self.gsub(*args, &block)
+    return nil unless self.index(args[0])
+    self.replace(str)
+  end
 end
 
 module Kernel

@@ -100,6 +100,15 @@ assert('String#rstrip') do
   assert_equal("abc", "abc  ".rstrip)
 end
 
+assert('String#strip, #lstrip and #rstrip around a multibyte character') do
+  assert_equal("あ", "  あ  ".strip)
+  assert_equal("あ  ", "  あ  ".lstrip)
+  assert_equal("  あ", "  あ  ".rstrip)
+  assert_equal("あ", "あ\t\n".strip)
+  assert_equal("あ", "あ\t\n".rstrip)
+  assert_equal("あい", " あい ".strip)
+end
+
 assert('String#strip!') do
   s = "  abc  "
   t = "abc"
@@ -1010,6 +1019,25 @@ assert('String#insert') do
   assert_equal expected, c
 end
 
+assert('String#insert with multibyte characters') do
+  assert_equal "héXllo", "héllo".insert(2, "X")
+  assert_equal "Xあいう", "あいう".insert(0, "X")
+  assert_equal "あXいう", "あいう".insert(1, "X")
+  assert_equal "あいうX", "あいう".insert(3, "X")
+  assert_equal "あいうX", "あいう".insert(-1, "X")
+  assert_equal "あいXう", "あいう".insert(-2, "X")
+  assert_equal "Xあいう", "あいう".insert(-4, "X")
+  assert_raise(IndexError) { "あいう".insert(4, "X") }
+  assert_raise(IndexError) { "あいう".insert(-5, "X") }
+
+  a = "あい"
+  a.insert(1, a)
+  assert_equal "ああいい", a
+
+  # a string read as bytes counts bytes
+  assert_equal "\xE3X\x81\x82".b, "あ".b.insert(1, "X")
+end if UTF8STRING
+
 assert('String#prepend') do
   # Basic prepend test
   a = "world"
@@ -1492,6 +1520,27 @@ assert('String#delete_suffix') do
   assert_equal "hello", "hello".delete_suffix("he")
   assert_equal "he", "hello".delete_suffix!("llo")
   assert_nil "hello".delete_suffix!("he")
+end
+
+assert('String#delete_prefix and #delete_suffix around a multibyte character') do
+  assert_equal "い", "あい".delete_prefix("あ")
+  assert_equal "あ", "あい".delete_suffix("い")
+  assert_equal "い", "あい".delete_prefix!("あ")
+  assert_equal "あ", "あい".delete_suffix!("い")
+end
+
+assert('String#sub! and #gsub! find what #sub and #gsub find') do
+  # a byte string matches inside a character
+  assert_equal "あ".sub("\x81".b, "x"), "あ".dup.sub!("\x81".b, "x")
+  assert_equal "あ".gsub("\x82".b, "x"), "あ".dup.gsub!("\x82".b, "x")
+  # the rescan after a match inside a character is a walk, not a byte
+  # search the caller asked for, so it does not refuse its own offset
+  assert_equal "あ".sub("\x81".b, "x"), "あ".gsub("\x81".b, "x")
+  assert_equal "あ".sub("\x81".b, "x"), "あ".dup.gsub!("\x81".b, "x")
+  lines = []
+  "あい".each_line("\x81".b) { |l| lines << l }
+  assert_equal ["\xe3\x81".b, "\x82\xe3\x81".b, "\x84".b], lines
+  assert_equal [227, 120, 130, 227, 120, 130], "ああ".gsub("\x81".b, "x").bytes
 end
 
 assert('String#+@') do

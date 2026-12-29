@@ -1414,7 +1414,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   without the mark.
   The programs that make all pictures from one model are in `site/art/`, whose
   `README.md` says when and how to run them. The build and the checks use the
-  finished pictures only. The photographs show the engine of
+  finished pictures only, and the source archives and tarballs do without those
+  that are here (`site/src/home-page/.gitattributes`). The photographs show the engine of
   `art/engine/model/`: after a change there, `check-home.mjs` fails until they
   are made again and `stills/source.json` names the new engine.
   The faces in `fonts/` hold the characters of `chars.txt` there. After a
@@ -2026,6 +2027,27 @@ npm run preview           # serves dist/ at http://localhost:4321/
       only: the 2.x line has a generator of its own in
       `mrbgems/mruby3-compat`. `rand(n)` of mruby 4.1.1 gives numbers below
       2**32 only, however large `n` is.
+    - `src/string.c`, `mrblib/string.rb`, `test/t/string.rb`,
+      `mrbgems/mruby-string-ext/src/string.c`,
+      `mrbgems/mruby-string-ext/test/string.rb`,
+      `mrbgems/mruby-sprintf/src/sprintf.c` and
+      `mrbgems/mruby-sprintf/test/sprintf.rb`: mruby/mruby 31b2db736
+      ("mruby-string-ext: cut a prefix, a suffix and the surrounding whitespace
+      by bytes"), 9a3c5da6c ("mruby-string-ext: count characters, not bytes, in
+      String#insert"), 23a8b1055 ("string.rb: count in bytes throughout
+      String#sub and String#gsub"), 36bffdd02 ("mruby-sprintf: count characters,
+      not bytes, in %s, %p and %c"), 20a4a70ac ("string.rb: let String#sub! and
+      #gsub! look the pattern up as #sub and #gsub do"), 62add3ef8 ("string.rb:
+      do not raise in String#gsub when the block shortens the receiver") and
+      ab073b133 ("string: do not refuse gsub/each_line rescan offset inside a
+      character for a byte needle"), each in a commit of its own, on `next`
+      only: the 2.x line has methods of its own in `mrbgems/mruby3-compat`.
+      36bffdd02, 20a4a70ac and ab073b133 have the lines around them as they are
+      in 4.1.1. In a build with `MRB_UTF8_STRING`, which mruby-encoding turns on,
+      these methods of mruby 4.1.1 take a number of bytes for one of characters.
+      160079367 ("feat: support UTF-8 characters in String#tr family") is left
+      out: it writes `String#tr`, `#delete`, `#squeeze` and `#count` anew for
+      the default build, too, where they work and would become slower.
     - `src/hash.c`, `include/mruby/internal.h`,
       `mrbgems/mruby-bigint/core/bigint.c` and two tests of `test/t/hash.rb`
       that took the places of the numbers for fixed: a change of this
@@ -2038,10 +2060,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
       it.
     - Other changes of this repository, in `include/mruby.h`,
-      `include/mruby/gc.h`, `include/mruby/internal.h`, `src/fp_uscale.c`,
-      `src/gc.c`, `src/hash.c`, `src/state.c`, `src/string.c`,
-      `src/symbol.c`, `src/vm.c`, `mrbgems/mruby-set/src/set.c` and
-      `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
+      `include/mruby/gc.h`, `include/mruby/internal.h`, `mrblib/string.rb`,
+      `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
+      `src/string.c`, `src/symbol.c`, `src/vm.c`,
+      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
       shows them. Apply them again at an update of `mruby/`. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the

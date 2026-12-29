@@ -30,7 +30,7 @@ class String
     self_len = self.bytesize
     sep_len = separator.bytesize
 
-    while (pointer = string.byteindex(separator, start))
+    while (pointer = string.__byteindex_unchecked(separator, start))
       pointer += sep_len
       pointer += 1 while paragraph_mode && string.getbyte(pointer) == 10 # 10 == \n
       yield(string.byteslice(start, pointer - start))
@@ -54,13 +54,14 @@ class String
     raise ArgumentError, "wrong number of arguments (given #{args.length}, expected 1..2)" unless (1..2).include?(args.length)
 
     pattern, replace = *args
-    plen = pattern.length
     if args.length == 2 && block
       block = nil
     end
     offset = 0
     result = []
-    while found = self.byteindex(pattern, offset)
+    while found = self.__byteindex_unchecked(pattern, offset)
+      # after the search, which raises a TypeError for a pattern that is no String
+      plen ||= pattern.bytesize
       result << self.byteslice(offset, found - offset)
       offset = found + plen
       result << if block
@@ -69,11 +70,14 @@ class String
         self.__sub_replace(replace, pattern, found)
       end
       if plen == 0
-        result << self.byteslice(offset, 1)
-        offset += 1
+        # step over one character (4 bytes hold any; nil if the block shortened self)
+        char = self.byteslice(offset, 4).to_s[0]
+        break unless char
+        result << char
+        offset += char.bytesize
       end
     end
-    result << self.byteslice(offset..-1) if offset < length
+    result << self.byteslice(offset..-1) if offset < bytesize
     result.join
   end
 
@@ -88,7 +92,7 @@ class String
     raise FrozenError, "can't modify frozen String" if frozen?
     return to_enum(:gsub!, *args) if args.length == 1 && !block
     str = self.gsub(*args, &block)
-    return nil unless self.index(args[0])
+    return nil unless self.byteindex(args[0])
     self.replace(str)
   end
 
@@ -119,16 +123,16 @@ class String
       block = nil
     end
     result = []
-    found = self.index(pattern)
+    found = self.byteindex(pattern)
     return self.dup unless found
     result << self.byteslice(0, found)
-    offset = found + pattern.length
+    offset = found + pattern.bytesize
     result << if block
       yield(pattern).to_s
     else
       self.__sub_replace(replace, pattern, found)
     end
-    result << self.byteslice(offset..-1) if offset < length
+    result << self.byteslice(offset..-1) if offset < bytesize
     result.join
   end
 
@@ -142,7 +146,7 @@ class String
   def sub!(*args, &block)
     raise FrozenError, "can't modify frozen String" if frozen?
     str = self.sub(*args, &block)
-    return nil unless self.index(args[0])
+    return nil unless self.byteindex(args[0])
     self.replace(str)
   end
 
