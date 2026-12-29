@@ -11,7 +11,8 @@ function numbersOf(bytes, Kind, step) {
   return numbers;
 }
 /**
- * What machine.py has written: the shape as { points, deltas, owners, faces }; for each of the `times` the camera, how long
+ * What machine.py has written: the shape as { points, deltas, owners, faces }; which parts are of the `room`, the floor and the
+ * walls, and not of the machine; for each of the `times` the camera, how long
  * the arm is (`stretch`) and which parts are there; and the places of each part, between which it goes straight: those of
  * the part n are from starts[n] to starts[n + 1], at the times of the numbers `whens`.
  */
@@ -28,7 +29,8 @@ export function machineOf(buffer) {
     faces[i] = high - faces[i];
     if (faces[i] === high) high++;
   }
-  return { ...head, ...others, aspect: head.form === 'pc' ? 2 : 0.5, owners, points, faces, deltas: numbersOf(deltas, Int16Array, 3), places: numbersOf(tracks, Int32Array, 12) };
+  const room = Array.from({ length: head.parts }, (_, part) => Math.max(...boxes.subarray(part * 6 + 3, part * 6 + 6)) > 20); // The longest part of the machine is 14 long, a key with its lead.
+  return { ...head, ...others, room, aspect: head.form === 'pc' ? 2 : 0.5, owners, points, faces, deltas: numbersOf(deltas, Int16Array, 3), places: numbersOf(tracks, Int32Array, 12) };
 }
 /** The file is compressed, and a host may have taken that away already. */
 export async function readMachine(answer) {
@@ -57,9 +59,9 @@ export const ROWS = 10; // of the table of putParts
 /**
  * Puts where the parts are at a time into a table for the canvas, which has a column of four numbers for each part. The
  * rows 0 to 2 are for the moment, 3 to 5 and 6 to 8 for two pictures (`group` 0, 1 and 2), and the last one says whether
- * the part is there in each.
+ * the part is there in each, and whether it belongs to the machine.
  */
-export function putParts({ parts, times, starts, whens, places, there, fine }, time, table, group) {
+export function putParts({ parts, room, times, starts, whens, places, there, fine }, time, table, group) {
   const last = times.length - 1, [i, j] = around(times, time, 0, last), nearest = shareOf(times[i], times[j], time) < 0.5 ? i : j;
   for (let part = 0; part < parts; part++) {
     const own = part * times.length, isThere = there[own + nearest], at = there[own + i] === there[own + j] ? time : times[nearest]; // What comes or goes does so in its place.
@@ -72,6 +74,7 @@ export function putParts({ parts, times, starts, whens, places, there, fine }, t
     const k = shareOf(times[whens[low]], times[whens[high]], at);
     for (let n = 0; n < 12; n++) table[((group * 3 + (n >> 2)) * parts + part) * 4 + (n & 3)] = (places[low * 12 + n] * (1 - k) + places[high * 12 + n] * k) / fine;
     table[((ROWS - 1) * parts + part) * 4 + group] = isThere;
+    table[((ROWS - 1) * parts + part) * 4 + 3] = room[part] ? 0 : 1;
   }
 }
 /** A point as the camera sees it: right of the middle and above it in heights of the picture, and its distance */

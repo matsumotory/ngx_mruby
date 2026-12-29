@@ -31,11 +31,11 @@ precision highp float; precision highp int; precision highp sampler2D;
 in vec3 aPoint; in vec3 aDelta; in uint aPart;
 uniform sampler2D uParts; uniform float uAspect, uMost; uniform vec4 uFit; // the table of putParts
 uniform vec4 uNow[4], uViewA[4], uViewB[4]; // the rows of a camera, and its lens, its shift and how long the arm is
-out vec4 vA, vB; out vec3 vRoom; flat out vec2 vIsThere;
+out vec4 vA, vB; out vec3 vRoom; flat out vec3 vIsThere; // in the first picture, in the second, and whether it is of the machine
 vec4 row(int n) { return texelFetch(uParts, ivec2(int(aPart), n), 0); }
 ${VIEW}vec3 at(int n, float arm) { return vec4(aPoint + aDelta * uMost * arm, 1.0) * mat3x4(row(n), row(n + 1), row(n + 2)); }
 void main() {
-  vec3 isThere = row(9).xyz; vIsThere = isThere.yz; vRoom = vec3(0.0); vA = vB = vec4(0.0, 0.0, 0.0, 1.0);
+  vec4 isThere = row(9); vIsThere = isThere.yzw; vRoom = vec3(0.0); vA = vB = vec4(0.0, 0.0, 0.0, 1.0);
   if (isThere.x < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vRoom = at(0, uNow[3].w); vA = seen(at(3, uViewA[3].w), uViewA); vB = seen(at(6, uViewB[3].w), uViewB);
   vec4 now = seen(vRoom, uNow); // in the picture, and then in the window, which shows a part of it
@@ -60,7 +60,7 @@ float edge(vec2 uv) {
 }`;
 const COLORS = /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
-in vec4 vA, vB; in vec3 vRoom; flat in vec2 vIsThere; out vec4 color;
+in vec4 vA, vB; in vec3 vRoom; flat in vec3 vIsThere; out vec4 color;
 uniform sampler2D uA, uB, uColorA, uColorB, uDepthA, uDepthB; uniform float uMix, uAspect, uMoved; uniform vec2 uSize; uniform vec3 uEye;
 uniform sampler2D uSeen; uniform float uFloor; uniform int uCount, uDirect; uniform vec2 uSpan[${MOST_LIGHTS}], uReach[${MOST_LIGHTS}]; uniform vec4 uFrom[${MOST_LIGHTS}], uTo[${MOST_LIGHTS}], uLight[${MOST_LIGHTS}], uLine[${MOST_LIGHTS}], uPower[${MOST_LIGHTS}]; uniform vec3 uStart[${MOST_LIGHTS}], uEnd[${MOST_LIGHTS}], uTint[${MOST_LIGHTS}];
 uniform vec4 uViewA[4], uViewB[4];
@@ -74,6 +74,12 @@ float open(sampler2D map, vec2 at, float own) {
   for (int i = 0; i < 8; i++) { float t = float(i) * 0.7853982, n = nearAt(map, at + e * vec2(cos(t), sin(t))); low = min(low, n); high = max(high, n); }
   return low > own * 1.06 ? 0.0 : low > own * 1.012 ? 0.5 : high > own * 1.25 ? 0.02 : high > own * 1.03 ? 0.35 : 1.0;
 }
+// Whether a place of the wall is so near to a part before it that the picture has the blur of that part there
+bool isBlurred(sampler2D map, vec2 at, float own) {
+  vec2 e = 8.0 / vec2(textureSize(map, 0)); float high = 0.0;
+  for (int i = 0; i < 8; i++) { float t = float(i) * 0.7853982 + 0.39; high = max(high, nearAt(map, at + e * vec2(cos(t), sin(t)))); }
+  return high > own * 1.25;
+}
 // It counts for less and less towards the edge of a picture, or one would see where the picture ends.
 float inside(vec2 at) { vec2 far = min(at, 1.0 - at); return clamp(min(far.x, far.y) * 30.0, 0.01, 1.0); }
 // The light of a picture with sharp edges between its points (Catmull-Rom without the corners, which weigh next to nothing)
@@ -84,10 +90,11 @@ float sharp(sampler2D s, vec2 at) {
   float n = w12.x * w0.y, w = w0.x * w12.y, m = w12.x * w12.y, e = w3.x * w12.y, l = w12.x * w3.y;
   return clamp((texture(s, vec2(b.x, a.y)).r * n + texture(s, vec2(a.x, b.y)).r * w + texture(s, b).r * m + texture(s, vec2(d.x, b.y)).r * e + texture(s, vec2(b.x, d.y)).r * l) / (n + w + m + e + l), 0.0, 1.0);
 }
-// Where the picture moves fast, a point has the colors of the way that it goes while a frame is there, as on a film. Without
-// that, the ribs of the machine seem to jump.
+// Where the picture moves fast, a point of the machine has the colors of the way that it goes while a frame is there, as on a
+// film. Without that, its ribs seem to jump. On the wall, the edge of the machine would leave a line beside itself.
 vec3 colorOf(sampler2D light, sampler2D tint, vec2 at, vec2 way, float isFast) {
-  float own = sharp(light, at); if (isFast <= 0.0) return whole(own, texture(tint, at).rg);
+  float own = vIsThere.z > 0.5 ? sharp(light, at) : textureLod(light, at, 0.0).r; // A wall has nothing sharp.
+  if (isFast <= 0.0) return whole(own, texture(tint, at).rg);
   vec3 sum = vec3(0.0); float off = grain(gl_FragCoord.xy); // Neighbors look at other places of the way, or one would see so many edges.
   for (int i = 0; i < 7; i++) { vec2 p = at + way * ((float(i) + 0.5 + off) / 7.0 - 0.5); sum += vec3(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg) / 7.0; }
   return whole(mix(own, sum.x, isFast), sum.yz);
@@ -163,7 +170,9 @@ void main() {
   }
   float oa = canA ? open(uDepthA, a, na) : 0.0, ob = canB ? open(uDepthB, b, nb) : 0.0, wa = oa * (1.0 - uMix) * inside(a), wb = ob * uMix * inside(b); vec3 c;
   if (max(oa, ob) > 0.3 && wa + wb > 0.0) {
-    vec2 way = canA && isInB ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
+    // A part that is near has gone on since then, and its blur on the wall must not stay behind: it looks like a second edge.
+    if (vIsThere.z < 0.5 && min(wa, wb) > 0.0) { bool isA = isBlurred(uDepthA, a, na), isB = isBlurred(uDepthB, b, nb); if (isA != isB) { if (isA) wa *= 0.01; else wb *= 0.01; } }
+    vec2 way = canA && isInB && vIsThere.z > 0.5 ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
     wa /= wa + wb;
     c = wa > 0.996 ? colorOf(uA, uColorA, a, way, isFast) : wa < 0.004 ? colorOf(uB, uColorB, b, way, isFast) : mix(colorOf(uB, uColorB, b, way, isFast), colorOf(uA, uColorA, a, way, isFast), wa);
   } else if (canA || canB) { // Neither shows it well: what is behind goes on from beside the part that hides it.

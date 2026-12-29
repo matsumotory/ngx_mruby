@@ -27,28 +27,25 @@ const PLAY = [
 ];
 
 const CHANGE = 7;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
-const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120;
+const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120, FORMS = ['pc', 'phone'];
 const REST = 0.15;            // px in a frame: so slow that nobody sees where it starts
 const COVERED = [15.8, 19];   // On the way into the ruby, nothing but light is seen.
 const NEAR = 0.05, CLOSE = 1.2, APART = 0.1; // how well the table keeps to the way, in the time of the film and in px, and the seconds between two of its lines
-export const QUARTER = 3.5;   // px in a frame: by no more does the speed change within a quarter of a second, in the way that comes out
+export const QUARTER = 3.5;   // px in a frame: by no more does the speed change within a quarter of a second or less, in the way that comes out
 
-/** How far the points of the picture move within each STEP, in px: the larger way of the two forms */
-function moves() {
-  const all = new Float64Array(END / STEP);
-  for (const form of ['pc', 'phone']) {
-    const file = zlib.gunzipSync(fs.readFileSync(reel(`reel/${form}-machine.bin`))), machine = machineOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), count = machine.points.length / 3;
-    const points = Array.from({ length: POINTS }, (_, i) => machine.points.subarray(...[0, 3].map((n) => Math.floor(i * count / POINTS) * 3 + n)));
-    const at = (time) => { const camera = cameraAt(machine, time); return points.map((point) => seenBy(camera, point)); };
-    const isSeen = ([x, y, far]) => far > 0.2 && Math.abs(x) < machine.aspect / 2 && Math.abs(y) < 0.5;
-    let before = at(0);
-    all.forEach((most, i) => {
-      const now = at((i + 1) * STEP), ways = now.flatMap((one, n) => (isSeen(one) && before[n][2] > 0.2 ? [Math.hypot(one[0] - before[n][0], one[1] - before[n][1]) * HEIGHT] : [])).sort((a, b) => a - b);
-      if (ways.length > POINTS / 25) all[i] = Math.max(most, ways[Math.floor(ways.length * 0.8)]);
-      before = now;
-    });
-  }
-  return all;
+/** How far the points of the picture move within each STEP, in px, in one form of the page */
+function movesOf(form) {
+  const all = new Float64Array(END / STEP), file = zlib.gunzipSync(fs.readFileSync(reel(`reel/${form}-machine.bin`)));
+  const machine = machineOf(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), count = machine.points.length / 3;
+  const points = Array.from({ length: POINTS }, (_, i) => machine.points.subarray(...[0, 3].map((n) => Math.floor(i * count / POINTS) * 3 + n)));
+  const at = (time) => { const camera = cameraAt(machine, time); return points.map((point) => seenBy(camera, point)); };
+  const isSeen = ([x, y, far]) => far > 0.2 && Math.abs(x) < machine.aspect / 2 && Math.abs(y) < 0.5;
+  let before = at(0);
+  return all.map((_, i) => {
+    const now = at((i + 1) * STEP), ways = now.flatMap((one, n) => (isSeen(one) && before[n][2] > 0.2 ? [Math.hypot(one[0] - before[n][0], one[1] - before[n][1]) * HEIGHT] : [])).sort((a, b) => a - b);
+    before = now;
+    return ways.length > POINTS / 25 ? ways[Math.floor(ways.length * 0.8)] : 0;
+  });
 }
 
 /** [seconds, time of the film] at each STEP, with starts and stops that take their time */
@@ -87,21 +84,25 @@ function linesOf(all, moved) {
   }
 }
 
-/** The table, [seconds, time of the film] */
+/** The table, [seconds, time of the film], by the larger way of the two forms */
 export function paceOf() {
-  const way = moves();
+  const [one, other] = FORMS.map(movesOf), way = one.map((moved, i) => Math.max(moved, other[i]));
   return linesOf(eased(way), way);
 }
-/** By how much the speed changes at most within a quarter of a second, in px in a frame, and at which second */
+/** By how much the speed changes at most within a quarter of a second or less: in px in a frame, at which second, in which form */
 export function steepest(play) {
-  const way = moves(), all = [0], isCovered = (time) => time > COVERED[0] && time < COVERED[1];
-  way.forEach((one, i) => all.push(all[i] + one));
-  const wayTo = (time) => { const at = Math.min(way.length - 1, Math.max(0, time / STEP)), i = Math.floor(at); return all[i] + (all[i + 1] - all[i]) * (at - i); };
-  const times = Array.from({ length: Math.floor(play.last[0] * 60) + 1 }, (_, n) => play.at(n / 60)), speeds = times.map((time, n) => (n ? wayTo(time) - wayTo(times[n - 1]) : 0));
-  return speeds.reduce((most, speed, n) => {
-    const change = n < 15 || isCovered(times[n]) || isCovered(times[n - 15]) ? 0 : Math.abs(speed - speeds[n - 15]);
-    return change > most[0] ? [change, n / 60] : most;
-  }, [0, 0]);
+  const times = Array.from({ length: Math.floor(play.last[0] * 60) + 1 }, (_, n) => play.at(n / 60)), isCovered = times.map((time) => time > COVERED[0] && time < COVERED[1]);
+  let most = [0, 0, ''];
+  for (const form of FORMS) {
+    const way = movesOf(form), sums = [0];
+    way.forEach((one, i) => sums.push(sums[i] + one));
+    const wayTo = (time) => { const at = Math.min(way.length, Math.max(0, time / STEP)), i = Math.min(way.length - 1, Math.floor(at)); return sums[i] + way[i] * (at - i); };
+    const speeds = times.map((time, n) => (n ? wayTo(time) - wayTo(times[n - 1]) : 0));
+    speeds.forEach((speed, n) => {
+      for (let i = n; i >= Math.max(0, n - 15) && !isCovered[i]; i--) if (Math.abs(speed - speeds[i]) > most[0]) most = [Math.abs(speed - speeds[i]), n / 60, form];
+    });
+  }
+  return most;
 }
 export function writePace() {
   const lines = paceOf(), rows = Array.from({ length: Math.ceil(lines.length / 10) }, (_, i) => `  ${lines.slice(i * 10, i * 10 + 10).map((line) => `[${line.join(', ')}]`).join(', ')},\n`);
