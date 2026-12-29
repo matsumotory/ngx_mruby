@@ -88,13 +88,13 @@ float sharp(sampler2D s, vec2 at) {
   vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
   vec2 a = (c - 1.0) / size, b = (c + w2 / w12) / size, d = (c + 2.0) / size;
   float n = w12.x * w0.y, w = w0.x * w12.y, m = w12.x * w12.y, e = w3.x * w12.y, l = w12.x * w3.y;
-  return clamp((texture(s, vec2(b.x, a.y)).r * n + texture(s, vec2(a.x, b.y)).r * w + texture(s, b).r * m + texture(s, vec2(d.x, b.y)).r * e + texture(s, vec2(b.x, d.y)).r * l) / (n + w + m + e + l), 0.0, 1.0);
+  return clamp((textureLod(s, vec2(b.x, a.y), 0.0).r * n + textureLod(s, vec2(a.x, b.y), 0.0).r * w + textureLod(s, b, 0.0).r * m + textureLod(s, vec2(d.x, b.y), 0.0).r * e + textureLod(s, vec2(b.x, d.y), 0.0).r * l) / (n + w + m + e + l), 0.0, 1.0);
 }
 // Where the picture moves fast, a point of the machine has the colors of the way that it goes while a frame is there, as on a
 // film. Without that, its ribs seem to jump. On the wall, the edge of the machine would leave a line beside itself.
 vec3 colorOf(sampler2D light, sampler2D tint, vec2 at, vec2 way, float isFast) {
   float own = vIsThere.z > 0.5 ? sharp(light, at) : textureLod(light, at, 0.0).r; // A wall has nothing sharp.
-  if (isFast <= 0.0) return whole(own, texture(tint, at).rg);
+  if (isFast <= 0.0) return whole(own, textureLod(tint, at, 0.0).rg);
   vec3 sum = vec3(0.0); float off = grain(gl_FragCoord.xy); // Neighbors look at other places of the way, or one would see so many edges.
   for (int i = 0; i < 7; i++) { vec2 p = at + way * ((float(i) + 0.5 + off) / 7.0 - 0.5); sum += vec3(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg) / 7.0; }
   return whole(mix(own, sum.x, isFast), sum.yz);
@@ -171,7 +171,7 @@ void main() {
   float oa = canA ? open(uDepthA, a, na) : 0.0, ob = canB ? open(uDepthB, b, nb) : 0.0, wa = oa * (1.0 - uMix) * inside(a), wb = ob * uMix * inside(b); vec3 c;
   if (max(oa, ob) > 0.3 && wa + wb > 0.0) {
     // A part that is near has gone on since then, and its blur on the wall must not stay behind: it looks like a second edge.
-    if (vIsThere.z < 0.5 && min(wa, wb) > 0.0) { bool isA = isBlurred(uDepthA, a, na), isB = isBlurred(uDepthB, b, nb); if (isA != isB) { if (isA) wa *= 0.01; else wb *= 0.01; } }
+    if (vIsThere.z < 0.5 && min(wa, wb) > 0.0) { bool isA = isBlurred(uDepthA, a, na), isB = isBlurred(uDepthB, b, nb); if (isA && !isB && ob > 0.3) wa *= 0.01; if (isB && !isA && oa > 0.3) wb *= 0.01; }
     vec2 way = canA && isInB && vIsThere.z > 0.5 ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
     wa /= wa + wb;
     c = wa > 0.996 ? colorOf(uA, uColorA, a, way, isFast) : wa < 0.004 ? colorOf(uB, uColorB, b, way, isFast) : mix(colorOf(uB, uColorB, b, way, isFast), colorOf(uA, uColorA, a, way, isFast), wa);

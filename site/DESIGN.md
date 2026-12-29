@@ -614,18 +614,21 @@ goes on by itself.
   of the arm lies on the far half of the glass, which is a part of the machine for that:
   taken from where it is, far behind the machine, it fell apart between the ribs.
 - **Nothing starts or stops at once.** Where the page goes on by itself, the camera
-  takes 0.4 to 1.7 seconds from rest to its full speed, and as long to come to rest.
-  Within a quarter of a second, the speed of what one sees changes by at most 3.5px a
-  frame, in a window that is 810px high. It was up to 9px, which looked like a jerk. The
-  step `pace` of `art/film/make.mjs` works that out from the timetable and the machine,
-  and `npm test` fails when `film/pace.js` has another way or changes faster.
+  takes its time from rest to its full speed, and to come to rest. The measure is the
+  speed that four fifths of what one sees of the machine stay below, in a window that is
+  810px high: within a quarter of a second, it changes by at most 3.5px a frame, but for
+  the flight into the ruby, where one sees nothing but light. It was up to 9px, which
+  looked like a jerk. The step `pace` of `art/film/make.mjs` works that out from the
+  timetable and the machine, and `npm test` fails when `film/pace.js` has another way or
+  changes faster.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
   frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
   rests has none of it, and neither has the wall: nothing jumps there, and each edge of
   the machine left a line on it, beside itself. For the same reason, the wall takes its
-  color from the picture in which no part stands right before it, if there is one. A part
-  near the camera is out of focus, and covers more of the wall than its edge does.
+  color rather from the picture in which no part stands right before it, where only one
+  of the two is so. A part near the camera is out of focus, and covers more of the wall
+  than its edge does.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it

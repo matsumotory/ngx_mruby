@@ -397,7 +397,16 @@ try {
       const stiff = seen.map((part) => rowsOf(table, part)).filter((rows) => rows.every((row, n) => Math.abs(dot(row, row) - 1) < 2e-3 && Math.abs(dot(row, rows[(n + 1) % 3])) < 2e-3)).length;
       assert.ok(table.every(Number.isFinite) && seen.length >= 40, `${seen.length} of the ${parts} parts of ${form} are there at ${time.toFixed(1)}`);
       assert.ok(stiff > seen.length * 0.9, `${stiff} of the ${seen.length} parts of ${form} that are there at ${time.toFixed(1)} are stiff`);
-      assert.equal(seen.filter((part) => table[((ROWS - 1) * parts + part) * 4 + 3] < 0.5).length, 1, `the canvas does not know which part of ${form} is the floor and the walls at ${time.toFixed(1)}`);
+    }
+    // The canvas knows the floor and the walls, which are one part, from the machine: only they have the floor far from the middle.
+    for (const time of [5, 40, 100]) {
+      const table = tableAt(time), floors = new Set();
+      owners.forEach((part, i) => {
+        const [x, y, z] = [0, 1, 2].map((n) => { const k = (n * parts + part) * 4; return table[k] * points[i * 3] + table[k + 1] * points[i * 3 + 1] + table[k + 2] * points[i * 3 + 2] + table[k + 3]; });
+        if (isThere(table, part) && Math.abs(z - machine.floor) < 4e-3 && Math.hypot(x, y) > 5) floors.add(part);
+      });
+      const walls = Array.from({ length: parts }, (_, part) => part).filter((part) => isThere(table, part) && table[((ROWS - 1) * parts + part) * 4 + 3] < 0.5);
+      assert.ok(walls.length === 1 && floors.size === 1 && floors.has(walls[0]), `the canvas takes the parts ${walls} of ${form} for the floor and the walls at ${time}, and not ${[...floors]}`);
     }
     // Between two of its times the camera is on the way, and so is a part.
     const i = times.findIndex((time) => time > 40), half = (times[i] + times[i + 1]) / 2, between = (of) => { const [a, now, b] = [times[i], half, times[i + 1]].map(of); return now.every((one, n) => Math.abs(one - (a[n] + b[n]) / 2) < 2e-3); };
