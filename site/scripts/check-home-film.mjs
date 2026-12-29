@@ -588,24 +588,23 @@ const CASES = {
       assert.equal(files('pc'), runs.length, 'the way is open before the pictures of the wide window are there');
     } finally { await context.close(); }
   },
-  async 'a window that is turned there and back keeps its film, also when what it needed first does not come'() {
+  async 'a window that is turned there and back keeps its film when what it needed first comes later'() {
     const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
     try {
-      let asked = 0, drop;
-      const dropped = new Promise((after) => { drop = after; });
-      const page = await open(context, { prepare: (tab) => tab.route((url) => /\/phone\.[^/]*\.json$/.test(url.pathname), async (route) => {
-        if (asked++) return route.continue();
-        await dropped;
-        await route.abort().catch(() => {});
-      }) });
-      for (let i = 0; i < 100 && !asked; i++) await page.waitForTimeout(50);
+      let isTurned = false;
+      const held = [];
+      const page = await open(context, { prepare: (tab) => tab.route((url) => /\/phone\.[^/]*\.json$/.test(url.pathname), (route) => (isTurned ? route.continue() : held.push(route))) });
+      for (let i = 0; i < 100 && !held.length; i++) await page.waitForTimeout(50);
+      await page.waitForTimeout(500);
       await page.setViewportSize({ width: 1366, height: 1024 });
       await page.waitForTimeout(300);
+      isTurned = true;
       await page.setViewportSize({ width: 1024, height: 1366 });
-      await page.waitForFunction(() => window.ngxHome.film?.film?.form === 'phone', null, { timeout: 15_000 }).catch(() => assert.fail(`the film of the tall window does not come, and its list has been asked for ${asked} times`));
-      drop();
-      await page.waitForTimeout(500);
-      assert.ok(await page.evaluate(() => 'film' in document.documentElement.dataset && window.ngxHome.film.film.form === 'phone'), 'the page gives its film up for what an earlier window needed');
+      await page.waitForFunction(() => window.ngxHome.film?.film?.form === 'phone', null, { timeout: 15_000 }).catch(() => assert.fail(`the film of the tall window does not come; ${held.length} requests are held`));
+      await page.evaluate(() => { window.own = window.ngxHome.film.film.reel; });
+      for (const route of held) await route.continue().catch(() => {});
+      await page.waitForTimeout(1500);
+      assert.ok(await page.evaluate(() => 'film' in document.documentElement.dataset && window.ngxHome.film.film.reel === window.own), 'the pictures that are there go, and all of them come once more');
     } finally { await context.close(); }
   },
   async 'the first screen does not wait for ever, and not for whoever goes elsewhere'(context) {
