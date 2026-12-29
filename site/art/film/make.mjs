@@ -33,12 +33,13 @@ import { withRuby } from './first.mjs';
 import { pack } from './pack.mjs';
 
 /**
- * The size of the pictures, and how many light paths a pixel of each gets; the sizes in which the page has them, `small`
- * for a slow line and `fine` for a screen with many pixels; and that of some with more light paths, for `stills` and `signs`
+ * The size of the pictures, and how many light paths a pixel gets from a time on: more of them make the facets of the ruby
+ * clearer, and nothing else; the sizes in which the page has the pictures, `small` for a slow line and `fine` for a screen
+ * with many pixels; and that of some with more light paths, for `stills` and `signs`
  */
 const FORMS = {
-  pc: { size: [3840, 1920], paths: 6, kinds: { small: [960, 480], full: [1920, 960], fine: [3840, 1920] }, sharp: [2560, 1280] },
-  phone: { size: [1536, 3072], paths: 6, kinds: { small: [480, 960], full: [720, 1440], fine: [1344, 2688] }, sharp: [1536, 3072] },
+  pc: { size: [3840, 1920], paths: [[0, 6]], kinds: { small: [960, 480], full: [1920, 960], fine: [3840, 1920] }, sharp: [2560, 1280] },
+  phone: { size: [1536, 3072], paths: [[0, 32], [9.2, 12], [57.6, 6], [103, 16]], kinds: { small: [480, 960], full: [720, 1440], fine: [1344, 2688] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40, COMPARED = 10; // and every so many gaps between two pictures are looked at by `compare`
 /**
@@ -47,7 +48,7 @@ const SHARP_PATHS = 40, COMPARED = 10; // and every so many gaps between two pic
  */
 const CODECS = {
   pc: { H265: { small: 33, full: 30, fine: 29 }, AV1: { small: 46, full: 38 } },
-  phone: { H265: { small: 33, full: 30, fine: 28 }, AV1: { small: 46 } },
+  phone: { H265: { small: 33, full: 30, fine: 26 }, AV1: { small: 46 } },
 };
 /** The width for which times.py chooses the times at which the machine is known */
 const TIMES_FOR = { pc: 1792, phone: 1536 };
@@ -99,7 +100,11 @@ const STEPS = {
   // Without the lights that fly: the page adds them.
   pictures: (form) => {
     const { size, paths } = FORMS[form];
-    blender(script('pictures.py'), [form, ...size, paths, work(`film/times-${form}.json`), work(`film/${form}`), 'without-lights']);
+    paths.forEach(([from, count], i) => {
+      const some = work(`film/times-${form}-${i}.json`);
+      writeJson(some, timesOf(form).filter((time) => time >= from && time < (paths[i + 1]?.[0] ?? Infinity)));
+      blender(script('pictures.py'), [form, ...size, count, some, work(`film/${form}`), 'without-lights']);
+    });
   },
   sharp: (form) => {
     const times = work('film/rests.json');
