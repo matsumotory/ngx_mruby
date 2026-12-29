@@ -614,13 +614,13 @@ goes on by itself.
   of the arm lies on the far half of the glass, which is a part of the machine for that:
   taken from where it is, far behind the machine, it fell apart between the ribs.
 - **Nothing starts or stops at once.** Where the page goes on by itself, the camera
-  takes its time from rest to its full speed, and to come to rest. The measure is the
-  speed that four fifths of what one sees of the machine stay below, in a window that is
-  810px high: within a quarter of a second, it changes by at most 3.5px a frame, but for
-  the flight into the ruby, where one sees nothing but light. It was up to 9px, which
-  looked like a jerk. The step `pace` of `art/film/make.mjs` works that out from the
-  timetable and the machine, and `npm test` fails when `film/pace.js` has another way or
-  changes faster.
+  takes its time from rest to its full speed, and to come to rest. The measure is how
+  far the points of the machine's shape go in a window that is 810px high: 300 of them,
+  in each of the two forms, and of those in the window the 80th percentile. Within a
+  quarter of a second, that changes by at most 3.5px a frame, but for the flight into the
+  ruby, where one sees nothing but light. It was up to 9px, which looked like a jerk. The
+  step `pace` of `art/film/make.mjs` works that out from the timetable and the machine,
+  and `npm test` fails when `film/pace.js` has another way or changes faster.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
   frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
