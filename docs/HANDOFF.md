@@ -24,8 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, with a line in
-  `test/forbidden_paths.txt`.
+- Open pull requests: the one that brings this text, with what a review of #1136 to
+  #1142 found, and a line in `test/forbidden_paths.txt`.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
