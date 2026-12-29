@@ -268,6 +268,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   function fail(error) {
     if (isBroken) return;
     isBroken = true;
+    furnished(); // Nobody waits for it any more.
     onError(error);
   }
   /** A browser may take a decoder back that has had nothing to do for a while, or whose page is not seen. The next run gets another one. */
@@ -391,6 +392,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
     leave() {
       isBringingAll = false;
+      furnished();
       for (const { stopper } of files.values()) stopper?.abort();
       drop(() => true);
       giveRestBack();
@@ -402,6 +404,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     work,
     sizeAt: (i) => pictures.get(Math.round(i))?.size ?? 0,
     close() {
+      furnished();
       isBroken = true;
       drop(() => true);
       giveRestBack();

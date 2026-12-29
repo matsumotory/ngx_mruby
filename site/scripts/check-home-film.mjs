@@ -527,10 +527,12 @@ const CASES = {
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 3, null, { timeout: 8000 }).catch(() => assert.fail('the run does not go on'));
   },
   async 'the way opens when the graphics processor is ready, also after a slow decoder, and not behind a card'(context) {
-    // The files are there long before the first of their pictures.
+    // The decoder gives its pictures when the look says so, long after all files are there.
     const slow = (tab) => tab.addInitScript(() => {
-      const Own = window.VideoDecoder;
-      window.VideoDecoder = class extends Own { constructor({ output, error }) { super({ output: (frame) => { setTimeout(output, 1500, frame); }, error }); } };
+      const Own = window.VideoDecoder, held = [];
+      let isHeld = true;
+      window.release = () => { isHeld = false; for (const give of held.splice(0)) give(); };
+      window.VideoDecoder = class extends Own { constructor({ output, error }) { super({ output: (frame) => (isHeld ? held.push(() => output(frame)) : output(frame)), error }); } };
       window.opened = null;
       requestAnimationFrame(function look() {
         if (document.documentElement?.dataset.loading === 'over') window.opened = window.made;
@@ -539,10 +541,15 @@ const CASES = {
     });
     const page = await open(context, { holds: true, prepare: async (tab) => { await noteNew(tab); await slow(tab); } }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
     await page.locator('.watch').click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.watch')).getPropertyValue('--percent') >= 98, null, { timeout: 10_000 }).catch(() => assert.fail('the files do not come'));
     await page.locator('.home-header .pill').click(); // The reader looks at the topics meanwhile.
-    await page.waitForFunction(() => window.opened !== null, null, { timeout: 20_000 }).catch(() => assert.fail('the first screen still waits'));
+    await page.locator('#card-others').waitFor();
+    assert.equal((await waiting(page)).isWaiting, true, 'the way is open before one picture has been taken apart');
+    await page.evaluate(() => window.release());
+    await page.waitForFunction(() => window.opened !== null, null, { timeout: 10_000 }).catch(() => assert.fail('the first screen still waits'));
     await page.waitForTimeout(1200);
     const { opened, made } = await page.evaluate(() => ({ opened: window.opened, made: window.made }));
+    assert.ok(opened >= 4 * 18, `the graphics processor has the memory for ${Math.floor(opened / 4)} pictures when the way opens, under 18`);
     assert.equal(opened, made, 'the way is open before the graphics processor has all of its memory');
     assert.equal(await isRunning(), false, 'the page goes on by itself behind a card');
     await page.keyboard.press('Escape');
