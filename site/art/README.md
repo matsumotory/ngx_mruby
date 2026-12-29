@@ -77,7 +77,7 @@ to a scroll position, and when the words of a scene are there.
 | `machine` | 4 min | `FORM-machine.bin` among the files of the page: the shape of the machine with few triangles, where each part and the camera are on the whole way, and the lights that fly. The page draws the machine at every moment, and takes the colors from the pictures before and after it. |
 | `pace` | 20 s, once | `src/home-page/film/pace.js`: which time belongs to a second of the way that goes on by itself, from the timetable in `film/pace.mjs` and both shapes of the machine |
 | `times` | 1 min | `film/times-FORM.json`: when a picture is taken. They are closer where the camera goes around the machine, so that nearly nothing is hidden in both of two pictures that follow each other, where a light comes and goes, and where the large wheel runs (`film/choose.mjs`). |
-| `pictures` | 2 h | `film/FORM/`, 592 pictures for a wide window and 696 for a tall one, of 3840 x 1920 for a wide window, without the lights that fly. It goes on where it stopped. |
+| `pictures` | 2 h | `film/FORM/`, 592 pictures for a wide window and 696 for a tall one, of 3840 x 1920 for a wide window, without the lights that fly. A pixel gets more light paths where the ruby is large and the picture rests (`FORMS`). It goes on where it stopped. |
 | `sharp` | 20 to 40 min | `film/FORM-sharp/`, some with more light paths, for `panel-*` and `signs` |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
 | `first` | 1 min | `film/FORM-first/`, the first pictures with the ruby of the photograph, until the camera moves |
