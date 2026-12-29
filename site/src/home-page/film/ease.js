@@ -9,9 +9,9 @@ const USELESS = 0.8; // of the time that a frame took with more pixels
 /**
  * `set` gets the share of the pixels along each side from now on, which is never less than `least`.
  *
- * A device that is late now and then, or in a fast scene, keeps all pixels: the canvas gets another size with each change of
- * their number, and the graphics processor another load. An iPhone that got fewer of them when it was late, and more again
- * when it was in time, was late with 4 to 5 % of its frames, and with 1 % at most in 19 runs in which their number stayed.
+ * A device that is late now and then, or in a fast scene, keeps all pixels. An iPhone that got fewer of them when it was late,
+ * and more again when it was in time, was late with 4 to 5 % of its frames all the same: what makes it late is what it draws
+ * there (screen.js).
  *
  * One that is late all the time gets fewer, at once as many as it can draw. When that does not help, something else holds it
  * up, such as a phone that saves its battery and gives 30 frames a second, and all pixels come back for good.

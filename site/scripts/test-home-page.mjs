@@ -414,7 +414,7 @@ try {
 
 // ---- The machine that the canvas draws between the pictures (film/machine.js) ----
 {
-  const { ROWS, cameraAt, lightsAt, putParts, readMachine, seenBy } = await import('../src/home-page/film/machine.js');
+  const { ROWS, cameraAt, lightsAt, putParts, readMachine, seenBy } = await import('../src/home-page/film/machine.js'), { measure, sorted } = await import('../src/home-page/film/screen.js');
   for (const form of ['pc', 'phone']) {
     const file = fs.readFileSync(new URL(`../src/home-page/film/reel/${form}-machine.bin`, import.meta.url)), machine = await readMachine(new Response(file)), { times, parts, points, faces, owners } = machine;
     const index = JSON.parse(read(`src/home-page/film/reel/${form}.json`));
@@ -451,10 +451,14 @@ try {
     const mean = END / SECONDS / 4, slow = steps(0, SECONDS - 0.1, 10 * SECONDS).map((second) => [play.at(second), (play.at(second + 0.1) - play.at(second)) / 0.1]).find(([time, speed]) => speed < mean && own(time).some(({ strength }) => strength > 0.2));
     assert.ok(!slow, `${form}: at ${slow?.[0].toFixed(1)}, a light flies while the run has ${slow?.[1].toFixed(2)} of the time of the film in a second, under ${mean.toFixed(2)}`);
     assert.deepEqual([own(0).length, own(11.2).length], [0, 1], `the lights of ${form} at 0 and at 11.2`);
+    const amount = (lights) => lights.reduce((sum, { gives }) => sum + gives[0], 0), burst = sorted(lit(65.6).map(measure));
+    assert.ok(burst.strong <= 3 && own(65.6).length === 8, `where the token limit of ${form} bursts, ${burst.strong} of ${own(65.6).length} lights take their time at every point`);
     let last = [], images = 0;
     for (const time of steps(0, END, 6000)) {
       const now = lit(time);
       images += now.length - own(time).length;
+      const all = now.map(measure), { lights, strong } = sorted(all), [given, there] = [lights.slice(0, strong), all.filter(({ kind }) => kind < 4)].map(amount);
+      assert.ok(lights.length === all.length && Math.abs(given - there) < 1e-6, `the lights of ${form} at ${time.toFixed(2)} give ${there}, and the ${strong} strong ones ${given}`);
       for (const { from, to, strength, radius, span } of now) assert.ok([...from, ...to, strength, radius, ...span].every(Number.isFinite) && from[2] > 0 && to[2] > 0, `a light of ${form} at ${time.toFixed(2)}`);
       // One that arrives does not turn into the next one: none crosses the room from one fiftieth of the time to the next.
       const heads = own(time).filter(({ kind }) => kind < 1).map(({ end }) => end);
@@ -463,6 +467,15 @@ try {
     }
     assert.ok(images > 0, `the floor of ${form} mirrors no light`);
   }
+  // A light that gets weaker goes over to the strong one little by little, and does not jump to its place.
+  const one = (power, x) => ({ kind: 0, start: [x, 0, 0], end: [x, 0, 1], gives: [power, 0, 0] });
+  let before = 0.3;
+  for (const share of steps(0.3, 0, 300)) {
+    const { lights, strong } = sorted([one(1, 0), one(share, 3)]), now = lights.slice(0, strong).find(({ start }) => start[0] === 3)?.gives[0] ?? 0;
+    assert.ok(Math.abs(now - before) < 0.004, `a light with ${share.toFixed(3)} of the strongest one goes from ${before.toFixed(3)} to ${now.toFixed(3)} at once`);
+    before = now;
+  }
+  assert.equal(before, 0, 'a light without power takes its time');
 }
 
 console.log(`test-home-page: ok; the film in ${WINDOWS} windows and in ${SECONDS} seconds, ${NAMES.length} parts with their words, answers and asks, the places on three photographs, the machine beside the words of ${counts.beside} windows and above those of ${counts.below} others, the words of both languages, and the forms of ${pictures} pictures`);

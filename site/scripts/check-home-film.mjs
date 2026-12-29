@@ -64,6 +64,9 @@ const LANG = 'ja', words = HOME[LANG];
 const TOGETHER = 6; // pages at the same time, which wait for the film for most of it
 
 fs.mkdirSync(options.out, { recursive: true });
+// The page takes smaller pictures where the large ones come too slowly. Right after a build a machine may look into each new
+// file for a while before it gives it, so that all of them are read once first.
+for (const name of fs.readdirSync(path.join(options.dist, '_astro'))) fs.readFileSync(path.join(options.dist, '_astro', name));
 const server = await serve(options.dist), home = `${server.url}/${LANG}/`;
 const browser = await chromium.launch({ args: GRAPHICS });
 const notes = [];

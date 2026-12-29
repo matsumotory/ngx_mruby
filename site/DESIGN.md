@@ -683,11 +683,10 @@ goes on by itself.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, and as many all the way.** A change of their number costs more frames
-  than fewer pixels save. An iPhone 17 Pro that got fewer when it was late, and more again
-  when it was in time, changed them four times in a run and was late with 4 to 5 % of its
-  frames. In 19 runs in which their number stayed, it was late with 1 % at most. So a
-  device keeps all pixels, also when it is late in a scene. Only one that is late with half
+- **All pixels, and as many all the way.** An iPhone 17 Pro that got fewer when it was
+  late, and more again when it was in time, changed them four times in a run and was late
+  with 4 to 5 % of its frames all the same. So a device keeps all pixels, also when it is
+  late in a scene, and what it draws there is made lighter. Only one that is late with half
   of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
   draw, by the time that a frame has taken, and no more of them on the way. A phone goes
   down to half of them along each side, and a computer or a tablet to 0.7, because one
@@ -700,6 +699,14 @@ goes on by itself.
   and not for every point of the window. The machine is drawn once for a frame, also
   where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
   one of CSS, where nobody sees a step. Together that is a third of the time less.
+- **No scene costs much more than the others.** An iPhone 17 Pro was late with none of its
+  frames for 19 seconds, and then with 32 to 151 of 1190 until the end of the run. In
+  that second the token limit bursts, with eight lights at once. Their glow is made in a
+  sixteenth of the points now, and what the weak ones light up comes from the places of the
+  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:
+  that is up to a quarter of a narrow window, and took up to half of the time for a frame.
+  The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). Compare
+  the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
@@ -777,7 +784,7 @@ limit):
 | Part | At most |
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
-| All scripts for one window, with the names of the files with its pictures | 35 kB |
+| All scripts for one window, with the names of the files with its pictures | 36 kB |
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 900 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
 | The shape of the machine, and where its parts are | 1.2 MB |
@@ -816,9 +823,10 @@ come first, so that the line has no part in it. After one touch, which lets the 
 keep the screen on, it goes on by itself from its start to its end, three times in about
 two minutes, because no two runs are the same. The table has the late frames of each
 second, how often the number of pixels changed, and what the longest frames were for. To
-find the reason of late frames, add runs that leave one thing out each, in turns with the
-others: where the late frames go, that was it. Look at it before anything is made
-lighter: a guess at the reason has been wrong more than once.
+find the reason of late frames, look at what is drawn from the first late second on, or
+add runs that leave one thing out each, in turns with the others: where the late frames
+go, that was it. Look at it before anything is made lighter: a guess at the reason has
+been wrong more than once.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader does something.

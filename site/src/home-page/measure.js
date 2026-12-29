@@ -3,8 +3,8 @@
 // because no two runs are the same. The table has the late frames of each second, and what the longest ones were for. It
 // takes about two minutes, and a screenshot says it all. Nothing of it is sent, and no other reader loads this file.
 //
-// To find out what it is that holds frames up, add runs that leave one thing out each, in turns with the others. That is how
-// one knows that an iPhone 17 Pro was late because the number of its pixels changed (ease.js), and not for the pictures.
+// To find out what it is that holds frames up, look at what is drawn from the first late second on, or add runs that leave
+// one thing out each. An iPhone 17 Pro was late from the 19th second on, where eight lights are there at once (screen.js).
 const isJapanese = document.documentElement.lang === 'ja', say = (ja, en) => (isJapanese ? ja : en), box = document.createElement('pre');
 box.id = 'measure';
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; right: 8px; top: 72px; margin: 0; padding: 8px; font: 11px/1.55 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 88%, transparent); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere;';
