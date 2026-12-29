@@ -562,8 +562,9 @@ const CASES = {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
     await start(page);
     await page.waitForTimeout(1500);
-    const { height } = PC.viewport, before = page.asked.length, there = runs.findLastIndex((first) => times[first] <= 42);
-    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(42) * height));
+    const { height } = PC.viewport, before = page.asked.length, top = Math.round(scroll.inverse(42) * height), at = scroll.at(top / height);
+    const nearest = times.reduce((best, time, i) => (Math.abs(time - at) < Math.abs(times[best] - at) ? i : best), 0), there = runs.findLastIndex((first) => first <= nearest); // the bundle of the picture that is nearest
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), top);
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 41 && window.ngxHome.film.shown !== 'near', null, { timeout: 4000 }).catch(() => assert.fail('the picture of the scene does not come in four seconds'));
     const asked = [...new Set(page.asked.slice(before).flatMap((url) => BUNDLE.exec(url)?.[4] ?? []).map(Number))];
     // First those of the scene. The film goes the last part of the way as it goes for who scrolls (LEAP in film/player.js).
@@ -710,7 +711,7 @@ const CASES = {
         window.requestAnimationFrame = (call) => own.call(window, (now) => {
           call(now);
           if (!window.full) return;
-          const { width } = document.querySelector('canvas.screen'), takes = isSlow ? 30 * (width / window.full) ** 2 : 30;
+          const { width } = document.querySelector('canvas.screen'), takes = isSlow ? 30 * (width / window.full) ** 2 : 60;
           for (const from = performance.now(); performance.now() - from < takes;);
         });
       }, isSlow) });
@@ -719,8 +720,8 @@ const CASES = {
       const widthNow = () => page.evaluate(() => document.querySelector('canvas.screen').width), full = await widthNow();
       await page.evaluate((width) => { window.full = width; }, full);
       await round(page).click();
-      await page.waitForFunction((width) => document.querySelector('canvas.screen').width < width, full, { timeout: 8000 }).catch(() => assert.fail('a device that is late draws all pixels'));
-      await page.waitForTimeout(4000);
+      await page.waitForFunction((width) => document.querySelector('canvas.screen').width < width, full, { timeout: 10_000 }).catch(() => assert.fail('a device that is late draws all pixels'));
+      await page.waitForTimeout(isSlow ? 3000 : 6000); // 60 frames later one knows whether it has helped.
       if (isSlow) assert.ok(await widthNow() < 0.8 * full, `a slow device draws ${await widthNow()} px across, of ${full}`);
       else assert.equal(await widthNow(), full, 'fewer pixels do not help, and all of them do not come back');
       await page.close();
@@ -812,8 +813,8 @@ const CASES = {
     await start(page);
     await round(page).click();
     await page.waitForTimeout(5000);
-    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b);
-    assert.ok(all > 60, `${all} pictures have come in five seconds`);
+    const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b), { times } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), passed = await timeOf(page), least = times.filter((time) => time < passed).length;
+    assert.ok(all >= 0.9 * least, `${all} pictures have come in five seconds, and the way has passed ${least}`);
     assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
   },
   async 'the play button from the start, and every way to stop it'(context) {
@@ -1319,7 +1320,7 @@ try {
     console.log(`check-home-film: SKIPPED, nothing was looked at: ${renderer ? 'no graphics processor' : 'no WebGL 2'}`);
     process.exitCode = SKIPPED;
   } else {
-    const failures = [], ALONE = /play button|a finger|end of the film|a jump|one after the other|many pixels/; // They measure time.
+    const failures = [], ALONE = /play button|a finger|quick finger|a card while|end of the film|a jump|one after the other|many pixels/; // They measure time.
     const inContext = (own, run) => async () => {
       const context = await browser.newContext(own);
       try {

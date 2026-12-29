@@ -47,6 +47,8 @@ const COMMON = /* glsl */`
 uniform sampler3D uPaint; uniform vec4 uFit; uniform float uSeed; uniform bool isPainted;
 float grain(vec2 q) { return fract(52.9829189 * fract(dot(q + uSeed * vec2(5.588238, 3.17), vec2(0.06711056, 0.00583715)))) - 0.5; }
 vec3 painted(vec3 c) { return isPainted ? texture(uPaint, c * (32.0 / 33.0) + 0.5 / 33.0).rgb : c; }
+// A color from its light and its tint, as a picture is kept
+vec3 whole(float light, vec2 tint) { tint -= 128.0 / 255.0; return light + vec3(1.402 * tint.y, -0.344136 * tint.x - 0.714136 * tint.y, 1.772 * tint.x); }
 // Where the picture ends inside the window, it goes dark towards that edge.
 float edge(vec2 uv) {
   vec2 before = clamp(-uFit.zw * 1.6, 0.0, 0.14), after = clamp((uFit.zw + uFit.xy - 1.0) * 1.6, 0.0, 0.14);
@@ -62,13 +64,13 @@ uniform sampler2D uSeen; uniform float uFloor; uniform int uCount; uniform vec2 
 uniform vec4 uViewA[4], uViewB[4];
 ${COMMON}
 ${VIEW}vec2 place(vec4 c) { return vec2(c.x / c.w * 0.5 + 0.5, 0.5 - 0.5 * c.y / c.w); }
-float nearAt(sampler2D map, vec2 at) { return 1.0 - texture(map, vec2(at.x, 1.0 - at.y)).r; } // A map has its lowest row first.
+float nearAt(sampler2D map, vec2 at) { return 1.0 - textureLod(map, vec2(at.x, 1.0 - at.y), 0.0).r; } // A map has its lowest row first.
 // How much a point is seen in a picture: not at all behind another part, and hardly beside the edge of one, whose light covers some points around it
 float open(sampler2D map, vec2 at, float own) {
   if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) return 0.0;
   vec2 e = 1.5 / vec2(textureSize(map, 0)); float low = nearAt(map, at), high = low;
   for (int i = 0; i < 8; i++) { float t = float(i) * 0.7853982, n = nearAt(map, at + e * vec2(cos(t), sin(t))); low = min(low, n); high = max(high, n); }
-  return low > own * 1.06 ? 0.0 : low > own * 1.012 ? 0.5 : high > own * 1.03 ? 0.02 : 1.0;
+  return low > own * 1.06 ? 0.0 : low > own * 1.012 ? 0.5 : high > own * 1.25 ? 0.02 : high > own * 1.03 ? 0.35 : 1.0;
 }
 // It counts for less and less towards the edge of a picture, or one would see where the picture ends.
 float inside(vec2 at) { vec2 far = min(at, 1.0 - at); return clamp(min(far.x, far.y) * 30.0, 0.01, 1.0); }
@@ -80,19 +82,17 @@ float sharp(sampler2D s, vec2 at) {
   float n = w12.x * w0.y, w = w0.x * w12.y, m = w12.x * w12.y, e = w3.x * w12.y, l = w12.x * w3.y;
   return clamp((texture(s, vec2(b.x, a.y)).r * n + texture(s, vec2(a.x, b.y)).r * w + texture(s, b).r * m + texture(s, vec2(d.x, b.y)).r * e + texture(s, vec2(b.x, d.y)).r * l) / (n + w + m + e + l), 0.0, 1.0);
 }
-vec3 colorOf(sampler2D light, sampler2D tint, vec2 at) {
-  vec2 c = texture(tint, at).rg - 128.0 / 255.0;
-  return sharp(light, at) + vec3(1.402 * c.y, -0.344136 * c.x - 0.714136 * c.y, 1.772 * c.x);
-}
-// What lies behind a part, from around it: in each of eight directions the first place that shows it, a little away from the
-// edge, whose blur has the color of the part. The nearer ones count for more.
+vec3 colorOf(sampler2D light, sampler2D tint, vec2 at) { return whole(sharp(light, at), texture(tint, at).rg); }
+// What lies behind a part, from around it: in eight directions all places that show it, a little away from the edge, whose
+// blur has the color of the part. The nearest ones count for the most. The loop has no way out before its end: with one,
+// every point of the window took three times as long, also where nobody asks for this.
 vec3 beside(sampler2D map, sampler2D light, sampler2D tint, vec2 at, float own) {
-  vec2 e = 1.0 / vec2(textureSize(map, 0)); vec4 sum = vec4(0.0);
-  for (int i = 0; i < 8; i++) {
-    float t = float(i) * 0.7853982 + 0.39; vec2 way = e * vec2(cos(t), sin(t));
-    for (float r = 2.0; r < 40.0; r *= 1.5) if (nearAt(map, at + way * r) < own * 1.012 && nearAt(map, at + way * (r + 5.0)) < own * 1.012) { sum += vec4(colorOf(light, tint, clamp(at + way * (r + 3.0), 0.0, 1.0)), 1.0) / (r * r); break; }
+  vec2 e = 1.0 / vec2(textureSize(map, 0)); vec4 sum = vec4(textureLod(light, at, 0.0).r, textureLod(tint, at, 0.0).rg, 1.0) * 1e-6;
+  for (int i = 0; i < 40; i++) {
+    float t = float(i % 8) * 0.7853982 + 0.39, r = exp2(float(i / 8 + 1)); vec2 way = e * vec2(cos(t), sin(t)), p = clamp(at + way * (r + 3.0), 0.0, 1.0);
+    sum += vec4(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg, 1.0) * step(max(nearAt(map, at + way * r), nearAt(map, at + way * (r + 5.0))), own * 1.012) / (r * r * r);
   }
-  return sum.w > 0.0 ? sum.rgb / sum.w : colorOf(light, tint, at);
+  return whole(sum.x / sum.w, sum.yz / sum.w);
 }
 // The curve of all pictures (art/lib/grade.py), and the way back from it to the light
 vec3 tone(vec3 x) { return pow(clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -168,8 +168,8 @@ precision highp float; precision highp sampler3D;
 in vec2 uv; out vec4 color; uniform sampler2D uA, uColorA; uniform mat3 uTo;
 ${COMMON}
 void main() {
-  vec3 to = uTo * vec3(uv, 1.0); vec2 at = to.xy / to.z, c = texture(uColorA, at).rg - 128.0 / 255.0;
-  color = vec4(painted(texture(uA, at).r + vec3(1.402 * c.y, -0.344136 * c.x - 0.714136 * c.y, 1.772 * c.x)) + grain(gl_FragCoord.xy) * (1.6 / 255.0), 1.0) * edge(uv);
+  vec3 to = uTo * vec3(uv, 1.0); vec2 at = to.xy / to.z;
+  color = vec4(painted(whole(texture(uA, at).r, texture(uColorA, at).rg)) + grain(gl_FragCoord.xy) * (1.6 / 255.0), 1.0) * edge(uv);
 }`;
 // Where the machine leaves a light free: a row for each light, from the first to the last place of it in the picture
 const SEEN = /* glsl */`#version 300 es
