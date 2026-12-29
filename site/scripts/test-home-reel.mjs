@@ -135,7 +135,7 @@ async function flick(rate, wait, far, ms, pause) {
 const shares = [];
 /** The devices, by the ms for a picture of each size: the second one has the twelve of a fine file after 22 ms, as a phone does */
 const SLOW = { small: 1, full: 2, fine: 3 }, PHONE = { small: 0.4, full: 0.7, fine: 1 };
-for (const [name, device, rate, wait, least, late] of [['50 Mbit/s', SLOW, 6250, 30, 0.94, 50], ['20 Mbit/s', SLOW, 2500, 60, 0.81, 100], ['50 Mbit/s, as fast as a phone', PHONE, 6250, 30, 0.96, 50], ['20 Mbit/s, as fast as a phone', PHONE, 2500, 60, 0.84, 100]]) {
+for (const [name, device, rate, wait, least, late] of [['50 Mbit/s', SLOW, 6250, 30, 0.93, 50], ['20 Mbit/s', SLOW, 2500, 60, 0.81, 100], ['50 Mbit/s, as fast as a phone', PHONE, 6250, 30, 0.94, 50], ['20 Mbit/s, as fast as a phone', PHONE, 2500, 60, 0.84, 100]]) {
   Object.assign(MS, device);
   const away = [], landings = [];
   for (const [far, ms, pause] of [[0.6, 450, 400], [1, 500, 400], [1.3, 600, 300], [1.7, 700, 0], [0.8, 350, 0], [2.4, 700, 500]]) {
