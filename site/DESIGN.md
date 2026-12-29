@@ -654,11 +654,17 @@ goes on by itself.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, unless the device is late with them.** A device that is late with a
-  third of its frames draws fewer pixels for a moment, in at most two steps. When its
-  frames do not come sooner then, something else holds it up, such as a phone that saves
-  its battery, and the pixels of that step come back. When it has been in time for some
-  seconds, it gets those of the step before once more (`film/ease.js`).
+- **All pixels, unless the device is late with them.** Some scenes take much longer to draw
+  than others. A device that is late with a fifth of its frames draws fewer pixels at once,
+  step by step, and more of them again when it has been in time for a while. A phone goes
+  down to half of them along each side, and a computer or a tablet to 0.7, because one
+  sees its pixels. Who rests sees all of them. A device that is in time never draws fewer. When the fewest do not help, something else holds the device up, such
+  as a phone that saves its battery, and all pixels come back (`film/ease.js`).
+- **A frame costs a phone little.** An iPhone was late with half of its frames
+  (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
+  and not for every point of the window. The machine is drawn once for a frame, also
+  where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
+  one of CSS, where nobody sees a step. Together that is a third of the time less.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
   one file that comes after the first picture of the way, takes the place of one
@@ -752,7 +758,8 @@ photograph (`lights.js`, `scripts/settle-home.mjs`).
 the address, a corner of the window has the browser, the pixels of the screen and
 those that are drawn, how evenly the frames come, and of those that move how many
 came late, had to do without their picture or had a fine one. It says how long the
-page takes for a frame, and the device for the pictures of a file, how much has been
+page takes for a frame, and the graphics processor, which scenes have the fewest frames
+a second (at a time of the film), how long the device takes for the pictures of a file, how much has been
 loaded, and when the first screen was there (`gauge.js`). What has been loaded is what
 the pictures of the way weigh, from the line or from the cache, and what everything
 else has taken from the line. `CONTRIBUTING.md` asks for a
@@ -813,9 +820,9 @@ fast the reader goes say whether the size of the window or a smaller one comes n
   that one.
 
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
-has. A device that is late with them draws fewer when that helps, down to half of them
-along each side (`film/ease.js`): a softer picture that moves is better than a sharp one
-that jerks. A file brings six pictures at once,
+has. A device that is late with them draws fewer while the picture moves
+(`film/ease.js`): a softer picture that moves is better than a
+sharp one that jerks. A file brings six pictures at once,
 and each frame of the screen takes one of them, the next one that is seen, and three
 while the decoder is busy, so that no frame is late (`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the

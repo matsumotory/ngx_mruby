@@ -1,41 +1,48 @@
-// How many of the pixels of its screen a device draws: all of them, unless it is late with them.
-const LATE = 24;   // ms from one frame to the next
-const COUNT = 60;  // frames that are looked at together
-const MANY = 1 / 3, FEW = 1 / 20; // of them are late
-const CALM = 5;    // times in a row with few of them
-const FASTER = 0.8; // of the time for a frame, with fewer pixels
-export const SHARES = [1, 0.7, 0.5]; // of the pixels along each side
+// How many of the pixels of its screen a device draws while the picture moves: all of them, unless it is late with them.
+const LATE = 24;     // ms from one frame to the next
+const LOOK = 30;     // frames that are looked at together
+const MANY = 1 / 5;  // of them are late: there are too many pixels
+const CALM = 3;      // times in a row with one late frame at most: it may get more again
+const WAIT = 4000;   // ms until it gets as many as were too many, twice as long after each time
+const USELESS = 0.8; // of the time for a frame, with the fewest pixels
+export const SHARES = [1, 0.85, 0.7, 0.6, 0.5]; // of the pixels along each side
 
 /**
- * `set` gets the share from now on. Give the result the ms of each frame in which something moves.
+ * `set` gets the share from now on, which is never less than `least`. Give the result the ms of each frame in which something
+ * moves.
  *
- * A device that is late draws fewer pixels, to see whether that helps. When it does not, something else holds it up,
- * such as a phone that saves its battery and gives 30 frames a second, and these pixels come back for good. When it does,
- * the device may only have been busy for a moment. So after some time it gets more of them again, once for each step.
+ * Some scenes take much longer to draw than others. So a device that is late gets fewer pixels at once, step by step, and
+ * more of them again when it has been in time for a while. When the fewest do not help, something else holds it up, such as
+ * a phone that saves its battery and gives 30 frames a second, and all pixels come back for good.
  */
-export function createEase(set) {
-  const again = new Set(); // the steps to which it has come back
-  let step = 0, last = SHARES.length - 1, frames = 0, all = 0, late = 0, calm = 0, before = 0; // `last` is the last step that is of any use.
+export function createEase(set, least = 0) {
+  const shares = SHARES.filter((share) => share >= least), waits = shares.map(() => WAIT), until = shares.map(() => 0);
+  let step = 0, frames = 0, all = 0, late = 0, calm = 0, clock = 0, full = 0, isUseless = false; // `full` is the time for a frame with all pixels.
   const go = (to) => {
     step = to;
-    calm = 0;
-    set(SHARES[step]);
+    frames = -3; // The canvas gets another size first, which takes some time as well.
+    all = late = calm = 0;
+    set(shares[step]);
   };
   return (ms) => {
+    clock += ms;
+    if (isUseless || ++frames <= 0) return;
     all += ms;
     if (ms > LATE) late++;
-    if (++frames < COUNT) return;
-    const mean = all / COUNT, share = late / COUNT, was = before;
-    frames = all = late = before = 0;
-    if (was && mean > FASTER * was) { // It draws fewer, and that does not help.
-      last = step - 1;
-      go(last);
-    } else if (share >= MANY && step < last) {
-      before = mean;
+    if (frames < LOOK) return;
+    const mean = all / LOOK, share = late / LOOK;
+    frames = all = late = 0;
+    if (!step) full = mean;
+    if (share >= MANY) {
+      if (step === shares.length - 1) {
+        isUseless = mean > USELESS * full;
+        if (isUseless) go(0);
+        return;
+      }
+      until[step] = clock + waits[step];
+      waits[step] *= 2;
       go(step + 1);
-    } else if (step && !again.has(step - 1) && share <= FEW && ++calm >= CALM) {
-      again.add(step - 1);
-      go(step - 1);
-    }
+    } else if (share > 1 / LOOK) calm = 0;
+    else if (step && ++calm >= CALM && clock >= until[step - 1]) go(step - 1);
   };
 }

@@ -4,8 +4,8 @@
 // sent, and no other reader loads this file.
 const { film } = window.ngxHome, box = document.createElement('pre'), isJapanese = document.documentElement.lang === 'ja';
 const words = isJapanese
-  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '6枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
-  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 6 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
+  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', gpu: 'GPUの処理', slowest: '遅い場面', upload: '絵を送る', heaviest: '最長のコマ', work: '6枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
+  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', gpu: 'for its graphics', slowest: 'slowest scenes', upload: 'for an upload', heaviest: 'longest frame', work: 'for 6 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; max-width: calc(100vw - 32px);';
 box.setAttribute('aria-hidden', 'true');
 document.body.append(box);
@@ -28,7 +28,25 @@ after.port1.onmessage = ({ data }) => {
   const took = performance.now() - data;
   if (took > Math.max(0, ...busy)) heaviest = given.join(' + ') || '-';
   busy.push(took);
+  if (busy.length % 8 === 0) time(document.querySelector('.screen').getContext('webgl2'));
 };
+// How long the graphics processor goes on with a frame when the page has done its part of it: until a fence says that it is
+// ready. It is asked for one frame in eight, because it takes some time to ask.
+const gpu = [];
+function time(gl) {
+  if (!gl || gl.isContextLost()) return;
+  const from = performance.now(), fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), again = new MessageChannel();
+  gl.flush();
+  again.port1.onmessage = () => {
+    const took = performance.now() - from, isReady = gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED;
+    if (!isReady && took < 200) return again.port2.postMessage(0);
+    gpu.push(took);
+    gl.deleteSync(fence);
+  };
+  again.port2.postMessage(0);
+}
+// The frames of each part of the way, five long in the time of the film, and the ms that they have taken
+const scenes = new Map();
 // The pictures of the film, with the ms for each
 const uploads = [], { prototype } = window.WebGL2RenderingContext ?? { prototype: {} }, { texImage2D } = prototype;
 let given = [];
@@ -55,6 +73,10 @@ function look(now) {
     after.port2.postMessage(now);
     given = [];
     if (last) longest = Math.max(longest, now - last);
+    if (last && now - last < 200) {
+      const place = Math.floor(player.time / 5) * 5, [count, ms] = scenes.get(place) ?? [0, 0];
+      scenes.set(place, [count + 1, ms + now - last]);
+    }
     if (last && now - last > 25) late++;
     if (player.shown === 'near') missing++;
     if (player.shown === 'fine') fine++;
@@ -76,6 +98,9 @@ function look(now) {
       missing: `${Math.round((100 * missing) / Math.max(1, moved))} %`,
       fine: `${Math.round((100 * fine) / Math.max(1, moved))} %`,
       busy: `${Math.round(busy.toSorted((a, b) => a - b)[busy.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...busy))} ms`,
+      gpu: `${Math.round(gpu.toSorted((a, b) => a - b)[gpu.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...gpu))} ms`,
+      // Where they are in the time of the film, and how many frames a second they have
+      slowest: [...scenes].filter(([, [count]]) => count > 20).map(([place, [count, ms]]) => [place, 1000 * count / ms]).sort(([, a], [, b]) => a - b).slice(0, 4).map(([place, rate]) => `${place}: ${Math.round(rate)}`).join(', ') || '-',
       upload: `${Math.round(uploads.toSorted((a, b) => a - b)[uploads.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...uploads))} ms`,
       heaviest,
       work: Object.entries(player?.work ?? {}).map(([size, ms]) => `${['', 'small', 'full', 'fine'][size]} ${Math.round(ms)} ms`).join(', ') || '-',
