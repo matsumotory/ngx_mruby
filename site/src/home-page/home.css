@@ -267,7 +267,7 @@
 .round {
   border: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
   border-radius: var(--radius-pill);
-  background-color: color-mix(in srgb, var(--color-bg-primary) 76%, transparent);
+  background-color: color-mix(in srgb, var(--color-bg-primary) 94%, transparent);  /* It stands on the machine, too. */
   color: var(--color-text-primary);
   cursor: pointer;
 }
