@@ -85,7 +85,8 @@ function hold() {
     }
     watch.removeAttribute('aria-label');
     open();
-    if ('wanted' in dataset && isFilm()) film.player.toggle();
+    // The click that belongs to the press may still come, and then it begins the run itself.
+    if ('wanted' in dataset) setTimeout(() => start().then(() => { if (isFilm() && !film?.player.isRunning) film?.player.toggle(); }), 100);
   })();
 }
 // For whoever loads the page again, or comes back to it (head.js)

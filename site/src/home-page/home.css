@@ -727,12 +727,14 @@
 [data-loading] {
   overflow-y: scroll;  /* The place of a scrollbar stays. */
 }
-[data-film][data-loading=""] .home {
-  height: 100svh;
-  overflow: clip;
-}
-[data-loading=""] .home-footer {
-  display: none;
+@media screen {
+  [data-film][data-loading=""] .home {
+    height: 100svh;
+    overflow: clip;
+  }
+  [data-loading=""] .home-footer {
+    display: none;
+  }
 }
 .watch .lap,
 .see .fall .grows {
