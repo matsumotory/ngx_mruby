@@ -38,7 +38,7 @@ import { pack } from './pack.mjs';
  * with many pixels; and that of some with more light paths, for `stills` and `signs`
  */
 const FORMS = {
-  pc: { size: [3840, 1920], paths: [[0, 6]], kinds: { small: [960, 480], full: [1920, 960], fine: [3840, 1920] }, sharp: [2560, 1280] },
+  pc: { size: [3840, 1920], paths: [[0, 48], [9, 6], [103, 16]], kinds: { small: [960, 480], full: [1920, 960], fine: [3840, 1920] }, sharp: [2560, 1280] },
   phone: { size: [1536, 3072], paths: [[0, 32], [9.2, 12], [57.6, 6], [103, 16]], kinds: { small: [480, 960], full: [720, 1440], fine: [1344, 2688] }, sharp: [1536, 3072] },
 };
 const SHARP_PATHS = 40, COMPARED = 10; // and every so many gaps between two pictures are looked at by `compare`
@@ -47,7 +47,7 @@ const SHARP_PATHS = 40, COMPARED = 10; // and every so many gaps between two pic
  * index.js). Nearly every phone plays H.265: the others get the small pictures only.
  */
 const CODECS = {
-  pc: { H265: { small: 33, full: 30, fine: 29 }, AV1: { small: 46, full: 38 } },
+  pc: { H265: { small: 33, full: 30, fine: 27 }, AV1: { small: 46, full: 38 } },
   phone: { H265: { small: 33, full: 30, fine: 26 }, AV1: { small: 46 } },
 };
 /** The width for which times.py chooses the times at which the machine is known */
