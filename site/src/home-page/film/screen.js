@@ -522,6 +522,18 @@ export async function createScreen(canvas) {
       setLights(at, lights);
       drawMachine(colors, [time, a.time, b.time], part, camera);
     },
+    /**
+     * Draws each kind of frame once, with the picture of a room for all of them: the way with a light that flies, and the
+     * light in which one place becomes the next. A browser makes a program ready for the graphics processor only when it
+     * draws with it for the first time. The film is not seen yet then.
+     */
+    warm(room) {
+      const part = [1, 1, 0, 0], at = (time) => ({ ...room, time });
+      let flies = 0;
+      while (flies < JOIN && !lightsAt(machine, flies, cameraAt(machine, flies)).length) flies += 0.2;
+      this.show({ time: flies, a: at(flies - 0.1), b: at(flies + 0.1), k: 0.5, part });
+      this.show({ time: JOIN, a: at(JOIN - 0.1), b: at(JOIN + 0.1), k: 0.5, part });
+    },
     /** Shows a small picture. `to` is the matrix that takes a place of the window's picture to its place in the room. */
     flat: ({ room, to, part, turn = 0 }) => drawFlat(room, to, part, turn),
   };

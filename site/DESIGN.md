@@ -824,6 +824,9 @@ can begin.
 - The files come eight at a time, in the size of the window when all of them take 8
   seconds at most, as far as one can tell from those that have come, and otherwise in
   a smaller one (`bringAll()` in `film/reel.js`).
+- What the graphics processor needs once only is done meanwhile, too: the memory for the
+  pictures that are there at the same time, and its programs (`furnish()` in
+  `film/reel.js`, `warm()` in `film/screen.js`).
 - Nobody waits for more than 15 seconds. Then the way opens with what is there, and
   the rest and the larger ones come on it, as described below.
 - Whoever comes back to a place further down, or by a link to the asks, goes on from
