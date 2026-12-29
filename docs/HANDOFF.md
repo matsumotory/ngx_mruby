@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (11:50 JST)
+## State as of 2026-12-29 (13:00 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
@@ -4644,9 +4644,9 @@ checking whether a decision fits the evidence and requirements.
   get lighter afterwards.** Adopted: the way around the machine has the pixels
   and the frames of the reader's screen, on a computer and on a phone, for the
   whole way. Then motion that is not needed goes, and with it the weight. A
-  reader who sees all of it may load up to 45 MB, the first screen loads no more
-  than before, and the pictures come from a host for large files
-  (`site/art/README.md`). Rationale: on a computer the pictures were 1.8 to
+  reader who sees all of it may load up to 45 MB, none of it comes before the
+  photograph of the first screen, and the pictures come from a host for large
+  files (`site/art/README.md`). Rationale: on a computer the pictures were 1.8 to
   2.4 times too small for the screen and moved as a flat plane 23 times a second,
   which one takes for lost frames, most of all where the way goes slowly behind a
   heading; the photograph of the first screen beside them made it worse. Fewer
