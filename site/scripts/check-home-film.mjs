@@ -502,8 +502,8 @@ const CASES = {
     assert.deepEqual(files().slice(before), [], 'pictures have come on the way');
   },
   async 'whoever presses the button while the pictures come gets the run when they are there'(context) {
-    const page = await open(context, { holds: true, prepare: (tab) => limit(tab, 60, 10) }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
-    await page.locator('.watch').click();
+    // The scripts of the page come late: the button is there before them.
+    const page = await open(context, { holds: true, prepare: (tab) => tab.route(/\/page\.[^/]*\.js$/, async (route) => { await tab.evaluate(() => document.querySelector('.watch').click()); await limit(tab, 60, 10); await route.continue(); }) }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
     assert.ok((await waiting(page)).isWaiting && !(await isRunning()), 'the run begins before the pictures are there');
     await page.waitForFunction(() => window.ngxHome.film?.isRunning, null, { timeout: 20_000 }).catch(() => assert.fail('no run begins'));
     assert.equal((await waiting(page)).isWaiting, false, 'the first screen still waits');

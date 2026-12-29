@@ -744,7 +744,8 @@
   background-color: color-mix(in srgb, var(--color-bg-primary) 80%, transparent);
   color: var(--color-text-primary);
 }
-[data-loading=""] .watch:is([data-wanted], :hover) {
+[data-loading=""][data-wanted] .watch,
+[data-loading=""] .watch:hover {
   outline-color: var(--color-text-primary);
 }
 [data-loading=""] .watch :is(.icon, span) {

@@ -65,14 +65,13 @@ async function prepare() {
 const isHeldBack = () => dataset.loading === '';
 const watch = document.querySelector('.watch'), stage = watch.closest('.stage');
 const SOFT = 130, LEAVES = 900, LONGEST = 15000; // ms: how the light follows what has come, its last glow (home.css), and how long the reader waits at most
-let there = 0, wants = false, open; // `there` is the share of the pictures that have come, `wants` that the reader has pressed the button.
+let there = 0, open; // the share of the pictures that have come
 const opened = new Promise((after) => { open = after; });
 function onShare(share) { there = Math.max(there, share); }
 function hold() {
   let shown = 0, before = performance.now();
   setTimeout(onShare, LONGEST, 1); // On such a line the pictures go on to come on the way.
   watch.setAttribute('aria-label', watch.dataset.waits);
-  watch.addEventListener('click', () => { if (isHeldBack()) wants = watch.dataset.wanted = true; });
   (function fill() {
     const now = performance.now();
     if (isHeldBack()) {
@@ -84,10 +83,9 @@ function hold() {
       dataset.loading = 'over';
       setTimeout(() => { delete dataset.loading; }, LEAVES);
     }
-    delete watch.dataset.wanted;
     watch.removeAttribute('aria-label');
     open();
-    if (wants && isFilm()) film.player.toggle();
+    if ('wanted' in dataset && isFilm()) film.player.toggle();
   })();
 }
 // For whoever loads the page again, or comes back to it (head.js)
@@ -198,7 +196,7 @@ if (isFilm()) {
   // comes again and again, until the reader does something: then it runs to the edge once more.
   Promise.all([home.photograph, opened]).then(() => {
     const light = document.querySelector('.fall .runs'), signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'];
-    if (wants || scrollY > 8 || !isFilm() || !light.getClientRects().length) return;
+    if ('wanted' in dataset || scrollY > 8 || !isFilm() || !light.getClientRects().length) return;
     fall = light.animate(
       { transform: ['translateY(-100%)', 'translateY(45%)', 'translateY(45%)'], offset: [0, 0.8, 1], easing: ['cubic-bezier(0.5, 0, 0.4, 1)', 'linear'] },
       { delay: 700, duration: 2800, iterations: Infinity, fill: 'backwards' },

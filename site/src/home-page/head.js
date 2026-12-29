@@ -14,6 +14,7 @@
 //                      HTML (lights.js).
 //   data-loading       the first screen waits until all pictures of the way
 //                      are there (page.js), then 'over' for its last light
+//   data-wanted        the reader has pressed the button meanwhile
 //   data-scheme        the paint
 //
 // window.ngxHome is what this script and the modules of the page share.
@@ -87,6 +88,9 @@
     let place = 0;
     try { place = performance.getEntriesByType('navigation')[0].type !== 'navigate' && Number(sessionStorage.getItem('ngx-place')); } catch { /* The browser keeps nothing for the page. */ }
     if (!('ngxEarly' in window) && location.hash !== '#agent' && !place) dataset.loading = '';
+    // A press on the button counts from the first paint on: the run begins when all pictures are there (page.js). Safari on
+    // iOS gives no click for a tap while something on the page changes.
+    for (const press of ['click', 'pointerup']) addEventListener(press, ({ target }) => { if (dataset.loading === '' && target.closest?.('.watch')) dataset.wanted = ''; });
     if (home.media) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: home.media, crossOrigin: '' }));
     /**
      * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.
