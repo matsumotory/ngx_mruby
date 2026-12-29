@@ -788,6 +788,15 @@ else has taken from the line. `CONTRIBUTING.md` asks for a
 screenshot of it with the report of a problem. It sends nothing, and nobody else
 loads it.
 
+**What holds the frames up on a device** says `#measure` (`measure.js`). All files
+come first, so that the line has no part in it. Then the page goes on by itself
+eight times in about four minutes: twice as it is, and six times with one thing
+left out, such as other pictures, the words, the scroll position or the machine.
+Where the late frames go, that was it. The first time against the last one tells
+what a device needs once only. The table also has the longest frames, with what
+they were for. Look at it before anything is made lighter: a guess at the reason
+has been wrong more than once.
+
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader goes down. Then the first three files come, so that the first
 movement of a finger finds them, and on a fast line the small ones of the next

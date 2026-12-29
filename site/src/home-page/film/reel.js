@@ -30,6 +30,7 @@ const FLICK = 1 / 60;  // runs per ms: only a flick is so fast, for some time
 const LEAD = 30;       // ms from a picture that is asked of the decoder to the frame that shows it
 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
+const ALL_TOGETHER = 8; // files that come at the same time when all of them do
 
 /**
  * `indexes` has that of the small pictures and those of the larger ones. `guess` is the rate of the line as far as it is
@@ -87,9 +88,29 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     ask();
     next();
   }
+  let isBringingAll = false;
+  /** Brings all of them in one size, several at a time. `onPart` gets the share that is there. */
+  async function bringAll(size, onPart = () => {}) {
+    const own = (run) => { let best = size; while (best > SMALL && !bytesOf(run, best)) best--; return best; };
+    const left = runs.map((_, run) => run).filter((run) => fileOf(run).size < own(run)), whole = left.reduce((sum, run) => sum + bytesOf(run, own(run)), 0);
+    let there = 0;
+    isBringingAll = true;
+    await Promise.all(Array.from({ length: ALL_TOGETHER }, async () => {
+      for (let run; !isBroken && (run = left.shift()) !== undefined;) {
+        const file = fileOf(run);
+        while (!isBroken && file.size < own(run)) {
+          if (file.coming || file.waitUntil > performance.now()) await new Promise((after) => { setTimeout(after, 30); });
+          else await bring(run, own(run));
+        }
+        onPart((there += bytesOf(run, own(run))) / whole);
+      }
+    }));
+    isBringingAll = false;
+    ask();
+  }
   /** Brings what the reader needs next. */
   function ask() {
-    if (isBroken || !isShown()) return;
+    if (isBroken || isBringingAll || !isShown()) return;
     const now = performance.now(), here = middle(), state = { here, way, pace: isJump ? 0 : pace, count: runs.length, hasMoved, hasFlicked, hand: Math.max(hand, rush), rate: line.rate, wait: line.wait };
     const wanted = new Set([...(target === null ? [] : [target]), ...runsAhead(state), ...netAhead(state)]);
     let under = 0, waiting = 0;
@@ -323,6 +344,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     get: (i) => pictures.get(i)?.room,
     nearest: nearestTo,
     get isSlow() { return isSlow(line.rate); },
+    bringAll,
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
     leave() {
       drop(() => true);
