@@ -21,6 +21,9 @@
 {
   const root = document.documentElement, { dataset } = root;
   const isTall = matchMedia('(max-aspect-ratio: 17/20)');
+  // When a tablet is turned, Safari tells the new size of the window before its shape, for which it still has the old
+  // answer then. So everything that depends on them looks once more.
+  isTall.addEventListener('change', () => setTimeout(() => dispatchEvent(new Event('resize'))));
   // Fills the places that wait for their picture, once.
   const fill = () => {
     for (const template of document.querySelectorAll('template[data-still]')) template.replaceWith(template.content.cloneNode(true));

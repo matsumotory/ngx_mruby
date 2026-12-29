@@ -173,7 +173,7 @@ export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFai
   // The bars of the browser on a phone and on a tablet come and go while the reader scrolls. The window without them, of
   // which the stage has the height (100lvh), and the one with them stay the same: nothing follows them, or the page would
   // go back under the finger. A bar that stays, such as that of the tabs, changes them.
-  const sizeNow = () => `${widthNow()} ${stage.clientHeight} ${windowHeight()}`;
+  const sizeNow = () => `${formOf()} ${widthNow()} ${stage.clientHeight} ${windowHeight()}`;
   let size = sizeNow();
   addEventListener('resize', () => {
     if (sizeNow() === size) return;

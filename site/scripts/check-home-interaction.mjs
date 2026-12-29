@@ -1115,13 +1115,13 @@ async function checkRoute(browser, engine, route) {
     });
     await page.goto(url);
     await isOpen(page);
-    await page.setViewportSize({ width: 1376, height: 900 });
-    await page.waitForTimeout(400);
+    await turnTo(page, { width: 1376, height: 900 });
     const { photo, stage, isLow } = await page.evaluate(() => {
       const [photo, stage] = ['.photo', '.stage'].map((name) => { const { left, top, right, bottom } = document.querySelector(name).getBoundingClientRect(); return [left, top, right, bottom].map(Math.round); });
       return { photo, stage, isLow: 'low' in document.documentElement.dataset };
     });
     assert.ok(!isLow && photo[0] <= 0 && photo[2] >= stage[2] && photo[3] >= stage[3], `the photograph has an edge in the window: ${photo} in ${stage}`);
+    await page.waitForTimeout(600); // The place is held for a second (page.js).
     await goToTime(page, 42.8);
     assert.equal(await page.evaluate(() => window.ngxHome.film.film.form), 'pc', 'the pictures of the way');
   }, allowFilm));
