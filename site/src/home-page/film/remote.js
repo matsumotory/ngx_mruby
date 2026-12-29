@@ -21,7 +21,7 @@ export function createRemote(element) {
       element.toggleAttribute('data-away', away > 0.5);
     },
   };
-  for (const button of [run, first]) button.addEventListener('click', () => remote.onRun());
+  for (const button of [run, first]) button.addEventListener('click', () => remote.onRun(button === first));
   top.addEventListener('click', () => remote.onTop());
   return remote;
 }

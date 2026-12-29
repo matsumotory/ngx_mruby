@@ -490,6 +490,8 @@ const CASES = {
       assert.match(now.name, /^\d+%$/, 'what the button says');
       said.push(parseInt(now.name, 10));
       if (said.length % 5 === 0) await page.mouse.wheel(0, 300);
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => !document.activeElement.closest('.part:not(.see)')), 'the Tab key leads to a part that one cannot get to yet');
     }
     assert.ok(said.length > 5 && said.some((count) => count > 15 && count < 85) && said.every((count, i) => !i || count >= said[i - 1]), `the button has said ${said.join(', ')}`);
     assert.match((await waiting(page)).name, /40/, 'what the button says afterwards');
@@ -502,12 +504,25 @@ const CASES = {
     assert.deepEqual(files().slice(before), [], 'pictures have come on the way');
   },
   async 'whoever presses the button while the pictures come gets the run when they are there'(context) {
-    // The scripts of the page come late: the button is there before them.
-    const page = await open(context, { holds: true, prepare: (tab) => tab.route(/\/page\.[^/]*\.js$/, async (route) => { await tab.evaluate(() => document.querySelector('.watch').click()); await limit(tab, 60, 10); await route.continue(); }) }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
+    // The scripts of the page come late: the button is there before them, and a press on it counts.
+    const press = async (tab) => { const { x, y, width, height } = await tab.evaluate(() => document.querySelector('.watch').getBoundingClientRect().toJSON()); await tab.mouse.click(x + width / 2, y + height / 2); };
+    const page = await open(context, { holds: true, prepare: (tab) => tab.route(/\/page\.[^/]*\.js$/, async (route) => { await press(tab); await limit(tab, 60, 10); await route.continue(); }) }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
     assert.ok((await waiting(page)).isWaiting && !(await isRunning()), 'the run begins before the pictures are there');
     await page.waitForFunction(() => window.ngxHome.film?.isRunning, null, { timeout: 20_000 }).catch(() => assert.fail('no run begins'));
     assert.equal((await waiting(page)).isWaiting, false, 'the first screen still waits');
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 3, null, { timeout: 8000 }).catch(() => assert.fail('the run does not go on'));
+  },
+  async 'a window that is turned while the pictures come waits for its own ones'() {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
+    try {
+      const page = await open(context, { holds: true, prepare: (tab) => limit(tab, 80, 10) }), { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
+      const files = (form) => new Set(page.asked.map((url) => BUNDLE.exec(url)).filter((found) => found?.[1] === form).map((found) => found[4])).size;
+      for (let i = 0; i < 200 && files('phone') < 20; i++) await page.waitForTimeout(20);
+      assert.ok((await waiting(page)).isWaiting && files('phone') >= 20, 'the pictures of the tall window do not come');
+      await page.setViewportSize({ width: 1366, height: 1024 });
+      await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: 20_000 }).catch(() => assert.fail('the first screen still waits'));
+      assert.equal(files('pc'), runs.length, 'the way is open before the pictures of the wide window are there');
+    } finally { await context.close(); }
   },
   async 'the first screen does not wait for ever, and not for whoever goes elsewhere'(context) {
     const opens = async (page, ms) => { const from = Date.now(); await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: ms }).catch(() => assert.fail(`the first screen still waits after ${ms} ms`)); return Date.now() - from; };

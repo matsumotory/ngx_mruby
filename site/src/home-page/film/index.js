@@ -93,8 +93,9 @@ export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFai
     canvas, photo, remote, windowHeight, isTurning, formOf,
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
   });
-  remote.onRun = () => {
-    if (isHeldBack()) return; // The run begins when all pictures are there (page.js).
+  remote.onRun = (isFirst) => {
+    // The run begins when all pictures are there (page.js), and once for a press: its click may come after that.
+    if (isHeldBack() || (isFirst && 'wanted' in document.documentElement.dataset)) return;
     load();
     if (isShown()) player.toggle(); // Without a graphics processor, the page has just left it.
   };
@@ -160,9 +161,9 @@ export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFai
       reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, form: wanted, bytes: found.bytes });
       if (scheme) paint(scheme);
-      const own = reel;
-      if (isHeldBack()) await own.bringAll(sizeFor(wanted, found.indexes), (share) => { if (reel === own) onShare(share); });
-      if (reel === own) onShare(1);
+      const own = reel, isOurs = () => reel === own && form === wanted; // and not that of a window which has been turned meanwhile
+      if (isHeldBack()) await own.bringAll(sizeFor(wanted, found.indexes), (share) => { if (isOurs()) onShare(share); });
+      if (isOurs()) onShare(1);
     } catch (error) {
       if (form === wanted) onFail(error.message);
     }

@@ -360,6 +360,8 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     bringAll,
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
     leave() {
+      isBringingAll = false;
+      for (const { stopper } of files.values()) stopper?.abort();
       drop(() => true);
       giveRestBack();
     },
