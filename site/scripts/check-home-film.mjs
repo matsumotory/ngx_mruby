@@ -887,15 +887,14 @@ const CASES = {
   async 'a screen with many pixels gets the largest pictures, and all of its pixels'(context) {
     await context.close();
     for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
-      const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
-      await start(page);
+      const other = await browser.newContext(own), page = await open(other, { holds: true }), { width, height } = own.viewport;
+      await page.waitForFunction(() => !('loading' in document.documentElement.dataset), null, { timeout: 30_000 });
       await goTo(page, BETWEEN); // where the film itself is seen
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
       const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor);
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
-      // The first three bundles come before one knows how fast the line is, and after them the small ones for the first flick.
-      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== best ? [`${size} ${run}`] : []; });
-      assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
+      const smaller = page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return size && size !== best ? [`${size} ${run}`] : []; });
+      assert.deepEqual(smaller, [], `${name} loads smaller pictures as well as the ${best} ones`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();
     }

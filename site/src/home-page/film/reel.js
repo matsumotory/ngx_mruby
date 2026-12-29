@@ -82,7 +82,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       const data = await answer.arrayBuffer();
       got = data.byteLength;
       taken += got;
-      const when = answer.url && performance.getEntriesByName(answer.url).at(-1); // A page that is busy hears of a file much later than it came.
+      const when = answer.url && performance.getEntriesByName(answer.url).findLast(({ startTime }) => startTime > asked - 5); // A page that is busy hears of a file much later than it came.
       Object.assign(came, { files: came.files + 1, bytes: came.bytes + got, from: Math.min(came.from, when?.startTime || asked), to: Math.max(came.to, when?.responseEnd || performance.now()) });
       failures = refusedSince = 0;
       if (size > file.size) Object.assign(file, { size, data });

@@ -42,12 +42,15 @@ async function askMedia(url, options, length) {
   try {
     const answer = await fetch(MEDIA + url, { ...options, signal: own.signal });
     hear();
-    if (answer.ok) return { ok: true, url: answer.url, arrayBuffer: () => read(answer) };
+    if (answer.ok) {
+      const file = { ok: true, url: answer.url, arrayBuffer: () => read(answer, file) };
+      return file;
+    }
   } catch { /* It goes on with the host of the page. */ }
   end();
   return null;
 
-  async function read({ body }) {
+  async function read({ body }, file) {
     const bytes = new Uint8Array(length);
     let at = 0;
     try {
@@ -62,7 +65,9 @@ async function askMedia(url, options, length) {
     end();
     if (at === length) return bytes.buffer;
     signal.throwIfAborted(); // The reader has gone elsewhere.
-    return (await askOwn(url, options)).arrayBuffer();
+    const other = await askOwn(url, options);
+    file.url = other.url; // Who asks when the file came means this one.
+    return other.arrayBuffer();
   }
 }
 
