@@ -116,8 +116,8 @@
   line-height: 1.5;
 }
 .ask-text .page {
-  margin-top: 20px;
-  padding-inline-start: 28px;
+  margin-top: 16px;
+  padding-inline-start: 24px;
   font-size: 0.9375rem;
 }
 .ask-text .page a {
@@ -125,10 +125,11 @@
   text-decoration: underline 1px;
   text-underline-offset: 0.36em;
 }
+/* The sheet that one sees begins where the text of the card does, 4px into its icon. */
 .ask-text .icon-page {
   position: absolute;
   top: 0.18em;
-  left: 0;
+  left: -4px;
 }
 /* What the reader writes into looks like a field. */
 .ask-text .goal {
@@ -141,32 +142,21 @@
   margin-top: 20px;
 }
 .ask-text .rule {
-  margin-top: 10px;
-  padding-inline-start: 28px;
+  margin-top: 8px;
+  padding-inline-start: 24px;
 }
 .ask-text .page + .rule {
-  margin-top: 20px;
-  padding-top: 20px;
-}
-.ask-text .page + .rule::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background-color: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  margin-top: 24px;
 }
 .ask-text .rule::before {
   content: "";
   position: absolute;
   top: calc(0.85em - 3px);
-  left: 7px;
+  left: 3px;
   width: 6px;
   height: 6px;
   border-radius: var(--radius-pill);
   background-color: var(--color-text-muted);
-}
-.ask-text .page + .rule::before {
-  top: calc(20px + 0.85em - 3px);
 }
 /* In the text and in what is copied, and not in the picture of it */
 .unseen {
@@ -225,23 +215,27 @@
   padding: 0;
   list-style: none;
 }
-.other-asks li {
-  border-top: 1px solid color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+/* What belongs together stands together. The texts begin where the title does, and the ground of a line goes out to both sides. */
+.other-asks + .other-asks {
+  margin-top: 16px;
 }
 .other-asks button {
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  width: calc(100% + 24px);
+  min-height: 44px;
+  margin-inline: -12px;
+  padding: 4px 12px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
-.other-asks button:hover {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.36em;
+:is(.other-asks, .topics) button:hover {
+  background-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
 }
 /* Without scripts, the asks stand over the last picture (home.css). */
 .ask-list {

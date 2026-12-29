@@ -852,17 +852,19 @@
   padding: 0;
   list-style: none;
 }
-.topics li {
-  border-top: 1px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+.topics li:nth-child(5) {
+  margin-top: 8px;  /* the next group (GROUPS in asks.mjs) */
 }
 .topics button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: 100%;
+  width: calc(100% + 24px);
   min-height: var(--row);
-  padding: 0 2px;
+  margin-inline: -12px;
+  padding: 0 12px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: var(--color-text-primary);
   font: inherit;
@@ -875,10 +877,6 @@
   width: 18px;
   height: 18px;
   opacity: 0.72;
-}
-.topics button:hover {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.36em;
 }
 /* What this is, in the line of the round buttons */
 .more {
@@ -1060,17 +1058,32 @@
   font-family: var(--font-home);
   font-size: 0.875rem;
 }
-/* Safari shows what is below the stage behind its lower bar. */
-@media (max-width: 37.4375em) {
-  .home-footer {
-    padding-top: 80px;
-  }
-}
 .home-footer nav,
 .home-versions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 22px;
+  gap: 0 24px;
+}
+@media (max-width: 37.4375em) {
+  .home-footer {
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 80px;  /* Safari shows what is below the stage behind its lower bar. */
+  }
+  /* Two columns, so that the links stand below each other, and one where the text is too large for two */
+  .home-footer nav,
+  .home-versions {
+    --column: 8rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--column), 40%)), 1fr));
+    gap: 0 16px;
+  }
+  .home-versions:lang(en) {
+    --column: 12rem;
+  }
+  .home-footer nav a:nth-last-child(2) {
+    grid-column: 1;  /* the author and the license, in a line of their own */
+  }
 }
 .home-footer a {
   display: inline-flex;

@@ -38,9 +38,8 @@ const parts = (text: string) => text.split(/(?<=_|::)(?=[A-Za-z0-9]{4})/);
 			list-style: none;
 		}
 		a {
-			--pad-inline: 0.5rem;
+			--pad-inline: 0px;
 			display: block;
-			border-radius: 0.25rem;
 			padding-block: 0.25rem;
 			padding-inline: calc(1rem * var(--depth) + var(--pad-inline)) var(--pad-inline);
 			line-height: 1.25;
