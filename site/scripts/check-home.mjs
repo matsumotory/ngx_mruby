@@ -60,7 +60,7 @@ function args() {
 // below it, and the footer. The texts on the cards have limits of their own. A
 // change that needs more removes other words; it does not raise these numbers.
 const BUDGET = {
-  ja: { pc: { first: 75, page: 385 }, phone: { first: 70, page: 380 } },
+  ja: { pc: { first: 70, page: 380 }, phone: { first: 65, page: 375 } },
   en: { pc: { first: 95, page: 580 }, phone: { first: 90, page: 575 } },
 };
 // Of the title, and of what a part of the film says in its two lines

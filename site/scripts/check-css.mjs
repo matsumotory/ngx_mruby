@@ -272,6 +272,16 @@ function main() {
     }
   }
 
+  // A color that nobody has named is that of the text around it, and nothing says so.
+  const named = new Set(), files = walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|mdx)$/).map((f) => [f, fs.readFileSync(f, 'utf8')]);
+  for (const text of [...files.map(([, text]) => text), ...sheets.map(({ css }) => css)]) {
+    for (const [, name] of text.matchAll(/(--[\w-]+)['"]?\s*[:,](?!:)/g)) named.add(name);
+    for (const [, names] of text.matchAll(/define:vars=\{\{([^}]*)\}\}/g)) for (const [, name] of names.matchAll(/['"]?([\w-]+)['"]?\s*(?=[:,}]|$)/g)) named.add(`--${name}`);
+  }
+  for (const [f, text] of files) for (const { 1: name, index } of text.matchAll(/var\((--[\w-]+)\)/g)) {
+    if (!named.has(name)) problems.push(`${path.relative(SITE_ROOT, f)}:${text.slice(0, index).split('\n').length}: var(${name}), which nothing names`);
+  }
+
   for (const [what, why] of exempted) console.log(`exempt: ${what}: ${why}`);
   for (const p of problems) console.log(p);
   if (problems.length) {
