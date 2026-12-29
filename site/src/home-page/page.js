@@ -63,7 +63,7 @@ async function prepare() {
  * Which part the reader sees, how far it is above the middle of the window, and in the film its time. TIMES has a good
  * time of each part, and FROM the one at which it begins.
  */
-const TIMES = [0, 42.8, 65.55, 86.4, 95.6, 120], FROM = [0, 21, 48, 75, 90, 108];
+const TIMES = [0, 42.8, 66.6, 86.4, 95.6, 120], FROM = [0, 21, 48, 75, 90, 108];
 function look() {
   if (isFilm()) {
     const time = film?.player.place ?? 0;
