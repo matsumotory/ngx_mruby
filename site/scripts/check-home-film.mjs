@@ -526,6 +526,35 @@ const CASES = {
     assert.equal((await waiting(page)).isWaiting, false, 'the first screen still waits');
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 3, null, { timeout: 8000 }).catch(() => assert.fail('the run does not go on'));
   },
+  async 'the way opens when the graphics processor is ready, also after a slow decoder, and not behind a card'(context) {
+    // The decoder gives its pictures when the look says so, long after all files are there.
+    const slow = (tab) => tab.addInitScript(() => {
+      const Own = window.VideoDecoder, held = [];
+      let isHeld = true;
+      window.release = () => { isHeld = false; for (const give of held.splice(0)) give(); };
+      window.VideoDecoder = class extends Own { constructor({ output, error }) { super({ output: (frame) => (isHeld ? held.push(() => output(frame)) : output(frame)), error }); } };
+      window.opened = null;
+      requestAnimationFrame(function look() {
+        if (document.documentElement?.dataset.loading === 'over') window.opened = window.made;
+        else requestAnimationFrame(look);
+      });
+    });
+    const page = await open(context, { holds: true, prepare: async (tab) => { await noteNew(tab); await slow(tab); } }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
+    await page.locator('.watch').click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.watch')).getPropertyValue('--percent') >= 98, null, { timeout: 10_000 }).catch(() => assert.fail('the files do not come'));
+    await page.locator('.home-header .pill').click(); // The reader looks at the topics meanwhile.
+    await page.locator('#card-others').waitFor();
+    assert.equal((await waiting(page)).isWaiting, true, 'the way is open before one picture has been taken apart');
+    await page.evaluate(() => window.release());
+    await page.waitForFunction(() => window.opened !== null, null, { timeout: 10_000 }).catch(() => assert.fail('the first screen still waits'));
+    await page.waitForTimeout(1200);
+    const { opened, made } = await page.evaluate(() => ({ opened: window.opened, made: window.made }));
+    assert.ok(opened >= 4 * 18, `the graphics processor has the memory for ${Math.floor(opened / 4)} pictures when the way opens, under 18`);
+    assert.equal(opened, made, 'the way is open before the graphics processor has all of its memory');
+    assert.equal(await isRunning(), false, 'the page goes on by itself behind a card');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.ngxHome.film.isRunning, null, { timeout: 5000 }).catch(() => assert.fail('the run does not begin when the card is closed'));
+  },
   async 'a window that is turned while the pictures come waits for its own ones'() {
     const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
     try {

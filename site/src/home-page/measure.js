@@ -31,11 +31,13 @@ window.VideoDecoder = class extends VideoDecoder {
 
 async function measure() {
   tell(say('準備しています', 'getting ready'));
-  while (!window.ngxHome.film?.film) await sleep(100);
+  while (!window.ngxHome.film?.film || 'loading' in document.documentElement.dataset) await sleep(100); // The first screen loads them itself.
   const player = window.ngxHome.film, { reel, screen } = player.film, { seek, get } = reel, { show, ease, resize } = screen;
   navigator.wakeLock?.request('screen').catch(() => {}); // or a phone goes dark meanwhile
   const from = performance.now(), before = player.taken;
-  await reel.bringAll(3, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)));
+  // In the largest size, however long it takes: nothing may come while it measures.
+  const all = { patient: Infinity, longest: 120_000 };
+  await reel.bringAll(Infinity, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)), all);
   const took = (performance.now() - from) / 1000, bytes = (player.taken - before) / 1e6, name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
   Object.assign(screen, { show: timed('show', show), resize: timed('resize', resize) });
   reel.seek = timed('seek', seek);

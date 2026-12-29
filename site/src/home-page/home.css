@@ -50,7 +50,7 @@
   --title: calc(var(--name-wide) / var(--title-fit));
   --title-fit: 12.1;
   --heading: min(2.125rem, var(--name-wide) / var(--heading-fit));
-  --heading-fit: 11.8;
+  --heading-fit: 12.1;
   --say: min(1.75rem, 7.4vw);
   /* The name of the software near the end, and the two lines below it */
   --name: calc(1.36 * var(--heading));

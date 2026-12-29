@@ -205,6 +205,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     delete dataset.answers;
   }
   function run() {
+    if (window.ngxHome.isCovered) return isWaiting = true; // The reader has pressed the button while the pictures came, and opened a card since then.
     if (time > END - 0.4) {
       time = goal = 0;
       scrollTo({ top: 0, behavior: 'instant' });
