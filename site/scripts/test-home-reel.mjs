@@ -9,7 +9,8 @@
 //
 // It exits 1 when a frame has no picture at all, when the nearest one that is there is too far away for the way of the
 // camera to stand in for the right one (FAR in line.js), when the right pictures come too late where a flick ends, when
-// the film does not come to rest with the pictures of its place, or when a picture of the decoder is not given back.
+// the film does not come to rest with the pictures of its place, or when a picture of the decoder is not given back, also
+// when the reader leaves the film.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { WINDOWS, scroll } from '../src/home-page/film/plan.js';
@@ -90,7 +91,8 @@ const READ = 40, take = (room, frame) => { frame.readAt = now + READ; return () 
 /** Six flicks, one after the other, over `far` windows each, in `ms`. Gives where the picture on the screen is from in each frame that moves. */
 async function flick(rate, wait, far, ms, pause) {
   [now, jobs, lineFree, open, line] = [0, [], 0, 0, { rate, wait }];
-  const reel = createReel(indexes, { room: () => ({}), take, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => true, onPicture() {}, onError: (error) => assert.fail(error) });
+  let isShown = true;
+  const reel = createReel(indexes, { room: () => ({}), take, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => isShown, onPicture() {}, onError: (error) => assert.fail(error) });
   let at = 0, before = 0;
   const away = [], landings = [], isThere = () => Boolean(reel.get(Math.floor(before)) && reel.get(Math.min(reel.count - 1, Math.floor(before) + 1)));
   const look = async (windows) => {
@@ -118,8 +120,17 @@ async function flick(rate, wait, far, ms, pause) {
   const i = Math.floor(before), name = `${far} windows in ${ms} ms`;
   assert.ok(isThere(), `${name}: the reader rests at ${reel.timeOf(i)}, and its pictures are not there`);
   assert.equal(open, 0, `${name}: ${open} pictures of the decoder are still open`);
+  // The page shows its parts while pictures come: no frame asks for them any more, and all of them are given back.
+  const got = { away: [...away], landings }, back = Math.max(0, Math.min(WINDOWS, at) - 3);
+  for (let n = 0; n < 200 && !open; n++) await look(back);
+  await look(back); // Some of them are on their way to the graphics processor now.
+  assert.ok(open, `${name}: no picture has come on the way back`);
+  isShown = false;
+  reel.leave();
+  await pass(500);
+  assert.equal(open, 0, `${name}: ${open} pictures of the decoder are still open after the reader has left the film`);
   reel.close();
-  return { away, landings };
+  return got;
 }
 const shares = [];
 /** The devices, by the ms for a picture of each size: the second one has the twelve of a fine file after 22 ms, as a phone does */

@@ -20,9 +20,11 @@ function reasonAgainst() {
   return null;
 }
 let hasPartsOnly = false; // from now on, whatever the window is
+let fall; // the light that runs down on the first screen
 /** The parts below each other instead of the film */
 function showParts(seen = isHeld() ? last : look()) {
   film?.player.leave();
+  fall?.cancel();
   delete dataset.film;
   photo.settle();
   home.showStills();
@@ -153,6 +155,21 @@ if (isFilm()) {
   // The photograph comes first. Its light has begun when the page gets busy with the film.
   if (scrollY > 8) now();
   else home.photograph.then(() => setTimeout(now, 120));
+  // The ruby glows, and its light runs down to the edge of the window: there the page goes on (home.css). It comes again and
+  // again, until the reader does something.
+  home.photograph.then(() => {
+    fall = document.querySelector('.fall i').animate(
+      { transform: ['translateY(-100%)', 'translateY(45%)', 'translateY(45%)'], offset: [0, 0.8, 1], easing: ['cubic-bezier(0.5, 0, 0.4, 1)', 'linear'] },
+      { delay: 1800, duration: 2800, iterations: Infinity, fill: 'backwards' },
+    );
+    const end = () => {
+      for (const sign of signs) removeEventListener(sign, end, true);
+      const { currentIteration } = fall.effect.getComputedTiming(); // none before it begins, and after it was taken away
+      fall.effect.updateTiming({ iterations: (currentIteration ?? 0) + 1 });
+    }, signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'];
+    if (!isFilm() || scrollY > 8) fall.cancel();
+    else for (const sign of signs) addEventListener(sign, end, { passive: true, capture: true });
+  });
 } else {
   home.showStills();
   last ??= look();

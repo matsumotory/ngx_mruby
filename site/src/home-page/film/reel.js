@@ -196,6 +196,11 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   function giveBack(isAll = false) {
     for (let n = lent.length - 1; n >= 0; n--) if (isAll || lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
   }
+  /** The page shows its parts now, and no frame of the screen gives them back any more. */
+  function giveRestBack() {
+    giveBack();
+    if (lent.length) setTimeout(giveRestBack, 50);
+  }
   function fail(error) {
     if (isBroken) return;
     isBroken = true;
@@ -319,7 +324,10 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     nearest: nearestTo,
     get isSlow() { return isSlow(line.rate); },
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */
-    leave: () => drop(() => true),
+    leave() {
+      drop(() => true);
+      giveRestBack();
+    },
     /** Pictures wait for the next frames of the screen. */
     get isPutting() { return arrived.length + lent.length > 0; },
     /** What is there, for the checks: the rate of the line, the time for a run of each size, and the size of the picture at `i` */
