@@ -152,12 +152,12 @@ async function main() {
           await tab.goto(`${server.url}${lang === 'ja' ? '/ja/' : '/'}`);
           await lightsAreOn(tab);
           await tab.evaluate(() => { dispatchEvent(new Event('wheel')); });
-          hasFilm = await tab.waitForFunction(() => (!('film' in document.documentElement.dataset) ? 'parts' : ['full', 'sharp'].includes(window.ngxHome.film?.shown) && 'film'), null, { timeout: 30_000 }).then((found) => found.jsonValue()) === 'film';
+          hasFilm = await tab.waitForFunction(() => (!('film' in document.documentElement.dataset) ? 'parts' : ['full', 'fine'].includes(window.ngxHome.film?.shown) && 'film'), null, { timeout: 30_000 }).then((found) => found.jsonValue()) === 'film';
           if (!hasFilm) break;
           for (const time of FILM) {
             await tab.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.min(WINDOWS, scroll.inverse(time)) * height);
-            await tab.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && ['full', 'sharp'].includes(window.ngxHome.film.shown), time, { timeout: 30_000 });
-            await tab.waitForTimeout(900); // The sharp picture comes over the one of the film.
+            await tab.waitForFunction((at) => Math.abs(Number(document.documentElement.dataset.time) - at) < 0.6 && ['full', 'fine'].includes(window.ngxHome.film.shown), time, { timeout: 30_000 });
+            await tab.waitForTimeout(300);
             const file = path.join(reviewDir, `film-${lang}-${width}x${height}-${String(Math.round(time * 100)).padStart(5, '0')}.png`);
             await tab.screenshot({ path: file });
             files.push(path.relative(opt.out, file));

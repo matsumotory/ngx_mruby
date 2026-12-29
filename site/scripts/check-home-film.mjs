@@ -72,32 +72,20 @@ const notes = [];
 const BUNDLE = /\/_astro\/(pc|phone)-(av1|h265)-(small|full|fine)-(\d+)\.[^/]*\.bin$/, INDEX = /\/_astro\/(pc|phone)\.[^/]*\.json$/, NAMES = /\/_astro\/files-(pc|phone)\.[^/]*\.js$/;
 const numbers = (page) => page.evaluate(() => ({ draws: window.draws, frames: window.frames, time: Number(document.documentElement.dataset.time ?? 0), scroll: scrollY }));
 const timeOf = async (page) => (await numbers(page)).time;
-// The times of the larger pictures, which come over the film where it rests: pc-02850.avif is for 28.5
-const sharps = path.join(site, 'src/home-page/film/rests'), SHARP = (fs.existsSync(sharps) ? fs.readdirSync(sharps) : []).map((name) => { const [, form, time] = /^(\w+)-(\d+)/.exec(name); return { form, time: time / 100 }; });
-/** The middle of the widest gap between two of them in the wide film: there the reader sees the film itself, also at rest. */
-const BETWEEN = SHARP.filter(({ form }) => form === 'pc').map(({ time }) => time).sort((a, b) => a - b).reduce(([middle, wide], time, i, all) => (i && time - all[i - 1] > wide ? [(time + all[i - 1]) / 2, time - all[i - 1]] : [middle, wide]), [28.2, 0])[0];
-let playsH265 = true; // Without it, a phone gets the small pictures only.
-/** The runs of a form that are there in the finest size: from which time, and to which */
-const FINE = Object.fromEntries(['pc', 'phone'].map((form) => {
-  const { times, runs, codecs } = JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')), fine = Object.values(codecs)[0][2];
-  return [form, runs.flatMap((first, i) => (fine?.sizes[first] ? [[times[first], times[runs[i + 1]] ?? Infinity, i]] : []))];
-}));
+const BETWEEN = 22.9; // The camera moves there, in both forms.
+let playsH265 = true; // Without it, a phone gets the small pictures only, and a wide window no fine ones.
 /** The size of the pictures that a window gets on a fast line: a full one is shown up to 1.25 times as large as it is (index.js). */
-const sizeFor = (form, width, height, dpr, time) => (FINE[form].some(([from, to]) => time >= from && time < to) && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 896) ? 'fine' : 'full');
+const sizeFor = (form, width, height, dpr) => (Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr > 1.25 * (form === 'phone' ? 1440 : 960) ? 'fine' : 'full');
 /** Resolves when the page has asked for no frame for a while, and the film shows the best picture of the place to which the reader has gone. */
 async function rests(page) {
-  const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc', times = SHARP.filter((one) => one.form === form).map(({ time }) => time);
-  const isSmall = form === 'phone' && !(page.playsH265 ?? playsH265), dpr = await page.evaluate(() => devicePixelRatio);
+  const { width, height } = page.viewportSize(), form = width * 20 <= height * 17 ? 'phone' : 'pc';
+  const dpr = await page.evaluate(() => devicePixelRatio), best = page.playsH265 ?? playsH265 ? sizeFor(form, width, height, dpr) : { phone: 'small', pc: 'full' }[form];
   let before = -1, quiet = 0, now;
   for (let i = 0; i < 200; i++) {
     now = await page.evaluate(() => {
       const isFilm = 'film' in document.documentElement.dataset, film = isFilm && window.ngxHome.film;
       return { frames: window.frames, pending: window.pending, shown: film?.shown, time: film?.time, isThere: film ? Math.abs(film.time - film.goal) < 0.5 : !isFilm };
     });
-    const own = now.time === undefined ? null : isSmall ? 'small' : sizeFor(form, width, height, dpr, now.time);
-    // A fine picture that has the pixels of the screen has no larger one over it (WHOLE in index.js).
-    const isWhole = own === 'fine' && Math.max(height, form === 'phone' ? width * 2 : width / 2) * dpr <= 1.1 * (form === 'phone' ? 2432 : 1920);
-    const best = own === null || (!isWhole && times.some((time) => Math.abs(time - now.time) < 0.02)) ? 'sharp' : own;
     quiet = now.frames === before && !now.pending && now.isThere && (now.time === undefined || now.shown === best) ? quiet + 1 : 0;
     if (quiet === 2) return;
     before = now.frames;
@@ -106,7 +94,7 @@ async function rests(page) {
   throw new Error(`the page does not come to rest: ${JSON.stringify(now)}`);
 }
 /** Opens the page and counts what it draws. With `waits`, the lights of the first screen have gone on. */
-async function open(context, { prepare, url = home, waits = false } = {}) {
+async function open(context, { prepare, url = home, waits = false, isReal = false } = {}) {
   const page = await context.newPage();
   page.said = [];
   page.asked = [];
@@ -114,6 +102,7 @@ async function open(context, { prepare, url = home, waits = false } = {}) {
   page.on('pageerror', (error) => page.said.push(`error: ${error.message}`));
   page.on('request', (request) => page.asked.push(request.url()));
   page.got = { bytes: 0 };
+  if (!isReal) await page.addInitScript(() => { window.ngxFilmAnyway = true; }); // all pixels, however busy this machine is
   await page.addInitScript(() => {
     window.draws = window.frames = window.pending = window.textures = 0;
     const { drawArrays, createTexture, deleteTexture } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;
@@ -500,7 +489,7 @@ const CASES = {
     await other.close();
   },
   async 'the pictures of the way come from their own host, and from that of the page when it does not send them'() {
-    const cors = { 'access-control-allow-origin': '*' }, isOf = (url) => BUNDLE.test(url), fileOf = (request) => fs.readFileSync(path.join(options.dist, new URL(request.url, 'http://host').pathname));
+    const cors = { 'access-control-allow-origin': '*' }, isOf = (url) => BUNDLE.test(url) || /-machine\./.test(url), fileOf = (request) => fs.readFileSync(path.join(options.dist, new URL(request.url, 'http://host').pathname));
     const ANSWERS_OF = {
       'has them': (request, response) => response.writeHead(200, cors).end(fileOf(request)),
       'does not have them': (request, response) => response.writeHead(404, cors).end(),
@@ -514,12 +503,20 @@ const CASES = {
       await new Promise((resolve) => { media.listen(0, '127.0.0.1', resolve); });
       const host = `http://127.0.0.1:${media.address().port}`;
       if (!answer) await new Promise((resolve) => { media.close(resolve); });
-      const own = await browser.newContext(PC), page = await open(own, { prepare: (tab) => tab.addInitScript((name) => { window.ngxMedia = name; }, host) }), hosts = () => [...new Set(page.asked.filter(isOf).map((url) => new URL(url).origin))];
+      const own = await browser.newContext(PC), prepare = (tab) => tab.addInitScript((name) => { window.ngxMedia = name; }, host), page = await open(own, { prepare }), hosts = () => [...new Set(page.asked.filter(isOf).map((url) => new URL(url).origin))];
       try {
         await start(page);
         await goTo(page, 21);
         assert.deepEqual(hosts(), what === 'has them' ? [host] : [host, new URL(server.url).origin], `where the pictures come from when their host ${what}`);
-        if (what === 'has them') return;
+        if (what === 'has them') { // This host does not say how much it has sent (Timing-Allow-Origin), and the gauge counts it.
+          const other = await open(own, { url: `${home}#gauge`, prepare, waits: true });
+          await start(other);
+          await other.waitForTimeout(3000);
+          const sent = [...new Set(other.asked)].filter((url) => url.startsWith(host)).reduce((sum, url) => sum + fs.statSync(path.join(options.dist, new URL(url).pathname)).size, 0) / 1e6;
+          assert.ok(sent > 0.5, `${sent.toFixed(1)} MB come from the host`);
+          await other.waitForFunction((least) => Number(/([\d.]+) MB/.exec(document.querySelector('body > pre')?.textContent)?.[1]) >= least, 0.9 * sent, { timeout: 8000 }).catch(async () => assert.fail(`the gauge does not count the ${sent.toFixed(1)} MB of the film: ${await other.locator('body > pre').textContent()}`));
+          return;
+        }
         assert.ok(page.asked.filter((url) => url.startsWith(host)).length <= 3, `the page goes on asking a host that ${what}`);
         assert.equal(waiting.size, 0, `the page still waits for a host that ${what}`);
       } catch (error) {
@@ -538,6 +535,8 @@ const CASES = {
     for (const what of [`${width} x ${height}`, drawn, 'MB']) assert.ok((await said()).includes(what), `the gauge does not say ${what}: ${await said()}`);
     const film = page.asked.filter((url) => BUNDLE.test(url)).map((url) => fs.statSync(path.join(options.dist, new URL(url).pathname)).size), loaded = Number(/([\d.]+) MB/.exec(await said())[1]);
     assert.ok(loaded > 0.8 * Math.max(...film) / 1e6, `the gauge says ${loaded} MB, without the files of the film`);
+    const all = [...new Set(page.asked)].map((url) => path.join(options.dist, new URL(url).pathname)).filter((file) => fs.existsSync(file) && fs.statSync(file).isFile()).reduce((sum, file) => sum + fs.statSync(file).size, 0) / 1e6;
+    assert.ok(loaded < all + 0.3, `the gauge says ${loaded} MB, and all files that the page has asked for have ${all.toFixed(1)} MB: it counts some of them twice`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/gauge\./.test(url)), 'every reader loads the gauge');
     // Where nothing moves, it says why.
@@ -611,7 +610,7 @@ const CASES = {
         look();
       }), at);
       await rests(page);
-      assert.equal(await timeOf(page), to, `a run from ${from} that is stopped at ${at}`);
+      assert.ok(Math.abs(await timeOf(page) - to) < 0.03, `a run from ${from} that is stopped at ${at} rests at ${await timeOf(page)}, not at ${to}`); // The scroll position has whole pixels.
       assert.ok(Math.abs(scroll.at((await numbers(page)).scroll / PC.viewport.height) - to) < 0.1, 'the page is not where the film is');
       await round(page).click();
       await runs(page, `on from ${to}`);
@@ -627,7 +626,7 @@ const CASES = {
         let turn = 0;
         window.finger = setInterval(() => scrollTo({ top: top + (turn++ % 2), behavior: 'instant' }), 40);
       }, Math.round(scroll.inverse(time) * PC.viewport.height));
-      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.008 && window.ngxHome.film.shown === 'full', time, { timeout: 8000 }).catch(() => assert.fail(`the film does not come to ${time.toFixed(2)} in full`));
+      await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.008 && ['full', 'fine'].includes(window.ngxHome.film.shown), time, { timeout: 8000 }).catch(() => assert.fail(`the film does not come to ${time.toFixed(2)} in full`));
       await page.waitForTimeout(200);
       const gray = await sharp(await page.screenshot({ clip: { x: 500, y: 120, width: 900, height: 680 } })).greyscale().blur(0.6).png().toBuffer();
       const lines = await sharp(gray).convolve({ width: 3, height: 3, kernel: [0, -1, 0, -1, 4, -1, 0, -1, 0], offset: 128 }).png().toBuffer();
@@ -638,11 +637,11 @@ const CASES = {
       const i = times.findLastIndex((time) => time <= moment), at = (share) => edgesAt(mix(times[i], times[i + 1], share));
       const first = await at(0), early = await at(0.25), middle = await at(0.5), late = await at(0.75), last = await at(1);
       const shares = [early, middle, late].map((edges) => edges / ((first + last) / 2));
-      [0.92, 0.79, 0.92].forEach((least, n) => assert.ok(shares[n] >= least, `between ${times[i]} and ${times[i + 1]} the edges are ${shares.map((share) => share.toFixed(2)).join(', ')} as strong as those of the pictures, less than ${least}`));
+      [0.93, 0.92, 0.93].forEach((least, n) => assert.ok(shares[n] >= least, `between ${times[i]} and ${times[i + 1]} the edges are ${shares.map((share) => share.toFixed(2)).join(', ')} as strong as those of the pictures, less than ${least}`));
       notes.push(`edges between two pictures ${shares.map((share) => share.toFixed(2)).join(', ')}`);
     }
   },
-  async 'a quick finger on a fast line finds a picture nearly everywhere, small ones from a far server only, and rests at a clear one'(context) {
+  async 'a quick finger on a fast line finds a picture nearly everywhere, small ones from a far server only, and rests at the right one'(context) {
     for (const [wait, most] of [[300, 0.15], [15, 0.05]]) {
       // The server needs so many ms until it starts to answer. A latency of the browser's own would hold up the end of an answer, as a slow line does.
       const page = await open(context, { prepare: (tab) => tab.route(BUNDLE, async (route) => { await new Promise((resolve) => { setTimeout(resolve, wait); }); await route.continue(); }) });
@@ -650,7 +649,7 @@ const CASES = {
       await page.waitForTimeout(2500); // The reader looks at the first screen.
       const got = await page.evaluate(([to, time]) => new Promise((resolve) => {
         const seen = new Set(), from = performance.now();
-        let sharpAt = 0, before = 0, moved = 0, late = 0;
+        let rightAt = 0, before = 0, moved = 0, late = 0;
         const step = () => {
           const passed = performance.now() - from, { film } = window.ngxHome;
           if (passed < time) scrollTo({ top: to * (1 - (1 - passed / time) ** 3), behavior: 'instant' }); // as after a movement of a finger
@@ -660,17 +659,17 @@ const CASES = {
             if (film.shown === 'near') late++;
             before = film.time;
           }
-          if (!sharpAt && film.shown === 'sharp') sharpAt = passed - time;
+          if (!rightAt && passed > time && film.time === film.goal && ['full', 'fine'].includes(film.shown)) rightAt = passed - time;
           if (passed < time + 4000) requestAnimationFrame(step);
-          else resolve({ seen: [...seen], rests: film.time, sharpAt, late: late / moved });
+          else resolve({ seen: [...seen], rests: film.time, rightAt, late: late / moved });
         };
         step();
       }), [scroll.inverse(16.9) * PC.viewport.height, 900]);
       assert.ok(wait > 100 || !got.seen.includes('small'), `the pictures on the way are ${got.seen.join(', ')}, from a server that answers after ${wait} ms`);
       assert.ok(got.late <= most, `${(100 * got.late).toFixed(0)} % of the frames that move have no picture of their moment, from a server that answers after ${wait} ms`);
       assert.equal(got.rests, 18.4, 'the reader rests where one place dissolves into the next');
-      assert.ok(got.sharpAt > 0 && got.sharpAt < 2500, `the sharp picture comes ${Math.round(got.sharpAt)} ms after the movement`);
-      notes.push(`${(100 * got.late).toFixed(0)} % without their picture and sharp after ${(got.sharpAt / 1000).toFixed(1)} s in a quick movement, from a server that answers after ${wait} ms`);
+      assert.ok(got.rightAt > 0 && got.rightAt < 2500, `the picture of the place comes ${Math.round(got.rightAt)} ms after the movement`);
+      notes.push(`${(100 * got.late).toFixed(0)} % without their picture and the right one after ${(got.rightAt / 1000).toFixed(1)} s in a quick movement, from a server that answers after ${wait} ms`);
       await page.close();
     }
   },
@@ -693,26 +692,39 @@ const CASES = {
     for (const [name, own] of Object.entries({ '3840 x 2160': view(1920, 1080, 2), 'a tablet': view(1032, 1376, 2), 'a phone': view(402, 874, 3) })) {
       const other = await browser.newContext(own), page = await open(other, { waits: true }), { width, height } = own.viewport;
       await start(page);
-      await goTo(page, width > height ? BETWEEN : 11.1); // where the film itself is seen, and in a tall window its finest pictures
+      await goTo(page, BETWEEN); // where the film itself is seen
       const [shown, ...size] = await page.evaluate(() => { const { width, height } = document.querySelector('canvas.screen'); return [window.ngxHome.film.shown, width, height]; });
-      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor, await timeOf(page));
+      const best = sizeFor(width * 20 <= height * 17 ? 'phone' : 'pc', width, height, own.deviceScaleFactor);
       assert.deepEqual([shown, ...size], [best, width * own.deviceScaleFactor, height * own.deviceScaleFactor], `the picture on ${name}, and the pixels of the canvas`);
       // The first three bundles come before one knows how fast the line is, and after them the small ones for the first flick.
-      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== (best === 'fine' && !FINE[form].some(([, , own]) => own === Number(run)) ? 'full' : best) ? [`${size} ${run}`] : []; });
+      const twice = page.asked.flatMap((url) => { const [, form, , size, run] = BUNDLE.exec(url) ?? []; return size && run > 2 && !(size === 'small' && run <= NET) && size !== best ? [`${size} ${run}`] : []; });
       assert.ok(twice.length <= 2, `${name} loads smaller pictures as well as the ${best} ones: ${twice.join(', ')}`);
       assert.deepEqual(errorsOf(page), []);
       await other.close();
     }
   },
-  async 'where the finest pictures do not come, a place at which the film rests gets its larger one'(context) {
-    await context.close();
-    const own = view(402, 874, 3), other = await browser.newContext(own), isFinest = (url) => { const [, , , size, run] = BUNDLE.exec(url.pathname) ?? []; return size === 'fine' && Number(run) > 2; };
-    const page = await open(other, { prepare: (tab) => tab.route(isFinest, () => {}) }), { time } = SHARP.find((one) => one.form === 'phone' && sizeFor('phone', 402, 874, 3, one.time) === 'fine');
-    await start(page);
-    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(scroll.inverse(time) * own.viewport.height));
-    await page.waitForFunction((at) => Math.abs(window.ngxHome.film.time - at) < 0.02 && window.ngxHome.film.shown === 'sharp', time, { timeout: 8000 })
-      .catch(async () => assert.fail(`at ${time}, one sees a ${await page.evaluate(() => window.ngxHome.film.shown)} picture`));
-    await other.close();
+  async 'a device that is too slow for its many pixels gets fewer, and one that something else holds up all of them'(context) {
+    for (const isSlow of [true, false]) {
+      const page = await open(context, { waits: true, isReal: true, prepare: (page) => page.addInitScript((isSlow) => {
+        const own = window.requestAnimationFrame;
+        window.requestAnimationFrame = (call) => own.call(window, (now) => {
+          call(now);
+          if (!window.full) return;
+          const { width } = document.querySelector('canvas.screen'), takes = isSlow ? 30 * (width / window.full) ** 2 : 30;
+          for (const from = performance.now(); performance.now() - from < takes;);
+        });
+      }, isSlow) });
+      await start(page);
+      await goTo(page, BETWEEN);
+      const widthNow = () => page.evaluate(() => document.querySelector('canvas.screen').width), full = await widthNow();
+      await page.evaluate((width) => { window.full = width; }, full);
+      await round(page).click();
+      await page.waitForFunction((width) => document.querySelector('canvas.screen').width < width, full, { timeout: 8000 }).catch(() => assert.fail('a device that is late draws all pixels'));
+      await page.waitForTimeout(4000);
+      if (isSlow) assert.ok(await widthNow() < 0.8 * full, `a slow device draws ${await widthNow()} px across, of ${full}`);
+      else assert.equal(await widthNow(), full, 'fewer pixels do not help, and all of them do not come back');
+      await page.close();
+    }
   },
   async 'a jump over the scenes leaves none of their words at the end'(context) {
     const page = await inFilm(context, 0);
@@ -730,10 +742,10 @@ const CASES = {
   },
   async 'a reader who is ahead of the pictures sees one of the part whose words are there'(context) {
     // No file of the way comes after the first three, and no larger picture: the last one that came is of the first part.
-    const TIMES = { route: 42.8, budget: 63, tools: 86.4, key: 95.6, name: 109.3, hand: 120 }, NOT = /\/_astro\/(pc|phone)-\d+\.[^/]*\.avif$/, small = async (png) => sharp(png).resize(120).blur(1).png().toBuffer();
+    const TIMES = { route: 42.8, budget: 63, tools: 86.4, key: 95.6, name: 109.3, hand: 120 }, small = async (png) => sharp(png).resize(120).blur(1).png().toBuffer();
     await context.close();
     await Promise.all(Object.entries({ pc: PC, phone: view(402, 874, 1) }).map(async ([form, own]) => {
-      const both = await browser.newContext(own), page = await inFilm(both, 6), other = await open(both, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) > 2 || NOT.test(url.pathname), () => {}) });
+      const both = await browser.newContext(own), page = await inFilm(both, 6), other = await open(both, { prepare: (tab) => tab.route((url) => Number(BUNDLE.exec(url.pathname)?.[4] ?? 0) > 2, () => {}) });
       const signs = other.waitForResponse(new RegExp(`/_astro/${form}\\.[^/]*\\.avif$`), { timeout: 8000 }).catch(() => null), seen = {}, right = {};
       await start(other);
       await signs;
@@ -781,7 +793,7 @@ const CASES = {
     const got = await at(other, last + LATE, 'late-got'), { shown } = await other.evaluate(() => window.ngxHome.film);
     assert.equal(shown, 'near', 'the picture is there, although its file is not');
     const [still, moved] = [await differs(before, want), await differs(got, want)];
-    assert.ok(moved < 0.75 * still, `the picture that stands in for one ${LATE} later differs from it by ${moved.toFixed(1)}, and without its way by ${still.toFixed(1)}`);
+    assert.ok(moved < 0.5 * still, `the picture that stands in for one ${LATE} later differs from it by ${moved.toFixed(1)}, and without its way by ${still.toFixed(1)}`);
     notes.push(`a picture that is late: ${moved.toFixed(1)} from the right one, and ${still.toFixed(1)} without its way`);
     await other.close();
   },
@@ -1044,21 +1056,21 @@ const CASES = {
     assert.deepEqual(errorsOf(page), []);
   },
   async 'a device that plays only the second codec well'(context) {
-    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { navigator.mediaCapabilities.decodingInfo = async ({ video }) => ({ supported: true, smooth: true, powerEfficient: video.contentType.includes('hvc1') }); VideoDecoder.isConfigSupported = async (config) => ({ supported: true, config }); }) });
+    const page = await open(context, { prepare: (tab) => tab.addInitScript(() => { navigator.mediaCapabilities.decodingInfo = async ({ video }) => ({ supported: true, smooth: true, powerEfficient: video.contentType.includes('av01') }); VideoDecoder.isConfigSupported = async (config) => ({ supported: true, config }); }) });
     await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
     for (let i = 0; i < 100 && !page.asked.some((url) => BUNDLE.test(url)); i++) await page.waitForTimeout(100);
-    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['h265'], 'the codec that saves the battery');
+    assert.deepEqual([...new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['av1'], 'the codec that saves the battery');
   },
   async 'a browser without the first codec'(context) {
-    const page = await open(context), isThere = await page.evaluate(() => VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L93.90', codedWidth: 1152, codedHeight: 576 }).then(({ supported }) => supported, () => false));
-    if (!isThere) return notes.push('no second codec in this browser');
+    if (!playsH265) return notes.push('this browser does not have the first codec');
+    const page = await open(context);
     await start(page);
     await goTo(page, BETWEEN);
     const own = await pictureOf(page, 'codec-1'), other = await inFilm(context, BETWEEN, { prepare: (tab) => tab.addInitScript(() => {
       const { isConfigSupported } = VideoDecoder;
-      VideoDecoder.isConfigSupported = async (config) => (config.codec.startsWith('av01') ? { supported: false, config } : isConfigSupported.call(VideoDecoder, config));
+      VideoDecoder.isConfigSupported = async (config) => (config.codec.startsWith('hvc1') ? { supported: false, config } : isConfigSupported.call(VideoDecoder, config));
     }) });
-    assert.deepEqual([...new Set(other.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['h265'], 'the bundles of the second codec are loaded');
+    assert.deepEqual([...new Set(other.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? []))], ['av1'], 'the bundles of the second codec are loaded');
     assert.equal(await other.evaluate(() => window.ngxHome.film.shown), 'full', `the film itself is seen at ${BETWEEN}`);
     const far = await differs(own, await pictureOf(other, 'codec-2'));
     assert.ok(far <= 3, `the second codec shows another picture (${far.toFixed(2)} of 255)`);
@@ -1230,7 +1242,7 @@ const CASES = {
     await isOpen(page, 'others', 'the header without a connection');
     await page.keyboard.press('Escape');
     page.isCut = false;
-    await page.waitForFunction(() => ['full', 'sharp'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));
+    await page.waitForFunction(() => ['full', 'fine'].includes(window.ngxHome.film.shown), null, { timeout: 15_000 }).catch(() => assert.fail('the film does not go on when the connection is back'));
   },
   async 'a bundle comes only when it is asked for again'(context) {
     const failed = new Set(), page = await inFilm(context, 57.2, { prepare: (tab) => tab.route(BUNDLE, (route) => {

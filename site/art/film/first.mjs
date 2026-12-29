@@ -4,8 +4,14 @@
 // from one picture to the next.
 import sharp from 'sharp';
 
-/** How much of the photograph is in each of the first pictures */
-const SHARES = [1, 1, 1, 0.85, 0.55, 0.25];
+/** How much of the photograph is in the pictures up to these times */
+const SHARES = [[1, 1], [1.5, 0.85], [2, 0.55], [2.5, 0.25], [2.9, 0]];
+const shareAt = (time) => {
+  const i = SHARES.findIndex(([at]) => time <= at);
+  if (i <= 0) return i ? 0 : 1;
+  const [[a, from], [b, to]] = [SHARES[i - 1], SHARES[i]];
+  return from + (to - from) * (time - a) / (b - a);
+};
 /** Where the ruby is in the photograph and in the film. Both are as high (film/photo-way.js). */
 const PLACE = { phone: { photograph: [0.62, 0.37], film: [0.6188, 0.37] }, pc: { photograph: [0.70, 0.46], film: [0.70, 0.46] } };
 const EDGE = 0.0587; // of the ruby, up to its gold ring, in shares of the height
@@ -21,9 +27,9 @@ const readPicture = async (file) => {
   return { data, width, height };
 };
 
-/** Gives the first pictures of a form with the ruby of the photograph, as sharp has them. `files` are those of the film. */
-export async function withRuby(form, files, photograph) {
-  const photo = await readPicture(photograph), pictures = await Promise.all(files.slice(0, SHARES.length).map(readPicture)), [{ data: first, width, height }] = pictures;
+/** Gives the first pictures of a form with the ruby of the photograph, as sharp has them. `times` and `files` are those of the film. */
+export async function withRuby(form, times, files, photograph) {
+  const photo = await readPicture(photograph), pictures = await Promise.all(files.slice(0, times.findIndex((time) => !shareAt(time))).map(readPicture)), [{ data: first, width, height }] = pictures;
   const [x0, y0] = [PLACE[form].film[0] * width, PLACE[form].film[1] * height], half = Math.round(AROUND * height), [left, top] = [Math.round(x0 - half), Math.round(y0 - half)];
   /** A color of the photograph at a place of the film, for a scale and a shift in pixels of the film */
   const colorAt = (x, y, c, [scale, dx, dy]) => {
@@ -66,7 +72,7 @@ export async function withRuby(form, files, photograph) {
   return pictures.map(({ data }, n) => {
     for (let y = top; y < top + 2 * half; y++) {
       for (let x = left; x < left + 2 * half; x++) {
-        const share = SHARES[n] * Math.min(1, Math.max(0, (EDGE * height - Math.hypot(x + 0.5 - x0, y + 0.5 - y0)) / (0.004 * height) + 0.5));
+        const share = shareAt(times[n]) * Math.min(1, Math.max(0, (EDGE * height - Math.hypot(x + 0.5 - x0, y + 0.5 - y0)) / (0.004 * height) + 0.5));
         for (let c = 0; share && c < 3; c++) {
           const i = (y * width + x) * 3 + c;
           data[i] = Math.max(0, Math.min(255, Math.round(data[i] + (colorAt(x, y, c, best) - data[i]) * share)));

@@ -9,9 +9,9 @@ import path from 'node:path';
 
 const script = path.resolve(new URL('.', import.meta.url).pathname, 'pictures.mjs'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'test-pictures-'));
 const hashOf = (text) => createHash('sha256').update(text).digest('hex');
-// Two forms with two runs of two pictures each, in one codec and one size
-const FILES = { 'pc-av1-small-00': 'the first', 'pc-av1-small-01': 'the second of them', 'phone-av1-small-00': 'a tall one', 'phone-av1-small-01': 'another tall one' };
-const indexOf = (form, files) => JSON.stringify({ runs: [0, 2], codecs: { av1: [{ sizes: Object.keys(FILES).filter((name) => name.startsWith(form)).flatMap((name) => [3, files[name].length - 3]) }] } });
+// Two forms with two runs of two pictures each, in one codec and one size, and one of them with its machine
+const FILES = { 'pc-machine': 'the shape', 'pc-av1-small-00': 'the first', 'pc-av1-small-01': 'the second of them', 'phone-av1-small-00': 'a tall one', 'phone-av1-small-01': 'another tall one' };
+const indexOf = (form, files) => JSON.stringify({ machine: files[`${form}-machine`]?.length, runs: [0, 2], codecs: { av1: [{ sizes: Object.keys(FILES).filter((name) => name.startsWith(`${form}-av1`)).flatMap((name) => [3, files[name].length - 3]) }] } });
 const built = (name) => `${name}.Ab-_1234.bin`, listOf = (files) => JSON.stringify(Object.fromEntries(Object.entries(files).map(([name, text]) => [built(name), hashOf(text)])));
 
 // What the host serves. `cuts` connections end before the answer, and `asked` has the addresses.
@@ -59,7 +59,7 @@ const CASES = {
   },
   async 'pictures that were just made stay, and only the missing ones come'() {
     const own = { ...FILES, 'pc-av1-small-00': 'made on this machine', 'pc-av1-small-01': 'made here as well' };
-    const reel = make('own', serve(FILES), own, { 'pc-av1-small-00': own['pc-av1-small-00'], 'pc-av1-small-01': own['pc-av1-small-01'] });
+    const reel = make('own', serve(FILES), own, { 'pc-machine': own['pc-machine'], 'pc-av1-small-00': own['pc-av1-small-00'], 'pc-av1-small-01': own['pc-av1-small-01'] });
     const { status, said } = await run(reel);
     assert.deepEqual([status, inside(reel), asked.filter((address) => /\/pc-/.test(address))], [0, own, []], said);
   },

@@ -4,8 +4,8 @@
 // sent, and no other reader loads this file.
 const { film } = window.ngxHome, box = document.createElement('pre'), isJapanese = document.documentElement.lang === 'ja';
 const words = isJapanese
-  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '12枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
-  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 12 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
+  ? { browser: 'ブラウザ', screen: '画面', window: '窓', canvas: '描く画素', picture: '絵', frames: '毎秒のコマ', late: '遅れたコマ', missing: '間に合わない絵', fine: '細かい絵', busy: '1コマの処理', upload: '絵を送る', heaviest: '最長のコマ', work: '6枚を解く', loaded: '読んだ量', paint: '最初の表示', photograph: '写真', first: '最初の絵のファイル', ready: '動く準備' }
+  : { browser: 'browser', screen: 'screen', window: 'window', canvas: 'drawn', picture: 'picture', frames: 'frames a second', late: 'late frames', missing: 'late pictures', fine: 'fine pictures', busy: 'for one frame', upload: 'for an upload', heaviest: 'longest frame', work: 'for 6 pictures', loaded: 'loaded', paint: 'first paint', photograph: 'photograph', first: 'first file', ready: 'ready' };
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; top: 72px; margin: 0; padding: 8px; font: 12px/1.5 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 80%, transparent); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; max-width: calc(100vw - 32px);';
 box.setAttribute('aria-hidden', 'true');
 document.body.append(box);
@@ -15,7 +15,7 @@ const { userAgent } = navigator, partOf = (name) => new RegExp(`${name}/([\\d.]+
 const names = { EdgiOS: 'Edge', EdgA: 'Edge', Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CriOS: 'Chrome', FxiOS: 'Firefox', Firefox: 'Firefox', Chrome: 'Chrome', Version: 'Safari' };
 const own = Object.keys(names).find(partOf), browser = `${names[own] ?? '-'} ${partOf(own) ?? ''}, ${/\(([^;)]*)/.exec(userAgent)?.[1] ?? '-'}`;
 
-const FILM = /-(small|full|fine)-\d+\./; // the names of its files
+const PICTURE = /-(small|full|fine)-\d+\./, OWN = /-(small|full|fine)-\d+\.|-machine\./; // the names of the files with pictures, and of all whose bytes the film counts itself
 const files = () => performance.getEntriesByType('resource'), whenCame = (pattern) => files().find(({ name }) => pattern.test(name))?.responseEnd;
 const gaps = [], times = {}, seconds = (ms) => (ms === undefined ? '-' : `${(ms / 1000).toFixed(2)} s`);
 let last = 0, shownAt = 0, before = 0;
@@ -29,15 +29,15 @@ after.port1.onmessage = ({ data }) => {
   if (took > Math.max(0, ...busy)) heaviest = given.join(' + ') || '-';
   busy.push(took);
 };
-// The pictures of the film (a frame of a video) and the larger ones at which it rests (a bitmap), with the ms for each
-const uploads = { VideoFrame: [], ImageBitmap: [] }, { prototype } = window.WebGL2RenderingContext ?? { prototype: {} }, { texImage2D } = prototype;
+// The pictures of the film, with the ms for each
+const uploads = [], { prototype } = window.WebGL2RenderingContext ?? { prototype: {} }, { texImage2D } = prototype;
 let given = [];
 prototype.texImage2D = function (...all) {
-  const from = performance.now(), kind = all.at(-1)?.constructor.name;
+  const from = performance.now();
   texImage2D.apply(this, all);
-  if (!uploads[kind]) return;
-  uploads[kind].push(performance.now() - from);
-  given.push(`${kind === 'VideoFrame' ? (isJapanese ? '絵' : 'picture') : (isJapanese ? '止め絵' : 'still')} ${Math.round(uploads[kind].at(-1))}`);
+  if (all.at(-1)?.constructor.name !== 'VideoFrame') return;
+  uploads.push(performance.now() - from);
+  given.push(`${isJapanese ? '絵' : 'picture'} ${Math.round(uploads.at(-1))}`);
 };
 // No frame comes while the page is not seen, and none of them is late.
 document.addEventListener('visibilitychange', () => { last = 0; });
@@ -49,7 +49,7 @@ function look(now) {
   const player = window.ngxHome.film ?? film;
   // What was there before this file came is known from the time at which its own file came.
   if (document.querySelector('.photo').dataset.came) times.photograph ??= whenCame(/\/see-/) ?? now;
-  if (player && player.shown !== 'near') times.ready ??= last ? now : whenCame(/-(small|full|fine)-\d+\./) ?? now;
+  if (player && player.shown !== 'near') times.ready ??= last ? now : whenCame(PICTURE) ?? now;
   if (player && player.time !== before) {
     moved++;
     after.port2.postMessage(now);
@@ -76,13 +76,13 @@ function look(now) {
       missing: `${Math.round((100 * missing) / Math.max(1, moved))} %`,
       fine: `${Math.round((100 * fine) / Math.max(1, moved))} %`,
       busy: `${Math.round(busy.toSorted((a, b) => a - b)[busy.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...busy))} ms`,
-      upload: Object.values(uploads).map((all) => `${Math.round(all.toSorted((a, b) => a - b)[all.length >> 1] ?? 0)} / ${Math.round(Math.max(0, ...all))} ms`).join(', '),
+      upload: `${Math.round(uploads.toSorted((a, b) => a - b)[uploads.length >> 1] ?? 0)} ms, ${Math.round(Math.max(0, ...uploads))} ms`,
       heaviest,
       work: Object.entries(player?.work ?? {}).map(([size, ms]) => `${['', 'small', 'full', 'fine'][size]} ${Math.round(ms)} ms`).join(', ') || '-',
-      loaded: `${((files().filter(({ name }) => !FILM.test(name)).reduce((sum, { transferSize }) => sum + transferSize, 0) + (player?.taken ?? 0)) / 1e6).toFixed(1)} MB, ${files().length}`,
+      loaded: `${((files().filter(({ name }) => !OWN.test(name)).reduce((sum, { transferSize }) => sum + transferSize, 0) + (player?.taken ?? 0)) / 1e6).toFixed(1)} MB, ${files().length}`,
       paint: seconds(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),
       photograph: seconds(times.photograph),
-      first: (({ startTime, responseEnd } = {}) => `${seconds(startTime)} - ${seconds(responseEnd)}`)(files().find(({ name }) => FILM.test(name))),
+      first: (({ startTime, responseEnd } = {}) => `${seconds(startTime)} - ${seconds(responseEnd)}`)(files().find(({ name }) => PICTURE.test(name))),
       ready: seconds(times.ready),
     }).map(([name, value]) => `${words[name]}  ${value}`).join('\n');
   }

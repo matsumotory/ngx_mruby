@@ -331,6 +331,7 @@ class Glow:
 
     def __init__(self, name, color, base=None, rough=0.12, tail=False):
         self.m, g = mt.material(name)
+        self.m['clear'] = base is None  # One sees through it where it does not shine.
         self.v = g.node('ShaderNodeValue')
         self.v.outputs[0].default_value = 0.0
         s = mt.Val(g, self.v.outputs[0])

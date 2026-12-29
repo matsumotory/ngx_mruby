@@ -9,7 +9,7 @@ lamp or the way changes.
 | Folder | Makes | Where the page has it |
 |---|---|---|
 | `engine/` | the photographs of the first screen: `see-*`, `gem1-*`, `seed-see-*`, `source.json` | `src/home-page/stills/` |
-| `film/` | the pictures of the way, the sharp ones at which it rests, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
+| `film/` | the pictures of the way, the shape of the machine that moves between them, before and after of each scene, and the tables for the other two paints | `src/home-page/film/` and `src/home-page/stills/panel-*` |
 | `samples/` | the round samples of the three paints: `samples.*` | `src/home-page/stills/` |
 
 All of them show the engine of `engine/model/`: its shapes, decals, paints
@@ -74,16 +74,17 @@ to a scroll position, and when the words of a scene are there.
 
 | Step | Time for a form | Writes |
 |---|---|---|
-| `times` | 10 s | `film/times-FORM.json`: when a picture is taken. They are closer where more moves. |
-| `pictures` | 2 to 3 h | `film/FORM/`, about 1400 pictures. It goes on where it stopped. |
-| `sharp` | 20 to 40 min | `film/FORM-sharp/`, larger ones for the places at which the way rests |
+| `machine` | 4 min | `FORM-machine.bin` among the files of the page: the shape of the machine with few triangles, where each part and the camera are on the whole way, and the lights that fly. The page draws the machine at every moment, and takes the colors from the pictures before and after it. |
+| `times` | 1 min | `film/times-FORM.json`: when a picture is taken. They are closer where the camera goes around the machine, so that nearly nothing is hidden in both of two pictures that follow each other, where a light comes and goes, and where the large wheel runs (`film/choose.mjs`). |
+| `pictures` | 2 h | `film/FORM/`, 592 pictures for a wide window and 696 for a tall one, of 3840 x 1920 for a wide window, without the lights that fly. It goes on where it stopped. |
+| `sharp` | 20 to 40 min | `film/FORM-sharp/`, some with more light paths, for `panel-*` and `signs` |
 | `check` | 1 min | nothing. It removes pictures that are not whole: run the two steps before it again. |
 | `first` | 1 min | `film/FORM-first/`, the first pictures with the ruby of the photograph, until the camera moves |
-| `moves` | 3 min | `film/moves-FORM.json`: how each picture lies over the next one. Between two pictures, the page moves both to the same place before it lays them over each other. |
-| `runs` | 5 min | the pictures as files of the page. A browser takes them apart a dozen at a time. |
-| `stills` | 5 min | the larger ones as AVIF, and `panel-*` |
+| `runs` | 5 min | the pictures as files of the page, six in each, and the index of all files |
+| `stills` | 5 min | `panel-*` |
 | `signs` | a few seconds | a small picture of each part of the way, all in one file |
 | `paints` | 5 min, once | the tables that turn the colors of the first paint into those of the other two |
+| `compare` | 5 min | `film/compare-FORM.jpg`: what the page draws at moments of which it has no picture, above one of Blender for each. Look at it after a change of `src/home-page/film/screen.js`, `machine.js` or the lights. |
 
 The files of `runs` are not committed here, because a clone would have every
 version of them: the host that `site/src/home-page/film/reel/source.json` names
@@ -101,8 +102,8 @@ build, and `npm run build` in a new checkout while the host does not serve them.
 | the disc with the tools at the back, and its plugs | `film/magazine.py` |
 | shapes, paints and lights that they share | `film/kit.py` |
 | from light to color, blur, glow | `film/shoot.py` |
-| the planes on which two pictures are laid over each other | `film/moves.py` |
-| where the way rests | `RESTS` in `film/times.py` |
+| the shape for the browser, and the lights that it draws | `film/machine.py` |
+| the moments for `sharp` | `RESTS` in `film/times.py` |
 | sizes, qualities, the moments of `panel-*` | `film/make.mjs` |
 
 The lines of Ruby on the machine are those of `RUBY` in
@@ -110,7 +111,7 @@ The lines of Ruby on the machine are those of `RUBY` in
 
 To judge a change, take a few small pictures: a list of times as JSON, and
 `blender -b --factory-startup -P site/art/film/pictures.py -- pc 640 320 10
-TIMES.json FOLDER`, with `WORK_DIR` set.
+TIMES.json FOLDER`, with `WORK_DIR` set. `without-lights` behind that leaves out what the page draws.
 
 ## The samples of the paints
 

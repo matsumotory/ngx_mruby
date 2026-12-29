@@ -76,10 +76,10 @@ const MAX_RUBY = 36; // characters of a line of Ruby, which has to be read on th
 const WEIGHT = {
   first: 360_000,       // until the first screen is there: HTML, styles, scripts, faces and photographs
   large: 600_000,       // the same where the window takes the largest photograph: a laptop with two pixels for one of CSS, 3840 x 2160, or a tablet
-  scripts: 28_000,      // all JavaScript for one window, with the names of the files of the film in its form
-  bundle: { small: 90_000, full: 260_000, fine: 520_000 },             // one bundle of the film
+  scripts: 34_000,      // all JavaScript for one window, with the names of the files of the film in its form
+  bundle: { small: 90_000, full: 260_000, fine: 900_000 },             // one bundle of the film
   film: { small: 5_500_000, full: 15_000_000, fine: 42_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
-  sharp: { '': 200_000, '-large': 360_000 },                           // one of the larger pictures at which the film rests
+  machine: 1_200_000,   // the shape of the machine, and where its parts are at each picture
   signs: 160_000,       // the small pictures of all parts of the film, in one file
   pictures: 10_000_000, // src/home-page/stills/, of which a reader loads a small part
 };
@@ -94,11 +94,7 @@ const STILL = {
 /** The sizes of the film, and what a browser calls its codecs */
 const KINDS = ['small', 'full', 'fine'], CODECS = { av1: /^av01\./, h265: /^hvc1\./ };
 /** The codecs of each form, the one that is tried first in front, and how many of the sizes they have. Nearly every phone plays H.265: the others get the small pictures. */
-const FILMS = { pc: ['av1 2', 'h265 2'], phone: ['h265 3', 'av1 1'] };
-/** How many of the runs of a form are there in the finest size, from the first one on. The others follow. */
-const FINE_RUNS = { pc: 0, phone: 77 };
-/** The larger pictures of each form at which it rests: a wide window with few pixels gets smaller ones */
-const SHARP = { pc: [''], phone: [''] };
+const FILMS = { pc: ['h265 3', 'av1 2'], phone: ['h265 3', 'av1 1'] };
 
 // A number with a unit of throughput or latency, or a percentage of faster
 // or slower, in English or in Japanese.
@@ -463,19 +459,13 @@ function typesIn(description) {
 /** The bundles of the film in its sizes, and what the index of each form says of them. Gives what a reader loads. */
 function checkFilm(dist, problem) {
   const folder = path.join(SITE, 'src/home-page/film'), files = (name) => (fs.existsSync(path.join(folder, name)) ? fs.readdirSync(path.join(folder, name)) : []);
-  const reel = files('reel'), sharp = files('rests'), wanted = new Set(), rests = new Set(), weights = [];
-  const restsAt = /^RESTS = \[([^\]]*)\]/m.exec(fs.readFileSync(path.join(SITE, 'art/film/times.py'), 'utf8'))[1].split(',').filter((time) => time.trim()).map(Number);
+  const reel = files('reel'), wanted = new Set(), weights = [];
   for (const [form, { shape }] of Object.entries(PICTURE)) {
     const tell = (message) => problem(`reel/${form}: ${message}`);
-    // The places at which the film rests, with a larger picture each
-    const loads = SHARP[form].map((kind) => {
-      const own = restsAt.map((time) => `${form}-${String(Math.round(time * 100)).padStart(5, '0')}${kind}.avif`), missing = own.filter((name) => !sharp.includes(name));
-      for (const name of own) rests.add(name);
-      if (missing.length) problem(`rests/ lacks ${missing.length} of the ${own.length} pictures of ${form} at which the film rests: ${missing.slice(0, 3).join(', ')}`);
-      const still = own.filter((name) => sharp.includes(name)).map((name) => length(path.join(folder, 'rests', name))), most = Math.max(0, ...still);
-      if (most > WEIGHT.sharp[kind]) problem(`rests/ has a picture of ${most} bytes for ${form}, over ${WEIGHT.sharp[kind]} (site/DESIGN.md, "The weight of the home page")`);
-      return still.reduce((sum, one) => sum + one, 0);
-    });
+    // The machine that the canvas draws between the pictures (test-home-page.mjs looks into it)
+    const name = `${form}-machine.bin`, size = reel.includes(name) ? length(path.join(folder, 'reel', name)) : Infinity;
+    wanted.add(name);
+    if (size > WEIGHT.machine) problem(`reel/${name} has ${size} bytes, over ${WEIGHT.machine}, or is missing (site/DESIGN.md, "The weight of the home page")`);
 
     // The small pictures that stand for the parts of the way
     const signs = path.join(folder, 'signs', `${form}.avif`), weight = fs.existsSync(signs) ? length(signs) : Infinity;
@@ -485,25 +475,21 @@ function checkFilm(dist, problem) {
       continue;
     }
     wanted.add(`${form}.json`);
-    const { times, runs, moves, codecs } = JSON.parse(fs.readFileSync(path.join(folder, 'reel', `${form}.json`), 'utf8'));
+    const { times, machine, runs, codecs } = JSON.parse(fs.readFileSync(path.join(folder, 'reel', `${form}.json`), 'utf8'));
     const rises = (list) => list[0] === 0 && list.every((value, i) => !i || value > list[i - 1]);
     if (!rises(times) || !(times.at(-1) > END)) tell(`its times go to ${times.at(-1)}: they do not rise from 0 to the end of the way, ${END}, and on to the answer of the ruby`);
     if (!rises(runs) || runs.at(-1) >= times.length) tell('its runs do not follow each other');
-    if (moves?.length !== times.length - 1 || moves.some((move) => move.length !== 8 || !move.every(Number.isInteger))) tell(`it does not have for each picture how it lies over the next one (art/film/moves.py)`);
+    if (machine !== size) tell(`it says that its machine has ${machine} bytes, and there are ${size}`);
     const there = Object.entries(codecs).map(([codec, kinds]) => `${codec} ${kinds.length}`);
     if (there.join() !== FILMS[form].join()) tell(`its codecs and their sizes are ${there.join(' and ')}, expected ${FILMS[form].join(' and ')}: a browser that cannot play the first one takes the second`);
     for (const [codec, kinds] of Object.entries(codecs)) {
       const totals = KINDS.slice(0, kinds.length).map((kind, k) => {
         const name = `${form}-${codec}-${kind}`, { width, height, sizes, description, ...about } = kinds[k], say = (message) => problem(`reel/${name}: ${message}`);
         if (!CODECS[codec]?.test(about.codec) || width / height !== shape) say(`it is ${about.codec} in ${width}x${height}`);
-        // The finest size has some of the runs, each with all of its pictures.
-        const has = runs.map((first, i) => sizes.slice(first, runs[i + 1])).map((run) => (run.every((one) => one > 0) ? 1 : run.some((one) => one !== 0) ? NaN : 0));
-        const wants = runs.map((_, i) => (kind !== 'fine' || i < FINE_RUNS[form] ? 1 : 0));
-        if (sizes.length !== times.length || has.join() !== wants.join()) say(`it has ${sizes.length} pictures for ${times.length} times, in the runs ${has.flatMap((one, i) => (one ? [i] : [])).join(', ')}`);
+        if (sizes.length !== times.length || !sizes.every((one) => one > 0)) say(`it has ${sizes.filter((one) => one > 0).length} pictures for ${times.length} times`);
         if (description && typesIn(description).some((type) => type === 39 || type === 40)) say('its description has the notes of the program that made it, which no browser needs (art/film/pack.mjs)');
         return runs.reduce((total, first, i) => {
           const bundle = `${name}-${String(i).padStart(2, '0')}.bin`, bytes = reel.includes(bundle) ? length(path.join(folder, 'reel', bundle)) : 0;
-          if (kind === 'fine' && i >= FINE_RUNS[form]) return total;
           wanted.add(bundle);
           if (sizes.slice(first, runs[i + 1]).reduce((sum, one) => sum + one, 0) !== bytes) say(`${bundle} has ${bytes} bytes, not those of its pictures`);
           if (bytes > WEIGHT.bundle[kind]) say(`${bundle} weighs ${bytes} bytes, over ${WEIGHT.bundle[kind]} (site/DESIGN.md, "The weight of the home page")`);
@@ -515,11 +501,11 @@ function checkFilm(dist, problem) {
       for (const [k, total] of totals.entries()) if (total > WEIGHT.film[KINDS[k]]) tell(`the whole film in ${codec} weighs ${total} bytes, ${KINDS[k]}, over ${WEIGHT.film[KINDS[k]]} (site/DESIGN.md, "The weight of the home page")`);
       weights.push(`${form} in ${codec} ${totals.map((total) => (total / 1e6).toFixed(1)).join(' or ')} MB`);
     }
-    weights.push(`and up to ${loads.map((bytes) => (bytes / 1e6).toFixed(1)).join(' or ')} MB where it rests`);
+    weights.push(`and the machine ${(size / 1e6).toFixed(1)} MB`);
   }
-  const left = [...reel.filter((name) => !wanted.has(name) && !['source.json', '.list.json'].includes(name)).map((name) => `reel/${name}`), ...sharp.filter((name) => !rests.has(name)).map((name) => `rests/${name}`)];
+  const left = reel.filter((name) => !wanted.has(name) && !['source.json', '.list.json'].includes(name)).map((name) => `reel/${name}`);
   if (left.length) problem(`nothing shows ${left.slice(0, 5).join(', ')}${left.length > 5 ? ` and ${left.length - 5} more` : ''}`);
-  const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-(av1|h265)-(small|full|fine)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
+  const built = fs.readdirSync(path.join(dist, '_astro')).filter((name) => /^(pc|phone)(-machine|-(av1|h265)-(small|full|fine)-\d+)?\.[^.]*\.?(json|bin)$/.test(name));
   if (built.length !== wanted.size) problem(`reel/: the build has ${built.length} files of the film, not ${wanted.size}`);
   return weights;
 }

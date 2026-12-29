@@ -8,8 +8,7 @@
 // index = { codec, description, width, height, times, runs: [{ first, sizes, url }] }
 //   times   the time of the film of each picture, the same in all sizes
 //   sizes   the bytes of each picture of a run
-import { FINE, FULL, SMALL, createLine, isSlow, netAhead, nextFile, runsAhead } from './line.js';
-import { FAR } from './screen.js';
+import { FAR, FINE, FULL, SMALL, createLine, isSlow, netAhead, nextFile, runsAhead } from './line.js';
 
 export async function canPlay(index) {
   if (!('VideoDecoder' in globalThis)) return false;
@@ -178,7 +177,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       if (!old || old.size < size) {
         const room = old?.room ?? free.pop() ?? screen.room();
         try {
-          screen.take(room, frame);
+          screen.take(room, frame, times[i]);
           pictures.set(i, { room, size });
         } catch (error) { // The browser cannot give a picture to WebGL.
           frame.close();
@@ -307,8 +306,6 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       next();
     },
     get: (i) => pictures.get(i)?.room,
-    /** Whether the picture at the place `i` is there as a fine one */
-    hasFine: (i) => indexes.length >= FINE && bytesOf(runOf(Math.round(i)), FINE) > 0,
     nearest: nearestTo,
     get isSlow() { return isSlow(line.rate); },
     /** The page shows its parts: what waits for the next frames of the screen is not seen any more. */

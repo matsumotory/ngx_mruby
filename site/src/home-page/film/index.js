@@ -1,6 +1,7 @@
 // The film of the home page: loads it for this window, and gives it to the player.
 import { bringFile } from './host.js';
 import { FINE, FULL, SMALL } from './line.js';
+import { readMachine } from './machine.js';
 import { createPhotoWay } from './photo-way.js';
 import { PICTURE } from './plan.js';
 import { createPlayer } from './player.js';
@@ -15,16 +16,6 @@ const TALL = matchMedia('(max-aspect-ratio: 17/20)');
 const formOf = () => (TALL.matches ? 'phone' : 'pc');
 const isShown = () => 'film' in document.documentElement.dataset;
 
-/** The sharp pictures of a form, by the time in their name: pc-02850.avif is for 28.5, and pc-02850-large.avif for a window with more pixels */
-function stillsOf(files) {
-  const stills = new Map();
-  for (const [path, url] of Object.entries(files)) {
-    const [, time, isLarge] = /-(\d+)(-large)?\.avif$/.exec(path) ?? [];
-    if (time) stills.set(time, { time: time / 100, ...stills.get(time), [isLarge ? 'large' : 'url']: url });
-  }
-  return [...stills.values()].sort((a, b) => a.time - b.time);
-}
-
 /** The index of a form. The page has asked for the one of its first window (head.js). */
 async function indexOf(form) {
   const early = window.ngxHome.index;
@@ -34,15 +25,24 @@ async function indexOf(form) {
 
 const KINDS = ['small', 'full', 'fine'];
 /**
- * The film of a form, in the first of its codecs that this browser can play, or in one that costs the device less, and
- * in the sizes that it can play. The index is { times, runs: [the first picture of each], moves: [for each picture its
- * matrix to the next one], codecs: { NAME: [small, full, fine] } }. A codec can have the first of them only, and a size
- * some of the runs only: the pictures of the others have 0 bytes in it.
+ * The film of a form. Its index is { times, machine: the bytes of its file, runs: [the first picture of each], codecs:
+ * { NAME: [small, full, fine] } }. A codec can have the first of these sizes only.
  */
 async function filmOf(form) {
   const [answer, files] = await Promise.all([indexOf(form), FILES[form]()]);
   if (!answer.ok) throw new Error(`${answer.status} for the index of the film`);
-  const { times, runs, moves, codecs } = await answer.json();
+  const { times, machine: bytes, runs, codecs } = await answer.json();
+  const [machine, best] = await Promise.all([bringMachine(files.runs[`./reel/${form}-machine.bin`], bytes), bestOf(codecs)]);
+  if (!best) return null;
+  const urlOf = (kind, n) => files.runs[`./reel/${form}-${best.name}-${kind}-${String(n).padStart(2, '0')}.bin`];
+  const indexes = best.kinds.map(({ sizes, ...about }, i) => ({
+    ...about, times,
+    runs: runs.map((first, n) => ({ first, sizes: sizes.slice(first, runs[n + 1]), url: urlOf(KINDS[i], n) })),
+  }));
+  return { indexes, signs: files.signs, machine, bytes };
+}
+/** The first of the codecs that this browser can play, or one that costs the device less, in the sizes that it can play */
+async function bestOf(codecs) {
   let best = null;
   for (const [name, all] of Object.entries(codecs)) {
     const kinds = [...all];
@@ -51,13 +51,7 @@ async function filmOf(form) {
     const isEasy = await isEasyToPlay(kinds.at(-1));
     if (!best || (isEasy && !best.isEasy)) best = { name, kinds, isEasy };
   }
-  if (!best) return null;
-  const urlOf = (kind, n) => files.runs[`./reel/${form}-${best.name}-${kind}-${String(n).padStart(2, '0')}.bin`];
-  const indexes = best.kinds.map(({ sizes, ...about }, i) => ({
-    ...about, times,
-    runs: runs.map((first, n) => ({ first, sizes: sizes.slice(first, runs[n + 1]), url: urlOf(KINDS[i], n) })),
-  }));
-  return { indexes, moves, stills: stillsOf(files.stills), signs: files.signs };
+  return best;
 }
 /** The device has a part for this codec, which saves its battery. */
 async function isEasyToPlay({ codec, width, height }) {
@@ -67,6 +61,13 @@ async function isEasyToPlay({ codec, width, height }) {
   } catch {
     return false;
   }
+}
+
+/** The shape of the machine, and where its parts are */
+async function bringMachine(url, bytes) {
+  const answer = await bringFile(url, { signal: new AbortController().signal, priority: 'high' }, bytes);
+  if (!answer.ok) throw new Error(`${answer.status} for the machine`);
+  return readMachine(answer);
 }
 
 /** How fast the line is as far as one knows: by the largest file so far, in bytes per ms, or by what the browser says */
@@ -79,8 +80,6 @@ function guessRate() {
 /** The largest size that a slow line, as the browser has seen it, and a device with little memory get */
 const largestHere = () => (/2g|3g/.test(navigator.connection?.effectiveType) ? SMALL : navigator.deviceMemory < 4 ? FULL : FINE);
 const LARGER = 1.25; // A picture may be shown so much larger than it is.
-const LARGE = 1500;  // From so many pixels on, the larger ones of the sharp pictures come.
-const WHOLE = 1.1;   // A picture that is shown so much larger than it is has all that one sees.
 
 /**
  * `windowHeight` gives the height of the window with the bars of a phone's browser. While `isTurning()`, the page has not
@@ -146,6 +145,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
       if (form !== wanted) return;
       if (!found) throw new Error('the browser cannot take the film apart');
       reel?.close();
+      screen.machine(found.machine);
       let isFirst = true;
       const onPicture = () => {
         if (isFirst) bringSigns(found.signs, reel);
@@ -153,9 +153,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
         player.wake();
       };
       reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
-      player.give({ reel, screen, stills: found.stills, moves: found.moves, form: wanted, isLarge: () => pixelsFor(wanted) > LARGE,
-        // This window gets fine pictures at this time, and they have the pixels of its screen.
-        isWhole: (time) => sizeFor(wanted, found.indexes) === FINE && found.indexes[FINE - 1].height * WHOLE >= pixelsFor(wanted) && reel.hasFine(reel.placeOf(time)) });
+      player.give({ reel, screen, form: wanted, bytes: found.bytes });
       if (scheme) paint(scheme);
     } catch (error) {
       if (form === wanted) onFail(error.message);
