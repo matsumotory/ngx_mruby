@@ -84,9 +84,12 @@ export const ASKS = {
     ]),
   },
 };
-/** What stands at the end of the page, in this order. The card of the header has the others as well (LIST). */
-export const TOPICS = ['use', 'route', 'budget', 'tools', 'install', 'docker'];
-export const LIST = [...TOPICS, 'own', 'upgrade', 'debug', 'words'];
+/**
+ * What the card of the header offers, in groups: what it is used for, how one starts, what comes later, and the reader's
+ * own words. The first ones stand at the end of the page as well.
+ */
+export const GROUPS = [['use', 'route', 'budget', 'tools'], ['install', 'docker', 'own'], ['upgrade', 'debug'], ['words']];
+export const LIST = GROUPS.flat(), TOPICS = LIST.slice(0, 6);
 /** What the button of a scene hands over */
 export const SCENE_ASKS = { route: 'route', budget: 'budget', tools: 'tools' };
 

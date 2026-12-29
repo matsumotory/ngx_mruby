@@ -816,7 +816,7 @@ because they were difficult to read. Light mode now uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text; in dark mode no color is `#000000`
 and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
-the primary action, current location and focus; it is not an annotation
+the primary action and focus; it is not an annotation
 system for code. All colors come from `tokens.css` in both themes. The home
 page has a palette of its own, the same in both themes (`data-home` in
 `tokens.css`): the black of the studio, a warm white and one gray, so that
@@ -951,17 +951,46 @@ hover. At 640px and below the header holds the logo, Docs and search beside
 the menu button (`check-styles.mjs`), and at 359px and below Docs is in the
 menu only. That width counts in the reader's text size, so at 402px it is so
 from about 115% text on, and at 320px with 200% text the logo stands without the
-name (`check-home-interaction.mjs`). The menu lists the language link first, then Docs, Releases,
-Security, Contributing and GitHub, and the theme button with its name; on
-the pages with a sidebar it is the head of the sidebar until 50em. Icons are
+name (`check-home-interaction.mjs`). The menu begins with one line of what the header
+leaves out: the language link first, GitHub, and the theme button with its name.
+On the pages with a sidebar, the sidebar is below that line until 50em, and its
+groups are the sections; on the others the links to Docs, Releases, Security and
+Contributing are. Icons are
 drawn with one line of 1.75. The search button has no visible label or
 shortcut; its name and the shortcut are given to assistive technology, and
 the shortcut works. The language link leads
 to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`).
 
+### Lists to choose from
+
+The sidebar, the menu, the outline of a page, the topics of the home page and the
+links of a footer are lists: a reader looks for one line in them. Their order comes
+from where the text stands, and not from rules, frames or signs.
+
+- **One edge.** All texts of a list begin where the logo or the heading above them
+  does, the pages of a group as well as its name. Only a second level, in the outline,
+  goes in, by 16px. An icon begins there with what one sees of it.
+- **One height.** All lines of a list are as high: 36px beside a page on a computer,
+  so that the sidebar, the notice above the title and the outline begin with one common
+  line, and 44px for a finger. A text that needs two lines has them 20px apart, much
+  closer than it is to the next text.
+- **Groups by distance.** What belongs together stands together, and 16px more than
+  between two lines lie before the next group, or less in the ruby of a low window. No
+  rule separates two lines.
+- **Two strengths.** What one can choose has the color of text. The name of an open
+  group is only a label: smaller and muted. A closed group is something to choose, too.
+- **The current line** has the weight 600 on a quiet ground, which goes out by 8px to
+  both sides of the text. The outline, where it changes while one reads, has no ground.
+- **Signs stand where they mean something.** Whether a group is open is said right behind
+  its name. The outline has no visible heading, because its first line says what it is.
+- **Links below each other.** On a phone, the links of a footer stand in two columns.
+  One after the other they broke wherever a line was full.
+
+### The footer
+
 The footer is the same on every page of the documentation, one or two lines
-without headings:
+without headings, and two columns on a phone:
 Releases, the documentation of the other version, Security, Contributing and
 `llms.txt`, then who leads the project, the copyright and the license. A
 page made from a Markdown source adds the link to it and its date. The

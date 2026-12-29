@@ -406,40 +406,30 @@ button.site-menu-button:hover {
 :root[data-theme="light"] .theme-icon-light {
   display: none;
 }
-/* The menu (SiteMenu.astro): rows 44 px high, the language link first under its
-   heading at 640 px and below */
+/* What the header of a phone leaves out, in one line above the list of the menu (SiteMenu.astro) */
 .site-menu {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-3);
 }
-.site-menu-heading {
-  margin: 0;
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  font-weight: var(--weight-current);
-  color: var(--color-text-muted);
+.site-menu-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-5);
 }
 .site-menu-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: fit-content;
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: none;
   font-size: var(--text-nav);
   color: var(--color-text-primary);
   text-decoration: none;
   cursor: pointer;
-}
-.site-menu-row[aria-current="page"] {
-  font-weight: var(--weight-current);
-  border-bottom-color: var(--color-accent);
 }
 
 /* The menu button stands where the header leaves links out, at 640 px and
@@ -447,7 +437,6 @@ button.site-menu-button:hover {
    fixed, and the header leaves its place free. */
 @media (min-width: 641px) {
   :root:not([data-has-sidebar]) button.site-menu-button,
-  .site-menu-language,
   .site-menu-more {
     display: none;
   }
@@ -537,9 +526,22 @@ button.site-menu-button:hover {
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
+/* On a phone, two columns, so that the links stand below each other, and one where the text is too large for two */
 @media (max-width: 640px) {
+  .footer-inner {
+    display: block;
+  }
+  .footer-links,
   .footer-legal {
-    margin-inline-start: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr));
+    gap: var(--space-3) var(--space-4);
+  }
+  .footer-legal {
+    margin: var(--space-5) 0 0;
+  }
+  .footer-legal p {
+    grid-column: 1 / -1;
   }
 }
 
@@ -603,61 +605,90 @@ button.site-menu-button:hover {
   --site-content-width: var(--content-width-home);
 }
 
-/* Sidebar and table of contents: navigation at 15 px; the current item is
-   text at weight 600 with a 2 px accent bottom border (site/DESIGN.md, "Color and typography", "Components and interactions") */
+/* The lists that one chooses from: the sidebar and the outline of a page (site/DESIGN.md, "Lists to choose from"). All
+   lines of a list have one height, and all of its texts begin where the logo does. The ground of the current line goes
+   out to both sides of its text. */
+:root {
+  --list-line: 44px;
+  --list-leading: calc(20 / 15);  /* The lines of one text stand closer together than two texts. */
+}
 .sidebar-content {
+  padding: var(--space-3) var(--gutter) var(--space-6);
+}
+.sidebar-content :is(.site-menu-sections, .top-level) :is(a, summary) {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--list-line);
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
   font-size: var(--text-nav);
-  line-height: var(--leading-nav);
-  padding: var(--space-5) var(--gutter) var(--space-6);
-}
-.sidebar-content a,
-.sidebar-content summary {
-  font-size: var(--text-nav);
-  line-height: var(--leading-nav);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 0;
-}
-.sidebar-content button.site-menu-row {
-  padding: var(--space-1) var(--space-2);
-}
-.sidebar-content .large {
-  font-size: var(--text-nav);
-}
-.sidebar-content [aria-current="page"],
-.sidebar-content [aria-current="page"]:hover,
-.sidebar-content [aria-current="page"]:focus {
+  line-height: var(--list-leading);
   color: var(--color-text-primary);
-  background-color: transparent;
-  font-weight: var(--weight-current);
-  width: fit-content;
-  border-bottom: 2px solid var(--color-accent);
+  text-decoration: none;
 }
-.sidebar-content .top-level > li + li {
-  margin-top: var(--space-3);
+.sidebar-content :is(a, summary):hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25em;
+}
+.sidebar-content :is(.site-menu-sections, .top-level) [aria-current="page"] {
+  background-color: var(--color-bg-tertiary);
+  font-weight: var(--weight-current);
+}
+/* Whether a group is open stands right behind its name, which is only a label while its pages are below it. */
+.sidebar-content .top-level summary {
+  gap: var(--space-1);
+}
+.sidebar-content .top-level [open] > summary {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+.sidebar-content .top-level :is(li:has(> a) + li:has(> details), li + li:has(> details[open]), li:has(> details[open]) + li) {
+  margin-top: var(--space-4);
 }
 .right-sidebar-panel {
-  padding: var(--space-6) 0 var(--space-6) var(--space-4);
+  padding: var(--space-2) 0 var(--space-6) var(--space-4);
 }
 .right-sidebar-panel .site-container {
   width: auto;
   max-width: none;
 }
 @media (min-width: 50em) {
-  .sidebar-content { padding-inline: 0 var(--space-4); }
+  :root {
+    --list-line: 36px;
+  }
+  :root[data-has-sidebar] .sidebar-pane {
+    width: calc(100% + var(--space-2));
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+  .sidebar-content {
+    padding: var(--space-2) var(--space-5) var(--space-6) var(--space-2);
+  }
+  /* With this width, the fewest names end with one or two letters on a line of their own. */
+  .sidebar-content .top-level a {
+    padding-inline-end: var(--space-6);
+  }
 }
 /* The mobile table of contents scrolls within the document region too. */
 mobile-site-toc nav {
   position: static;
   inset: auto;
 }
-.right-sidebar-panel h2 {
-  font-size: var(--text-nav);
-  margin-bottom: var(--space-2);
+mobile-site-toc summary {
+  padding-inline: var(--gutter);
 }
 site-toc a,
 mobile-site-toc a {
   font-size: var(--text-nav);
-  line-height: var(--leading-nav);
+  line-height: var(--list-leading);
+}
+site-toc a {
+  padding-block: var(--space-2);
+}
+mobile-site-toc a {
+  align-items: center;
+  min-height: 44px;
 }
 site-toc a[aria-current="true"],
 mobile-site-toc a[aria-current="true"] {

@@ -5,7 +5,7 @@
 // is opened with it, and can change it. One more card has the list of all topics,
 // which the button of the header opens (ask.js).
 import { PAGE_ACTION_LABELS } from '../../scripts/lib/page-actions.mjs';
-import { ASKS, LIST, OWN } from './asks.mjs';
+import { ASKS, GROUPS, OWN } from './asks.mjs';
 import { ICONS } from './icons.mjs';
 import { HOME } from './text.mjs';
 import { askLines } from './typeset.mjs';
@@ -35,9 +35,11 @@ const cards = [...Object.entries(ASKS[lang]).map(([name, { topic, lines }]) => (
   <div class="paper">
     <button type="button" class="shut-card" popovertarget="card-others" popovertargetaction="hide" aria-label={t.close}><Fragment set:html={ICONS.close} /></button>
     <h2 id="card-others-title">{t.others}</h2>
-    <ul class="other-asks">
-      {LIST.map((name) => <li><button type="button" data-open={name}>{name === 'words' ? t.own : ASKS[lang][name].topic}</button></li>)}
-    </ul>
+    {GROUPS.map((names) => (
+      <ul class="other-asks">
+        {names.map((name) => <li><button type="button" data-open={name}>{name === 'words' ? t.own : ASKS[lang][name].topic}</button></li>)}
+      </ul>
+    ))}
   </div>
 </section>
 <span class="sr-only" role="status" id="ask-status" data-copied={t.copied} data-select={t.select}></span>

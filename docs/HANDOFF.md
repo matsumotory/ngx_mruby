@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (13:00 JST)
+## State as of 2026-12-29 (14:10 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `657847735f`, the merge of
-  [#1121](https://github.com/matsumotory/ngx_mruby/pull/1121), when the pull
+  at `23caa52268`, the merge of
+  [#1124](https://github.com/matsumotory/ngx_mruby/pull/1124), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,8 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, on the pictures of the
-  home page.
+- Open pull requests: the one that brings this text, on the text of the menus
+  and other lists of the site ("Lists to choose from" in `site/DESIGN.md`).
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -6046,11 +6046,15 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
-- **The way around the machine on the home page.** With the pull request that
-  brings this text, its pictures have the pixels of the screen, and the browser
-  draws the machine between them. Next step: motion that is not needed goes. In
-  `site/art/film/timeline.py` and `site/src/home-page/film/plan.js`, that is the
-  timetable; `site/art/README.md` says how the pictures are made again.
+- **The way around the machine on the home page.** Since #1124, its pictures have
+  the pixels of the screen, and the browser draws the machine between them. What is
+  still soft where the camera turns is not the compression, but the blur of the
+  camera, the last number of each line of `PC` and `PHONE` in
+  `site/art/film/timeline.py`: with about a third of it, the letters on the machine
+  can be read there. Next step: the pictures with that blur, first for a phone, then
+  for a computer, with up to 10 MB more for a reader who sees the whole way. After
+  that, motion that is not needed goes. `site/art/README.md` says how the pictures are
+  made again.
 - To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
   `next` (the check reads each commit of the branch).

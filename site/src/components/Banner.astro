@@ -106,6 +106,13 @@ const note = version && unreleasedNote(version, tags);
 		.site-notices .site-banner + .site-banner {
 			margin-top: var(--space-2);
 		}
+		/* On a computer, the first line is level with those of the sidebar and of the outline
+		   (site/DESIGN.md, "Lists to choose from"). */
+		@media (min-width: 50em) {
+			.site-notices .site-banner {
+				line-height: calc(28 / 15);
+			}
+		}
 		.site-notices .site-banner :global(a) {
 			display: inline-block;
 		}

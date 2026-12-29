@@ -1,38 +1,28 @@
 ---
 import { getSiteRoute } from '../route.mjs';
 // The site's items in the menu (site/DESIGN.md, "Components and
-// interactions"): the section links and, at 640 px and below, what the
-// header leaves out: the language link first, the theme button and GitHub.
-// On pages with a sidebar the menu is the sidebar pane below 50em, and these
-// items come before the sidebar.
+// interactions"): at 640 px and below what the header leaves out, in one line,
+// the language link first. On pages with a sidebar the menu is the sidebar
+// pane below 50em, and this line comes before the sidebar, whose groups are
+// the sections. The other pages have links to them.
 import LanguageLink from './LanguageLink.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { GITHUB_URL, sectionLinks, strings, currentSection } from '../site-nav.mjs';
+import { GITHUB_URL, sectionLinks, currentSection } from '../site-nav.mjs';
 
-const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
-const t = strings(lang);
+const { locale, hasSidebar } = getSiteRoute(Astro.locals);
+const lang = locale === 'ja' ? 'ja' : 'en';
 const current = currentSection(lang, Astro.url.pathname);
 ---
 
 <div class="site-menu">
-  <section class="site-menu-language">
-    <h2 class="site-menu-heading">{t.language}</h2>
+  <div class="site-menu-more">
     <LanguageLink class="site-menu-row" />
-  </section>
-  <section class="site-menu-sections">
-    <h2 class="site-menu-heading">{t.sections}</h2>
-    <ul>
-      {
-        sectionLinks(lang).map((link) => (
-          <li>
-            <a class="site-menu-row" href={link.href} aria-current={link.key === current ? 'page' : undefined}>
-              {link.label}
-            </a>
-          </li>
-        ))
-      }
-      <li class="site-menu-more"><a class="site-menu-row github-link" href={GITHUB_URL}>GitHub</a></li>
+    <a class="site-menu-row github-link" href={GITHUB_URL}>GitHub</a>
+    <ThemeToggle row />
+  </div>
+  {!hasSidebar && (
+    <ul class="site-menu-sections">
+      {sectionLinks(lang).map((link) => <li><a href={link.href} aria-current={link.key === current ? 'page' : undefined}>{link.label}</a></li>)}
     </ul>
-  </section>
-  <div class="site-menu-more"><ThemeToggle row /></div>
+  )}
 </div>
