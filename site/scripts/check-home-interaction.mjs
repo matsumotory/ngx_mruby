@@ -362,7 +362,8 @@ async function checkFirstPaint(page, url) {
   }));
   // In a wide window it can be the title, which is there from the first paint on.
   assert.ok(isPhotograph || page.viewportSize().width > 700, 'what counts as the largest part of the first screen');
-  if (isPhotograph) assert.ok(late < 500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 500`);
+  // Half a second goes to the small blurred one, which gives way to it, and more on a busy machine.
+  if (isPhotograph) assert.ok(late < 1500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 1500`);
 }
 
 /** Each sample gives the engine its paint, and the photograph stays the one of the choice. */
@@ -1099,6 +1100,31 @@ async function checkRoute(browser, engine, route) {
     await page.waitForFunction(() => window.ngxHome.film.shown !== 'near', null, { timeout: 15_000 }).catch(() => assert.fail('no picture comes from another host'));
     assert.deepEqual([...new Set(asked.filter((address) => /\.bin$/.test(address) && !/scheme|paint/.test(address)).map((address) => new URL(address).origin))], [media.url], 'where the pictures come from');
     assert.deepEqual(errors, [], 'no page exception');
+  }, allowFilm));
+
+  // A tablet that is turned. Safari on iPadOS tells the new size of the window before its shape, for which matchMedia() still
+  // has the old answer then. Here every browser does so.
+  if (!phone) jobs.push(look(browser, at('a tablet that is turned'), { viewport: { width: 1032, height: 1244 } }, async (page) => {
+    await page.addInitScript(() => {
+      const { matchMedia } = window;
+      window.matchMedia = (query) => {
+        const list = matchMedia.call(window, query);
+        let known = list.matches;
+        list.addEventListener('change', ({ matches }) => { known = matches; });
+        return Object.defineProperty(list, 'matches', { get: () => known });
+      };
+    });
+    await page.goto(url);
+    await isOpen(page);
+    await turnTo(page, { width: 1376, height: 900 });
+    const { photo, stage, isLow } = await page.evaluate(() => {
+      const [photo, stage] = ['.photo', '.stage'].map((name) => { const { left, top, right, bottom } = document.querySelector(name).getBoundingClientRect(); return [left, top, right, bottom].map(Math.round); });
+      return { photo, stage, isLow: 'low' in document.documentElement.dataset };
+    });
+    assert.ok(!isLow && photo[0] <= 0 && photo[2] >= stage[2] && photo[3] >= stage[3], `the photograph has an edge in the window: ${photo} in ${stage}`);
+    await page.waitForTimeout(600); // The place is held for a second (page.js).
+    await goToTime(page, 42.8);
+    assert.equal(await page.evaluate(() => window.ngxHome.film.film.form), 'pc', 'the pictures of the way');
   }, allowFilm));
 
   // The parts below each other. The page has one palette: the theme of the system changes nothing, which the light one shows here.

@@ -70,7 +70,7 @@ const opened = new Promise((after) => { open = after; });
 function onShare(share) { there = Math.max(there, share); }
 function hold() {
   let shown = 0, before = performance.now();
-  setTimeout(onShare, LONGEST, 1); // On such a line the pictures go on to come on the way.
+  setTimeout(onShare, Math.max(0, LONGEST - before), 1); // On such a line the pictures go on to come on the way.
   watch.setAttribute('aria-label', watch.dataset.waits);
   (function fill() {
     const now = performance.now();
@@ -81,12 +81,11 @@ function hold() {
       stage.style.setProperty('--percent', Math.floor(100 * shown));
       if (shown < 1) return requestAnimationFrame(fill);
       dataset.loading = 'over';
-      setTimeout(() => { delete dataset.loading; }, LEAVES);
+      setTimeout(() => { delete dataset.loading; delete dataset.wanted; }, LEAVES);
     }
     watch.removeAttribute('aria-label');
     open();
-    // The click that belongs to the press may still come, and then it begins the run itself.
-    if ('wanted' in dataset) setTimeout(() => start().then(() => { if (isFilm() && !film?.player.isRunning) film?.player.toggle(); }), 100);
+    if ('wanted' in dataset) start().then(() => { if (isFilm() && !film?.player.isRunning) film?.player.toggle(); });
   })();
 }
 // For whoever loads the page again, or comes back to it (head.js)

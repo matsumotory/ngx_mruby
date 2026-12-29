@@ -573,7 +573,7 @@
     visibility: hidden;
   }
 }
-[data-film] .part[data-shown] :is(a, button, input, label) {
+[data-film] .part:is([data-shown], .see:not([style])) :is(a, button, input, label) {
   pointer-events: auto;
 }
 .words {
@@ -735,6 +735,10 @@
   [data-loading=""] .home-footer {
     display: none;
   }
+  /* Nor does the Tab key lead to a part that one cannot get to yet. */
+  [data-film][data-loading=""] .part:not(.see) {
+    visibility: hidden;
+  }
 }
 .watch .lap,
 .see .fall .grows {
@@ -749,6 +753,10 @@
 [data-loading=""][data-wanted] .watch,
 [data-loading=""] .watch:hover {
   outline-color: var(--color-text-primary);
+}
+[data-loading=""] .watch:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
 }
 [data-loading=""] .watch :is(.icon, span) {
   visibility: hidden;  /* They keep its width. */

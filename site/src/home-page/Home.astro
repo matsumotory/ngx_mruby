@@ -69,7 +69,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
       <div class="words">
         <h1 id="_top" set:html={large(t.title)} />
         {/* While the pictures of the way come, the button says how many are there (page.js, home.css). */}
-        <button type="button" class="pill watch" data-run data-waits={t.loading}>
+        <button type="button" class="pill watch" data-run data-waits={`${t.loading}: ${t.watch}`}>
           <svg class="lap" aria-hidden="true">{[16, 14, 12, 10, 8, 6, 4, 2, 7, 2].map((wide) => <rect pathLength="1" stroke-width={wide} />)}</svg>
           <Fragment set:html={ICONS.start} /><span>{t.watch}</span>
         </button>
