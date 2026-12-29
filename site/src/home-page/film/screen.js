@@ -389,7 +389,10 @@ export async function createScreen(canvas) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data.parts, ROWS, 0, gl.RGBA, gl.FLOAT, null);
       parts = { shape, buffers, places, table: new Float32Array(data.parts * ROWS * 4), times: [] }; // `times` are those that the table has.
     },
-    /** Room for a picture. `take` puts a VideoFrame there, or an ImageBitmap, and draws the map of the machine at the time of the picture. */
+    /**
+     * Room for a picture. `take` puts a VideoFrame there, or an ImageBitmap, and draws the map of the machine at the time of
+     * the picture. What it gives back says whether the graphics processor has read the frame: until then it stays open.
+     */
     room: () => ({ light: textureOf(), tint: textureOf(), map: null, width: 0, height: 0, time: null }),
     take(room, frame, time = null) {
       const width = frame.displayWidth ?? frame.width, height = frame.displayHeight ?? frame.height, halves = [[room.light, gl.R8, gl.RED, width, height], [room.tint, gl.RG8, gl.RG, width >> 1, height >> 1]];
@@ -418,6 +421,12 @@ export async function createScreen(canvas) {
       }
       room.time = time;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const read = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      return () => {
+        const isRead = gl.getSyncParameter(read, gl.SYNC_STATUS) === gl.SIGNALED;
+        if (isRead) gl.deleteSync(read);
+        return isRead;
+      };
     },
     /** Gives the memory of a room back. */
     drop({ light, tint, map: own }) {
