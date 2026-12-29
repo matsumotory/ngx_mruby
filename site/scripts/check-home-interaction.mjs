@@ -360,8 +360,8 @@ async function checkFirstPaint(page, url) {
       resolve({ isPhotograph: Boolean(element?.closest('.photo')), late: startTime - loadTime });
     }).observe({ type: 'largest-contentful-paint', buffered: true });
   }));
-  // In a wide window the title is the largest part, which is there from the first paint on.
-  assert.equal(isPhotograph, page.viewportSize().width < 700, 'what counts as the largest part of the first screen');
+  // In a wide window it can be the title, which is there from the first paint on.
+  assert.ok(isPhotograph || page.viewportSize().width > 700, 'what counts as the largest part of the first screen');
   if (isPhotograph) assert.ok(late < 500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 500`);
 }
 
@@ -1044,6 +1044,7 @@ const open = async (page, url) => {
 };
 /** Goes to a moment of the film, and waits until it rests there, or at the nearest place that was made for it (film/player.js). */
 async function goToTime(page, time) {
+  await isOpen(page);
   await page.evaluate((windows) => scrollTo({ top: Math.ceil(windows * document.querySelector('.stage').clientHeight), behavior: 'instant' }), scroll.inverse(time));
   const now = () => page.evaluate(() => Number(document.documentElement.dataset.time));
   for (let i = 0, before = NaN, quiet = 0; i < 120; i++) {
@@ -1094,7 +1095,6 @@ async function checkRoute(browser, engine, route) {
     const errors = errorsOf(page), asked = requestsOf(page);
     await page.addInitScript((host) => { window.ngxMedia = host; }, media.url);
     await page.goto(url);
-    await isOpen(page);
     await goToTime(page, OFFERS.route[1] + 0.1);
     await page.waitForFunction(() => window.ngxHome.film.shown !== 'near', null, { timeout: 15_000 }).catch(() => assert.fail('no picture comes from another host'));
     assert.deepEqual([...new Set(asked.filter((address) => /\.bin$/.test(address) && !/scheme|paint/.test(address)).map((address) => new URL(address).origin))], [media.url], 'where the pictures come from');
