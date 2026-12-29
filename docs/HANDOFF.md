@@ -118,7 +118,8 @@
   and from the site itself when that host does not send them (#1120). Since
   #1124, there are fewer and larger ones: 3840 px wide for
   a computer and 1344 px for a phone, on the whole way. Since #1138, the first screen
-  waits until all of them are there, and nothing is loaded on the way (the decision of
+  waits until all of them are there, for 15 seconds at most, and then nothing is loaded
+  on the way. Whoever comes back to a place on it does not wait (the decision of
   2026-12-29). The browser has the shape of
   the machine and draws it at the frames of the screen, with the colors of the two
   pictures between which it is.
@@ -4664,8 +4665,8 @@ checking whether a decision fits the evidence and requirements.
   the way does not wait. Rationale: the slightest hitch on the way is what one remembers
   of it, and while the pictures came on it, one could not tell the line from the device.
   It replaces what the line and the reader's pace decided before, which stays for a slow
-  line. Constraints: the photograph, the title and the header are there from the first
-  paint, and nothing on the first screen is hidden for the sake of the waiting. What
+  line. Constraints: the photograph, the title, the header and the asks are there from
+  the first paint, and none of them waits. What
   makes a device late is measured on the device, with one thing left out at a time
   (`#measure`), before anything is made lighter. Written in "The weight of the home page"
   of `site/DESIGN.md`.
@@ -6070,13 +6071,16 @@ checking whether a decision fits the evidence and requirements.
   the pixels of the screen, and the browser draws the machine between them. #1126 to
   #1142 followed: how it starts, stops and goes fast, the light that leads down on the
   first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
-  for a computer with a third of the blur of the camera (34 MB each), fewer words, a
+  for a computer with a third of the blur of the camera (35 and 36 MB), fewer words, a
   first screen that waits for all pictures, and everything that the graphics processor
-  needs once only done there. Next step: a measurement on a phone. One with 402 x 690 px
-  at 3 pixels each had 41 late frames of 2312 in a run of 40 seconds while the pictures
-  still came on the way (#1135), the longest with 99 ms. In Safari of the simulator of an
-  iPhone, with all of them there, 1 of 2393 is late. `https://ngx.mruby.org/#measure` says
-  on the phone what holds its frames up, and that is made lighter next.
+  needs once only done there. An iPhone 17 Pro (402 x 690 px at 3 pixels each) had 41 late
+  frames of 2312 in a run of 40 seconds while the pictures still came on the way (#1135),
+  the longest with 99 ms. With all of them there, `https://ngx.mruby.org/#measure` gave 48
+  of 1107 in the second half of the run, the longest with 33 ms, and none without other
+  pictures, without the machine, or with 0.7 of the pixels along each side; the words and
+  the scroll position had no part in it. The late frames are those with a new picture: the
+  page then waits 5 to 9 ms for the answer whether the graphics processor has read it.
+  Next step: do without that question, and change the number of pixels less often.
   `site/art/README.md` says how the pictures are made again.
 - To do: a line in `test/forbidden_paths.txt` for the pictures under
   `site/src/home-page/film/reel/`, which `site/.gitignore` keeps out already. It goes into
