@@ -1110,6 +1110,14 @@ leave behind has many times the slots of the others, and every later full collec
 the same nginx went through them. The weights of the cases after it are still those from
 before.
 
+The case of `event_change.rb` in which a client leaves while changed events wait to be
+written (`test/t/cases/_event_change_busy.rb`) has an nginx of its own, too. An event of
+8 MiB waits behind `limit_rate 1`, the debug log says that it has reached the write
+filter, and then the client closes the connection. The blocks of these events come from
+`malloc`, which neither the count of the request pool nor that of mruby has, so that the
+case compares the memory of the process: after four requests, sixteen more may add 32 MiB,
+and add 128 MiB when the blocks are not given back.
+
 `sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
 value other than `K/N` stops, that `test.yml` runs every part of a cell under
 valgrind, and that the longest of these parts takes at most 1.3 times the
