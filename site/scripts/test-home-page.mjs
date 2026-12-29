@@ -113,7 +113,7 @@ for (const [name, table, length] of [['the scroll position', scroll, WINDOWS], [
   }
   for (const time of steps(0, END, 480)) near(table.at(table.inverse(time)), time, 1e-6, `${name}: back to the time ${time}`);
 }
-// "Play (40 s)", says the button.
+// "40-second tour", says the button.
 assert.equal(SECONDS.toFixed(1), '40.0', `the film takes ${SECONDS} seconds, and the button says 40`);
 for (const time of steps(0, 6, 120)) assert.ok(Math.max(1 - smooth(...WORDS.see.slice(2), time), smooth(...ROUNDS, time)) > 0.5, `at ${time} there is no button that lets the page go on`);
 {
@@ -355,7 +355,8 @@ for (const lang of LANGS) {
     assert.equal(html.match(/class="phrase"/g).length, 1, 'a large line is one phrase');
     assert.equal(largeLine(line, 'answer'), html.replace('class="phrase"', 'class="phrase answer"'), 'an answer is the same line');
   }
-  for (const [name, lines] of Object.entries({ enter, ...scenes, name: end })) assert.equal(lines.length, 2, `the words of ${name} have two lines (${lang}): what it is about, and what happens`);
+  assert.equal(enter.length, 1, `the light that comes in has a name, and nothing more (${lang})`);
+  for (const [name, lines] of Object.entries({ ...scenes, name: end })) assert.equal(lines.length, 2, `the words of ${name} have two lines (${lang}): what it is about, and what happens`);
   for (const [name, { topic, lines }] of Object.entries(ASKS[lang])) {
     assert.equal(text(askLines(lines)), askText(lang, name));
     assert.ok(!/[。、.,|]/.test(topic), `the topic ${name} is a few words (${lang})`);

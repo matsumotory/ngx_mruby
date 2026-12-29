@@ -125,7 +125,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
     </section>
 
     <div class="rounds">
-      <button type="button" class="round" data-run data-idle={t.watch} data-play={t.pause} data-end={t.replay} aria-label={t.watch} title={t.watch}>
+      <button type="button" class="round" data-run data-idle={t.play} data-play={t.pause} data-end={t.replay} aria-label={t.play} title={t.play}>
         <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" pathLength="1" /></svg>
         <Fragment set:html={ICONS.start + ICONS.pause + ICONS.again} />
       </button>
