@@ -12,6 +12,9 @@
 //   data-came          on the frame of the photograph: 'lit' when it is there.
 //                      Until then one sees the small blurred picture of the
 //                      HTML (lights.js).
+//   data-loading       the first screen waits until all pictures of the way
+//                      are there (page.js), then 'over' for its last light
+//   data-wanted        the reader has pressed the button meanwhile
 //   data-scheme        the paint
 //
 // window.ngxHome is what this script and the modules of the page share.
@@ -60,6 +63,7 @@
     if (home.isStarted) return;
     delete dataset.homeScript;
     delete dataset.film;
+    delete dataset.loading;
     dataset.lights = 'done';
     home.showStills();
     // The asks that a browser without scripts shows (Handover.astro)
@@ -80,6 +84,13 @@
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
   if (!isCalm && 'VideoDecoder' in window && home.isHigh()) {
     dataset.film = '';
+    // Whoever comes back to a place further down, or by a link to the asks, goes on from there at once.
+    let place = 0;
+    try { place = performance.getEntriesByType('navigation')[0].type !== 'navigate' && Number(sessionStorage.getItem('ngx-place')); } catch { /* The browser keeps nothing for the page. */ }
+    if (!('ngxEarly' in window) && location.hash !== '#agent' && !place) dataset.loading = '';
+    // A press on the button counts from the first paint on: the run begins when all pictures are there (page.js). Safari on
+    // iOS gives no click for a tap while something on the page changes.
+    for (const press of ['click', 'pointerup']) addEventListener(press, ({ target }) => { if (dataset.loading === '' && target.closest?.('.watch')) dataset.wanted = ''; });
     if (home.media) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: home.media, crossOrigin: '' }));
     /**
      * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.

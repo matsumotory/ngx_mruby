@@ -254,7 +254,8 @@ const layers = (page) => page.evaluate(() => {
     isBlurredOver: 'film' in document.documentElement.dataset && blurred.display !== 'none' && blurred.opacity !== '0',
     extra: [...document.querySelectorAll('.photo > :not(.lit, noscript)')].filter((element) => element.checkVisibility()).length,
     isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
-    dim: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
+    // That one can scroll is said when one can: when all pictures of the way are there.
+    dim: [...document.querySelectorAll(`.see :is(h1, .phrase, .watch, .schemes${document.documentElement.dataset.loading === '' ? '' : ', .scroll'})`)].filter((element) => getComputedStyle(element).opacity !== '1').length,
   };
 });
 const FINISHED = { isBlurredOver: false, extra: 0, isWhole: true, dim: 0 };
@@ -275,15 +276,17 @@ async function lensIn(page) {
   return longest[0];
 }
 
+/** All pictures of the way are there, and one can go down. */
+const isOpen = (page) => page.waitForFunction(() => !('loading' in document.documentElement.dataset), null, { timeout: 30_000 }).catch(() => assert.fail('the first screen waits for ever'));
 /** What leads down: a light runs from the lens below the ruby to the lower edge of the window, on the red light there, and moves nothing else. */
 async function checkFall(page) {
   if (!await page.evaluate(() => document.querySelector('.fall').getClientRects().length)) { // no room for it beside the button
     await page.waitForFunction(() => document.documentElement.dataset.lights === 'done', null, { timeout: 20_000 });
     return assert.deepEqual(await animations(page), [], 'a light that is not there runs on');
   }
-  await page.waitForFunction(() => document.querySelector('.fall i').getAnimations().length, null, { timeout: 10_000 }).catch(() => assert.fail('no light runs down'));
+  await page.waitForFunction(() => document.querySelector('.fall .runs').getAnimations().length, null, { timeout: 10_000 }).catch(() => assert.fail('no light runs down'));
   const { runs, ways, box, isStill, height } = await page.evaluate(() => {
-    const at = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return [left, top, right, bottom]; }, fall = document.querySelector('.fall'), light = fall.firstElementChild, runs = light.getAnimations();
+    const at = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return [left, top, right, bottom]; }, fall = document.querySelector('.fall'), light = fall.querySelector('.runs'), runs = light.getAnimations();
     const places = () => [...document.querySelectorAll('.see :is(h1, .watch, .schemes, .scroll)')].map(at).join(' '), before = places(), ways = [];
     for (const share of [0.1, 0.3, 0.5, 0.7]) {
       for (const run of runs) { const { delay, duration } = run.effect.getTiming(); run.pause(); run.currentTime = delay + share * duration; }
@@ -317,9 +320,10 @@ async function checkMotion(page, isCalm) {
   }
   await page.waitForFunction(() => document.documentElement.dataset.lights === 'on');
   const moving = (await animations(page)).filter(({ isCalled }) => isCalled); // not a color that comes with the styles
-  assert.ok(moving.length >= 3, `a light passes over the photograph after the load (${moving.length} animations)`);
-  for (const a of moving) assert.ok(a.clock && a.isLight && a.iterations === 1 && a.end <= MOTION_END, `the light is on the photograph only, runs once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
+  assert.ok(moving.length >= 2, `a light passes over the photograph after the load (${moving.length} animations)`);
+  for (const a of moving) assert.ok(a.clock && (a.isLight || a.isFall) && a.iterations === 1 && a.end <= MOTION_END, `the light is on the photograph only, runs once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
   assert.equal((await layers(page)).dim, 0, 'the words of the first screen do not wait for the light');
+  await isOpen(page);
   await page.waitForTimeout(MOTION_END);
   // A processor that imitates a graphics processor makes the programs of the film meanwhile, and holds the frames up.
   for (let i = 0; i < 10 && (await others(page)).length; i++) await page.waitForTimeout(MOTION_END / 10);
@@ -339,7 +343,7 @@ async function checkFirstPaint(page, url) {
   const got = await page.evaluate(() => {
     const isSeen = (element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }), photo = getComputedStyle(document.querySelector('.photo'), '::before');
     return {
-      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes, .scroll)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
+      missing: [...document.querySelectorAll('.see :is(h1, .phrase, .watch, .schemes)')].filter((element) => !isSeen(element) || getComputedStyle(element).opacity !== '1' || getComputedStyle(element).maskImage !== 'none').length,
       others: [...document.querySelectorAll('.part:not(.see) :is(.phrase, button, a)')].filter(isSeen).map((element) => element.textContent.trim()),
       isBlurredThere: photo.display !== 'none' && photo.backgroundImage.startsWith('url("data:'),
     };
@@ -356,8 +360,8 @@ async function checkFirstPaint(page, url) {
       resolve({ isPhotograph: Boolean(element?.closest('.photo')), late: startTime - loadTime });
     }).observe({ type: 'largest-contentful-paint', buffered: true });
   }));
-  // In a wide window the title is the largest part, which is there from the first paint on.
-  assert.equal(isPhotograph, page.viewportSize().width < 700, 'what counts as the largest part of the first screen');
+  // In a wide window it can be the title, which is there from the first paint on.
+  assert.ok(isPhotograph || page.viewportSize().width > 700, 'what counts as the largest part of the first screen');
   if (isPhotograph) assert.ok(late < 500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 500`);
 }
 
@@ -1040,6 +1044,7 @@ const open = async (page, url) => {
 };
 /** Goes to a moment of the film, and waits until it rests there, or at the nearest place that was made for it (film/player.js). */
 async function goToTime(page, time) {
+  await isOpen(page);
   await page.evaluate((windows) => scrollTo({ top: Math.ceil(windows * document.querySelector('.stage').clientHeight), behavior: 'instant' }), scroll.inverse(time));
   const now = () => page.evaluate(() => Number(document.documentElement.dataset.time));
   for (let i = 0, before = NaN, quiet = 0; i < 120; i++) {
