@@ -15,14 +15,17 @@ require 'fileutils'
 require 'socket'
 
 class PrivateNginx
-  LIMIT = 30 # seconds for the start, for each exchange and for the stop
+  LIMIT = 30 # seconds for the start, for each exchange and for the stop; ten times as many under a runner
 
   attr_reader :dir, :log
 
-  # blocks is the configuration after the events block.
-  def initialize(name, blocks)
+  # blocks is the configuration after the events block. runner is an argv
+  # prefix, for example the suite's valgrind command, when the case needs it.
+  def initialize(name, blocks, runner: [])
     install = ENV.fetch('NGINX_INSTALL_DIR')
     @nginx = File.join(install, 'sbin', 'nginx')
+    @runner = runner
+    @limit = runner.empty? ? LIMIT : 10 * LIMIT
     @dir = File.join(install, 'private_nginx', name)
     @log = File.join(install, 'logs', "private_nginx_#{name}.error.log")
     @stderr = File.join(install, 'logs', "private_nginx_#{name}.stderr.log")
@@ -53,13 +56,13 @@ class PrivateNginx
   def start
     @pid = Process.spawn(*command, chdir: @dir, out: @stderr, err: %i[child out])
     pidfile = File.join(@dir, 'nginx.pid')
-    deadline = now + LIMIT
+    deadline = now + @limit
     until File.size?(pidfile)
       if Process.waitpid(@pid, Process::WNOHANG)
         @pid = nil
         raise "nginx ended during the start: #{describe($?)}"
       end
-      raise "nginx did not start within #{LIMIT} seconds" if now > deadline
+      raise "nginx did not start within #{@limit} seconds" if now > deadline
 
       sleep 0.05
     end
@@ -75,7 +78,7 @@ class PrivateNginx
     return nil unless @pid
 
     start = now
-    deadline = start + LIMIT
+    deadline = start + @limit
     again = 1
     signal_quit
     until Process.waitpid(@pid, Process::WNOHANG)
@@ -86,7 +89,7 @@ class PrivateNginx
       if now > deadline
         Process.kill(:KILL, @pid)
         Process.waitpid(@pid)
-        return "killed after #{LIMIT} seconds"
+        return "killed after #{@limit} seconds"
       end
       sleep 0.05
     end
@@ -97,11 +100,11 @@ class PrivateNginx
   # closes the connection.
   def exchange(sock, payload = '')
     sock.write(payload) unless payload.empty?
-    deadline = now + LIMIT
+    deadline = now + @limit
     data = ''.b
     loop do
       remaining = deadline - now
-      raise "no close from nginx within #{LIMIT} seconds" if remaining <= 0
+      raise "no close from nginx within #{@limit} seconds" if remaining <= 0
       next unless IO.select([sock], nil, nil, remaining)
 
       chunk = sock.read_nonblock(4096, exception: false)
@@ -120,7 +123,7 @@ class PrivateNginx
   end
 
   def tcp(port, host = '127.0.0.1')
-    Socket.tcp(host, port, connect_timeout: LIMIT)
+    Socket.tcp(host, port, connect_timeout: @limit)
   end
 
   # The matches of the pattern in the error log. The log also has the source
@@ -148,7 +151,7 @@ class PrivateNginx
   end
 
   def command
-    [@nginx, '-p', "#{@dir}/", '-c', @conf, '-e', @log]
+    [*@runner, @nginx, '-p', "#{@dir}/", '-c', @conf, '-e', @log]
   end
 
   def describe(status)

@@ -1104,6 +1104,12 @@ with the same code, `mcp_checks.rb` took 650 seconds in part 2 of 2 and 1249 in
 part 1 of 2. So the table has the longer time of two runs, and for the two cases
 of the next paragraph the share of it that is left.
 
+`hash_many_names.rb` has an nginx of its own (`test/conf/private/hash-many-names.conf`, on
+a UNIX socket, under `NGINX_RUNNER` as the test nginx is). The heap that its requests
+leave behind has many times the slots of the others, and every later full collection in
+the same nginx went through them. The weights of the cases after it are still those from
+before.
+
 `sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
 value other than `K/N` stops, that `test.yml` runs every part of a cell under
 valgrind, and that the longest of these parts takes at most 1.3 times the

@@ -1,15 +1,46 @@
 # A Hash takes about the same time for its String keys, for keys that hold
 # Strings and for numbers, whatever the Strings and the numbers are.
-# Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), scripts:
+# Config: test/conf/private/hash-many-names.conf (a UNIX socket), scripts:
 # test/html/hash_many_names.rb, hash_nested_keys.rb, hash_number_keys.rb,
 # hash_symbol_keys.rb and hash_equal_keys.rb.
+
+require suite_path('test/t/cases/_private_nginx.rb')
+require 'shellwords'
+
+# The large heap left by these requests dies with this nginx, so later cases
+# do not traverse its empty slots at every full collection under valgrind.
+config = File.read(suite_path('test/conf/private/hash-many-names.conf'))
+config = config.gsub('build/nginx/html/', ENV.fetch('NGINX_INSTALL_DIR') + '/html/')
+runner = Shellwords.split(ENV.fetch('NGINX_RUNNER', 'exec'))
+runner = [] if runner == ['exec']
+HASH_NAMES_NGINX = PrivateNginx.new('hash_many_names', "http { #{config} }", runner: runner)
 
 t = SimpleTest.new "ngx_mruby test: a Hash with many String keys"
 
 def hash_many_names_get(path)
-  status, raw = tcp_client(18313, "GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+  sock = HASH_NAMES_NGINX.unix('hash.sock')
+  raw = +''
+  status = nil
+  begin
+    sock.write("GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 180
+    loop do
+      remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      raise 'hash response timed out' if remaining <= 0 || !IO.select([sock], nil, nil, remaining)
+      raw << sock.readpartial(65536)
+    end
+  rescue EOFError
+    status = 'EOF'
+  rescue Errno::ECONNRESET
+    status = 'RESET'
+  ensure
+    sock.close
+  end
   [status, raw.split("\r\n\r\n", 2)[1].to_s]
 end
+
+begin
+  HASH_NAMES_NGINX.start
 
 t.assert('hash-many-names', 'a Hash takes about the same time for two groups of names') do
   status, body = hash_many_names_get('/names')
@@ -110,6 +141,15 @@ t.assert('hash-many-names', 'a Set of up to 224 elements gives them in the same 
   t.assert_equal 'web2.example,web3.example,web4.example,web1.example,web5.example', five
   t.assert_equal %w[1208662581 1902011675 3769245337], [twenty, most, arrays]
   t.assert_equal %w[500 500], [size, found]
+end
+
+ensure
+  stopped = HASH_NAMES_NGINX.stop
+end
+
+t.assert('hash-many-names', 'the private nginx exits without a sanitizer report') do
+  t.assert_equal 'exited 0', stopped
+  t.assert_nil HASH_NAMES_NGINX.sanitizer
 end
 
 t.report

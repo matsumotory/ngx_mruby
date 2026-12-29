@@ -23,6 +23,8 @@ module SuitePart
   # there) and mcp_checks.rb (1249) send fewer requests under valgrind since these
   # runs: their weights are the times with the share that is left of their time,
   # 582 of 1133 seconds and 434 of 534, measured in a container on linux/arm64.
+  # hash_many_names.rb had not got an nginx of its own then: the cases that ran
+  # after it take less time now, and keep the weights from before.
   WEIGHTS = {
     'mcp_checks.rb' => 1015,
     'event_change.rb' => 708,
