@@ -714,7 +714,10 @@ goes on by itself.
   the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
   seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
   most). Nothing flashes more than once a second.
-- **One light goes on** on the first screen: the one that runs down to the lower
+- **What comes over the line** moves the light of the first screen while it waits for the
+  pictures of the way ("The weight of the home page"). It follows softly, and never goes
+  back. The last glow of the ruby takes 0.9 seconds.
+- **One light goes on** on the first screen after that: the one that runs down to the lower
   edge of the window and says where the page goes on. It needs 2.2 seconds, and
   comes again 0.6 seconds later, until the first press, key or turn of a wheel:
   then it runs to the edge once more and does not come back (WCAG 2.2, 2.2.2).
@@ -743,10 +746,9 @@ the way and in both languages (`check-home-film.mjs`).
 
 **As fine as the screen.** The pictures are what one comes for, so all pixels of
 the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
-low for its own sake. It only may not make anyone wait: the first screen weighs
-little and comes first, and the rest comes while one looks at what is before it. A
-reader who sees all of the way on a fast line loads 45 MB at most, for which
-9 Mbit/s are enough over its 40 seconds.
+low for its own sake: 45 MB at most, which take less than 4 seconds at 100 Mbit/s.
+The first screen weighs little and comes first, and the reader looks at it while
+all the rest comes.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -798,10 +800,28 @@ they were for. Look at it before anything is made lighter: a guess at the reason
 has been wrong more than once.
 
 **The photograph comes first.** No picture of the way is asked for until it is
-there or the reader goes down. Then the first three files come, so that the first
-movement of a finger finds them, and on a fast line the small ones of the next
-twelve, because the first movement may be a flick. No more come for a reader who
-stays there.
+there or the reader does something.
+
+**All pictures come before the way opens.** The slightest hitch on the way is what
+one remembers of it. So nothing is loaded while the page moves, and what holds a
+frame up there is the device and not the line. The first screen waits for the
+pictures (`data-loading`, `head.js` and `page.js`), and what is on it anyway says how
+many are there: the ruby gets brighter, its light grows out of the lens down to the
+lower edge of the window, and a light goes round the button, which has the share in
+figures. When all are there, the button turns white, the words that one can scroll
+appear, and the light begins to run. The title, the paints, the header and the asks
+work from the start, and whoever presses the button meanwhile gets the run when it
+can begin.
+
+- The files come eight at a time, in the size of the window when all of them take 8
+  seconds at most, as far as one can tell from those that have come, and otherwise in
+  a smaller one (`bringAll()` in `film/reel.js`).
+- Nobody waits for more than 15 seconds. Then the way opens with what is there, and
+  the rest and the larger ones come on it, as described below.
+- Whoever comes back to a place further down, or by a link to the asks, goes on from
+  there at once. For them the pictures come on the way as well: the first three files
+  first, and on a fast line the small ones of the next twelve, because the first
+  movement may be a flick.
 
 **A host of their own.** The files of the way are not in the repository, and come to
 the reader of https://ngx.mruby.org from a host that is made for many large files

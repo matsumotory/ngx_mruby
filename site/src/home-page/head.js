@@ -12,6 +12,8 @@
 //   data-came          on the frame of the photograph: 'lit' when it is there.
 //                      Until then one sees the small blurred picture of the
 //                      HTML (lights.js).
+//   data-loading       the first screen waits until all pictures of the way
+//                      are there (page.js), then 'over' for its last light
 //   data-scheme        the paint
 //
 // window.ngxHome is what this script and the modules of the page share.
@@ -53,6 +55,11 @@
     },
     /** Puts the pictures of the other parts in their places. */
     showStills: fill,
+    /** How far down the page was when it was left, for a reader who loads it again or comes back to it (page.js) */
+    placeBefore: () => {
+      if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') return 0;
+      try { return Number(sessionStorage.getItem('ngx-place')); } catch { return 0; } // The browser keeps nothing for the page.
+    },
     isStarted: false, // set by page.js
   };
   // Without the module, for example on a bad connection, the page is the one without scripts.
@@ -60,6 +67,7 @@
     if (home.isStarted) return;
     delete dataset.homeScript;
     delete dataset.film;
+    delete dataset.loading;
     dataset.lights = 'done';
     home.showStills();
     // The asks that a browser without scripts shows (Handover.astro)
@@ -80,6 +88,8 @@
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
   if (!isCalm && 'VideoDecoder' in window && home.isHigh()) {
     dataset.film = '';
+    // Whoever comes back to a place further down, or by a link to the asks, goes on from there at once.
+    if (!('ngxEarly' in window) && location.hash !== '#agent' && !home.placeBefore()) dataset.loading = '';
     if (home.media) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: home.media, crossOrigin: '' }));
     /**
      * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.

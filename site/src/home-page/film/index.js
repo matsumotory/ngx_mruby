@@ -83,9 +83,10 @@ const LARGER = 1.25; // A picture may be shown so much larger than it is.
 
 /**
  * `windowHeight` gives the height of the window with the bars of a phone's browser. While `isTurning()`, the page has not
- * yet been told that it has another window. `onFail` is told why there is no film.
+ * yet been told that it has another window. `onFail` is told why there is no film. While `isHeldBack()`, the first screen
+ * waits for all pictures, and `onShare` gets the share of them that is there.
  */
-export function createFilm({ windowHeight, isTurning, onFail }) {
+export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFail }) {
   const stage = document.querySelector('.stage'), canvas = stage.querySelector('.screen'), photo = createPhotoWay(stage.querySelector('.photo'), formOf);
   const remote = createRemote(document.querySelector('.rounds'));
   const player = createPlayer({
@@ -93,6 +94,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
   });
   remote.onRun = () => {
+    if (isHeldBack()) return; // The run begins when all pictures are there (page.js).
     load();
     if (isShown()) player.toggle(); // Without a graphics processor, the page has just left it.
   };
@@ -158,6 +160,9 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
       reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, form: wanted, bytes: found.bytes });
       if (scheme) paint(scheme);
+      const own = reel;
+      if (isHeldBack()) await own.bringAll(sizeFor(wanted, found.indexes), (share) => { if (reel === own) onShare(share); });
+      if (reel === own) onShare(1);
     } catch (error) {
       if (form === wanted) onFail(error.message);
     }

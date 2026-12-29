@@ -30,7 +30,10 @@ const FLICK = 1 / 60;  // runs per ms: only a flick is so fast, for some time
 const LEAD = 30;       // ms from a picture that is asked of the decoder to the frame that shows it
 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
-const ALL_TOGETHER = 8; // files that come at the same time when all of them do
+const ALL_TOGETHER = 8; // files that come at the same time while the first screen waits for all of them
+const PATIENT = 8000;  // ms that it waits for the largest ones
+const LONGEST = 12000; // ms that it waits at all
+const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
 
 /**
  * `indexes` has that of the small pictures and those of the larger ones. `guess` is the rate of the line as far as it is
@@ -89,22 +92,32 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     next();
   }
   let isBringingAll = false;
-  /** Brings all of them in one size, several at a time. `onPart` gets the share that is there. */
-  async function bringAll(size, onPart = () => {}) {
-    const own = (run) => { let best = size; while (best > SMALL && !bytesOf(run, best)) best--; return best; };
-    const left = runs.map((_, run) => run).filter((run) => fileOf(run).size < own(run)), whole = left.reduce((sum, run) => sum + bytesOf(run, own(run)), 0);
+  /**
+   * Brings all of them before the way opens, several at a time: in this size as far as they come in time on this line, and
+   * otherwise in a smaller one. `onShare` gets the share of the runs that are there. After LONGEST the way opens all the
+   * same, and what is missing comes on it, as the larger ones of a slow line do.
+   */
+  async function bringAll(largest, onShare = () => {}) {
+    const from = performance.now(), before = taken, left = runs.map((_, run) => run), own = (run, size) => { while (size > SMALL && !bytesOf(run, size)) size--; return size; };
+    const sizeInTime = () => {
+      const passed = performance.now() - from, rate = taken > before ? (taken - before) / passed : line.rate;
+      let size = largest;
+      while (size > SMALL && rate && left.reduce((sum, run) => sum + bytesOf(run, own(run, size)), 0) / rate > PATIENT - passed) size--;
+      return size;
+    };
     let there = 0;
-    isBringingAll = true;
-    await Promise.all(Array.from({ length: ALL_TOGETHER }, async () => {
-      for (let run; !isBroken && (run = left.shift()) !== undefined;) {
-        const file = fileOf(run);
-        while (!isBroken && file.size < own(run)) {
-          if (file.coming || file.waitUntil > performance.now()) await new Promise((after) => { setTimeout(after, 30); });
-          else await bring(run, own(run));
+    const bringSome = async () => {
+      while (left.length && isBringingAll && !isBroken) {
+        const wanted = sizeInTime(), run = left.shift(), file = fileOf(run), size = own(run, wanted);
+        while (file.size < size && isBringingAll && !isBroken) {
+          if (file.coming || file.waitUntil > performance.now()) await sleep(30);
+          else await bring(run, size);
         }
-        onPart((there += bytesOf(run, own(run))) / whole);
+        onShare(++there / runs.length);
       }
-    }));
+    };
+    isBringingAll = true;
+    await Promise.race([Promise.all(Array.from({ length: ALL_TOGETHER }, bringSome)), sleep(LONGEST)]);
     isBringingAll = false;
     ask();
   }
