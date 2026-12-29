@@ -704,13 +704,13 @@ const CASES = {
   },
   async 'the measurement has all files first, and then goes on by itself, for who asks for it only'(context) {
     const page = await open(context, { url: `${home}#measure` }), says = (words, ms) => page.waitForFunction((text) => document.querySelector('#measure')?.textContent.includes(text), words, { timeout: ms }).catch(async () => assert.fail(`the measurement does not say "${words}": ${await page.locator('#measure').textContent()}`));
-    await says('1/8', 40_000);
+    await says('1/10', 40_000);
     const asked = page.asked.filter((url) => BUNDLE.test(url)).length, { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
     assert.ok(asked >= runs.length, `it has asked for ${asked} files, and there are ${runs.length} on the way`);
     await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 8, null, { timeout: 15_000 }).catch(() => assert.fail('nothing goes on by itself'));
     assert.equal(page.asked.filter((url) => BUNDLE.test(url)).length, asked, 'a file has come while it measures');
     await page.mouse.wheel(0, 10); // Whoever touches it ends the run, and the next one begins.
-    await says('2/8', 10_000);
+    await says('2/10', 10_000);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/measure\./.test(url)), 'every reader loads the measurement');
   },

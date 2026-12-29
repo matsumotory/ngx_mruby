@@ -32,6 +32,8 @@ const LEAD = 30;       // ms from a picture that is asked of the decoder to the 
 const HAND = 0.006;    // runs per ms, two thirds of a window in a second: what a finger may do next
 const ALL_TOGETHER = 8; // files that come at the same time while the first screen waits for all of them
 const PATIENT = 8000;  // ms that it waits for the largest ones
+const SPARED = 0.004;  // runs per ms, two pictures in five frames: whoever is faster can do with every other one
+const LENT = [6, 90];  // frames of the screen, and ms, for which a picture stays open after the graphics processor has got it
 const ROOMS = 18;      // pictures that are on the graphics processor at the same time: those of three runs
 const LONGEST = 12000; // ms that it waits at all
 const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
@@ -47,7 +49,10 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   const files = new Map();    // run => { size, data, coming }: the best data that is there, and the size on its way
   const pictures = new Map(); // picture => { room, size }
   const arrived = [];         // pictures that are taken apart and not yet on the graphics processor: { i, size, frame }
-  const lent = [];            // those that the graphics processor may still have to read: { frame, isRead }
+  const leftOut = new Set();  // those that were not given to the graphics processor, because the reader was fast (isSparing)
+  let isSparing = false;
+  const isFast = () => isSparing && Math.max(pace, rush) > SPARED;
+  const lent = [];            // those that the graphics processor may still have to read: { frame, since, at }
   const free = [], decoders = [], work = []; // rooms for pictures, and for each size its decoder and the ms that it needs for a run
   const runOf = (i) => {
     let run = runs.length - 1;
@@ -106,10 +111,10 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       await new Promise((after) => { requestAnimationFrame(after); });
       if (!isBringingAll || isBroken) break; // The window has got other pictures meanwhile, or the page shows its parts.
       const room = screen.room();
-      lent.push({ frame: frame.clone(), isRead: screen.take(room, frame, times[i]) });
+      screen.take(room, frame, times[i]);
       free.push(room);
     }
-    frame.close();
+    lend(frame);
     giveRestBack();
     furnished();
   }
@@ -197,6 +202,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       free.push(room);
     }
     drop(({ i }) => !wanted.has(runOf(i)));
+    for (const i of leftOut) if (!wanted.has(runOf(i))) leftOut.delete(i);
   }
   /** Gives pictures back that nobody is going to see. */
   function drop(isGone) {
@@ -206,7 +212,13 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     const i = frame.timestamp;
     if (busy?.size !== size || runOf(i) !== busy.run) return frame.close(); // of a run that nobody waits for any more
     if (isBroken || !isShown()) frame.close(); // The page has gone to its parts, and the decoder ends what it has begun.
-    else arrived.push({ i, size, frame });
+    else if (isFast() && (i - runs[busy.run].first) % 2) {
+      leftOut.add(i);
+      frame.close();
+    } else {
+      leftOut.delete(i);
+      arrived.push({ i, size, frame });
+    }
     // How long a run takes, from the pictures after its first one, which is a whole one and has waited for the decoder. The
     // last ones may wait for those before them to be shown.
     if (!busy.made) busy.first = performance.now();
@@ -233,7 +245,8 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       if (!old || old.size < size) {
         const room = old?.room ?? free.pop() ?? screen.room();
         try {
-          lent.push({ frame, isRead: screen.take(room, frame, times[i]) });
+          screen.take(room, frame, times[i]);
+          lend(frame);
           pictures.set(i, { room, size });
           if (isBringingAll && !isFurnishing) furnish(frame.clone(), i, room);
           continue;
@@ -246,11 +259,17 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     }
   }
   /**
-   * Gives those back that the graphics processor has read. It does so later than the page asks for it, and the decoder puts
-   * the next picture in the place of one that is closed: on a busy phone, a picture then had what a later one shows.
+   * The graphics processor reads a picture later than the page asks for it, and the decoder puts the next one in the place of
+   * one that is closed: on a busy phone, a picture then had what a later one shows. So each stays open for as long as the
+   * graphics processor can be behind. To ask it whether it has read one, Safari waits until it has done all that it was told
+   * before. An iPhone needed 5 to 9 ms for that with each picture, and was late with those frames.
    */
+  let frames = 0;
+  function lend(frame) { lent.push({ frame, since: frames, at: performance.now() }); }
   function giveBack() {
-    for (let n = lent.length - 1; n >= 0; n--) if (lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
+    const now = performance.now(), [most, ms] = LENT;
+    frames++;
+    while (lent.length && frames - lent[0].since > most && now - lent[0].at > ms) lent.shift().frame.close();
   }
   /** No frame of the screen gives them back any more: the page shows its parts, or another form of the pictures. */
   function giveRestBack() {
@@ -277,7 +296,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     }
     return decoders[size];
   }
-  const isThere = (i, size) => pictures.get(i)?.size >= size || arrived.some((one) => one.i === i && one.size >= size);
+  const isThere = (i, size) => pictures.get(i)?.size >= size || (leftOut.has(i) && isFast()) || arrived.some((one) => one.i === i && one.size >= size);
   const isWhole = (run, size) => {
     const { first, sizes } = runs[run];
     for (let i = first; i < first + sizes.length; i++) if (!isThere(i, size)) return false;
@@ -378,6 +397,13 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       next();
     },
     get: (i) => pictures.get(i)?.room,
+    /** The two pictures around a time, and how far it is from the one to the other. One that has been left out is passed over. */
+    around(time) {
+      const at = Math.floor(this.placeOf(time)), before = !pictures.has(at) && leftOut.has(at) ? at - 1 : at, next = Math.min(count - 1, at + 1), after = !pictures.has(next) && leftOut.has(next) ? Math.min(count - 1, next + 1) : next;
+      return { a: pictures.get(before)?.room, b: pictures.get(after)?.room, k: after > before ? (time - times[before]) / (times[after] - times[before]) : 0 };
+    },
+    /** For a comparison (measure.js) */
+    set isSparing(to) { isSparing = to; },
     nearest: nearestTo,
     get isSlow() { return isSlow(line.rate); },
     bringAll,

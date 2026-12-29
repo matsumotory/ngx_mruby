@@ -403,7 +403,7 @@ export async function createScreen(canvas) {
     },
     /**
      * Room for a picture. `take` puts a VideoFrame there, or an ImageBitmap, and draws the map of the machine at the time of
-     * the picture. What it gives back says whether the graphics processor has read the frame: until then it stays open.
+     * the picture. The graphics processor reads the frame later than this: it stays open for some frames of the screen (reel.js).
      */
     room: () => ({ light: textureOf(), tint: textureOf(), map: null, around: null, width: 0, height: 0, time: null }),
     take(room, frame, time = null) {
@@ -443,12 +443,6 @@ export async function createScreen(canvas) {
       }
       room.time = time;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const read = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      return () => {
-        const isRead = gl.isContextLost() || gl.getSyncParameter(read, gl.SYNC_STATUS) === gl.SIGNALED;
-        if (isRead) gl.deleteSync(read);
-        return isRead;
-      };
     },
     /** Gives the memory of a room back. */
     drop({ light, tint, map: own, around }) {

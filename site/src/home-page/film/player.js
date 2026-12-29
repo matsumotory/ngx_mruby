@@ -90,9 +90,9 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     if (!film) return;
     if (!view) measure();
     film.screen.resize();
-    const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time), i = Math.floor(place), k = place - i;
+    const { reel, screen, form } = film, { high, wide, above, left } = placeAt(time), place = reel.placeOf(time);
     const part = [view.width / wide, view.height / high, left / wide, above / high], turn = Math.round(place);
-    let a = reel.get(i), b = reel.get(Math.min(reel.count - 1, i + 1)), shown = k;
+    let { a, b, k: shown } = reel.around(time);
     if (!a || !b) { // They are late. The machine goes on all the same, with the colors of the nearest picture that is there.
       const near = reel.nearest(place), sign = film.signs ? signAt(time) : -1, [comes, , , goes] = Object.values(WORDS)[partAt(time)];
       // While words are there, one of another part would stand behind the wrong ones: the small picture of their part takes its
