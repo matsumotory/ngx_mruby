@@ -246,14 +246,15 @@ const animations = (page) => page.evaluate(() => document.getAnimations().map((a
   return { isCalled: a instanceof CSSAnimation, clock: a.timeline instanceof DocumentTimeline, isLight, end: Number(endTime), iterations, target: `${target.tagName} ${target.className}` };
 }));
 const layers = (page) => page.evaluate(() => {
-  const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit);
+  const lit = document.querySelector('.photo .lit'), image = lit.querySelector('img'), style = getComputedStyle(lit), blurred = getComputedStyle(document.querySelector('.photo'), '::before');
   return {
+    isBlurredOver: 'film' in document.documentElement.dataset && blurred.display !== 'none' && blurred.opacity !== '0',
     extra: [...document.querySelectorAll('.photo > :not(.lit, noscript)')].filter((element) => element.checkVisibility()).length,
     isWhole: style.visibility === 'visible' && style.maskImage === 'none' && style.opacity === '1' && image.complete && image.naturalWidth > 0,
     dim: [...document.querySelectorAll('.see .words :is(h1, .phrase, .watch, .schemes)')].filter((element) => getComputedStyle(element).opacity !== '1').length,
   };
 });
-const FINISHED = { extra: 0, isWhole: true, dim: 0 };
+const FINISHED = { isBlurredOver: false, extra: 0, isWhole: true, dim: 0 };
 
 async function checkMotion(page, isCalm) {
   if (isCalm) {
@@ -292,6 +293,17 @@ async function checkFirstPaint(page, url) {
   release();
   await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
   assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
+  // Search engines ask Chrome when the largest picture is there. One that comes from an opacity of 0 counts at its next paint only.
+  if (page.context().browser().browserType() !== chromium) return;
+  const { isPhotograph, late } = await page.evaluate(() => new Promise((resolve) => {
+    new PerformanceObserver((list) => {
+      const { element, startTime, loadTime } = list.getEntries().at(-1);
+      resolve({ isPhotograph: Boolean(element?.closest('.photo')), late: startTime - loadTime });
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  }));
+  // In a wide window the title is the largest part, which is there from the first paint on.
+  assert.equal(isPhotograph, page.viewportSize().width < 700, 'what counts as the largest part of the first screen');
+  if (isPhotograph) assert.ok(late < 500, `the photograph counts as shown ${Math.round(late)} ms after it has come, at most 500`);
 }
 
 /** Each sample gives the engine its paint, and the photograph stays the one of the choice. */
@@ -1133,6 +1145,8 @@ async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
   jobs.push(look(browser, at('the first paint'), { viewport }, (page) => checkFirstPaint(page, url)));
+  // Only Chromium says when the largest part is there, and only in a narrow window that part is the photograph.
+  if (engine === chromium) jobs.push(look(browser, `chromium ${routes[0]} ${PHONE.width}px, the first paint`, { viewport: { width: PHONE.width, height: PHONE.height } }, (page) => checkFirstPaint(page, url)));
   for (const missing of [/\/(see|gem1)-/, /\/gem1-/]) for (const reducedMotion of ['reduce', 'no-preference']) {
     jobs.push(look(browser, at(`${reducedMotion}, pictures that do not come`), { viewport, reducedMotion }, (page) => checkMissing(page, missing, url), allowFilm));
   }
