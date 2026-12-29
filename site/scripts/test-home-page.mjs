@@ -71,6 +71,7 @@ const constantOf = (name, file) => {
     assert.ok(shares.length === 2 && last >= from && last <= to && !late, `a device that needs ${takes} ms draws ${shares} of the pixels, and is late with ${(100 * late).toFixed(0)} % of its frames`);
   }
   assert.deepEqual(minutesOf((share) => shown(50 * share ** 2), { least: 0.7 }).shares, [1, 0.7], 'a computer never draws less than 0.7 of its pixels along each side');
+  assert.deepEqual(minutesOf((share) => shown(20 + 20 * share ** 2)).shares, [1, 0.5], 'a device that is late all the same, but less, gets another number of pixels twice');
   for (const [first, second] of [[26, 12], [12, 26], [40, 20]]) { // late in some scenes only, but for as long as they take
     const { late, shares } = minutesOf((share, now) => shown((now % 16 < 8 ? first : second) * share ** 2));
     assert.ok(!late && shares.length === 2, `scenes that take ${first} and ${second} ms: ${shares}, and ${(100 * late).toFixed(0)} % of the frames are late`);
@@ -79,6 +80,7 @@ const constantOf = (name, file) => {
   const busy = (share, second) => shown((second < 9 ? 50 : 12) * share ** 2);
   assert.deepEqual(minutesOf(busy).shares, [1, 0.5], 'the number of pixels changes on the way');
   assert.deepEqual(minutesOf(busy, { rests: [20, 40] }).shares, [1, 0.5, 1], 'a device that was busy when the page came gets all pixels back');
+  assert.deepEqual(minutesOf(busy, { least: 0.7, rests: [20, 40] }).shares, [1, 0.7, 1], 'so does one that was late with the fewest as well');
   assert.deepEqual(minutesOf((share) => shown(50 * share ** 2), { rests: [20, 40, 60] }).shares, [1, 0.5, 1, 0.5], 'a slow one tries them once');
 }
 

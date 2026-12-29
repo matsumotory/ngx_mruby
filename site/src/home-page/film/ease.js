@@ -17,7 +17,7 @@ const USELESS = 0.8; // of the time that a frame took with more pixels
  * up, such as a phone that saves its battery and gives 30 frames a second, and all pixels come back for good.
  */
 export function createEase(set, least = 0) {
-  let share = 1, frames = 0, all = 0, late = 0, bad = 0, sum = 0, before = Infinity, isDone = false, isAgain = false;
+  let share = 1, frames = 0, all = 0, late = 0, bad = 0, sum = 0, before = 0, isDone = false, isAgain = false;
   const go = (to) => {
     share = to;
     frames = -3; // The canvas gets another size first, which takes some time as well.
@@ -34,17 +34,20 @@ export function createEase(set, least = 0) {
       [bad, sum] = late >= MANY * LOOK ? [bad + 1, sum + all] : [0, 0];
       frames = all = late = 0;
       if (bad < LONG) return;
-      const mean = sum / (LONG * LOOK), to = Math.max(least, Math.floor(20 * share * Math.sqrt(TIME / mean)) / 20), isUseless = mean > USELESS * before;
-      isDone = isUseless || to >= share;
-      before = mean;
-      if (isUseless) go(1);
-      else if (!isDone) go(to);
+      const mean = sum / (LONG * LOOK);
+      if (share === 1) {
+        before = mean;
+        go(Math.max(least, Math.floor(20 * Math.sqrt(TIME / mean)) / 20));
+      } else { // It is late all the same.
+        isDone = true;
+        if (mean > USELESS * before) go(1);
+      }
     },
     /** The reader rests, and sees all pixels anyway. Once, the device tries to go on with them: it may have been busy with something else. */
     rest() {
-      if (isDone || isAgain || share === 1) return;
+      if (isAgain || share === 1) return;
       isAgain = true;
-      before = Infinity;
+      isDone = false;
       go(1);
     },
   };

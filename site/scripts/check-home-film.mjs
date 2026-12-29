@@ -716,7 +716,7 @@ const CASES = {
     }
     await says('おわり', 10_000);
     const table = await page.locator('#measure').textContent();
-    assert.equal(table.match(/^[.\d+]{40}$/gm)?.length, 3, `the table has no line for each run: ${table}`);
+    assert.equal(table.match(/^[.\d+]+$/gm)?.length, 3, `the table has no line for each run: ${table}`);
     const other = await open(context, { waits: true });
     assert.ok(!other.asked.some((url) => /\/measure\./.test(url)), 'every reader loads the measurement');
   },
@@ -1064,20 +1064,21 @@ const CASES = {
   async 'a run keeps the screen on, and nothing else does'(context) {
     const page = await open(context, { prepare: (tab) => tab.addInitScript(() => {
       window.lit = 0;
-      Object.defineProperty(navigator, 'wakeLock', { value: { async request() { window.lit++; return { async release() { window.lit--; } }; } } });
-    }) }), isLit = async (wanted, when) => { await page.waitForTimeout(100); assert.equal(await page.evaluate(() => window.lit), wanted, when); };
+      let wait = 120;
+      // The first lock comes later than the second one.
+      Object.defineProperty(navigator, 'wakeLock', { value: { async request() { await new Promise((after) => { setTimeout(after, wait /= 2); }); window.lit++; return { async release() { window.lit--; } }; } } });
+    }) }), isLit = async (wanted, when) => { await page.waitForTimeout(200); assert.equal(await page.evaluate(() => window.lit), wanted, when); };
     await start(page);
     await isLit(0, 'the page keeps the screen on for whoever does nothing');
     await round(page).click();
     await isLit(1, 'a phone goes dark while the page goes on by itself');
     await page.mouse.wheel(0, 10);
     await isLit(0, 'the screen stays on when the reader has stopped the run');
-    await page.evaluate(() => {
-      const button = document.querySelector('.rounds [data-run]');
-      button.click();
-      button.click();
-    });
+    const press = (times) => page.evaluate((times) => { for (let n = 0; n < times; n++) document.querySelector('.rounds [data-run]').click(); }, times);
+    await press(2);
     await isLit(0, 'the screen stays on after a run that ended at once');
+    await press(3);
+    await isLit(1, 'a phone goes dark in a run that begins right after another one');
   },
   async 'the end of the film, and again from the start'(context) {
     const page = await inFilm(context, 113);

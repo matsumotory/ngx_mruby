@@ -5,8 +5,6 @@
 //
 // To find out what it is that holds frames up, add runs that leave one thing out each, in turns with the others. That is how
 // one knows that an iPhone 17 Pro was late because the number of its pixels changed (ease.js), and not for the pictures.
-import { SECONDS } from './film/plan.js';
-
 const isJapanese = document.documentElement.lang === 'ja', say = (ja, en) => (isJapanese ? ja : en), box = document.createElement('pre');
 box.id = 'measure';
 box.style.cssText = 'position: fixed; z-index: 100; left: 8px; right: 8px; top: 72px; margin: 0; padding: 8px; font: 11px/1.55 var(--font-mono); color: var(--color-text-primary); background: color-mix(in srgb, var(--color-bg-primary) 88%, transparent); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere;';
@@ -46,10 +44,10 @@ async function measure() {
   cover.style.cssText = 'position: fixed; z-index: 99; inset: 0; width: 100%; height: 100%; opacity: 0;';
   cover.setAttribute('aria-label', say('測り始める', 'Begin'));
   document.body.append(cover);
-  tell(say('画面に1回触れると始まります。そのあと約2分、触らずに待ってください', 'Touch the screen once to begin. Then please wait for two minutes, and do not touch it'));
+  tell(say('画面に1回触れると始まります\nそのあと約2分、触らずに待ってください', 'Touch the screen once to begin.\nThen please wait for two minutes.'));
   await new Promise((after) => { cover.addEventListener('click', after, { once: true }); });
   cover.remove();
-  navigator.wakeLock?.request('screen').catch(() => {});
+  const light = navigator.wakeLock?.request('screen').catch(() => null);
 
   const name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
   Object.assign(screen, { show: timed('show', show), resize: timed('resize', resize) });
@@ -87,15 +85,15 @@ async function measure() {
   const middle = (some) => some.toSorted((a, b) => a - b)[some.length >> 1] ?? 0, longest = (some) => Math.round(Math.max(0, ...some)), frames = [];
   let usual = 0;
   const isLate = ({ gap }) => gap > 1.5 * usual;
-  /** The late frames of each second, as one sign each */
-  const strip = (all) => Array.from({ length: SECONDS }, (_, second) => { const late = all.filter((one) => isLate(one) && Math.floor(one.at) === second).length; return late > 9 ? '+' : late || '.'; }).join('');
+  /** The late frames of each second, as one sign each. A device that stands still for long takes more than the seconds of the timetable. */
+  const strip = (all) => Array.from({ length: Math.ceil(all.at(-1)?.at ?? 0) }, (_, second) => { const late = all.filter((one) => isLate(one) && Math.floor(one.at) === second).length; return late > 9 ? '+' : late || '.'; }).join('');
   for (let n = 1; n <= RUNS; n++) {
-    tell(say(`${n}/${RUNS} 触らずに待ってください`, `${n}/${RUNS} please wait, and do not touch it`));
+    tell(say(`${n}/${RUNS} 触らずに待ってください`, `${n}/${RUNS} Please wait, and do not touch the screen.`));
     const all = await run(), gaps = all.map(({ gap }) => gap);
     if (!usual) {
       usual = middle(gaps);
       lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`絵 ${(player.taken / 1e6).toFixed(1)}MB、全部読み込み済み`, `pictures ${(player.taken / 1e6).toFixed(1)} MB, all loaded`), '');
-      lines.push(say('1秒ごとの遅れたコマ (.は0、+は10以上)', 'late frames of each second (. is 0, + is 10 or more)'), Array.from({ length: SECONDS / 10 }, (_, i) => String(10 * i).padEnd(10)).join(''));
+      lines.push(say('1秒ごとの遅れたコマ (.は0、+は10以上)', 'late frames of each second (. is 0, + is 10 or more)'), Array.from({ length: Math.ceil((all.at(-1)?.at ?? 0) / 10) }, (_, i) => String(10 * i).padEnd(10)).join(''));
     }
     const late = all.filter(isLate).length;
     lines.push(strip(all), say(` 遅れたコマ ${late}/${all.length}, 最長 ${longest(gaps)}ms, 画素の変更 ${changes}回`, ` late ${late}/${all.length}, longest ${longest(gaps)} ms, the number of pixels changed ${changes} times`));
@@ -103,12 +101,13 @@ async function measure() {
     frames.push(...all.map((one, i) => ({ ...one, gap: Math.max(one.gap, all[i + 1]?.gap ?? 0) })));
   }
   // What `frame` does not have of the work is for the browser.
-  lines.push('', say('長かったコマ', 'the longest frames'), ...frames.sort((a, b) => b.gap - a.gap).slice(0, 6).map(({ gap, busy, at, time, spent: own }) => {
+  lines.push('', say('長かったコマ: 秒 (場面) 長さ | 処理 (ページの分)', 'longest frames: s (scene) length | work (of the page)'), ...frames.sort((a, b) => b.gap - a.gap).slice(0, 6).map(({ gap, busy, at, time, spent: own }) => {
     const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 3).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
-    return ` ${at.toFixed(1)}${say('秒', ' s')} (${time.toFixed(1)}): ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
+    return ` ${at.toFixed(1)} (${time.toFixed(1)}) ${Math.round(gap)}ms | ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
   }));
   lines.push('', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
   tell();
   box.dataset.done = '';
+  (await light)?.release();
 }
 measure().catch((error) => tell(`${error.name}: ${error.message}`));
