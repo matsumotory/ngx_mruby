@@ -25,7 +25,7 @@
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
 - Open pull requests: the one that brings this text, with what a review of #1136 to
-  #1142 found, and a line in `test/forbidden_paths.txt`.
+  #1142 found.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -6078,6 +6078,9 @@ checking whether a decision fits the evidence and requirements.
   iPhone, with all of them there, 1 of 2393 is late. `https://ngx.mruby.org/#measure` says
   on the phone what holds its frames up, and that is made lighter next.
   `site/art/README.md` says how the pictures are made again.
+- To do: a line in `test/forbidden_paths.txt` for the pictures under
+  `site/src/home-page/film/reel/`, which `site/.gitignore` keeps out already. It goes into
+  a pull request that changes the code or the tests, because it starts the build matrix.
 
 ## Queue
 
