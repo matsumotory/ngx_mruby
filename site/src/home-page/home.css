@@ -663,40 +663,47 @@
 .see h1 {
   grid-column: 1 / -1;
 }
-[data-film] .see[style] :is(.watch, .schemes, .scroll) {
+[data-film] .see[style] :is(.watch, .schemes, .scroll, .ray) {
   opacity: var(--k);
 }
-/* That one can go on without the button. The line beside it goes on below the window. In a wide one, the red light of the
-   engine is that line. */
+/* That one can move the engine without the button. The words stand on the edge of the title, and are quieter than all others.
+   The red light of the engine, which the title hides, comes out again beside them and goes on below the window. In a wide
+   window it does so by itself, and the words stand beside it. */
 .see .scroll {
   position: absolute;
   z-index: 1;
   left: var(--edge);
-  bottom: 0;
-  height: calc(var(--floor) + 1.25rem - 2px);
+  bottom: calc(var(--floor) - 2px);
   margin: 0;
-  padding: 0 0 0 14px;
-  color: var(--color-text-secondary);
-  font-size: min(0.875rem, 6.5vw);
+  color: var(--color-text-muted);
+  font-size: min(0.875rem, 5.4vw);
+  font-weight: 400;
   line-height: 1.25rem;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
-.see .scroll::before {
-  content: "";
+.see .ray {
   position: absolute;
-  inset: 0 auto calc(100svh - 100lvh) 0;  /* also behind a bar of the browser that goes when one scrolls */
-  width: 1px;
-  background: currentColor;
+  z-index: 1;
+  left: calc(var(--first-line) - 10px);
+  bottom: calc(100svh - 100lvh);  /* also behind a bar of the browser that goes when one scrolls */
+  width: 20px;
+  height: calc(var(--floor) + var(--scroll) - 10px + 100lvh - 100svh);
 }
-:root:not([data-film]) .see .scroll {
+[data-paint].ray {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--light-red) 10%, transparent) 25%, color-mix(in srgb, var(--light-red) 34%, transparent) 42%, var(--light-red) 46%, var(--light-red) 54%, color-mix(in srgb, var(--light-red) 34%, transparent) 58%, color-mix(in srgb, var(--light-red) 10%, transparent) 75%, transparent);
+  mask: linear-gradient(transparent, currentColor 28px);
+}
+:root:not([data-film]) .see :is(.scroll, .ray) {
   display: none;
 }
 @media (min-width: 53.75em) and (min-aspect-ratio: 4/3) {
   .see .scroll {
-    left: calc(var(--first-line) + 4px);
+    left: calc(var(--first-line) + 18px);
+    bottom: calc(var(--floor) - 2px);
     font-size: 1rem;
   }
-  .see .scroll::before {
+  .see .ray {
     display: none;
   }
 }
