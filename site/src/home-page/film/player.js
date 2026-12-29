@@ -22,7 +22,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
   let film = null, time = 0, goal = 0, movedAt = 0, last = 0, frame = 0, seconds = 0, mode = 'hand';
   let parked = null, hasSign = false; // a small picture stands for a part of the way
   let taken = 0; // the bytes that have come for the film in the other form, before the window got this one
-  const ease = createEase((share) => film.screen.ease(share));
+  let share = 1; // of the pixels along each side, while something moves (ease.js)
+  const ease = createEase((to) => { share = to; });
   const timeOfScroll = () => scroll.at(clamp(scrollY / windowHeight(), 0, WINDOWS));
   const scrollOfTime = (at) => Math.ceil(scroll.inverse(at) * windowHeight() - 0.01);
   /** Where the stage starts to leave the window */
@@ -157,6 +158,7 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     film?.reel.seek(film.reel.placeOf(time), Math.sign(time - before), mode === 'play');
     if (film && time !== before && time > 2 && !('ngxFilmAnyway' in window)) ease(passed); // The checks say how many pixels they want.
     const moved = time - before;
+    if (!('ngxFilmAnyway' in window)) film?.screen.ease(isDone ? 1 : share); // Who rests sees all pixels of the screen.
     draw(moved);
     showWords();
     dataset.time = time.toFixed(2);

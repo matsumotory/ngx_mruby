@@ -10,9 +10,10 @@
 // A picture is kept as its light in full and its color in a quarter of the pixels, as the file has it. So it takes 1.5
 // bytes a pixel and not 4: a dozen pictures of 3840 x 1920 fit into the memory of a tablet.
 import { smooth } from './curve.js';
-import { MOST_LIGHTS, ROWS, cameraAt, lightsAt, putParts } from './machine.js';
+import { MOST_LIGHTS, ROWS, cameraAt, lightsAt, putParts, seenBy } from './machine.js';
 
 const NEAR = 0.02;   // Nothing is nearer to the camera.
+const BEFORE = 0.322; // What is 25 % nearer stands before a point, and is not a part of the same thing: in powers of two.
 const ALONG = 64;    // so many places along a light at which one asks whether it is seen
 const SHUTTER = 0.4, MOST_BLUR = 0.012, JUMP = 2; // the share of a frame for which a film is open, and the longest way, of the height of the window; who goes farther in one frame jumps
 const JOIN = 17.1;   // Here the camera is in another place from one picture to the next: the middle of JOIN in art/film/timeline.py.
@@ -61,24 +62,19 @@ float edge(vec2 uv) {
 const COLORS = /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 in vec4 vA, vB; in vec3 vRoom; flat in vec3 vIsThere; out vec4 color;
-uniform sampler2D uA, uB, uColorA, uColorB, uDepthA, uDepthB; uniform float uMix, uAspect, uMoved; uniform vec2 uSize; uniform vec3 uEye;
+uniform sampler2D uA, uB, uColorA, uColorB, uDepthA, uDepthB, uAroundA, uAroundB; uniform float uMix, uAspect, uMoved; uniform vec2 uSize; uniform vec3 uEye;
 uniform sampler2D uSeen; uniform float uFloor; uniform int uCount, uDirect; uniform vec2 uSpan[${MOST_LIGHTS}], uReach[${MOST_LIGHTS}]; uniform vec4 uFrom[${MOST_LIGHTS}], uTo[${MOST_LIGHTS}], uLight[${MOST_LIGHTS}], uLine[${MOST_LIGHTS}], uPower[${MOST_LIGHTS}]; uniform vec3 uStart[${MOST_LIGHTS}], uEnd[${MOST_LIGHTS}], uTint[${MOST_LIGHTS}];
 uniform vec4 uViewA[4], uViewB[4];
 ${COMMON}
 ${VIEW}vec2 place(vec4 c) { return vec2(c.x / c.w * 0.5 + 0.5, 0.5 - 0.5 * c.y / c.w); }
 float nearAt(sampler2D map, vec2 at) { return 1.0 - textureLod(map, vec2(at.x, 1.0 - at.y), 0.0).r; } // A map has its lowest row first.
+// How near the parts around a place of a picture are (AROUND), against own, in powers of two: 0 where it is as near as that,
+// and more where it is nearer. The farthest one of those beside the place, the nearest one of them, and that a little further away
+vec3 around(sampler2D map, vec2 at, float own) { return textureLod(map, vec2(at.x, 1.0 - at.y), 0.0).rgb * 7.5 - 12.0 - log2(own); }
 // How much a point is seen in a picture: not at all behind another part, and hardly beside the edge of one, whose light covers some points around it
-float open(sampler2D map, vec2 at, float own) {
+float open(vec3 near, vec2 at) {
   if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) return 0.0;
-  vec2 e = 1.5 / vec2(textureSize(map, 0)); float low = nearAt(map, at), high = low;
-  for (int i = 0; i < 8; i++) { float t = float(i) * 0.7853982, n = nearAt(map, at + e * vec2(cos(t), sin(t))); low = min(low, n); high = max(high, n); }
-  return low > own * 1.06 ? 0.0 : low > own * 1.012 ? 0.5 : high > own * 1.25 ? 0.02 : high > own * 1.03 ? 0.35 : 1.0;
-}
-// Whether a place of the wall is so near to a part before it that the picture has the blur of that part there
-bool isBlurred(sampler2D map, vec2 at, float own) {
-  vec2 e = 8.0 / vec2(textureSize(map, 0)); float high = 0.0;
-  for (int i = 0; i < 8; i++) { float t = float(i) * 0.7853982 + 0.39; high = max(high, nearAt(map, at + e * vec2(cos(t), sin(t)))); }
-  return high > own * 1.25;
+  return near.x > 0.084 ? 0.0 : near.x > 0.0172 ? 0.5 : near.y > ${BEFORE} ? 0.02 : near.y > 0.0426 ? 0.35 : 1.0; // 6 % nearer, 1.2 %, 25 %, 3 %
 }
 // It counts for less and less towards the edge of a picture, or one would see where the picture ends.
 float inside(vec2 at) { vec2 far = min(at, 1.0 - at); return clamp(min(far.x, far.y) * 30.0, 0.01, 1.0); }
@@ -93,7 +89,7 @@ float sharp(sampler2D s, vec2 at) {
 // Where the picture moves fast, a point of the machine has the colors of the way that it goes while a frame is there, as on a
 // film. Without that, its ribs seem to jump. On the wall, the edge of the machine would leave a line beside itself.
 vec3 colorOf(sampler2D light, sampler2D tint, vec2 at, vec2 way, float isFast) {
-  float own = vIsThere.z > 0.5 ? sharp(light, at) : textureLod(light, at, 0.0).r; // A wall has nothing sharp.
+  float own = isFast >= 1.0 ? 0.0 : vIsThere.z > 0.5 ? sharp(light, at) : textureLod(light, at, 0.0).r; // A wall has nothing sharp.
   if (isFast <= 0.0) return whole(own, textureLod(tint, at, 0.0).rg);
   vec3 sum = vec3(0.0); float off = grain(gl_FragCoord.xy); // Neighbors look at other places of the way, or one would see so many edges.
   for (int i = 0; i < 7; i++) { vec2 p = at + way * ((float(i) + 0.5 + off) / 7.0 - 0.5); sum += vec3(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg) / 7.0; }
@@ -168,10 +164,11 @@ void main() {
     vec3 ray = vRoom - uEye; vec2 way = -uEye.xy; vec3 image = uEye + ray * max(1.0, dot(way, way) / max(dot(ray.xy, way), 1e-3));
     a = place(seen(image, uViewA)); b = place(seen(image, uViewB)); na = floorBefore(image, uViewA); nb = floorBefore(image, uViewB);
   }
-  float oa = canA ? open(uDepthA, a, na) : 0.0, ob = canB ? open(uDepthB, b, nb) : 0.0, wa = oa * (1.0 - uMix) * inside(a), wb = ob * uMix * inside(b); vec3 c;
+  vec3 roundA = around(uAroundA, a, na), roundB = around(uAroundB, b, nb);
+  float oa = canA ? open(roundA, a) : 0.0, ob = canB ? open(roundB, b) : 0.0, wa = oa * (1.0 - uMix) * inside(a), wb = ob * uMix * inside(b); vec3 c;
   if (max(oa, ob) > 0.3 && wa + wb > 0.0) {
     // A part that is near has gone on since then, and its blur on the wall must not stay behind: it looks like a second edge.
-    if (vIsThere.z < 0.5 && min(wa, wb) > 0.0) { bool isA = isBlurred(uDepthA, a, na), isB = isBlurred(uDepthB, b, nb); if (isA && !isB && ob > 0.3) wa *= 0.01; if (isB && !isA && oa > 0.3) wb *= 0.01; }
+    if (vIsThere.z < 0.5 && min(wa, wb) > 0.0) { bool isA = roundA.z > ${BEFORE}, isB = roundB.z > ${BEFORE}; if (isA && !isB && ob > 0.3) wa *= 0.01; if (isB && !isA && oa > 0.3) wb *= 0.01; }
     vec2 way = canA && isInB && vIsThere.z > 0.5 ? (b - a) * uMoved : vec2(0.0); float far = length(way * uSize / uFit.xy) / uSize.y, isFast = smoothstep(0.0012, 0.003, far); way *= min(1.0, ${MOST_BLUR} / max(far, 1e-5));
     wa /= wa + wb;
     c = wa > 0.996 ? colorOf(uA, uColorA, a, way, isFast) : wa < 0.004 ? colorOf(uB, uColorB, b, way, isFast) : mix(colorOf(uB, uColorB, b, way, isFast), colorOf(uA, uColorA, a, way, isFast), wa);
@@ -191,6 +188,20 @@ ${COMMON}
 void main() {
   vec3 to = uTo * vec3(uv, 1.0); vec2 at = to.xy / to.z;
   color = vec4(painted(whole(texture(uA, at).r, texture(uColorA, at).rg)) + grain(gl_FragCoord.xy) * (1.6 / 255.0), 1.0) * edge(uv);
+}`;
+// How near the parts are around each place of a map: what `around` reads. It is made once for a picture, and not for every
+// point of the window: a phone was late with half of its frames.
+const AROUND = /* glsl */`#version 300 es
+precision highp float; precision highp sampler2D;
+out vec4 color; uniform sampler2D uDepth;
+float near(vec2 way) { return 1.0 - texelFetch(uDepth, clamp(ivec2(floor(gl_FragCoord.xy + way)), ivec2(0), textureSize(uDepth, 0) - 1), 0).r; }
+void main() {
+  float low = near(vec2(0.0)), high = low, wide = low;
+  for (int i = 0; i < 8; i++) {
+    float t = float(i) * 0.7853982, n = near(1.5 * vec2(cos(t), sin(t)));
+    low = min(low, n); high = max(high, n); wide = max(wide, near(8.0 * vec2(cos(t + 0.39), sin(t + 0.39))));
+  }
+  color = vec4((log2(max(vec3(low, high, wide), 1e-5)) + 12.0) / 7.5, 1.0);
 }`;
 // Where the machine leaves a light free: a row for each light, from the first to the last place of it in the picture
 const SEEN = /* glsl */`#version 300 es
@@ -233,7 +244,8 @@ function rendererOf(gl) {
 
 /** Throws where there is no graphics processor that is fast enough. */
 export async function createScreen(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+  // On a phone the pixels are so small that nobody sees a step along an edge, and to smooth them takes a third of the time for a frame.
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: devicePixelRatio < 2.5, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
   if (!gl) throw new Error('there is no WebGL 2');
   const renderer = rendererOf(gl);
   if (/swiftshader|llvmpipe|softpipe|swrast|lavapipe|basic render|software/i.test(renderer) && !('ngxFilmAnyway' in window)) {
@@ -254,11 +266,11 @@ export async function createScreen(canvas) {
     return made;
   };
   // The programs are made beside the page. Whoever asks for one before it is ready holds the page up, also for a finger.
-  const POINT = ['aPoint', 'aDelta', 'aPart'], programs = [programOf(MACHINE, COLORS, POINT), programOf(MACHINE, NOTHING, POINT), programOf(VERTEX, FLAT, ['p']), programOf(VERTEX, SPLIT, ['p']), programOf(VERTEX, SEEN, ['p'])];
+  const POINT = ['aPoint', 'aDelta', 'aPart'], programs = [programOf(MACHINE, COLORS, POINT), programOf(MACHINE, NOTHING, POINT), programOf(VERTEX, FLAT, ['p']), programOf(VERTEX, SPLIT, ['p']), programOf(VERTEX, SEEN, ['p']), programOf(VERTEX, AROUND, ['p'])];
   const parallel = gl.getExtension('KHR_parallel_shader_compile'), isMade = (one) => !parallel || gl.isContextLost() || gl.getProgramParameter(one, parallel.COMPLETION_STATUS_KHR);
   while (!programs.every(isMade)) await new Promise((resolve) => { setTimeout(resolve, 8); });
-  const UNITS = { uA: 0, uB: 1, uDepthA: 2, uPaint: 3, uFrom: 4, uColorA: 5, uColorB: 6, uDepthB: 7, uParts: 8, uDepth: 9, uSeen: 10 }, SPARE = gl.TEXTURE4; // where a texture is filled, and a picture taken apart
-  const [colors, map, flat, split, seen] = programs.map((program) => {
+  const UNITS = { uA: 0, uB: 1, uDepthA: 2, uPaint: 3, uFrom: 4, uColorA: 5, uColorB: 6, uDepthB: 7, uParts: 8, uDepth: 9, uSeen: 10, uAroundA: 11, uAroundB: 12 }, SPARE = gl.TEXTURE4; // where a texture is filled, and a picture taken apart
+  const [colors, map, flat, split, seen, nearby] = programs.map((program) => {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || gl.getAttachedShaders(program)?.map((part) => gl.getShaderInfoLog(part)).join(' ') || 'a shader has failed');
     const at = {};
     gl.useProgram(program);
@@ -295,7 +307,7 @@ export async function createScreen(canvas) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(kind, texture);
   };
-  const now = { depth: textureOf(gl.TEXTURE_2D, gl.NEAREST), form: null }, open = textureOf(); // how near everything is at the moment, and where one sees the lights
+  const open = textureOf(); // where one sees the lights
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, ALONG, MOST_LIGHTS, 0, gl.RED, gl.UNSIGNED_BYTE, null);
   put(UNITS.uSeen, open);
   const paint = textureOf(gl.TEXTURE_3D);
@@ -393,7 +405,7 @@ export async function createScreen(canvas) {
      * Room for a picture. `take` puts a VideoFrame there, or an ImageBitmap, and draws the map of the machine at the time of
      * the picture. What it gives back says whether the graphics processor has read the frame: until then it stays open.
      */
-    room: () => ({ light: textureOf(), tint: textureOf(), map: null, width: 0, height: 0, time: null }),
+    room: () => ({ light: textureOf(), tint: textureOf(), map: null, around: null, width: 0, height: 0, time: null }),
     take(room, frame, time = null) {
       const width = frame.displayWidth ?? frame.width, height = frame.displayHeight ?? frame.height, halves = [[room.light, gl.R8, gl.RED, width, height], [room.tint, gl.RG8, gl.RG, width >> 1, height >> 1]];
       gl.activeTexture(SPARE);
@@ -416,8 +428,18 @@ export async function createScreen(canvas) {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
       if (time !== null && room.time !== time) {
-        const isNew = !room.map;
+        const isNew = !room.map, [across, down] = MAP[machine.form];
         drawMap(room.map ??= textureOf(gl.TEXTURE_2D, gl.NEAREST), isNew, time, cameraAt(machine, time));
+        room.around ??= textureOf(gl.TEXTURE_2D, gl.NEAREST);
+        put(UNITS.uFrom, room.around);
+        if (isNew) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, across, down, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bench);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room.around, 0);
+        put(UNITS.uFrom, null);
+        put(UNITS.uDepth, room.map);
+        gl.useProgram(nearby.program);
+        gl.bindVertexArray(whole);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       room.time = time;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -429,8 +451,8 @@ export async function createScreen(canvas) {
       };
     },
     /** Gives the memory of a room back. */
-    drop({ light, tint, map: own }) {
-      [light, tint, own].forEach((texture) => gl.deleteTexture(texture));
+    drop({ light, tint, map: own, around }) {
+      [light, tint, own, around].forEach((texture) => gl.deleteTexture(texture));
     },
     /** The colors of a paint as a table of STEPS x STEPS x STEPS, or null for the paint of the pictures */
     paint(table) {
@@ -460,15 +482,16 @@ export async function createScreen(canvas) {
     show({ time, a, b = a, k = 0, part, turn = 0, moved = 0, isLit = true }) {
       const camera = cameraAt(machine, time), { at } = colors, lights = isLit ? lightsAt(machine, time, camera).map(measure) : [], [w, h] = size;
       if (lights.length) {
-        drawMap(now.depth, now.form !== machine.form, time, camera);
-        now.form = machine.form;
+        // Whether a light is seen says the map of the nearer picture, from the place of its camera. The machine hardly moves
+        // between the two, and to draw it once more for this alone was half of the work of such a frame.
+        const near = k < 0.5 ? a : b, eye = cameraAt(machine, near.time), there = (point) => { const [x, y, far] = seenBy(eye, point); return [x, y, Math.max(far, NEAR)]; };
         gl.bindFramebuffer(gl.FRAMEBUFFER, bench);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, open, 0);
         gl.viewport(0, 0, ALONG, MOST_LIGHTS);
         gl.useProgram(seen.program);
-        put(UNITS.uDepth, now.depth);
+        put(UNITS.uDepth, near.map);
         gl.uniform1f(seen.at.uAspect, machine.aspect);
-        setLights(seen.at, lights);
+        setLights(seen.at, lights.map((one) => (one.kind > 3.5 ? one : { ...one, from: there(one.start), to: there(one.end) })));
         gl.bindVertexArray(whole);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -485,7 +508,7 @@ export async function createScreen(canvas) {
       }
       drawFlat(k < 0.5 ? a : b, SAME, part, turn); // It is seen through the finest gaps between the triangles.
       gl.useProgram(colors.program);
-      for (const [name, texture] of [['uA', a.light], ['uB', b.light], ['uColorA', a.tint], ['uColorB', b.tint], ['uDepthA', a.map], ['uDepthB', b.map]]) put(UNITS[name], texture);
+      for (const [name, texture] of [['uA', a.light], ['uB', b.light], ['uColorA', a.tint], ['uColorB', b.tint], ['uDepthA', a.map], ['uDepthB', b.map], ['uAroundA', a.around], ['uAroundB', b.around]]) put(UNITS[name], texture);
       gl.uniform1f(at.uMix, k);
       gl.uniform1f(at.uMoved, a.time === b.time || Math.abs(moved) > JUMP ? 0 : SHUTTER * moved / (b.time - a.time));
       gl.uniform1f(at.uSeed, turn % 64);
