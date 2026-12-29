@@ -640,6 +640,10 @@ goes on by itself.
   color rather from the picture in which no part stands right before it, where only one
   of the two is so. A part near the camera is out of focus, and covers more of the wall
   than its edge does.
+- **On a phone, little is out of focus.** The camera has a third of the blur that it had,
+  but where the picture is that of a photograph. One can read what stands on the plates,
+  and a part has an edge along which the browser can take it out of the picture. With
+  the blur, more light paths and more bytes changed nearly nothing.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it
