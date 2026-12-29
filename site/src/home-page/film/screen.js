@@ -139,7 +139,7 @@ vec3 colorOf(sampler2D light, sampler2D tint, vec2 at, vec2 way, float isFast) {
   for (int i = 0; i < 7; i++) { vec2 p = at + way * ((float(i) + 0.5 + off) / 7.0 - 0.5); sum += vec3(textureLod(light, p, 0.0).r, textureLod(tint, p, 0.0).rg) / 7.0; }
   return whole(mix(own, sum.x, isFast), sum.yz);
 }
-// What lies behind a part, from around it: in eight directions the places that show it, a little away from the edge, whose
+// What lies behind a part, from around it: of 24 places on a spiral those that show it, a little away from the edge, whose
 // blur has the color of the part. The nearest ones count for the most. The loop has no way out before its end: with one,
 // every point of the window took three times as long, also where nobody asks for this.
 vec3 beside(sampler2D map, sampler2D light, sampler2D tint, vec2 at, float own) {
@@ -254,7 +254,7 @@ const MAP = { pc: [1440, 720], phone: [640, 1280] }; // how near everything is i
 
 const TINTS = [[1, 0.97, 0.92], [1, 0.56, 0.14], [1, 0.1, 0.06], [1, 0.72, 0.6]]; // of the lights
 /** What the points of the picture need to know of a light: its line in the room, how wide it shines, and how far from it one sees anything of it */
-function measure(one) {
+export function measure(one) {
   const { kind, strength, radius, start, end, from, to, lens, blur } = one, isRing = kind % 4 > 1.5, line = isRing ? [0, 0, 0] : end.map((n, i) => n - start[i]), long = Math.hypot(...line);
   const across = Math.max((radius + blur[0]) / from[2], (radius + blur[1]) / to[2]) * lens, broad = isRing ? 0.063 * across : across;
   const glow = strength > 0.9 ? Math.log(2000 * (strength - 0.9) * Math.sinh(33.3 * broad)) / 33.3 : 0; // There the widest part of it (shown) is down to 0.0001.
@@ -264,17 +264,19 @@ function measure(one) {
 }
 
 /**
- * The lights with the strongest ones first, and how many of them light the machine up. One that gives less than an eighth of
- * the strongest one does it from the place of the nearest strong one: each takes its time at every point of the window.
+ * The lights, those first that light the machine up, and how many these are. Each of them takes its time at every point of
+ * the window. So one that gives less than a tenth of the strongest one does it from the places of the strong ones, mostly
+ * of the nearest, and one that gives less than a fifth does so in part: nothing jumps where a light gets weaker.
  */
-function sorted(all) {
-  const amount = ({ gives }) => Math.max(...gives), far = (a, b) => Math.hypot(...a.start.map((n, i) => (n + a.end[i] - b.start[i] - b.end[i]) / 2));
-  const lights = all.filter(({ kind }) => kind < 3.5).map((one) => ({ ...one, gives: [...one.gives] })).sort((a, b) => amount(b) - amount(a)), least = amount(lights[0] ?? { gives: [0] }) / 8, strong = lights.filter((one) => amount(one) >= least).length;
-  for (const weak of lights.slice(strong)) {
-    const nearest = lights.slice(0, strong).reduce((a, b) => (far(b, weak) < far(a, weak) ? b : a));
-    weak.gives.forEach((n, i) => { nearest.gives[i] += n; });
-  }
-  return { lights: [...lights, ...all.filter(({ kind }) => kind > 3.5)], strong };
+export function sorted(all) {
+  const lights = all.filter(({ kind }) => kind < 3.5), amount = ({ gives }) => Math.max(...gives), most = Math.max(1e-9, ...lights.map(amount)), own = lights.map((one) => smooth(0.1, 0.2, amount(one) / most));
+  const far = (a, b) => a.start.reduce((sum, n, i) => sum + (n + a.end[i] - b.start[i] - b.end[i]) ** 2, 0.01), given = lights.map(() => [0, 0, 0]); // the square of twice the distance
+  lights.forEach((one, i) => {
+    const near = lights.map((other, j) => (i === j ? 0 : own[j] / far(one, other))), sum = near.reduce((a, b) => a + b, 0) || 1;
+    near.forEach((share, j) => one.gives.forEach((n, color) => { given[j][color] += n * (i === j ? own[i] : (1 - own[i]) * share / sum); }));
+  });
+  const order = lights.map((one, i) => ({ ...one, gives: given[i], own: own[i] })).sort((a, b) => b.own - a.own);
+  return { lights: [...order, ...all.filter(({ kind }) => kind > 3.5)], strong: order.filter((one) => one.own > 0).length };
 }
 
 /** The name of what draws. Chromium and Safari tell it through an extension only, and Firefox warns where a page asks for that one. */
@@ -586,7 +588,7 @@ export async function createScreen(canvas) {
       this.resize();
       const part = [1, 1, 0, 0], at = (time) => ({ ...room, time });
       let flies = 0;
-      while (flies < JOIN && !lightsAt(machine, flies, cameraAt(machine, flies)).length) flies += 0.2;
+      while (flies < JOIN && !lightsAt(machine, flies, cameraAt(machine, flies)).some(({ kind }) => kind < 3.5)) flies += 0.2; // and not its image in the floor only
       this.show({ time: flies, a: at(flies - 0.1), b: at(flies + 0.1), k: 0.5, part });
       this.show({ time: JOIN, a: at(JOIN - 0.1), b: at(JOIN + 0.1), k: 0.5, part });
     },

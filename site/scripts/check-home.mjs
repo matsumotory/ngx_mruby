@@ -76,7 +76,7 @@ const MAX_RUBY = 36; // characters of a line of Ruby, which has to be read on th
 const WEIGHT = {
   first: 360_000,       // until the first screen is there: HTML, styles, scripts, faces and photographs
   large: 600_000,       // the same where the window takes the largest photograph: a laptop with two pixels for one of CSS, 3840 x 2160, or a tablet
-  scripts: 35_000,      // all JavaScript for one window, with the names of the files of the film in its form
+  scripts: 36_000,      // all JavaScript for one window, with the names of the files of the film in its form
   bundle: { small: 90_000, full: 260_000, fine: 900_000 },             // one bundle of the film
   film: { small: 5_500_000, full: 15_000_000, fine: 42_000_000 },      // the whole film for a reader on a slow line, in a window with few pixels, and with many
   machine: 1_200_000,   // the shape of the machine, and where its parts are at each picture

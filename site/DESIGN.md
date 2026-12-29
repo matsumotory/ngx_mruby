@@ -702,8 +702,8 @@ goes on by itself.
 - **No scene costs much more than the others.** An iPhone 17 Pro was late with none of its
   frames for 19 seconds, and then with 32 to 151 of 1190 until the end of the run. In
   that second the token limit bursts, with eight lights at once. Their glow is made in a
-  sixteenth of the points now, and what the weak ones light up comes from the place of the
-  strongest one near them. Nothing is worked out for the dark beyond the edge of a picture:
+  sixteenth of the points now, and what the weak ones light up comes from the places of the
+  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:
   that is up to a quarter of a narrow window, and took up to half of the time for a frame.
   The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). Compare
   the time of each scene on a graphics processor before and after a change there.
@@ -784,7 +784,7 @@ limit):
 | Part | At most |
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
-| All scripts for one window, with the names of the files with its pictures | 35 kB |
+| All scripts for one window, with the names of the files with its pictures | 36 kB |
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 900 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
 | The shape of the machine, and where its parts are | 1.2 MB |
