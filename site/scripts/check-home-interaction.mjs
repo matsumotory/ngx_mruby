@@ -277,7 +277,10 @@ async function lensIn(page) {
 
 /** What leads down: a light runs from the lens below the ruby to the lower edge of the window, on the red light there, and moves nothing else. */
 async function checkFall(page) {
-  if (!await page.evaluate(() => document.querySelector('.fall').getClientRects().length)) return; // no room for it beside the button
+  if (!await page.evaluate(() => document.querySelector('.fall').getClientRects().length)) { // no room for it beside the button
+    await page.waitForFunction(() => document.documentElement.dataset.lights === 'done', null, { timeout: 20_000 });
+    return assert.deepEqual(await animations(page), [], 'a light that is not there runs on');
+  }
   await page.waitForFunction(() => document.querySelector('.fall i').getAnimations().length, null, { timeout: 10_000 }).catch(() => assert.fail('no light runs down'));
   const { runs, ways, box, isStill, height } = await page.evaluate(() => {
     const at = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return [left, top, right, bottom]; }, fall = document.querySelector('.fall'), light = fall.firstElementChild, runs = light.getAnimations();

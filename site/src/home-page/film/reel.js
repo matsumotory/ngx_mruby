@@ -193,10 +193,10 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
    * Gives those back that the graphics processor has read. It does so later than the page asks for it, and the decoder puts
    * the next picture in the place of one that is closed: on a busy phone, a picture then had what a later one shows.
    */
-  function giveBack(isAll = false) {
-    for (let n = lent.length - 1; n >= 0; n--) if (isAll || lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
+  function giveBack() {
+    for (let n = lent.length - 1; n >= 0; n--) if (lent[n].isRead()) lent.splice(n, 1)[0].frame.close();
   }
-  /** The page shows its parts now, and no frame of the screen gives them back any more. */
+  /** No frame of the screen gives them back any more: the page shows its parts, or another form of the pictures. */
   function giveRestBack() {
     giveBack();
     if (lent.length) setTimeout(giveRestBack, 50);
@@ -337,7 +337,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
     close() {
       isBroken = true;
       drop(() => true);
-      giveBack(true);
+      giveRestBack();
       for (const { stopper } of files.values()) stopper?.abort();
       for (const decoder of decoders) if (decoder && decoder.state !== 'closed') decoder.close();
       for (const { room } of pictures.values()) screen.drop(room);

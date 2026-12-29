@@ -181,7 +181,7 @@ motion:
     duration: 360ms
     repeat: 1
   play:
-    duration: 61500ms
+    duration: 40000ms
     repeat: 1
   answer:
     duration: 1529ms
@@ -314,7 +314,7 @@ From the first screen to the last one the page is one work: one machine, one
 light and one camera that goes around the machine and comes to its ruby. It is
 a page that one scrolls, not a video: the pictures go on with the scroll
 position, forwards and back, as fast as the reader likes. A button lets the
-page go on by itself, through all of it in a minute. Every moment has the
+page go on by itself, through all of it in 40 seconds. Every moment has the
 quality of the first photograph, so all pictures are rendered from one model,
 and none is drawn while the page is read.
 
@@ -377,8 +377,8 @@ One machine, whose pictures go on with the scroll position. From the top:
    the left edge, the end of the title, and the red light that falls from the engine. That
    light is what leads down. It goes on behind the title to the lower edge of the window,
    and a brighter one runs down in it, again and again, out of the lens below the ruby. On
-   a phone it is the line between two columns. On its left is the button 約1分で見る, Play
-   (1 min), which lets the page go on by itself. On its right are the three paints and,
+   a phone it is the line between two columns. On its left is the button 40秒で見る, Play
+   (40 s), which lets the page go on by itself. On its right are the three paints and,
    below them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll
    to move it). In a wide window the title and the button stand beside the engine, and the
    quiet words at the light, near the lower edge.
@@ -648,6 +648,13 @@ goes on by itself.
   have made. What stands before a light hides it, and its glow with it. Right before the
   camera a light comes out of the dark, with a soft edge: there, one was wider than the
   window for five frames, which looked like a flash.
+- **Whatever flies is gone before the time goes slower.** The run nearly stops where one
+  reads. What a closed intake threw back was in the air then, for four seconds at a
+  fiftieth of its speed, and looked like pictures that come late. Now it bursts at its own
+  speed, in half a second, and the time goes slower when nothing flies any more. The
+  picture itself goes on a little towards the reader meanwhile (`nearerAt` in
+  `film/plan.js`), so that it does not look stopped. `test-home-page.mjs` fails when a
+  light is there while the run is slower than a third of its mean speed.
 - **The floor is a mirror.** What one sees in it moves as the machine behind it would, and
   not as the floor, or it would be there twice between two pictures.
 - **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
@@ -674,23 +681,24 @@ goes on by itself.
   another part comes back until the pictures of the way are there again.
 - **Nobody passes by an answer, and nothing hangs.** Where something has happened,
   the way is slower, for who scrolls and for who lets the page go on by itself. An
-  answer stays for at least a third of a window of scrolling and 2 seconds, and the
-  button below it for 0.4 to 0.55 of a window and 2.4 to 3.4 seconds
+  answer stays for at least a third of a window of scrolling and 1.4 seconds, and the
+  button below it for 0.4 to 0.55 of a window and 1.2 to 1.7 seconds
   (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
   nothing moves thinks that the page hangs. So something always goes on: a light is
   on its way, and the page itself moves towards the pictures by up to 4.5 % while
   their camera hardly does (`NEARER` in `film/plan.js`). Where a window has no room
   for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
-  it as it was for 1.5 seconds, its letter turns, the new line is there alone for
-  a second, and only then the heading goes on. It can be read for a second before
+  it as it was for a second, its letter turns, the new line is there alone for half
+  a second, and only then the heading goes on. It can be read for 0.7 seconds before
   the camera moves away. A letter that turns while a line of words comes is not
   seen, and neither are the words. While the reader reads the machine, the first
   line of the heading steps back to 0.6 of its light, or it would be the brightest
   thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  61.5 seconds. A wheel, a finger, a key, a press anywhere, the same button or a
+  40 seconds. It once took a minute, and a reader waited at two lines that are read in a
+  second. Whoever wants to look longer stops it. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
   how far one has come.
@@ -731,7 +739,7 @@ the screen are drawn, on a computer, a tablet and a phone. The weight is not kep
 low for its own sake. It only may not make anyone wait: the first screen weighs
 little and comes first, and the rest comes while one looks at what is before it. A
 reader who sees all of the way on a fast line loads 45 MB at most, for which
-5.9 Mbit/s are enough over its 61.5 seconds.
+9 Mbit/s are enough over its 40 seconds.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):

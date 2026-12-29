@@ -226,12 +226,13 @@ def state(t, form):
     fly(0, 54.4, 55.8, 5, bend=side)
     fly(0, 57.7, 59.1, 5, bend=side)
     fly(0, 63.5, 65.2, 5, stop=0.20, bend=side) if t < 65.2 else None
-    if 65.2 <= t < 68.4:
+    # What the closed intake throws back is gone when the film slows down for the words (PLAY in pace.mjs). Something that
+    # flies while the time gets slower looks like a picture that jerks.
+    if 65.2 <= t < 66.25:
         q = t - 65.2
-        s['splash'] = (1.5 * (1 - math.exp(-3.2 * q)), 9 * math.exp(-4.5 * q) if q < 1.1 else 0)
-        s['embers'] = [
-            ((0.16, 0.05, 1), 0.15 + 2.6 * q**0.85, 7 * (1 - smooth(1.4, 3.0, q)), 0.55 + 0.35 * min(q, 1), 1.5)
-        ] + [
+        there = 1 - smooth(0.6, 1.0, q)
+        s['splash'] = (1.5 * (1 - math.exp(-3.2 * q)), 9 * math.exp(-4.5 * q) * there)
+        s['embers'] = [((0.16, 0.05, 1), 0.15 + 2.6 * q**0.85, 7 * there, 0.55 + 0.35 * min(q, 1), 1.5)] + [
             (
                 (math.cos(a) * w, math.sin(a) * w, 1),
                 0.05 + 1.1 * (1 - math.exp(-2.2 * q)),
@@ -270,8 +271,6 @@ def state(t, form):
             stream(k_, t0, t0 + 1.3, t0 + 1.6, 0.8, 6.5)
         for k_ in range(4):
             stream(k_, 106.2 + 0.05 * k_, 107.35, 108.75, 5.4, 10.0, 1.7)
-        for k_, t0 in ((1, 110.0), (2, 110.9), (0, 111.7)):
-            stream(k_, t0, t0 + 1.4, t0 + 1.75, 0.7, 5.5)
     s['comets'] = c[-12:]
     s['bars'] = dict(
         route=k(t, (22.8, 0), (26.0, 1), (45.0, 1), (47.0, 0)),

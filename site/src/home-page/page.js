@@ -63,7 +63,7 @@ async function prepare() {
  * Which part the reader sees, how far it is above the middle of the window, and in the film its time. TIMES has a good
  * time of each part, and FROM the one at which it begins.
  */
-const TIMES = [0, 42.8, 65.55, 86.4, 95.6, 120], FROM = [0, 21, 48, 75, 90, 108];
+const TIMES = [0, 42.8, 66.6, 86.4, 95.6, 120], FROM = [0, 21, 48, 75, 90, 108];
 function look() {
   if (isFilm()) {
     const time = film?.player.place ?? 0;
@@ -156,19 +156,21 @@ if (isFilm()) {
   if (scrollY > 8) now();
   else home.photograph.then(() => setTimeout(now, 120));
   // The ruby glows, and its light runs down to the edge of the window: there the page goes on (home.css). It comes again and
-  // again, until the reader does something.
+  // again, until the reader does something: then it runs to the edge once more.
+  let hasBegun = scrollY > 8;
+  const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'], begin = () => {
+    for (const sign of signs) removeEventListener(sign, begin, true);
+    hasBegun = true;
+    if (fall) fall.effect.updateTiming({ iterations: (fall.effect.getComputedTiming().currentIteration ?? 0) + 1 }); // It has none before it begins, and after it was taken away.
+  };
+  for (const sign of signs) addEventListener(sign, begin, { passive: true, capture: true });
   home.photograph.then(() => {
-    fall = document.querySelector('.fall i').animate(
+    const light = document.querySelector('.fall i');
+    if (hasBegun || !isFilm() || !light.getClientRects().length) return;
+    fall = light.animate(
       { transform: ['translateY(-100%)', 'translateY(45%)', 'translateY(45%)'], offset: [0, 0.8, 1], easing: ['cubic-bezier(0.5, 0, 0.4, 1)', 'linear'] },
       { delay: 1800, duration: 2800, iterations: Infinity, fill: 'backwards' },
     );
-    const end = () => {
-      for (const sign of signs) removeEventListener(sign, end, true);
-      const { currentIteration } = fall.effect.getComputedTiming(); // none before it begins, and after it was taken away
-      fall.effect.updateTiming({ iterations: (currentIteration ?? 0) + 1 });
-    }, signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'];
-    if (!isFilm() || scrollY > 8) fall.cancel();
-    else for (const sign of signs) addEventListener(sign, end, { passive: true, capture: true });
   });
 } else {
   home.showStills();

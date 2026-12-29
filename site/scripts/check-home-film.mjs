@@ -416,7 +416,9 @@ async function stops(page, when, before, most = 1) {
   // Where one place dissolves into the next, nobody rests: both go on to the place before it (14.8) or after it (18.4). From
   // 16.3 on it is the later one, and `before` is the moment before the press.
   assert.ok(Math.abs(now - before) <= (before > 14.6 && before < 17.9 ? 2.6 : most), `${when}: the film goes from ${before} to ${now}`);
-  assert.ok(Math.abs(scroll.at(top / page.viewportSize().height) - now) < 0.6, `${when}: the page is not where the film is`);
+  // Who scrolls into that place by hand keeps the page there, and the film rests beside it.
+  const place = scroll.at(top / page.viewportSize().height), isInHaze = place > 15.6 && place < 17.9;
+  assert.ok(Math.abs(place - now) < (isInHaze ? 1.6 : 0.6), `${when} at ${before}: the page is at ${place.toFixed(2)}, and the film at ${now}`);
 }
 const STOPS = {
   'the round button': (page) => round(page).click(),

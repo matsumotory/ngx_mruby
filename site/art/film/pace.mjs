@@ -16,17 +16,21 @@ import { reel } from '../lib/paths.mjs';
  * changes takes five steps, one after the other: the reader reads it as it was (31.6 to 32.3), its letter turns (to
  * 33.4), the new line is there alone (to 34), the heading goes on (ANSWERS), and can be read (to 34.5) before the camera
  * moves away. While one reads the machine, the first line of the heading steps back (READS).
+ *
+ * Whatever flies does so at its own speed, and is gone before the film goes slower for the words (test-home-page.mjs).
+ * What the closed intake throws back, and the last requests, once flew on while it did: that looked like pictures that
+ * come late.
  */
 const PLAY = [
-  [0, 0], [1.5, 0.6], [2.3, 3.0], [4.9, 8.0], [6.1, 11.6], [6.9, 14.6], [7.6, 16.4], [8.3, 18.2], [9.5, 25],
-  [10.9, 30.9], [11.4, 31.6], [12.9, 32.3], [13.5, 33.4], [14.5, 34], [15.7, 34.5], [16.7, 37], [17.3, 38.6],
-  [20.3, 43.9], [21.3, 48], [22.3, 51.2], [23.5, 54],
-  [26.9, 62.0], [28.2, 65.0], [28.9, 65.36], [29.6, 65.4], [30.0, 65.5], [32.0, 66.05], [32.6, 66.8], [32.9, 68.6], [33.7, 76], [34.8, 81.5],
-  [36.8, 86.0], [37.5, 86.25], [38.1, 86.28], [38.4, 86.36], [40.7, 87.9], [41.5, 89.6],
-  [42.9, 92.4], [44.2, 94.8], [44.9, 95.6], [46.8, 96.8], [47.8, 98.8], [49.4, 105.6], [51.0, 108.4], [51.8, 109.6], [54.6, 111.1], [56.8, 117.4], [58.5, 120],
+  [0, 0], [0.4, 0.6], [1, 3.0], [2.75, 8.0], [3.55, 11.6], [4, 14.6], [4.45, 16.4], [4.9, 18.2], [5.5, 21.4], [6, 25],
+  [6.8, 30.9], [7.18, 31.6], [8.08, 32.3], [8.58, 33.4], [9.08, 34], [9.78, 34.5], [10.23, 37], [10.45, 38.6],
+  [11.85, 43.9], [12.3, 48], [12.8, 51.2], [13.4, 54],
+  [15.35, 62.0], [16.35, 65.2], [16.9, 66.25], [17.15, 66.45], [18.65, 66.85], [18.95, 67.6], [19.15, 69.2], [19.65, 76], [20.4, 81.5],
+  [21.65, 86.0], [22, 86.25], [22.2, 86.28], [22.4, 86.36], [23.7, 87.9], [24.2, 89.6],
+  [25.1, 92.4], [25.95, 94.8], [26.35, 95.6], [27.55, 96.8], [28, 98.8], [28.95, 105.6], [29.85, 108.4], [30.35, 109.6], [32.4, 111.1], [33.7, 117.4], [34.59, 120],
 ];
 
-const CHANGE = 7;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
+const CHANGE = 9;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
 const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120, FORMS = ['pc', 'phone'];
 const REST = 0.15;            // px in a frame: so slow that nobody sees where it starts
 const COVERED = [15.8, 19];   // On the way into the ruby, nothing but light is seen.
