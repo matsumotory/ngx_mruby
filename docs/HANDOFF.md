@@ -6075,7 +6075,7 @@ checking whether a decision fits the evidence and requirements.
   needs once only done there. Next step: a measurement on a phone. One with 402 x 690 px
   at 3 pixels each had 41 late frames of 2312 in a run of 40 seconds while the pictures
   still came on the way (#1135), the longest with 99 ms. In Safari of the simulator of an
-  iPhone, with all of them there, 1 of 2393 is late. https://ngx.mruby.org/#measure says
+  iPhone, with all of them there, 1 of 2393 is late. `https://ngx.mruby.org/#measure` says
   on the phone what holds its frames up, and that is made lighter next.
   `site/art/README.md` says how the pictures are made again.
 
