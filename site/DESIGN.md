@@ -629,9 +629,12 @@ goes on by itself.
   far the points of the machine's shape go in a window that is 810px high: 300 of them,
   in each of the two forms, and of those in the window the 80th percentile. Within a
   quarter of a second, that changes by at most 3.5px a frame, but for the flight into the
-  ruby, where one sees nothing but light. It was up to 9px, which looked like a jerk. The
-  step `pace` of `art/film/make.mjs` works that out from the timetable and the machine,
-  and `npm test` fails when `film/pace.js` has another way or changes faster.
+  ruby, where one sees nothing but light. It was up to 9px, which looked like a jerk. For
+  the same reason the camera goes no faster than 6.5px a frame: a short run with fast ways
+  between long stops looks as if frames were missing. The words of a scene stand still, so
+  one reads them while the camera goes on. The step `pace` of `art/film/make.mjs` works
+  that out from the timetable and the machine, and `npm test` fails when `film/pace.js` has
+  another way or changes faster.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
   frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
@@ -658,7 +661,7 @@ goes on by itself.
   speed, in half a second, and the time goes slower when nothing flies any more. The
   picture itself goes on a little towards the reader meanwhile (`nearerAt` in
   `film/plan.js`), so that it does not look stopped. `test-home-page.mjs` fails when a
-  light is there while the run is slower than a third of its mean speed.
+  light is there while the run is slower than a quarter of its mean speed.
 - **The floor is a mirror.** What one sees in it moves as the machine behind it would, and
   not as the floor, or it would be there twice between two pictures.
 - **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
@@ -686,7 +689,7 @@ goes on by itself.
 - **Nobody passes by an answer, and nothing hangs.** Where something has happened,
   the way is slower, for who scrolls and for who lets the page go on by itself. An
   answer stays for at least a third of a window of scrolling and 1.4 seconds, and the
-  button below it for 0.4 to 0.55 of a window and 1.2 to 1.7 seconds
+  button below it for 0.4 to 0.55 of a window and 1 to 1.4 seconds
   (`test-home-page.mjs`). Two lines are read in a second, and whoever scrolls while
   nothing moves thinks that the page hangs. So something always goes on: a light is
   on its way, and the page itself moves towards the pictures by up to 4.5 % while
@@ -694,11 +697,11 @@ goes on by itself.
   for that, a scene is so much smaller at first.
 - **One thing changes at a time.** Where a line of Ruby changes, the reader reads
   it as it was for a second, its letter turns, the new line is there alone for half
-  a second, and only then the heading goes on. It can be read for 0.7 seconds before
-  the camera moves away. A letter that turns while a line of words comes is not
-  seen, and neither are the words. While the reader reads the machine, the first
-  line of the heading steps back to 0.6 of its light, or it would be the brightest
-  thing in the window. It keeps its contrast (`test-home-page.mjs`,
+  a second, and only then the heading goes on. It has 0.6 seconds before the camera
+  moves away, and is read further then. A letter that turns while a line of words
+  comes is not seen, and neither are the words. While the reader reads the machine,
+  the first line of the heading steps back to 0.6 of its light, or it would be the
+  brightest thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
   40 seconds. It once took a minute, and a reader waited at two lines that are read in a

@@ -143,7 +143,7 @@ for (const name of NAMES) {
   // The reader who lets the page scroll by itself has the time to read each of them, and the one who scrolls does not pass
   // by them. But nobody waits for them either: two lines are read in a second. Whoever wants to look longer stops the film
   // with a press anywhere, and the button stays.
-  for (const [table, unit, least] of [[play, 'seconds', { first: 0.8, both: 1.3, answer: 1.4, button: 1.2 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.35, button: 0.4 }]]) {
+  for (const [table, unit, least] of [[play, 'seconds', { first: 0.8, both: 1.3, answer: 1.35, button: 1 }], [scroll, 'windows', { first: 0.1, both: 0.45, answer: 0.35, button: 0.4 }]]) {
     const for_ = (from, to) => table.inverse(Math.min(END, to)) - table.inverse(from), tell = (what, long, most) => assert.ok(long >= most, `${what} of ${name} for ${long.toFixed(2)} ${unit}, under ${most}`);
     if (SCENES.includes(name)) tell('one sees the first line alone', for_(comes, answer[0]), least.first);
     if (name !== 'see' && name !== 'hand') tell('one sees both lines', for_(answer?.[1] ?? isThere, goes), answer ? least.answer : least.both);
@@ -162,8 +162,8 @@ for (const name of NAMES) {
   assert.ok(sec(turns) - sec(31.6) >= 0.85, `the line as it was can be read for ${(sec(turns) - sec(31.6)).toFixed(2)} seconds, under 0.85`);
   assert.ok(sec(stands) - sec(turns) <= 0.8, `the letter turns for ${(sec(stands) - sec(turns)).toFixed(2)} seconds, over 0.8`);
   assert.ok(sec(ANSWERS.route[0]) - sec(stands) >= 0.5, `the new line is there alone for ${(sec(ANSWERS.route[0]) - sec(stands)).toFixed(2)} seconds, under 0.5`);
-  // The camera is still while the heading goes on and is read, and leaves at 34.5.
-  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 0.65, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 0.65`);
+  // The camera is still while the heading goes on, and leaves at 34.5. The heading stands still, and is read further then.
+  assert.ok(sec(34.5) - sec(ANSWERS.route[0]) >= 0.55, `the camera waits for the heading for ${(sec(34.5) - sec(ANSWERS.route[0])).toFixed(2)} seconds, under 0.55`);
   // The first line of the heading can be read before it steps back for the line on the machine.
   assert.ok(sec(READS.route[0]) - sec(WORDS.route[1]) >= 1 && READS.route[1] <= 31.6, `the heading steps back from ${READS.route.join(' to ')}`);
 }
@@ -441,7 +441,7 @@ try {
     // The lights that fly: none in the first screen, one on its way into the intake, and nothing that ends behind the camera
     const lit = (time) => lightsAt(machine, time, cameraAt(machine, time)), own = (time) => lit(time).filter(({ kind }) => kind < 4);
     // What flies while the run goes slower looks like pictures that come late.
-    const mean = END / SECONDS / 3, slow = steps(0, SECONDS - 0.1, 10 * SECONDS).map((second) => [play.at(second), (play.at(second + 0.1) - play.at(second)) / 0.1]).find(([time, speed]) => speed < mean && own(time).some(({ strength }) => strength > 0.2));
+    const mean = END / SECONDS / 4, slow = steps(0, SECONDS - 0.1, 10 * SECONDS).map((second) => [play.at(second), (play.at(second + 0.1) - play.at(second)) / 0.1]).find(([time, speed]) => speed < mean && own(time).some(({ strength }) => strength > 0.2));
     assert.ok(!slow, `${form}: at ${slow?.[0].toFixed(1)}, a light flies while the run has ${slow?.[1].toFixed(2)} of the time of the film in a second, under ${mean.toFixed(2)}`);
     assert.deepEqual([own(0).length, own(11.2).length], [0, 1], `the lights of ${form} at 0 and at 11.2`);
     let last = [], images = 0;

@@ -22,15 +22,16 @@ import { reel } from '../lib/paths.mjs';
  * come late.
  */
 const PLAY = [
-  [0, 0], [0.4, 0.6], [1, 3.0], [2.75, 8.0], [3.55, 11.6], [4, 14.6], [4.45, 16.4], [4.9, 18.2], [5.5, 21.4], [6, 25],
-  [6.8, 30.9], [7.18, 31.6], [8.08, 32.3], [8.58, 33.4], [9.08, 34], [9.78, 34.5], [10.23, 37], [10.45, 38.6],
-  [11.85, 43.9], [12.3, 48], [12.8, 51.2], [13.4, 54],
-  [15.35, 62.0], [16.35, 65.2], [16.9, 66.25], [17.15, 66.45], [18.65, 66.85], [18.95, 67.6], [19.15, 69.2], [19.65, 76], [20.4, 81.5],
-  [21.65, 86.0], [22, 86.25], [22.2, 86.28], [22.4, 86.36], [23.7, 87.9], [24.2, 89.6],
-  [25.1, 92.4], [25.95, 94.8], [26.35, 95.6], [27.55, 96.8], [28, 98.8], [28.95, 105.6], [29.85, 108.4], [30.35, 109.6], [32.4, 111.1], [33.7, 117.4], [34.59, 120],
+  [0, 0], [0.3, 0.6], [0.8, 3.0], [2.52, 8.0], [3.32, 11.6], [3.82, 14.6], [4.22, 16.4], [4.62, 18.2], [5.12, 21.4], [5.52, 25],
+  [6.22, 30.9], [6.52, 31.6], [7.32, 32.3], [7.82, 33.4], [8.32, 34], [8.92, 34.5], [9.32, 37], [9.37, 38.6],
+  [10.47, 43.9], [10.87, 48], [11.37, 51.2], [11.87, 54],
+  [13.47, 62.0], [14.47, 65.2], [15.02, 66.25], [15.22, 66.45], [16.37, 66.85], [16.62, 67.6], [16.77, 69.2], [17.17, 76], [17.77, 81.5],
+  [18.82, 86.0], [19.17, 86.25], [19.32, 86.28], [19.47, 86.36], [20.52, 87.9], [20.92, 89.6],
+  [21.52, 92.4], [22.32, 94.8], [22.72, 95.6], [23.87, 96.8], [24.27, 98.8], [24.92, 105.6], [25.72, 108.4], [26.12, 109.6], [27.87, 111.1], [28.92, 117.4], [29.53, 120],
 ];
 
-const CHANGE = 9;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
+const CHANGE = 6;             // px in a frame of 1/60 s, more or less after a second, in a window that is HEIGHT px high
+const MOST = 6.5;             // px in a frame: the camera goes no faster, but for the way into the ruby
 const HEIGHT = 810, POINTS = 300, STEP = 0.02, END = 120, FORMS = ['pc', 'phone'];
 const REST = 0.15;            // px in a frame: so slow that nobody sees where it starts
 const COVERED = [15.8, 19];   // On the way into the ruby, nothing but light is seen.
@@ -55,7 +56,7 @@ function movesOf(form) {
 /** [seconds, time of the film] at each STEP, with starts and stops that take their time */
 function eased(way) {
   const play = through(PLAY), took = Array.from(way, (_, i) => play.inverse((i + 1) * STEP) - play.inverse(i * STEP));
-  const wanted = Array.from(way, (one, i) => one / 60 / Math.max(1e-6, took[i])), speed = [...wanted];
+  const wanted = Array.from(way, (one, i) => one / 60 / Math.max(1e-6, took[i])), speed = wanted.map((one, i) => (i * STEP > COVERED[0] && i * STEP < COVERED[1] - 1 ? one : Math.min(one, MOST)));
   // Whoever has come so far from rest, with this change of the speed, is as fast as this: v * v = 2 * a * way.
   const from = (i, last) => {
     if (i * STEP > COVERED[0] && i * STEP < COVERED[1]) return;
