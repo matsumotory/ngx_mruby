@@ -38,11 +38,10 @@ async function measure() {
   while (!window.ngxHome.film?.film || 'loading' in document.documentElement.dataset) await sleep(100); // The first screen loads them itself.
   const player = window.ngxHome.film, { reel, screen } = player.film, { seek } = reel, { show, ease, resize } = screen;
   navigator.wakeLock?.request('screen').catch(() => {}); // or a phone goes dark meanwhile
-  const from = performance.now(), before = player.taken;
   // In the largest size, however long it takes: nothing may come while it measures.
   const all = { patient: Infinity, longest: 120_000 };
   await reel.bringAll(Infinity, (share) => tell(say(`全部読み込んでいます ${Math.round(100 * share)}%`, `loading all of it: ${Math.round(100 * share)}%`)), all);
-  const took = (performance.now() - from) / 1000, bytes = (player.taken - before) / 1e6, name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
+  const name = /(CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox)\/(\d+)/.exec(navigator.userAgent);
   Object.assign(screen, { show: timed('show', show), resize: timed('resize', resize) });
   reel.seek = timed('seek', seek);
 
@@ -115,7 +114,7 @@ async function measure() {
     const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 4).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
     return ` ${time.toFixed(1)}: ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
   });
-  lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`読み込み ${took.toFixed(1)}秒 ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbps`, `loaded in ${took.toFixed(1)}s ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbit/s`), '');
+  lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`絵 ${(player.taken / 1e6).toFixed(1)}MB、全部読み込み済み`, `pictures ${(player.taken / 1e6).toFixed(1)} MB, all loaded`), '');
   lines.push(say('いまのまま、40秒', 'as it is, 40 s'), say(` 遅れたコマ ${whole.filter(isLate).length}/${whole.length}, 最長 ${longest(whole.map(({ gap }) => gap))}ms, 画素の変更 ${changes}回`, ` late ${whole.filter(isLate).length}/${whole.length}, longest ${longest(whole.map(({ gap }) => gap))}ms, changes of the pixels ${changes}`), ...heavy, '');
   // Then the ways, three times each
   const got = WAYS.map(() => []), rows = () => WAYS.flatMap(([what], n) => (got[n].length ? [`${what}:`, ` ${got[n].map(({ late }) => late).join(', ')} / ${got[n][0].all}, ${longest(got[n].map(({ most }) => most))}ms | ${Math.round(middle(got[n].map(({ busy }) => busy)))}, ${longest(got[n].map(({ heaviest }) => heaviest))}ms`] : []));
