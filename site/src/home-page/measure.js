@@ -117,8 +117,8 @@ async function measure() {
   lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`絵 ${(player.taken / 1e6).toFixed(1)}MB、全部読み込み済み`, `pictures ${(player.taken / 1e6).toFixed(1)} MB, all loaded`), '');
   lines.push(say('いまのまま、40秒', 'as it is, 40 s'), say(` 遅れたコマ ${whole.filter(isLate).length}/${whole.length}, 最長 ${longest(whole.map(({ gap }) => gap))}ms, 画素の変更 ${changes}回`, ` late ${whole.filter(isLate).length}/${whole.length}, longest ${longest(whole.map(({ gap }) => gap))}ms, changes of the pixels ${changes}`), ...heavy, '');
   // Then the ways, three times each
-  const got = WAYS.map(() => []), rows = () => WAYS.flatMap(([what], n) => (got[n].length ? [`${what}:`, ` ${got[n].map(({ late }) => late).join(', ')} / ${got[n][0].all}, ${longest(got[n].map(({ most }) => most))}ms | ${Math.round(middle(got[n].map(({ busy }) => busy)))}, ${longest(got[n].map(({ heaviest }) => heaviest))}ms`] : []));
-  lines.push(say('比べる: 遅れたコマ (3回) / 全部, 最長 | 1コマの処理, 最長', 'to compare: late (three runs) / all, longest | work for a frame, longest'));
+  const got = WAYS.map(() => []), rows = () => WAYS.flatMap(([what], n) => (got[n].length ? [`${what}:`, ` ${got[n].map(({ late, all }) => `${late}/${all}`).join(' ')}, ${longest(got[n].map(({ most }) => most))}ms | ${Math.round(middle(got[n].map(({ busy }) => busy)))}, ${longest(got[n].map(({ heaviest }) => heaviest))}ms`] : []));
+  lines.push(say('比べる: 遅れたコマ/全部 (3回), 最長 | 1コマの処理, 最長', 'to compare: late/all (three runs), longest | work for a frame, longest'));
   const head = lines.length;
   for (let n = 0; n < 3 * WAYS.length; n++) {
     const [what, how] = WAYS[n % WAYS.length];

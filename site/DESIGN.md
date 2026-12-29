@@ -684,8 +684,8 @@ goes on by itself.
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
 - **All pixels, unless the device goes on being late with them.** A device that is late with
-  a fifth of its frames for a second and a half, or with two thirds of them for half a
-  second, draws fewer pixels, step by step, and more of them again when it has been in time
+  a fifth of its frames in three windows of 30 frames in a row, or with two thirds of them
+  in one, draws fewer pixels, step by step, and more of them again when it has been in time
   for a while. One that is late in a fast scene only keeps them: another size of the canvas
   makes it late as well. A phone goes
   down to half of them along each side, and a computer or a tablet to 0.7, because one
