@@ -55,11 +55,6 @@
     },
     /** Puts the pictures of the other parts in their places. */
     showStills: fill,
-    /** How far down the page was when it was left, for a reader who loads it again or comes back to it (page.js) */
-    placeBefore: () => {
-      if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') return 0;
-      try { return Number(sessionStorage.getItem('ngx-place')); } catch { return 0; } // The browser keeps nothing for the page.
-    },
     isStarted: false, // set by page.js
   };
   // Without the module, for example on a bad connection, the page is the one without scripts.
@@ -89,7 +84,9 @@
   if (!isCalm && 'VideoDecoder' in window && home.isHigh()) {
     dataset.film = '';
     // Whoever comes back to a place further down, or by a link to the asks, goes on from there at once.
-    if (!('ngxEarly' in window) && location.hash !== '#agent' && !home.placeBefore()) dataset.loading = '';
+    let place = 0;
+    try { place = performance.getEntriesByType('navigation')[0].type !== 'navigate' && Number(sessionStorage.getItem('ngx-place')); } catch { /* The browser keeps nothing for the page. */ }
+    if (!('ngxEarly' in window) && location.hash !== '#agent' && !place) dataset.loading = '';
     if (home.media) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: home.media, crossOrigin: '' }));
     /**
      * Asks for the scripts of the film and for the list of its pictures together, and not for one after the other.

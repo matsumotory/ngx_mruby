@@ -68,11 +68,10 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
       <i class="fall" data-paint aria-hidden="true"><i class="grows"></i><i class="runs"></i></i>
       <div class="words">
         <h1 id="_top" set:html={large(t.title)} />
-        {/* While the pictures of the way come, the button says how many are there (page.js). */}
-        <button type="button" class="pill watch" data-run>
-          <svg class="lap" aria-hidden="true">{[16, 11, 6, 2, 2].map((wide) => <rect pathLength="1" stroke-width={wide} />)}</svg>
-          <span class="sign"><Fragment set:html={ICONS.start} /><b class="count">0</b></span>
-          <span class="says"><span>{t.watch}</span><span class="waits">{t.loading}</span></span>
+        {/* While the pictures of the way come, the button says how many are there (page.js, home.css). */}
+        <button type="button" class="pill watch" data-run data-waits={t.loading}>
+          <svg class="lap" aria-hidden="true">{[16, 14, 12, 10, 8, 6, 4, 2, 7, 2].map((wide) => <rect pathLength="1" stroke-width={wide} />)}</svg>
+          <Fragment set:html={ICONS.start} /><span>{t.watch}</span>
         </button>
         {/* Not a fieldset: WebKit gives its legend a line of its own. */}
         <div class="schemes" role="radiogroup" aria-labelledby="schemes-name">

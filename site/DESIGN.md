@@ -756,7 +756,7 @@ limit):
 | Part | At most |
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
-| All scripts for one window, with the names of the files with its pictures | 34 kB |
+| All scripts for one window, with the names of the files with its pictures | 35 kB |
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 900 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
 | The shape of the machine, and where its parts are | 1.2 MB |
@@ -807,8 +807,8 @@ one remembers of it. So nothing is loaded while the page moves, and what holds a
 frame up there is the device and not the line. The first screen waits for the
 pictures (`data-loading`, `head.js` and `page.js`), and what is on it anyway says how
 many are there: the ruby gets brighter, its light grows out of the lens down to the
-lower edge of the window, and a light goes round the button, which has the share in
-figures. When all are there, the button turns white, the words that one can scroll
+lower edge of the window, and a light goes round the button, which has the share as a
+number and no word. When all are there, the button turns white, the words that one can scroll
 appear, and the light begins to run. The title, the paints, the header and the asks
 work from the start, and whoever presses the button meanwhile gets the run when it
 can begin.

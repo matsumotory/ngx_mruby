@@ -133,10 +133,9 @@ async function limit(page, mbit, latency) {
 }
 /** Whether the first screen waits for the pictures of the way, the name of its button, and how far one can scroll and has scrolled */
 const waiting = (page) => page.evaluate(() => {
-  const button = document.querySelector('.watch'), isSeen = (node) => getComputedStyle(node.parentElement).visibility === 'visible', texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (node) => (node.data.trim() && isSeen(node) ? 1 : 2));
-  let name = '';
-  while (texts.nextNode()) name += `${texts.currentNode.data.trim()} `;
-  return { isWaiting: document.documentElement.dataset.loading === '', name: name.trim(), high: document.documentElement.scrollHeight, scrolled: scrollY };
+  const button = document.querySelector('.watch'), words = button.querySelector('span'), isWaiting = document.documentElement.dataset.loading === '';
+  const name = getComputedStyle(words).visibility === 'visible' ? words.textContent : getComputedStyle(button, '::after').content === 'none' ? '' : `${getComputedStyle(button).getPropertyValue('--percent') || 0}%`;
+  return { isWaiting, name, high: document.documentElement.scrollHeight, scrolled: scrollY };
 });
 /** The film is loaded at the first sign of the reader, here the one that a wheel begins to turn. */
 async function start(page) {
@@ -488,12 +487,12 @@ const CASES = {
     await page.mouse.move(700, 450);
     for (let now; (now = await waiting(page)).isWaiting; await page.waitForTimeout(50)) {
       assert.ok(now.high <= PC.viewport.height && !now.scrolled, `one can scroll while the pictures come: the page has ${now.high} px, and is at ${now.scrolled}`);
-      assert.match(now.name, /^\d+ ?(読み込み中|Loading)$/, 'the name of the button');
+      assert.match(now.name, /^\d+%$/, 'what the button says');
       said.push(parseInt(now.name, 10));
       if (said.length % 5 === 0) await page.mouse.wheel(0, 300);
     }
     assert.ok(said.length > 5 && said.some((count) => count > 15 && count < 85) && said.every((count, i) => !i || count >= said[i - 1]), `the button has said ${said.join(', ')}`);
-    assert.match((await waiting(page)).name, /40/, 'the name of the button afterwards');
+    assert.match((await waiting(page)).name, /40/, 'what the button says afterwards');
     const files = () => page.asked.filter((url) => BUNDLE.test(url)), there = new Set(files().map((url) => BUNDLE.exec(url)[4])), before = files().length;
     assert.equal(there.size, runs.length, 'the way is open before all pictures are there');
     for (const time of [20, 45, 70, 95, END]) {

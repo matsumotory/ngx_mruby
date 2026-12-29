@@ -283,26 +283,6 @@
   overflow: hidden;
   font-size: 1rem;
 }
-.watch .sign,
-.watch .says {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.watch :is(.sign, .says) > * {
-  grid-area: 1 / 1;
-}
-.watch :is(.count, .waits) {
-  visibility: hidden;
-}
-.watch .count {
-  width: 0;
-  display: grid;
-  justify-content: center;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-home);
-}
 .home .icon {
   width: 20px;
   height: 20px;
@@ -659,6 +639,7 @@
 [data-film] .scene[style] .try {
   opacity: calc(var(--k, 0) * var(--t, 0));
   transform: translateY(calc((1 - var(--t, 0)) * 8px));
+  will-change: opacity, transform;  /* It keeps its own layer. Without one, Safari on iOS left it on the screen when a flick passed the scene in one frame. */
 }
 /* The Tab key reaches it before, and the film goes to its moment (film/player.js). */
 [data-film] .part.scene:not([data-offers]) .try {
@@ -766,11 +747,14 @@
 [data-loading=""] .watch:is([data-wanted], :hover) {
   outline-color: var(--color-text-primary);
 }
-[data-loading=""] .watch :is(.icon, .says > :first-child) {
-  visibility: hidden;
+[data-loading=""] .watch :is(.icon, span) {
+  visibility: hidden;  /* They keep its width. */
 }
-[data-loading=""] .watch :is(.count, .waits) {
-  visibility: visible;
+[data-loading=""] .watch::after {
+  counter-reset: share var(--percent, 0);
+  content: counter(share) "%";
+  position: absolute;
+  font-variant-numeric: tabular-nums;
 }
 /* The light goes round the button once: a glow inside of it, the light itself, and its bright tip. */
 [data-loading=""] .watch .lap {
@@ -791,10 +775,15 @@
   stroke-dasharray: 1px 1px;  /* with a unit: Firefox takes no number from calc() here */
   stroke-dashoffset: calc(1px - var(--loaded, 0) * 1px);
 }
-.watch .lap rect:nth-child(-n + 3) {
-  opacity: 0.15;
+.watch .lap rect:nth-child(-n + 7) {
+  stroke-linecap: round;
+  opacity: 0.07;
 }
-.watch .lap rect:last-child {
+.watch .lap rect:nth-child(9) {
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.watch .lap rect:nth-child(n + 9) {
   stroke: var(--light-white);
   stroke-dasharray: 0.04px 1px;
   stroke-dashoffset: calc(0.04px - var(--loaded, 0) * 1px);

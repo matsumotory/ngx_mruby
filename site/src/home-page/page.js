@@ -63,7 +63,7 @@ async function prepare() {
 // The way opens when all of its pictures are there: none of them is late then, and nothing is loaded while it moves. Until
 // then the light of the engine grows down to where the page goes on, and the button fills up with it (home.css).
 const isHeldBack = () => dataset.loading === '';
-const watch = document.querySelector('.watch'), stage = watch.closest('.stage'), count = watch.querySelector('.count');
+const watch = document.querySelector('.watch'), stage = watch.closest('.stage');
 const SOFT = 130, LEAVES = 900, LONGEST = 15000; // ms: how the light follows what has come, its last glow (home.css), and how long the reader waits at most
 let there = 0, wants = false, open; // `there` is the share of the pictures that have come, `wants` that the reader has pressed the button.
 const opened = new Promise((after) => { open = after; });
@@ -71,7 +71,7 @@ function onShare(share) { there = Math.max(there, share); }
 function hold() {
   let shown = 0, before = performance.now();
   setTimeout(onShare, LONGEST, 1); // On such a line the pictures go on to come on the way.
-  watch.setAttribute('aria-busy', 'true');
+  watch.setAttribute('aria-label', watch.dataset.waits);
   watch.addEventListener('click', () => { if (isHeldBack()) wants = watch.dataset.wanted = true; });
   (function fill() {
     const now = performance.now();
@@ -79,17 +79,18 @@ function hold() {
       shown = there === 1 && shown > 0.985 ? 1 : shown + (there - shown) * (1 - Math.exp((before - now) / SOFT));
       before = now;
       stage.style.setProperty('--loaded', shown.toFixed(3));
-      count.textContent = Math.floor(100 * shown);
+      stage.style.setProperty('--percent', Math.floor(100 * shown));
       if (shown < 1) return requestAnimationFrame(fill);
       dataset.loading = 'over';
       setTimeout(() => { delete dataset.loading; }, LEAVES);
     }
-    watch.removeAttribute('aria-busy');
     delete watch.dataset.wanted;
+    watch.removeAttribute('aria-label');
     open();
     if (wants && isFilm()) film.player.toggle();
   })();
 }
+// For whoever loads the page again, or comes back to it (head.js)
 addEventListener('pagehide', () => { try { sessionStorage.setItem('ngx-place', Math.round(scrollY)); } catch { /* The browser keeps nothing for the page. */ } });
 
 // ---- The layout ----
