@@ -637,6 +637,7 @@
 [data-film] .scene[style] .try {
   opacity: calc(var(--k, 0) * var(--t, 0));
   transform: translateY(calc((1 - var(--t, 0)) * 8px));
+  will-change: opacity, transform;  /* It keeps its own layer. Without one, Safari on iOS left it on the screen when a flick passed the scene in one frame. */
 }
 /* The Tab key reaches it before, and the film goes to its moment (film/player.js). */
 [data-film] .part.scene:not([data-offers]) .try {

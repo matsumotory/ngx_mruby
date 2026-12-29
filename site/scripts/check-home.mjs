@@ -323,10 +323,10 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
     const does = Object.keys(DOES).find((key) => e.properties[key] !== undefined);
     return `${DOES[does] ?? 'does something'} "${textContent(e).trim() || e.properties.ariaLabel}"`;
   });
-  const wantPressed = [`runs "${t.watch}"`, ...Object.keys(SCENE_ASKS).map(() => `opens "${t.tryIt}"`), ...TOPICS.map((name) => `opens "${ASKS[lang][name].topic}"`), `runs "${t.watch}"`, `goes back "${t.top}"`];
+  const wantPressed = [`runs "${t.watch}"`, ...Object.keys(SCENE_ASKS).map(() => `opens "${t.tryIt}"`), ...TOPICS.map((name) => `opens "${ASKS[lang][name].topic}"`), `runs "${t.play}"`, `goes back "${t.top}"`];
   if (pressed.join() !== wantPressed.join()) problem(`the buttons are: ${pressed.join(', ')}; expected ${wantPressed.join(', ')}`);
   const round = nodes.find((e) => hasClass(e, 'round') && e.properties.dataRun !== undefined)?.properties ?? {};
-  if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.watch, t.pause, t.replay].join()) problem('the round button does not know its three names');
+  if ([round.dataIdle, round.dataPlay, round.dataEnd].join() !== [t.play, t.pause, t.replay].join()) problem('the round button does not know its three names');
   const offer = byClass(header, 'pill') ?? NOTHING;
   if (offer.tagName !== 'a' || offer.properties.href !== '#agent' || offer.properties.dataOpen !== 'others' || textContent(offer).trim() !== t.pill) problem('the button of the header needs to open the list of all topics, and to lead to #agent without scripts');
 

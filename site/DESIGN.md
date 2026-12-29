@@ -377,11 +377,11 @@ One machine, whose pictures go on with the scroll position. From the top:
    the left edge, the end of the title, and the red light that falls from the engine. That
    light is what leads down. It goes on behind the title to the lower edge of the window,
    and a brighter one runs down in it, again and again, out of the lens below the ruby. On
-   a phone it is the line between two columns. On its left is the button 40秒で見る, Play
-   (40 s), which lets the page go on by itself. On its right are the three paints and,
-   below them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll
-   to move it). In a wide window the title and the button stand beside the engine, and the
-   quiet words at the light, near the lower edge.
+   a phone it is the line between two columns. On its left is the button 40秒で見る, 40-second
+   tour, which lets the page go on by itself. On its right are the three paints and,
+   below them, one quiet word: スクロール, Scroll. The light beside it says the rest. In a
+   wide window the title and the button stand beside the engine, and the quiet word at the
+   light, near the lower edge.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many
    tokens is refused, and an MCP tool that a client may not call is refused, but
@@ -473,9 +473,15 @@ could take the page for a video. Those of an ask, which stands on its card only,
 raised on 2026-12-29: an ask that talks something over says what the
 agent asks first and what it compares. The rules behind the numbers:
 
+- A word that a picture or another word says already goes. Few words, and each of them
+  well chosen: one that sounds translated, abbreviated or like a specification is
+  worse than none. So a new or changed word is read by a native reader of its
+  language, or by two models that write that language well, before it is published.
+- The same action has the same words everywhere, and the usual ones of its language:
+  エージェントと相談 is Ask your agent, on the header as in a scene.
 - One thing is said once. A heading has no text under it.
-- The first line is what the reader wants or has, and the second one is what
-  happens. Both are plain statements: no question mark, no full stop, no figure of
+- The first line is what the reader has or does, and the second one is what
+  happens. The light that comes in has a name only. Both are plain statements: no question mark, no full stop, no figure of
   speech, no word that only a reader of the documentation knows.
 - What can be pressed says in full what happens: a button names the agent each
   time, and the topics stand under a heading that does. これを頼む says neither who
