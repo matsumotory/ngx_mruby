@@ -1400,7 +1400,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `film/` draws the machine at every moment, and takes its colors from pictures
   that were made before.
   `plan.js` is the timetable: which time belongs to a scroll position, when the
-  words are there, and where a picture lies in the window.
+  words are there, and where a picture lies in the window. `pace.js`, which
+  `art/film/pace.mjs` makes, has the seconds of the way that goes on by itself.
   `player.js` is the only file that knows the time, and moves the words with
   the pictures. `files-pc.js` and `files-phone.js` have the addresses of the
   pictures, of which a window loads its own. `reel.js` takes the files of

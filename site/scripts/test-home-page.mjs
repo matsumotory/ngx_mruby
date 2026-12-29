@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import postcss from 'postcss';
 import { OUTLET, RUBY as STONE } from '../art/engine/model/engine.js';
 import { SCHEMES as PAINTS } from '../art/engine/model/paint.js';
+import { QUARTER, paceOf, steepest } from '../art/film/pace.mjs';
 import { ASKS, LIST, OWN, SCENE_ASKS, TOPICS, askText } from '../src/home-page/asks.mjs';
 import { clamp, mix, smooth, through } from '../src/home-page/film/curve.js';
 import { SHARES, createEase } from '../src/home-page/film/ease.js';
@@ -92,6 +93,12 @@ for (const [name, table, length] of [['the scroll position', scroll, WINDOWS], [
 }
 // "Watch in a minute", says the button.
 assert.ok(SECONDS >= 50 && SECONDS <= 65, `the film takes ${SECONDS} seconds, not about a minute`);
+{
+  const made = through(paceOf()), off = Math.max(...Array.from({ length: Math.ceil(SECONDS * 10) }, (_, i) => Math.abs(made.at(i / 10) - play.at(i / 10))));
+  assert.ok(off < 0.1, `the pace of the film that goes on by itself is ${off.toFixed(2)} away from what its timetable and the machine give (node art/film/make.mjs pace)`);
+  const [change, second] = steepest(play);
+  assert.ok(change <= QUARTER, `the picture starts or stops too fast at ${second.toFixed(1)} s: ${change.toFixed(1)} px a frame more or less within a quarter of a second`);
+}
 assert.ok(ANSWER > END, 'the ruby answers after the end of the way');
 
 // ---- What stands on the page at each moment ----
@@ -390,6 +397,16 @@ try {
       const stiff = seen.map((part) => rowsOf(table, part)).filter((rows) => rows.every((row, n) => Math.abs(dot(row, row) - 1) < 2e-3 && Math.abs(dot(row, rows[(n + 1) % 3])) < 2e-3)).length;
       assert.ok(table.every(Number.isFinite) && seen.length >= 40, `${seen.length} of the ${parts} parts of ${form} are there at ${time.toFixed(1)}`);
       assert.ok(stiff > seen.length * 0.9, `${stiff} of the ${seen.length} parts of ${form} that are there at ${time.toFixed(1)} are stiff`);
+    }
+    // The canvas knows the floor and the walls, which are one part, from the machine: only they have the floor far from the middle.
+    for (const time of [5, 40, 100]) {
+      const table = tableAt(time), floors = new Set();
+      owners.forEach((part, i) => {
+        const [x, y, z] = [0, 1, 2].map((n) => { const k = (n * parts + part) * 4; return table[k] * points[i * 3] + table[k + 1] * points[i * 3 + 1] + table[k + 2] * points[i * 3 + 2] + table[k + 3]; });
+        if (isThere(table, part) && Math.abs(z - machine.floor) < 4e-3 && Math.hypot(x, y) > 5) floors.add(part);
+      });
+      const walls = Array.from({ length: parts }, (_, part) => part).filter((part) => isThere(table, part) && table[((ROWS - 1) * parts + part) * 4 + 3] < 0.5);
+      assert.ok(walls.length === 1 && floors.size === 1 && floors.has(walls[0]), `the canvas takes the parts ${walls} of ${form} for the floor and the walls at ${time}, and not ${[...floors]}`);
     }
     // Between two of its times the camera is on the way, and so is a part.
     const i = times.findIndex((time) => time > 40), half = (times[i] + times[i + 1]) / 2, between = (of) => { const [a, now, b] = [times[i], half, times[i + 1]].map(of); return now.every((one, n) => Math.abs(one - (a[n] + b[n]) / 2) < 2e-3); };

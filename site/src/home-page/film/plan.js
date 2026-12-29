@@ -1,8 +1,9 @@
 // The two timetables of the way around the engine. Its own time runs from 0 to
 // 120 (site/art/film/timeline.py). A reader who scrolls goes through it by the
 // length of the page. `play` is for the reader who lets the page scroll by
-// itself, in seconds. Neither follows from the other.
+// itself, in seconds (pace.js). Neither follows from the other.
 import { mix, smooth, through } from './curve.js';
+import { PACE } from './pace.js';
 
 export const END = 120;
 /** Until this time the ruby answers, after an ask has been handed over. */
@@ -20,21 +21,7 @@ const SCROLL = [
   [7.92, 86.2], [7.98, 86.42], [8.34, 87.9], [8.46, 88.5], [8.62, 90.5], [8.83, 92.4], [9.08, 94.8], [9.18, 95.3], [9.54, 97.15], [9.74, 99.5],
   [10.18, 106.2], [10.53, 108.6], [10.66, 110.1], [11.02, 111.25], [11.36, 114], [11.70, 117.4], [12.00, 119], [12.20, 120],
 ];
-/**
- * [seconds, time of the film]. Here, too: the reader reads the answer and can press the button. A line of Ruby that
- * changes takes five steps, one after the other: the reader reads it as it was (31.6 to 32.3), its letter turns (to
- * 33.4), the new line is there alone (to 34), the heading goes on (ANSWERS), and can be read (to 34.5) before the camera
- * moves away. While one reads the machine, the first line of the heading steps back (READS).
- */
-const PLAY = [
-  [0, 0], [1.5, 0.6], [2.3, 3.0], [4.9, 8.0], [6.1, 11.6], [6.9, 14.6], [7.6, 16.4], [8.3, 18.2], [9.5, 25],
-  [10.9, 30.9], [11.4, 31.6], [12.9, 32.3], [13.5, 33.4], [14.5, 34], [15.7, 34.5], [16.7, 37], [17.3, 38.6],
-  [20.3, 43.9], [21.3, 48], [22.3, 51.2], [23.5, 54],
-  [26.9, 62.0], [28.2, 65.0], [28.9, 65.36], [29.6, 65.4], [30.0, 65.5], [32.0, 66.05], [32.6, 66.8], [32.9, 68.6], [33.7, 76], [34.8, 81.5],
-  [36.8, 86.0], [37.5, 86.25], [38.1, 86.28], [38.4, 86.36], [40.7, 87.9], [41.5, 89.6],
-  [42.9, 92.4], [44.2, 94.8], [44.9, 95.6], [46.8, 96.8], [47.8, 98.8], [49.4, 105.6], [51.0, 108.4], [51.8, 109.6], [54.6, 111.1], [56.8, 117.4], [58.5, 120],
-];
-export const scroll = through(SCROLL), play = through(PLAY);
+export const scroll = through(SCROLL), play = through(PACE);
 export const WINDOWS = scroll.last[0], SECONDS = play.last[0];
 
 /** When the words of each part are there: they come from the first to the second time, and go from the third to the fourth. */

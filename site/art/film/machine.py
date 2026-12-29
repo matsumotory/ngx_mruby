@@ -11,7 +11,9 @@ form, times, out, *more = sys.argv[sys.argv.index('--') + 1:]
 ratio = float(more[0]) if more else 0.2; times = json.load(open(times)); os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 r = Rig(form=form); s = r.scene; S = Shooter(r, 3840 if form == 'pc' else 1536, 1920 if form == 'pc' else 3072, 1, 1.0)
 def is_clear(m): return m.name.startswith(('glass', 'floor.spot')) or m.get('clear', False)
+def is_tube(o): return o.name.startswith('tube')
 def kept(o):
+    if is_tube(o): return True  # its far half (shape)
     if o.type == 'CURVE': return any(m.name.startswith('glass') for m in o.data.materials if m)  # a cable: the glass around it is what one sees of it
     if o.type != 'MESH' or o.name.startswith('text'): return False  # Letters lie on what carries them.
     return max(o.dimensions) > 0.012 and not any(is_clear(m) for m in o.data.materials if m)  # One sees through glass, and through what only shines.
@@ -20,9 +22,10 @@ def place(at):
     side = film.joined(at); at2 = at if side is None else (max(at, 17.01) if side > 0.5 else min(at, 16.99))
     r.pose(film.state(at2, form)); S.aim(**film.camera(at, form, None if side is None else int(side > 0.5))); bpy.context.view_layer.update()
 where, seen, cameras, stretch, shine = [], [], [], [], {}
+OPEN, MIDDLE = (47, 69.5), 57  # when one looks into the glass tube of the arm, and from where
 own_light = [(f'{m.name} {n.name}', n.outputs[0]) for m in bpy.data.materials if m.node_tree and not m.name.startswith(('comet', 'ember', 'splash', 'flow-')) for n in m.node_tree.nodes if n.type == 'VALUE']  # but for the lights that fly
 for t in times:
-    place(t); where.append([np.array(o.matrix_world) for o in objects]); seen.append([not o.hide_render and o.visible_camera for o in objects])
+    place(t); where.append([np.array(o.matrix_world) for o in objects]); seen.append([not o.hide_render and o.visible_camera and (OPEN[0] < t < OPEN[1] or not is_tube(o)) for o in objects])
     d = S.cam.data; cameras.append([*np.linalg.inv(np.array(S.cam.matrix_world))[:3].ravel(), d.lens / 24, d.shift_x, d.shift_y]); stretch.append(film.state(t, form)['ext'])
     for name, value in [(n, v.default_value) for n, v in own_light] + list(film.grade(t, form).items()): shine.setdefault(name, []).append(round(float(value), 4))
 if len(more) > 1: json.dump(shine, open(more[1], 'w'))
@@ -42,6 +45,11 @@ def shape(o):
     """Points and triangles of an object, with fewer of them, and how far each point goes where the arm gets longer"""
     keys = o.type == 'MESH' and o.data.shape_keys and 'out' in o.data.shape_keys.key_blocks and o.data.shape_keys.key_blocks['out']; name = (o.data.name, bool(keys))
     if name in cache: return cache[name]
+    if is_tube(o):  # What one sees through the glass lies on its far half, or the browser would take it from far behind the machine.
+        o.data.calc_loop_triangles(); p, f = np.array([v.co[:] for v in o.data.vertices]), np.array([t.vertices[:] for t in o.data.loop_triangles])
+        k = int(np.argmin(np.abs(np.array(times) - MIDDLE))); eye = np.linalg.inv(np.vstack([np.array(cameras[k][:12]).reshape(3, 4), (0, 0, 0, 1)]))[:3, 3]
+        to = np.linalg.inv(where[objects.index(o)][k]) @ np.append(eye, 1); far = p[f].mean(1)[:, :2] @ to[:2] < 0
+        cache[name] = p, np.zeros_like(p), f[far]; return cache[name]
     if keys and o.name.endswith('-0'):
         base = np.array([v.co[:] for v in o.data.shape_keys.key_blocks[0].data]); far = np.array([v.co[:] for v in keys.data]); o.data.calc_loop_triangles()
         cache[name] = base, far - base, np.array([t.vertices[:] for t in o.data.loop_triangles]); return cache[name]

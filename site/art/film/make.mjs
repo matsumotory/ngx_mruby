@@ -28,6 +28,7 @@ import { PANELS } from '../../src/home-page/panels.mjs';
 import { SIZE } from './canvas.mjs';
 import { choose } from './choose.mjs';
 import { compare } from './compare.mjs';
+import { writePace } from './pace.mjs';
 import { withRuby } from './first.mjs';
 import { pack } from './pack.mjs';
 
@@ -179,6 +180,9 @@ const STEPS = {
     fs.rmSync(work(`film/${form}-compared`), { recursive: true, force: true }); // They would be those of an earlier look.
     blender(script('pictures.py'), [form, ...SIZE[form], SHARP_PATHS, list, work(`film/${form}-compared`)]);
     await compare(form, { machine: machineOf(form), times, keys, pictureOf: (time) => fileOf(form, time), realOf: (time) => fileOf(form, time, '-compared'), out: work(`film/compare-${form}.jpg`) });
+  },
+  pace(form) {
+    if (form === forms[0]) writePace();
   },
   paints(form) {
     if (form !== forms[0]) return;
