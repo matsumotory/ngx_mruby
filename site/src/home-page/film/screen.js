@@ -445,7 +445,7 @@ export async function createScreen(canvas) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const read = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       return () => {
-        const isRead = gl.getSyncParameter(read, gl.SYNC_STATUS) === gl.SIGNALED;
+        const isRead = gl.isContextLost() || gl.getSyncParameter(read, gl.SYNC_STATUS) === gl.SIGNALED;
         if (isRead) gl.deleteSync(read);
         return isRead;
       };
