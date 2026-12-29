@@ -65,10 +65,14 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
     <section class="part see" data-words="see" aria-labelledby="_top">
       <p class="sr-only">{t.engine}</p>
       <i class="behind" data-paint aria-hidden="true"></i>
-      <i class="fall" data-paint aria-hidden="true"><i></i></i>
+      <i class="fall" data-paint aria-hidden="true"><i class="grows"></i><i class="runs"></i></i>
       <div class="words">
         <h1 id="_top" set:html={large(t.title)} />
-        <button type="button" class="pill watch" data-run><Fragment set:html={ICONS.start} /><span>{t.watch}</span></button>
+        {/* While the pictures of the way come, the button says how many are there (page.js, home.css). */}
+        <button type="button" class="pill watch" data-run data-waits={`${t.loading}: ${t.watch}`}>
+          <svg class="lap" aria-hidden="true">{[16, 14, 12, 10, 8, 6, 4, 2, 7, 2].map((wide) => <rect pathLength="1" stroke-width={wide} />)}</svg>
+          <Fragment set:html={ICONS.start} /><span>{t.watch}</span>
+        </button>
         {/* Not a fieldset: WebKit gives its legend a line of its own. */}
         <div class="schemes" role="radiogroup" aria-labelledby="schemes-name">
           <span id="schemes-name" class="sr-only">{t.scheme}</span>
@@ -121,7 +125,7 @@ const answered = ([first, ...others]) => [largeLine(first), ...others.map((line)
     </section>
 
     <div class="rounds">
-      <button type="button" class="round" data-run data-idle={t.watch} data-play={t.pause} data-end={t.replay} aria-label={t.watch} title={t.watch}>
+      <button type="button" class="round" data-run data-idle={t.play} data-play={t.pause} data-end={t.replay} aria-label={t.play} title={t.play}>
         <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" pathLength="1" /></svg>
         <Fragment set:html={ICONS.start + ICONS.pause + ICONS.again} />
       </button>

@@ -21,7 +21,7 @@
     home.askForFilm(); // after the photograph
     // The glow of the ruby is the last one.
     photo.addEventListener('animationend', ({ animationName }) => {
-      if (animationName === 'light-glows') dataset.lights = 'done';
+      if (['light-glows', 'light-leaves'].includes(animationName)) dataset.lights = 'done';
     });
     /** Until the photograph is there, or known not to come */
     home.photograph = Promise.race([image.decode().then(() => true, () => false), new Promise((resolve) => { setTimeout(resolve, 9000); })]);

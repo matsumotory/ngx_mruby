@@ -94,7 +94,9 @@ async function rests(page) {
   throw new Error(`the page does not come to rest: ${JSON.stringify(now)}`);
 }
 /** Opens the page and counts what it draws. With `waits`, the lights of the first screen have gone on. */
-async function open(context, { prepare, url = home, waits = false, isReal = false } = {}) {
+// Most looks begin before all pictures are there, as on a slow line and for whoever comes back to a place on the way: then
+// they come while the page moves. With `holds`, the first screen waits for all of them, as it does for most readers.
+async function open(context, { prepare, url = home, waits = false, isReal = false, holds = false } = {}) {
   const page = await context.newPage();
   page.said = [];
   page.asked = [];
@@ -103,6 +105,7 @@ async function open(context, { prepare, url = home, waits = false, isReal = fals
   page.on('request', (request) => page.asked.push(request.url()));
   page.got = { bytes: 0 };
   if (!isReal) await page.addInitScript(() => { window.ngxFilmAnyway = 1; }); // all pixels, however busy this machine is
+  if (!holds) await page.addInitScript(() => { window.ngxEarly = 1; });
   await page.addInitScript(() => {
     window.draws = window.frames = window.pending = window.textures = 0;
     const { drawArrays, createTexture, deleteTexture } = WebGL2RenderingContext.prototype, { requestAnimationFrame } = window;
@@ -128,6 +131,13 @@ async function limit(page, mbit, latency) {
   client.on('Network.dataReceived', ({ dataLength }) => { page.got.bytes += dataLength; });
   await client.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: mbit * 125_000, uploadThroughput: 125_000 });
 }
+const sleep = (ms) => new Promise((after) => { setTimeout(after, ms); });
+/** Whether the first screen waits for the pictures of the way, the name of its button, and how far one can scroll and has scrolled */
+const waiting = (page) => page.evaluate(() => {
+  const button = document.querySelector('.watch'), words = button.querySelector('span'), isWaiting = document.documentElement.dataset.loading === '';
+  const name = getComputedStyle(words).visibility === 'visible' ? words.textContent : getComputedStyle(button, '::after').content === 'none' ? '' : `${getComputedStyle(button).getPropertyValue('--percent') || 0}%`;
+  return { isWaiting, name, high: document.documentElement.scrollHeight, scrolled: scrollY };
+});
 /** The film is loaded at the first sign of the reader, here the one that a wheel begins to turn. */
 async function start(page) {
   await page.evaluate(() => { dispatchEvent(new Event('wheel')); });
@@ -411,7 +421,7 @@ async function runs(page, when, seconds = 0.9) {
 /** The reader has taken over: the film stands where it was, but for how far the reader has gone, and the page with it. */
 async function stops(page, when, before, most = 1) {
   await rests(page);
-  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.watch }, `${when}: the film is stopped`);
+  assert.deepEqual(await stateOf(page), { state: 'idle', label: words.play }, `${when}: the film is stopped`);
   const now = await timeOf(page), { scroll: top } = await numbers(page);
   // Where one place dissolves into the next, nobody rests: both go on to the place before it (14.8) or after it (18.4). From
   // 16.3 on it is the later one, and `before` is the moment before the press.
@@ -472,6 +482,96 @@ const CASES = {
     assert.deepEqual([...new Set(page.asked.flatMap((url) => { const [, , , size, run] = BUNDLE.exec(url) ?? []; return run > 2 ? [size] : []; }))], ['small'], 'the size of those after the first three');
     assert.deepEqual([...new Set(page.asked.flatMap((url) => (INDEX.exec(url) ?? BUNDLE.exec(url) ?? NAMES.exec(url))?.[1] ?? []))], ['pc'], 'a wide window loads the wide film only');
     assert.equal(new Set(page.asked.flatMap((url) => BUNDLE.exec(url)?.[2] ?? [])).size, 1, 'the bundles of one codec are loaded');
+  },
+  async 'the first screen waits until all pictures are there, and then none comes on the way'(context) {
+    const page = await open(context, { holds: true, prepare: (tab) => limit(tab, 100, 10) }), { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), said = [];
+    await page.mouse.move(700, 450);
+    for (let now; (now = await waiting(page)).isWaiting; await page.waitForTimeout(50)) {
+      assert.ok(now.high <= PC.viewport.height && !now.scrolled, `one can scroll while the pictures come: the page has ${now.high} px, and is at ${now.scrolled}`);
+      assert.match(now.name, /^\d+%$/, 'what the button says');
+      said.push(parseInt(now.name, 10));
+      if (said.length % 5 === 0) await page.mouse.wheel(0, 300);
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => !document.activeElement.closest('.part:not(.see)')), 'the Tab key leads to a part that one cannot get to yet');
+    }
+    assert.ok(said.length > 5 && said.some((count) => count > 15 && count < 85) && said.every((count, i) => !i || count >= said[i - 1]), `the button has said ${said.join(', ')}`);
+    assert.match((await waiting(page)).name, /40/, 'what the button says afterwards');
+    const files = () => page.asked.filter((url) => BUNDLE.test(url)), there = new Set(files().map((url) => BUNDLE.exec(url)[4])), before = files().length;
+    assert.equal(there.size, runs.length, 'the way is open before all pictures are there');
+    for (const time of [20, 45, 70, 95, END]) {
+      await goTo(page, time, 3);
+      assert.match(await page.evaluate(() => window.ngxHome.film.shown), /full|fine/, `the picture at ${time}`);
+    }
+    assert.deepEqual(files().slice(before), [], 'pictures have come on the way');
+  },
+  async 'whoever presses the button while the pictures come gets the run when they are there'(context) {
+    // The scripts of the page come late: the button is there before them, and a press on it counts.
+    const press = async (tab) => { const { x, y, width, height } = await tab.evaluate(() => document.querySelector('.watch').getBoundingClientRect().toJSON()); await tab.mouse.click(x + width / 2, y + height / 2); };
+    const page = await open(context, { holds: true, prepare: (tab) => tab.route(/\/page\.[^/]*\.js$/, async (route) => { await press(tab); await limit(tab, 60, 10); await route.continue(); }) }), isRunning = () => page.evaluate(() => Boolean(window.ngxHome.film?.isRunning));
+    assert.ok((await waiting(page)).isWaiting && !(await isRunning()), 'the run begins before the pictures are there');
+    await page.waitForFunction(() => window.ngxHome.film?.isRunning, null, { timeout: 20_000 }).catch(() => assert.fail('no run begins'));
+    assert.equal((await waiting(page)).isWaiting, false, 'the first screen still waits');
+    await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 3, null, { timeout: 8000 }).catch(() => assert.fail('the run does not go on'));
+  },
+  async 'a window that is turned while the pictures come waits for its own ones'() {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 1366 } });
+    try {
+      // The list of the wide pictures comes late, when all of the tall ones are there.
+      const late = (tab) => tab.route((url) => /\/pc\.[^/]*\.json$/.test(url.pathname), async (route) => {
+        for (let i = 0; i < 300 && files('phone') < tall.length; i++) await sleep(20);
+        await sleep(600);
+        await route.continue().catch(() => {}); // The look may have ended.
+      });
+      const page = await open(context, { holds: true, prepare: async (tab) => { await limit(tab, 200, 10); await late(tab); } }), [{ runs }, { runs: tall }] = ['pc', 'phone'].map((form) => JSON.parse(fs.readFileSync(path.join(site, `src/home-page/film/reel/${form}.json`), 'utf8')));
+      const files = (form) => new Set(page.asked.map((url) => BUNDLE.exec(url)).filter((found) => found?.[1] === form).map((found) => found[4])).size;
+      for (let i = 0; i < 200 && files('phone') < 20; i++) await page.waitForTimeout(20);
+      assert.ok((await waiting(page)).isWaiting && files('phone') >= 20, 'the pictures of the tall window do not come');
+      await page.setViewportSize({ width: 1366, height: 1024 });
+      await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: 20_000 }).catch(() => assert.fail('the first screen still waits'));
+      assert.equal(files('pc'), runs.length, 'the way is open before the pictures of the wide window are there');
+    } finally { await context.close(); }
+  },
+  async 'the first screen does not wait for ever, and not for whoever goes elsewhere'(context) {
+    const opens = async (page, ms) => { const from = Date.now(); await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: ms }).catch(() => assert.fail(`the first screen still waits after ${ms} ms`)); return Date.now() - from; };
+    await Promise.all([
+      (async () => { // On a slow line it takes the smaller pictures, and the larger ones come on the way.
+        const page = await open(context, { holds: true, prepare: (tab) => limit(tab, 5, 50) });
+        await opens(page, 13_000);
+        await goTo(page, 45);
+        await page.waitForFunction(() => /full|fine/.test(window.ngxHome.film.shown), null, { timeout: 8000 }).catch(() => assert.fail('the larger pictures do not come on the way'));
+      })(),
+      (async () => { // One of the files never comes.
+        const page = await open(context, { holds: true, prepare: (tab) => tab.route((url) => /-(small|full|fine)-50\./.test(url.pathname), () => {}) });
+        const took = await opens(page, 15_000);
+        assert.ok(took > 8000, `it has waited ${took} ms for a file that does not come`);
+        await goTo(page, 30);
+        assert.match(await page.evaluate(() => window.ngxHome.film.shown), /full|fine/);
+      })(),
+      (async () => { // Without the film, and in a window that is too low for it, the parts are there at once.
+        const page = await open(context, { holds: true, prepare: (tab) => tab.route((url) => INDEX.test(url.pathname), (route) => route.abort()) });
+        await opens(page, 8000);
+        assert.equal(await isFilm(page), false);
+        const other = await open(context, { holds: true, prepare: (tab) => limit(tab, 5, 50) });
+        assert.ok((await waiting(other)).isWaiting);
+        await other.setViewportSize({ width: 1440, height: 480 });
+        await opens(other, 5000);
+        assert.ok((await waiting(other)).high > 2000, 'the parts cannot be scrolled to');
+      })(),
+      (async () => { // Whoever loads the page again on the way goes on from there, and waits at its start only.
+        const page = await open(context, { holds: true });
+        await opens(page, 15_000);
+        await goTo(page, 45);
+        await page.reload();
+        assert.equal((await waiting(page)).isWaiting, false, 'it waits on the way');
+        await page.waitForFunction(() => Math.abs(Number(document.documentElement.dataset.time) - 45) < 2, null, { timeout: 10_000 }).catch(() => assert.fail('the page does not go back to where it was'));
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await page.waitForTimeout(600);
+        await page.reload();
+        assert.equal((await waiting(page)).isWaiting, true, 'it does not wait when it is loaded again at its start');
+        const asks = await open(context, { holds: true, url: `${home}#agent` });
+        assert.equal((await waiting(asks)).isWaiting, false, 'a link to the asks waits for the pictures');
+      })(),
+    ]);
   },
   async 'between the title and the next words, it stays dark where they stand'(context) {
     await context.close();
@@ -559,6 +659,18 @@ const CASES = {
       assert.ok(right <= wide, `the gauge goes beyond the window, to ${right.toFixed(0)} of ${wide} px`);
       await one.close();
     }
+  },
+  async 'the measurement has all files first, and then goes on by itself, for who asks for it only'(context) {
+    const page = await open(context, { url: `${home}#measure` }), says = (words, ms) => page.waitForFunction((text) => document.querySelector('#measure')?.textContent.includes(text), words, { timeout: ms }).catch(async () => assert.fail(`the measurement does not say "${words}": ${await page.locator('#measure').textContent()}`));
+    await says('1/8', 40_000);
+    const asked = page.asked.filter((url) => BUNDLE.test(url)).length, { runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));
+    assert.ok(asked >= runs.length, `it has asked for ${asked} files, and there are ${runs.length} on the way`);
+    await page.waitForFunction(() => Number(document.documentElement.dataset.time) > 8, null, { timeout: 15_000 }).catch(() => assert.fail('nothing goes on by itself'));
+    assert.equal(page.asked.filter((url) => BUNDLE.test(url)).length, asked, 'a file has come while it measures');
+    await page.mouse.wheel(0, 10); // Whoever touches it ends the run, and the next one begins.
+    await says('2/8', 10_000);
+    const other = await open(context, { waits: true });
+    assert.ok(!other.asked.some((url) => /\/measure\./.test(url)), 'every reader loads the measurement');
   },
   async 'a jump to a scene loads what is there, and not what is passed'(context) {
     const page = await open(context, { prepare: (tab) => limit(tab, 10, 50) }), { times, runs } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8'));

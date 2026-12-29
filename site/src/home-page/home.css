@@ -275,10 +275,12 @@
   border-color: var(--color-text-primary);
 }
 .watch {
+  position: relative;
   gap: 10px;
   width: max-content;
   min-height: 48px;
   padding: 0 24px 0 18px;
+  overflow: hidden;
   font-size: 1rem;
 }
 .home .icon {
@@ -571,7 +573,7 @@
     visibility: hidden;
   }
 }
-[data-film] .part[data-shown] :is(a, button, input, label) {
+[data-film] .part:is([data-shown], .see:not([style])) :is(a, button, input, label) {
   pointer-events: auto;
 }
 .words {
@@ -637,6 +639,7 @@
 [data-film] .scene[style] .try {
   opacity: calc(var(--k, 0) * var(--t, 0));
   transform: translateY(calc((1 - var(--t, 0)) * 8px));
+  will-change: opacity, transform;  /* It keeps its own layer. Without one, Safari on iOS left it on the screen when a flick passed the scene in one frame. */
 }
 /* The Tab key reaches it before, and the film goes to its moment (film/player.js). */
 [data-film] .part.scene:not([data-offers]) .try {
@@ -712,9 +715,124 @@
   inset: 0;
   transform: translateY(-100%);
 }
-[data-paint].fall i {
+[data-paint].fall .runs,
+[data-paint].fall .grows::after {
   background: linear-gradient(90deg, transparent 44%, var(--light-white) 47%, var(--light-white) 53%, transparent 56%), linear-gradient(90deg, var(--beam));
   mask: linear-gradient(transparent 58%, currentColor 97%, transparent);
+}
+/* ---- Until all pictures of the way are there ----
+   The reader waits on the first screen for some seconds (head.js, page.js), while --loaded goes from 0 to 1. What shows it
+   is what is there anyway: the ruby gets brighter, its light grows out of the lens down to the lower edge of the window,
+   where the page goes on, and the button fills up with it. Then the button gets white, and the way is open. */
+[data-loading] {
+  overflow-y: scroll;  /* The place of a scrollbar stays. */
+}
+@media screen {
+  [data-film][data-loading=""] .home {
+    height: 100svh;
+    overflow: clip;
+  }
+  [data-loading=""] .home-footer {
+    display: none;
+  }
+  /* Nor does the Tab key lead to a part that one cannot get to yet. */
+  [data-film][data-loading=""] .part:not(.see) {
+    visibility: hidden;
+  }
+}
+.watch .lap,
+.see .fall .grows {
+  display: none;
+}
+[data-loading=""] .watch {
+  outline: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
+  outline-offset: -1px;
+  background-color: color-mix(in srgb, var(--color-bg-primary) 80%, transparent);
+  color: var(--color-text-primary);
+}
+[data-loading=""][data-wanted] .watch,
+[data-loading=""] .watch:hover {
+  outline-color: var(--color-text-primary);
+}
+[data-loading=""] .watch:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+[data-loading=""] .watch :is(.icon, span) {
+  visibility: hidden;  /* They keep its width. */
+}
+[data-loading=""] .watch::after {
+  counter-reset: share var(--percent, 0);
+  content: counter(share) "%";
+  position: absolute;
+  font-variant-numeric: tabular-nums;
+}
+/* The light goes round the button once: a glow inside of it, the light itself, and its bright tip. */
+[data-loading=""] .watch .lap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.watch .lap rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 24px;
+  fill: none;
+  stroke: var(--light-red);
+  stroke-dasharray: 1px 1px;  /* with a unit: Firefox takes no number from calc() here */
+  stroke-dashoffset: calc(1px - var(--loaded, 0) * 1px);
+}
+.watch .lap rect:nth-child(-n + 7) {
+  stroke-linecap: round;
+  opacity: 0.07;
+}
+.watch .lap rect:nth-child(9) {
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.watch .lap rect:nth-child(n + 9) {
+  stroke: var(--light-white);
+  stroke-dasharray: 0.04px 1px;
+  stroke-dashoffset: calc(0.04px - var(--loaded, 0) * 1px);
+}
+[data-loading] .see .fall .grows {
+  display: block;
+  transform: translateY(calc(100% * (var(--loaded, 0) - 1)));
+}
+.see .fall .grows::before,
+.see .fall .grows::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+[data-paint].fall .grows::before {
+  background: linear-gradient(90deg, var(--beam));
+  opacity: 0.5;
+}
+[data-loading=""] [data-paint].photo .glow {
+  display: block;
+  animation: none;
+  opacity: var(--loaded, 0);
+}
+[data-film][data-loading=""] .see .scroll,
+[data-film][data-loading=""] .see .fall::before {
+  opacity: 0;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-loading="over"] [data-paint].photo .glow {
+    animation: light-leaves 0.9s linear 0s both;
+  }
+  [data-loading="over"] [data-paint].fall .grows {
+    animation: light-comes 0.9s ease-out 0s both;
+  }
+}
+@keyframes light-leaves {
+  0%, 20% { opacity: 1; }
+  100% { opacity: 0; }
 }
 /* The words stand at the light, and are quieter than all others. */
 .see .scroll {

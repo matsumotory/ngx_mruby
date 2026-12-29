@@ -24,6 +24,7 @@ let fall; // the light that runs down on the first screen
 /** The parts below each other instead of the film */
 function showParts(seen = isHeld() ? last : look()) {
   film?.player.leave();
+  delete dataset.loading;
   fall?.cancel();
   delete dataset.film;
   photo.settle();
@@ -44,7 +45,7 @@ let coming, film, windowHeight = 0; // with the bars of a phone's browser: measu
 addEventListener('resize', () => { windowHeight = 0; });
 function start() {
   coming ??= import('./film/index.js').then(({ createFilm }) => {
-    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), isTurning, onFail: stayWithParts });
+    film = createFilm({ windowHeight: () => windowHeight ||= home.pixels('100svh'), isTurning, isHeldBack, onShare, onFail: stayWithParts });
     home.film = film.player;
     last ??= look(); // The browser may have gone back to where the reader was.
     if (dataset.scheme !== schemes.querySelector('input').value) film.paint(dataset.scheme);
@@ -56,6 +57,39 @@ function start() {
 async function prepare() {
   (await start())?.load();
 }
+
+// ---- All pictures first ----
+
+// The way opens when all of its pictures are there: none of them is late then, and nothing is loaded while it moves. Until
+// then the light of the engine grows down to where the page goes on, and the button fills up with it (home.css).
+const isHeldBack = () => dataset.loading === '';
+const watch = document.querySelector('.watch'), stage = watch.closest('.stage');
+const SOFT = 130, LEAVES = 900, LONGEST = 15000; // ms: how the light follows what has come, its last glow (home.css), and how long the reader waits at most
+let there = 0, open; // the share of the pictures that have come
+const opened = new Promise((after) => { open = after; });
+function onShare(share) { there = Math.max(there, share); }
+function hold() {
+  let shown = 0, before = performance.now();
+  setTimeout(onShare, Math.max(0, LONGEST - before), 1); // On such a line the pictures go on to come on the way.
+  watch.setAttribute('aria-label', watch.dataset.waits);
+  (function fill() {
+    const now = performance.now();
+    if (isHeldBack()) {
+      shown = there === 1 && shown > 0.985 ? 1 : shown + (there - shown) * (1 - Math.exp((before - now) / SOFT));
+      before = now;
+      stage.style.setProperty('--loaded', shown.toFixed(3));
+      stage.style.setProperty('--percent', Math.floor(100 * shown));
+      if (shown < 1) return requestAnimationFrame(fill);
+      dataset.loading = 'over';
+      setTimeout(() => { delete dataset.loading; delete dataset.wanted; }, LEAVES);
+    }
+    watch.removeAttribute('aria-label');
+    open();
+    if ('wanted' in dataset) start().then(() => { if (isFilm() && !film?.player.isRunning) film?.player.toggle(); });
+  })();
+}
+// For whoever loads the page again, or comes back to it (head.js)
+addEventListener('pagehide', () => { try { sessionStorage.setItem('ngx-place', Math.round(scrollY)); } catch { /* The browser keeps nothing for the page. */ } });
 
 // ---- The layout ----
 
@@ -134,7 +168,9 @@ const isLate = !('homeScript' in dataset); // The page has given up waiting for 
 dataset.homeScript = '';
 const reason = isLate ? 'its script has come late' : reasonAgainst();
 if (location.hash === '#gauge') import('./gauge.js');
+if (location.hash === '#measure') import('./measure.js');
 if (reason) stayWithParts(reason);
+else if (isFilm() && !home.isHigh()) showParts(); // The window has got lower since the head was read.
 isCalm.addEventListener('change', ({ matches }) => { if (matches) stayWithParts('the reader wants less motion'); });
 if (isFilm()) {
   // A link to the asks leads to the end of the film.
@@ -145,6 +181,8 @@ if (isFilm()) {
   });
   // The browser may have gone back to where the reader was.
   if (scrollY > 8) photo.finish();
+  if (isHeldBack()) hold();
+  else open();
   start();
   const early = ['wheel', 'touchstart', 'keydown', 'scroll'], now = () => {
     for (const sign of early) removeEventListener(sign, now);
@@ -155,22 +193,20 @@ if (isFilm()) {
   // The photograph comes first. Its light has begun when the page gets busy with the film.
   if (scrollY > 8) now();
   else home.photograph.then(() => setTimeout(now, 120));
-  // The ruby glows, and its light runs down to the edge of the window: there the page goes on (home.css). It comes again and
-  // again, until the reader does something: then it runs to the edge once more.
-  let hasBegun = scrollY > 8;
-  const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'], begin = () => {
-    for (const sign of signs) removeEventListener(sign, begin, true);
-    hasBegun = true;
-    if (fall) fall.effect.updateTiming({ iterations: (fall.effect.getComputedTiming().currentIteration ?? 0) + 1 }); // It has none before it begins, and after it was taken away.
-  };
-  for (const sign of signs) addEventListener(sign, begin, { passive: true, capture: true });
-  home.photograph.then(() => {
-    const light = document.querySelector('.fall i');
-    if (hasBegun || !isFilm() || !light.getClientRects().length) return;
+  // The way is open, and a light runs down out of the lens to the edge of the window: there the page goes on (home.css). It
+  // comes again and again, until the reader does something: then it runs to the edge once more.
+  Promise.all([home.photograph, opened]).then(() => {
+    const light = document.querySelector('.fall .runs'), signs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'];
+    if ('wanted' in dataset || scrollY > 8 || !isFilm() || !light.getClientRects().length) return;
     fall = light.animate(
       { transform: ['translateY(-100%)', 'translateY(45%)', 'translateY(45%)'], offset: [0, 0.8, 1], easing: ['cubic-bezier(0.5, 0, 0.4, 1)', 'linear'] },
-      { delay: 1800, duration: 2800, iterations: Infinity, fill: 'backwards' },
+      { delay: 700, duration: 2800, iterations: Infinity, fill: 'backwards' },
     );
+    const end = () => {
+      for (const sign of signs) removeEventListener(sign, end, true);
+      fall.effect.updateTiming({ iterations: (fall.effect.getComputedTiming().currentIteration ?? 0) + 1 }); // It has none before it begins, and after it was taken away.
+    };
+    for (const sign of signs) addEventListener(sign, end, { passive: true, capture: true });
   });
 } else {
   home.showStills();

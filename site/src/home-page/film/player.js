@@ -269,6 +269,8 @@ export function createPlayer({ canvas, photo, parts, shade, remote, windowHeight
     get isRunning() { return mode === 'play'; },
     /** Which picture is on the screen, for the checks: a fine, full or small one of the film, or one from before or after */
     get shown() { return ['near', 'small', 'full', 'fine'][film?.reel.sizeAt(film.reel.placeOf(time)) ?? 0]; },
+    /** { reel, screen, form }, for the measurement (measure.js) */
+    get film() { return film; },
     /** How long this device takes for a run of each size, in ms, for the gauge */
     get work() { return film?.reel.work ?? {}; },
     /** The bytes that have come for the film. Safari does not say how much another host has sent. */

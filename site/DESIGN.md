@@ -377,11 +377,11 @@ One machine, whose pictures go on with the scroll position. From the top:
    the left edge, the end of the title, and the red light that falls from the engine. That
    light is what leads down. It goes on behind the title to the lower edge of the window,
    and a brighter one runs down in it, again and again, out of the lens below the ruby. On
-   a phone it is the line between two columns. On its left is the button 40秒で見る, Play
-   (40 s), which lets the page go on by itself. On its right are the three paints and,
-   below them, a few quiet words: one can move the engine oneself (スクロールで動かす, Scroll
-   to move it). In a wide window the title and the button stand beside the engine, and the
-   quiet words at the light, near the lower edge.
+   a phone it is the line between two columns. On its left is the button 40秒で見る, 40-second
+   tour, which lets the page go on by itself. On its right are the three paints and,
+   below them, one quiet word: スクロール, Scroll. The light beside it says the rest. In a
+   wide window the title and the button stand beside the engine, and the quiet word at the
+   light, near the lower edge.
 2. Where the requests of AI agents go in.
 3. Three uses. The model gets another destination, a key that has used too many
    tokens is refused, and an MCP tool that a client may not call is refused, but
@@ -473,9 +473,15 @@ could take the page for a video. Those of an ask, which stands on its card only,
 raised on 2026-12-29: an ask that talks something over says what the
 agent asks first and what it compares. The rules behind the numbers:
 
+- A word that a picture or another word says already goes. Few words, and each of them
+  well chosen: one that sounds translated, abbreviated or like a specification is
+  worse than none. So a new or changed word is read by a native reader of its
+  language, or by two models that write that language well, before it is published.
+- The same action has the same words everywhere, and the usual ones of its language:
+  エージェントと相談 is Ask your agent, on the header as in a scene.
 - One thing is said once. A heading has no text under it.
-- The first line is what the reader wants or has, and the second one is what
-  happens. Both are plain statements: no question mark, no full stop, no figure of
+- The first line is what the reader has or does, and the second one is what
+  happens. The light that comes in has a name only. Both are plain statements: no question mark, no full stop, no figure of
   speech, no word that only a reader of the documentation knows.
 - What can be pressed says in full what happens: a button names the agent each
   time, and the topics stand under a heading that does. これを頼む says neither who
@@ -714,7 +720,10 @@ goes on by itself.
   the glow of the ruby (2.2 seconds), the light that brings another paint (1.1
   seconds), the ruby that answers (1.5 seconds), and a card (0.4 seconds at
   most). Nothing flashes more than once a second.
-- **One light goes on** on the first screen: the one that runs down to the lower
+- **What comes over the line** moves the light of the first screen while it waits for the
+  pictures of the way ("The weight of the home page"). It follows softly, and never goes
+  back. The last glow of the ruby takes 0.9 seconds.
+- **One light goes on** on the first screen after that: the one that runs down to the lower
   edge of the window and says where the page goes on. It needs 2.2 seconds, and
   comes again 0.6 seconds later, until the first press, key or turn of a wheel:
   then it runs to the edge once more and does not come back (WCAG 2.2, 2.2.2).
@@ -743,10 +752,9 @@ the way and in both languages (`check-home-film.mjs`).
 
 **As fine as the screen.** The pictures are what one comes for, so all pixels of
 the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
-low for its own sake. It only may not make anyone wait: the first screen weighs
-little and comes first, and the rest comes while one looks at what is before it. A
-reader who sees all of the way on a fast line loads 45 MB at most, for which
-9 Mbit/s are enough over its 40 seconds.
+low for its own sake: 45 MB at most, which take less than 4 seconds at 100 Mbit/s.
+The first screen weighs little and comes first, and the reader looks at it while
+all the rest comes.
 
 In bytes as they are sent, for one reader (`check-home.mjs` fails above a
 limit):
@@ -754,7 +762,7 @@ limit):
 | Part | At most |
 |---|---|
 | Everything until the first screen is there: HTML, styles, scripts, faces and the photograph | 360 kB, and 600 kB where the window takes the largest photograph: a laptop with two pixels for one of CSS, a screen of 3840 by 2160 or a tablet |
-| All scripts for one window, with the names of the files with its pictures | 34 kB |
+| All scripts for one window, with the names of the files with its pictures | 35 kB |
 | One file with pictures of the way, small / full / fine | 90 kB / 260 kB / 900 kB |
 | All pictures of the way, small / full / fine | 5.5 MB / 15 MB / 42 MB |
 | The shape of the machine, and where its parts are | 1.2 MB |
@@ -788,11 +796,38 @@ else has taken from the line. `CONTRIBUTING.md` asks for a
 screenshot of it with the report of a problem. It sends nothing, and nobody else
 loads it.
 
+**What holds the frames up on a device** says `#measure` (`measure.js`). All files
+come first, so that the line has no part in it. Then the page goes on by itself
+eight times in about four minutes: twice as it is, and six times with one thing
+left out, such as other pictures, the words, the scroll position or the machine.
+Where the late frames go, that was it. The first time against the last one tells
+what a device needs once only. The table also has the longest frames, with what
+they were for. Look at it before anything is made lighter: a guess at the reason
+has been wrong more than once.
+
 **The photograph comes first.** No picture of the way is asked for until it is
-there or the reader goes down. Then the first three files come, so that the first
-movement of a finger finds them, and on a fast line the small ones of the next
-twelve, because the first movement may be a flick. No more come for a reader who
-stays there.
+there or the reader does something.
+
+**All pictures come before the way opens.** The slightest hitch on the way is what
+one remembers of it. So nothing is loaded while the page moves, and what holds a
+frame up there is the device and not the line. The first screen waits for the
+pictures (`data-loading`, `head.js` and `page.js`), and what is on it anyway says how
+many are there: the ruby gets brighter, its light grows out of the lens down to the
+lower edge of the window, and a light goes round the button, which has the share as a
+number and no word. When all are there, the button turns white, the words that one can scroll
+appear, and the light begins to run. The title, the paints, the header and the asks
+work from the start, and whoever presses the button meanwhile gets the run when it
+can begin.
+
+- The files come eight at a time, in the size of the window when all of them take 8
+  seconds at most, as far as one can tell from those that have come, and otherwise in
+  a smaller one (`bringAll()` in `film/reel.js`).
+- Nobody waits for more than 15 seconds. Then the way opens with what is there, and
+  the rest and the larger ones come on it, as described below.
+- Whoever comes back to a place further down, or by a link to the asks, goes on from
+  there at once. For them the pictures come on the way as well: the first three files
+  first, and on a fast line the small ones of the next twelve, because the first
+  movement may be a flick.
 
 **A host of their own.** The files of the way are not in the repository, and come to
 the reader of https://ngx.mruby.org from a host that is made for many large files

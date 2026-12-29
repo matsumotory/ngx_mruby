@@ -83,16 +83,19 @@ const LARGER = 1.25; // A picture may be shown so much larger than it is.
 
 /**
  * `windowHeight` gives the height of the window with the bars of a phone's browser. While `isTurning()`, the page has not
- * yet been told that it has another window. `onFail` is told why there is no film.
+ * yet been told that it has another window. `onFail` is told why there is no film. While `isHeldBack()`, the first screen
+ * waits for all pictures, and `onShare` gets the share of them that is there.
  */
-export function createFilm({ windowHeight, isTurning, onFail }) {
+export function createFilm({ windowHeight, isTurning, isHeldBack, onShare, onFail }) {
   const stage = document.querySelector('.stage'), canvas = stage.querySelector('.screen'), photo = createPhotoWay(stage.querySelector('.photo'), formOf);
   const remote = createRemote(document.querySelector('.rounds'));
   const player = createPlayer({
     canvas, photo, remote, windowHeight, isTurning, formOf,
     parts: [...document.querySelectorAll('.home [data-words]')], shade: stage.querySelector('.shade-words'),
   });
-  remote.onRun = () => {
+  remote.onRun = (isFirst) => {
+    // The run begins when all pictures are there (page.js), and once for a press: its click may come after that.
+    if (isHeldBack() || (isFirst && 'wanted' in document.documentElement.dataset)) return;
     load();
     if (isShown()) player.toggle(); // Without a graphics processor, the page has just left it.
   };
@@ -158,6 +161,9 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
       reel = createReel(found.indexes, screen, { load: bringFile, guess: guessRate(), most: () => sizeFor(wanted, found.indexes), isShown, onPicture, onError: (error) => onFail(error.message) });
       player.give({ reel, screen, form: wanted, bytes: found.bytes });
       if (scheme) paint(scheme);
+      const own = reel, isOurs = () => reel === own && form === wanted; // and not that of a window which has been turned meanwhile
+      if (isHeldBack()) await own.bringAll(sizeFor(wanted, found.indexes), (share) => { if (isOurs()) onShare(share); });
+      if (isOurs()) onShare(1);
     } catch (error) {
       if (form === wanted) onFail(error.message);
     }
@@ -168,7 +174,7 @@ export function createFilm({ windowHeight, isTurning, onFail }) {
   // The bars of the browser on a phone and on a tablet come and go while the reader scrolls. The window without them, of
   // which the stage has the height (100lvh), and the one with them stay the same: nothing follows them, or the page would
   // go back under the finger. A bar that stays, such as that of the tabs, changes them.
-  const sizeNow = () => `${widthNow()} ${stage.clientHeight} ${windowHeight()}`;
+  const sizeNow = () => `${formOf()} ${widthNow()} ${stage.clientHeight} ${windowHeight()}`;
   let size = sizeNow();
   addEventListener('resize', () => {
     if (sizeNow() === size) return;
