@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-29 (20:15 JST)
+## State as of 2026-12-30 (01:30 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `1bd3cb8113`, the merge of
-  [#1133](https://github.com/matsumotory/ngx_mruby/pull/1133), when the pull
+  at `4b57c411a7`, the merge of
+  [#1142](https://github.com/matsumotory/ngx_mruby/pull/1142), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,8 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, with a correction of
-  `site/scripts/check-css.mjs`.
+- Open pull requests: the one that brings this text, with a line in
+  `test/forbidden_paths.txt`.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -115,9 +115,11 @@
   of 2026-12-29). The trial, one of them, runs
   `examples/gateway/`, the guide `/guides/gateway/`.
   The pictures come from their own host, `https://ngx-mruby-site-media.pages.dev`,
-  and from the site itself when that host does not send them (#1120). Since the pull
-  request that brings this text, there are fewer and larger ones: 3840 px wide for
-  a computer and 1344 px for a phone, on the whole way. The browser has the shape of
+  and from the site itself when that host does not send them (#1120). Since
+  #1124, there are fewer and larger ones: 3840 px wide for
+  a computer and 1344 px for a phone, on the whole way. Since #1138, the first screen
+  waits until all of them are there, and nothing is loaded on the way (the decision of
+  2026-12-29). The browser has the shape of
   the machine and draws it at the frames of the screen, with the colors of the two
   pictures between which it is.
   [The home page](../site/DESIGN.md#the-home-page) in `site/DESIGN.md` has
@@ -4655,6 +4657,24 @@ checking whether a decision fits the evidence and requirements.
   machine of its own: it has the shape, and every color comes from the pictures.
   Written in "The way through the home page" and "The weight of the home page" of
   `site/DESIGN.md`.
+- **2026-12-29, all pictures of the home page come before its way opens.** Adopted:
+  the first screen waits for them, 35 MB and 3 seconds at 100 Mbit/s, and shows how many
+  are there with what is on it anyway: the light of the ruby, and a light that goes round
+  the button. Nobody waits for more than 15 seconds, and whoever comes back to a place on
+  the way does not wait. Rationale: the slightest hitch on the way is what one remembers
+  of it, and while the pictures came on it, one could not tell the line from the device.
+  It replaces what the line and the reader's pace decided before, which stays for a slow
+  line. Constraints: the photograph, the title and the header are there from the first
+  paint, and nothing on the first screen is hidden for the sake of the waiting. What
+  makes a device late is measured on the device, with one thing left out at a time
+  (`#measure`), before anything is made lighter. Written in "The weight of the home page"
+  of `site/DESIGN.md`.
+- **2026-12-29, fewer words on the home page, and good ones.** Adopted: a word that a
+  picture or another word says already goes, the same action has the same words, and a
+  new word is read by a native reader of its language, or by two models that write it
+  well, before it is published. Rationale: `Play (40 s)` or `Consult your agent` read like
+  a specification and a translation, which takes more from the page than the word gives.
+  Written in "The words of the home page" of `site/DESIGN.md`.
 - **2026-12-29, the asks of the home page talk something over.** Adopted: an ask
   starts a conversation with the reader's agent. The agent asks how the system of
   the reader is, compares ways to do it, shows the configuration and the Ruby of
@@ -6048,23 +6068,16 @@ checking whether a decision fits the evidence and requirements.
 
 - **The way around the machine on the home page.** Since #1124, its pictures have
   the pixels of the screen, and the browser draws the machine between them. #1126 to
-  #1133 followed: how it starts, stops and goes fast, the light that leads down on the
-  first screen, less work for each frame, a run of 40 seconds, and pictures for a phone
-  with a third of the blur of the camera. Next step: the pictures for a computer in the
-  same way: a third of the last number of each line of `PC` in
-  `site/art/film/timeline.py`, but for those at 0, 2.5, 117.4 and 120, where the way
-  meets the photograph and where it ends, with 48 light paths a pixel up to 9 of the
-  time of the film, 6 up to 103 and 16 from there (`paths` in `site/art/film/make.mjs`),
-  and with 45 MB at most for a reader who sees the whole way. After that, the places
-  where a phone shows fewer frames. One with 402 x 690 px at 3 pixels each had 91 late
-  frames of 3527 in a run of 61.5 seconds, and 44 to 52 frames a second at four places:
-  from 70 and from 100 on, the camera passes 43 to 60 of the largest pictures in a
-  second (52 to 69 since the run takes 40 seconds), from 105 on, up to eight lights fly,
-  and from 55 on, the glass tube fills. `site/art/README.md` says how the pictures are
-  made again.
-- To do: a line in `test/forbidden_paths.txt` for the pictures under
-  `site/src/home-page/film/reel/`, in a pull request whose commits merge no older
-  `next` (the check reads each commit of the branch).
+  #1142 followed: how it starts, stops and goes fast, the light that leads down on the
+  first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
+  for a computer with a third of the blur of the camera (34 MB each), fewer words, a
+  first screen that waits for all pictures, and everything that the graphics processor
+  needs once only done there. Next step: a measurement on a phone. One with 402 x 690 px
+  at 3 pixels each had 41 late frames of 2312 in a run of 40 seconds while the pictures
+  still came on the way (#1135), the longest with 99 ms. In Safari of the simulator of an
+  iPhone, with all of them there, 1 of 2393 is late. https://ngx.mruby.org/#measure says
+  on the phone what holds its frames up, and that is made lighter next.
+  `site/art/README.md` says how the pictures are made again.
 
 ## Queue
 
