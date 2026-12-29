@@ -675,12 +675,19 @@ goes on by itself.
 - **It looks like a picture of that moment.** `node site/art/film/make.mjs compare` lays
   what the page draws beside pictures of moments of which it has none. Look at them after
   a change of `film/screen.js`, `film/machine.js` or the lights.
+- **Nothing is asked of the graphics processor.** A picture that it has got stays open
+  for some frames, and is not closed when it says that it has read it. For the answer,
+  Safari waits until it has done all that it was told before: an iPhone 17 Pro needed 5
+  to 9 ms for that with each picture, and the frames with a new picture were the ones
+  that came late (48 of 1107; none without new pictures).
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, unless the device is late with them.** Some scenes take much longer to draw
-  than others. A device that is late with a fifth of its frames draws fewer pixels at once,
-  step by step, and more of them again when it has been in time for a while. A phone goes
+- **All pixels, unless the device goes on being late with them.** A device that is late with
+  a fifth of its frames for a second and a half, or with two thirds of them for half a
+  second, draws fewer pixels, step by step, and more of them again when it has been in time
+  for a while. One that is late in a fast scene only keeps them: another size of the canvas
+  makes it late as well. A phone goes
   down to half of them along each side, and a computer or a tablet to 0.7, because one
   sees its pixels. Who rests sees all of them. A device that is in time never draws fewer. When the fewest do not help, something else holds the device up, such
   as a phone that saves its battery, and all pixels come back (`film/ease.js`).
@@ -799,13 +806,12 @@ screenshot of it with the report of a problem. It sends nothing, and nobody else
 loads it.
 
 **What holds the frames up on a device** says `#measure` (`measure.js`). All files
-come first, so that the line has no part in it. Then the page goes on by itself
-eight times in about four minutes: twice as it is, and six times with one thing
-left out, such as other pictures, the words, the scroll position or the machine.
-Where the late frames go, that was it. The first time against the last one tells
-what a device needs once only. The table also has the longest frames, with what
-they were for. Look at it before anything is made lighter: a guess at the reason
-has been wrong more than once.
+come first, so that the line has no part in it. Then the page goes on by itself in
+about four minutes: once as it is, with what its longest frames were for, and then in
+the ways that are to be compared, in turns and three times each, because a phone gets
+warm and no two runs are the same. To find a reason, leave one thing out in each of
+these ways: where the late frames go, that was it. Look at it before anything is made
+lighter: a guess at the reason has been wrong more than once.
 
 **The photograph comes first.** No picture of the way is asked for until it is
 there or the reader does something.

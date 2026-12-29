@@ -1,7 +1,11 @@
 // With #measure at the end of the address, the page finds out by itself what holds its frames up on this device. All files
-// come first, so that the line has no part in it. Then the page goes on by itself several times, and each time one thing is
-// left out: where the late frames go, that was it. It takes about four minutes, and a screenshot of the table says it all.
-// Nothing of it is sent, and no other reader loads this file.
+// come first, so that the line has no part in it. Then the page goes on by itself, once as it is, and then in the ways that
+// are to be compared, in turns. It takes about four minutes, and a screenshot of the table says it all. Nothing of it is
+// sent, and no other reader loads this file.
+//
+// The first question was what it is that holds the frames up. Each run left one thing out: other pictures, the words, the
+// scroll position, the pixels or the machine. An iPhone 17 Pro had no late frames without other pictures, without the
+// machine or with 0.7 of the pixels, and as many as before without the words.
 import { play } from './film/plan.js';
 
 const isJapanese = document.documentElement.lang === 'ja', say = (ja, en) => (isJapanese ? ja : en), box = document.createElement('pre');
@@ -32,7 +36,7 @@ window.VideoDecoder = class extends VideoDecoder {
 async function measure() {
   tell(say('準備しています', 'getting ready'));
   while (!window.ngxHome.film?.film || 'loading' in document.documentElement.dataset) await sleep(100); // The first screen loads them itself.
-  const player = window.ngxHome.film, { reel, screen } = player.film, { seek, get } = reel, { show, ease, resize } = screen;
+  const player = window.ngxHome.film, { reel, screen } = player.film, { seek } = reel, { show, ease, resize } = screen;
   navigator.wakeLock?.request('screen').catch(() => {}); // or a phone goes dark meanwhile
   const from = performance.now(), before = player.taken;
   // In the largest size, however long it takes: nothing may come while it measures.
@@ -68,62 +72,63 @@ async function measure() {
     await sleep(300);
     return all.slice(2, -2);
   }
-  const allPixels = (share, what) => () => {
-    window.ngxFilmAnyway = 1; // However late the device is, it goes on with these pixels.
-    ease.call(screen, share);
+  /** All pixels, however late the device is, and `what` besides */
+  const allPixels = (what) => () => {
+    window.ngxFilmAnyway = 1;
+    ease.call(screen, 1);
     const back = what?.();
     return () => {
       delete window.ngxFilmAnyway;
       back?.();
     };
   };
-  const RUNS = [
-    [say('いまのまま1', 'as it is, 1'), 0],
-    [say('画素を減らさない', 'all pixels'), 20, allPixels(1)],
-    [say('絵を替えない', 'same pictures'), 20, allPixels(1, () => {
-      const here = Math.floor(reel.placeOf(player.time)), still = [get(here), get(here + 1) ?? get(here)], own = reel.seek;
-      Object.assign(reel, { seek: () => {}, get: (i) => still[i % 2] });
-      return () => Object.assign(reel, { seek: own, get });
-    })],
-    [say('送らずに再生', 'no scrolling'), 20, allPixels(1, () => {
-      const own = window.scrollTo;
-      window.scrollTo = () => {};
-      return () => { window.scrollTo = own; };
-    })],
-    [say('文字なし', 'no words'), 20, allPixels(1, () => {
-      const style = document.createElement('style');
-      style.textContent = '.part, .rounds, .home-header, .shade { display: none !important; }';
-      document.head.append(style);
-      return () => style.remove();
-    })],
-    [say('画素を0.7倍', '0.7 of the pixels'), 20, allPixels(0.7)],
-    [say('機械を描かない', 'machine not drawn'), 20, allPixels(1, () => {
-      const own = screen.show;
-      screen.show = () => {};
-      return () => { screen.show = own; };
-    })],
-    [say('いまのまま2', 'as it is, 2'), 0],
+  // Three ways to give the pictures to the graphics processor, in turns: a phone gets warm, and no two runs are the same.
+  const WAYS = [
+    // It is asked for each picture whether it has read it. Safari waits for the answer.
+    [say('毎回たずねる (前)', 'asking (before)'), () => {
+      const { take } = screen, { seek: go } = reel, gl = document.querySelector('.screen').getContext('webgl2'), asked = [];
+      screen.take = (...all) => { take.apply(screen, all); asked.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); };
+      reel.seek = (...all) => {
+        for (let n = asked.length - 1; n >= 0; n--) if (gl.getSyncParameter(asked[n], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(asked.splice(n, 1)[0]);
+        go(...all);
+      };
+      return () => {
+        Object.assign(screen, { take });
+        reel.seek = go;
+        for (const fence of asked) gl.deleteSync(fence);
+      };
+    }],
+    [say('たずねない (今)', 'not asking (now)')],
+    [say('速い所は1枚おき', 'every other one'), () => {
+      reel.isSparing = true;
+      return () => { reel.isSparing = false; };
+    }],
   ];
-  const middle = (some) => some.toSorted((a, b) => a - b)[some.length >> 1] ?? 0, longest = (some) => Math.round(Math.max(0, ...some)), heavy = [];
-  for (const [n, [what, first, leaveOut]] of RUNS.entries()) {
-    tell(say(`${n + 1}/${RUNS.length} ${what}: 触らずに待ってください`, `${n + 1}/${RUNS.length} ${what}: please wait, and do not touch it`));
-    const all = await run(first, leaveOut), usual = middle(all.map(({ gap }) => gap)), isLate = ({ gap }) => gap > 1.5 * usual;
-    if (!n) {
-      lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`読み込み ${took.toFixed(1)}秒 ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbps`, `loaded in ${took.toFixed(1)}s ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbit/s`));
-      lines.push('', say('20秒から後の 遅れたコマ/全部, 最長 | 1コマの処理, 最長', 'from 20 s on: late/all, longest | work for a frame, longest'));
-    }
-    const half = all.filter(({ time }) => time >= play.at(20));
-    lines.push(`${what}: ${half.filter(isLate).length}/${half.length}, ${longest(half.map(({ gap }) => gap))}ms | ${Math.round(middle(half.map(({ busy }) => busy)))}, ${longest(half.map(({ busy }) => busy))}ms`);
-    if (first) continue;
-    const early = all.filter(({ time }) => time < play.at(20));
-    lines.push(say(`  前半 ${early.filter(isLate).length}/${early.length}, ${longest(early.map(({ gap }) => gap))}ms`, `  before: ${early.filter(isLate).length}/${early.length}, ${longest(early.map(({ gap }) => gap))}ms`));
-    // What the longest frames were for. What `frame` does not have of it is for the browser: the layout, the paint, the graphics.
-    heavy.push(what, ...all.map((one, i) => ({ ...one, gap: Math.max(one.gap, all[i + 1]?.gap ?? 0) })).sort((a, b) => b.gap - a.gap).slice(0, 5).map(({ gap, busy, time, spent: own }) => {
-      const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 4).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
-      return ` ${time.toFixed(1)}: ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
-    }));
+  const middle = (some) => some.toSorted((a, b) => a - b)[some.length >> 1] ?? 0, longest = (some) => Math.round(Math.max(0, ...some)), wait = (n, what) => tell(say(`${n}/${3 * WAYS.length + 1} ${what}: 触らずに待ってください`, `${n}/${3 * WAYS.length + 1} ${what}: please wait, and do not touch it`));
+  // As it is, the whole way, and what its longest frames were for. What `frame` does not have of it is for the browser.
+  let changes = 0, last = 1;
+  screen.ease = (to) => { if (to !== last) changes++; last = to; ease.call(screen, to); };
+  wait(1, say('いまのまま', 'as it is'));
+  const whole = await run(0), usual = middle(whole.map(({ gap }) => gap)), isLate = ({ gap }) => gap > 1.5 * usual;
+  screen.ease = ease;
+  const heavy = whole.map((one, i) => ({ ...one, gap: Math.max(one.gap, whole[i + 1]?.gap ?? 0) })).sort((a, b) => b.gap - a.gap).slice(0, 5).map(({ gap, busy, time, spent: own }) => {
+    const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 4).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
+    return ` ${time.toFixed(1)}: ${Math.round(gap)}ms, ${say('処理', 'work')} ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
+  });
+  lines.push(`${name?.[1] ?? ''} ${name?.[2] ?? ''}, ${innerWidth} x ${innerHeight} x ${devicePixelRatio}, ${Math.round(1000 / usual)}Hz`, say(`読み込み ${took.toFixed(1)}秒 ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbps`, `loaded in ${took.toFixed(1)}s ${bytes.toFixed(1)}MB ${Math.round((8 * bytes) / took)}Mbit/s`), '');
+  lines.push(say('いまのまま、40秒', 'as it is, 40 s'), say(` 遅れたコマ ${whole.filter(isLate).length}/${whole.length}, 最長 ${longest(whole.map(({ gap }) => gap))}ms, 画素の変更 ${changes}回`, ` late ${whole.filter(isLate).length}/${whole.length}, longest ${longest(whole.map(({ gap }) => gap))}ms, changes of the pixels ${changes}`), ...heavy, '');
+  // Then the ways, three times each
+  const got = WAYS.map(() => []), rows = () => WAYS.flatMap(([what], n) => (got[n].length ? [`${what}:`, ` ${got[n].map(({ late }) => late).join(', ')} / ${got[n][0].all}, ${longest(got[n].map(({ most }) => most))}ms | ${Math.round(middle(got[n].map(({ busy }) => busy)))}, ${longest(got[n].map(({ heaviest }) => heaviest))}ms`] : []));
+  lines.push(say('比べる: 遅れたコマ (3回) / 全部, 最長 | 1コマの処理, 最長', 'to compare: late (three runs) / all, longest | work for a frame, longest'));
+  const head = lines.length;
+  for (let n = 0; n < 3 * WAYS.length; n++) {
+    const [what, how] = WAYS[n % WAYS.length];
+    wait(n + 2, what);
+    const all = await run(20, allPixels(how));
+    got[n % WAYS.length].push({ late: all.filter(isLate).length, all: all.length, most: longest(all.map(({ gap }) => gap)), busy: middle(all.map(({ busy }) => busy)), heaviest: longest(all.map(({ busy }) => busy)) });
+    lines.splice(head, Infinity, ...rows());
   }
-  lines.push('', say('長くかかったコマ (場面: 間隔, 処理, 内訳)', 'the longest ones (scene: gap, work, parts)'), ...heavy, '', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
+  lines.push('', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
   tell();
   box.dataset.done = '';
 }

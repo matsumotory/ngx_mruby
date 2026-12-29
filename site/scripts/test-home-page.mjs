@@ -55,6 +55,7 @@ const constantOf = (name, file) => {
   const chance = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   assert.deepEqual(minutesOf((share) => shown(12 * share ** 2)).shares, [1], 'a device that is in time draws all pixels');
   assert.deepEqual(minutesOf((share) => shown(12 * share ** 2 + (chance() < 0.05 ? 30 : 0))).shares, [1], 'a late frame now and then changes nothing');
+  assert.deepEqual(minutesOf((share, second) => (second % 6 < 1.2 && chance() < 0.5 ? 33.3 : 16.7)).shares, [1], 'nor does a fast scene in which every other frame is late');
   assert.deepEqual(minutesOf(() => 33.3).shares, [...SHARES, 1], 'a phone that saves its battery draws all pixels again, and for good');
   assert.deepEqual(minutesOf(() => (chance() < 0.4 ? 40 : 16.7)).shares, [...SHARES, 1], 'so does a device that something else holds up');
   assert.equal(minutesOf((share, second) => (second < 9 ? shown(50 * share ** 2) : shown(12 * share ** 2))).last, 1, 'one that was very busy gets all pixels back, too');
