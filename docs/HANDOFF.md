@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (08:10 JST)
+## State as of 2026-12-30 (15:40 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `6f53a853f8`, the merge of
-  [#1147](https://github.com/matsumotory/ngx_mruby/pull/1147), when the pull
+  at `5ba4c3d40b`, the merge of
+  [#1149](https://github.com/matsumotory/ngx_mruby/pull/1149), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -24,9 +24,8 @@
   (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
   `master` has only its merge commit, #1094, which changes its installation
   guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, with a case for a client that leaves
-  while changed events wait to be written, and an nginx of its own for the case with many
-  names.
+- Open pull requests: the one that brings this text, with which no frame of the home page
+  gets more than one new picture where the page goes on by itself.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -6078,7 +6077,7 @@ checking whether a decision fits the evidence and requirements.
 
 - **The way around the machine on the home page.** Since #1124, its pictures have
   the pixels of the screen, and the browser draws the machine between them. #1126 to
-  #1147 followed: how it starts, stops and goes fast, the light that leads down on the
+  #1149 followed: how it starts, stops and goes fast, the light that leads down on the
   first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
   for a computer with a third of the blur of the camera (35 and 36 MB), fewer words, a
   first screen that waits for all pictures, everything that the graphics processor
@@ -6093,8 +6092,13 @@ checking whether a decision fits the evidence and requirements.
   computer, with the same picture: the dark beyond the edge of a picture had taken up to
   half of it. On a screen with 120 frames a second and 3024 x 1714 pixels, 2 of 4793
   frames were late with it.
-  Next step: measure that version on a phone. If frames are late from the 19th second on
-  all the same, give the work for a new picture to two frames (`take` in `film/screen.js`).
+  With it, the iPhone had no late frame in a first run of 40 seconds, and in a second and a
+  third one right after it 108 of 2264 and 89 of 2307. #1149 gives one new picture at a time
+  to the graphics processor, in two halves: 0, 41 of 2325 and 29 of 2328, in the seconds 19
+  to 25 and 30 to 32. Whoever looks at the page once sees no late frame.
+  Next step: `#measure` on a phone with the pull request that brings this text. If the
+  later runs are to be as even as the first one, the pictures of the fastest places can be
+  taken apart further ahead, or a phone can do with every other one there.
   `site/art/README.md` says how the pictures are made again.
 
 ## Queue

@@ -708,7 +708,9 @@ goes on by itself.
   that is up to a quarter of a narrow window, and took up to half of the time for a frame.
   The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). After
   that, the iPhone was late with none of 2393 frames in a first run, and in a second and a
-  third one right after it with 108 and 89, from the 18th second on. Compare
+  third one right after it with 108 and 89, from the 18th second on. With one new picture
+  after the other (`film/reel.js`), these were 41 and 29, in the seconds 19 to 25 and 30 to
+  32. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -911,8 +913,9 @@ has. A device that cannot draw them draws fewer while the picture moves
 sharp one that jerks. A file brings six pictures at once.
 The work for one goes over two frames of the screen, its colors and then its map, and
 the next one begins when it is finished, because two or three of them in one frame make it
-long. Only the two of the moment do not wait, nor do any while a
-finger flicks through the way (`film/reel.js`). A picture is kept
+long. Where a reader moves the page, the two of the moment do not wait, nor do any while a
+finger flicks through the way. Where it goes on by itself, no frame gets more than one
+(`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the
 pixels, which is what the file has, 1.5 bytes a pixel and not 4 (`film/screen.js`).
 
