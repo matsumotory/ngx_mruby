@@ -237,7 +237,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
   }
   /**
    * Puts the pictures on the graphics processor, first the one that is seen first. A run comes at once from the decoder, and
-   * three pictures in one frame of the screen held an iPhone up. So the work for one goes over two frames, its colors and
+   * three pictures in one frame of the screen make it long. So the work for one goes over two frames, its colors and
    * then its map, and where others wait the next one begins when one is finished. Only the two of the moment do not wait,
    * nor do any while a finger flicks through the way, which goes on without them otherwise, or when more than a dozen are
    * there: a decoder may stop until its pictures are closed.

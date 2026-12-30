@@ -910,8 +910,8 @@ has. A device that cannot draw them draws fewer while the picture moves
 (`film/ease.js`): a softer picture that moves is better than a
 sharp one that jerks. A file brings six pictures at once.
 The work for one goes over two frames of the screen, its colors and then its map, and
-the next one begins when it is finished: an iPhone that had to take two or three of them
-in one frame was late with it. Only the two of the moment do not wait, nor do any while a
+the next one begins when it is finished, because two or three of them in one frame make it
+long. Only the two of the moment do not wait, nor do any while a
 finger flicks through the way (`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the
 pixels, which is what the file has, 1.5 bytes a pixel and not 4 (`film/screen.js`).
