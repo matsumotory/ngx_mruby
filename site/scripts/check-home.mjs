@@ -208,7 +208,7 @@ function checkCards(tree, lang, problem) {
     if (own.role !== 'textbox' || own.contentEditable !== 'plaintext-only' || String(own.ariaLabelledBy) !== `card-${name}-title`) tell('its text is not a field with a name, in which a reader can change it');
     const buttons = elements(card).filter((e) => e.tagName === 'button').map((e) => {
       const p = e.properties;
-      return p.popoverTargetAction === 'hide' && p.ariaLabel === t.close ? `closes ${p.popoverTarget}` : p.dataShare !== undefined ? `sends as "${textContent(e).trim()}"` : `copies ${p.dataCopy} as "${textContent(e).trim()}"`;
+      return p.popoverTargetAction === 'hide' && p.ariaLabel === t.close ? `closes ${p.popoverTarget}` : p.dataShare !== undefined ? `sends as "${p.ariaLabel}"` : `copies ${p.dataCopy} as "${textContent(e).trim()}"`;
     });
     const wantButtons = [`closes card-${name}`, `copies ${name} as "${t.copy}"`, `sends as "${t.share}"`];
     if (buttons.join() !== wantButtons.join()) tell(`its buttons are: ${buttons.join(', ')}; expected ${wantButtons.join(', ')}`);

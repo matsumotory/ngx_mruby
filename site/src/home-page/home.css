@@ -768,7 +768,8 @@
   outline-offset: 2px;
 }
 [data-loading=""] .watch :is(.icon, span) {
-  opacity: 0;  /* They keep its width. */
+  visibility: hidden;  /* They keep its width. */
+  opacity: 0;
 }
 [data-loading=""] .watch::after {
   counter-reset: share var(--percent, 0);
