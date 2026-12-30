@@ -92,7 +92,7 @@ const READ = 40, take = (room, frame) => { frame.readAt = now + READ; return () 
 async function flick(rate, wait, far, ms, pause) {
   [now, jobs, lineFree, open, line] = [0, [], 0, 0, { rate, wait }];
   let isShown = true;
-  const reel = createReel(indexes, { room: () => ({}), take, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => isShown, onPicture() {}, onError: (error) => assert.fail(error) });
+  const reel = createReel(indexes, { room: () => ({}), take, chart() {}, drop() {} }, { guess: rate, most: () => kinds.length, isShown: () => isShown, onPicture() {}, onError: (error) => assert.fail(error) });
   let at = 0, before = 0;
   const away = [], landings = [], isThere = () => Boolean(reel.get(Math.floor(before)) && reel.get(Math.min(reel.count - 1, Math.floor(before) + 1)));
   const look = async (windows) => {

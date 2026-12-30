@@ -706,7 +706,9 @@ goes on by itself.
   sixteenth of the points now, and what the weak ones light up comes from the places of the
   strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:
   that is up to a quarter of a narrow window, and took up to half of the time for a frame.
-  The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). Compare
+  The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). After
+  that, the iPhone was late with none of 2393 frames in a first run, and in a second and a
+  third one right after it with 108 and 89, from the 18th second on. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -906,9 +908,11 @@ fast the reader goes say whether the size of the window or a smaller one comes n
 **All pixels are drawn**, up to 9.5 million, more than a screen of 3840 by 2160
 has. A device that cannot draw them draws fewer while the picture moves
 (`film/ease.js`): a softer picture that moves is better than a
-sharp one that jerks. A file brings six pictures at once,
-and each frame of the screen takes one of them, the next one that is seen, and three
-while the decoder is busy, so that no frame is late (`film/reel.js`). A picture is kept
+sharp one that jerks. A file brings six pictures at once.
+The work for one goes over two frames of the screen, its colors and then its map, and
+the next one begins when it is finished, because two or three of them in one frame make it
+long. Only the two of the moment do not wait, nor do any while a
+finger flicks through the way (`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the
 pixels, which is what the file has, 1.5 bytes a pixel and not 4 (`film/screen.js`).
 

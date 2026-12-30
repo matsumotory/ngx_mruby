@@ -1010,7 +1010,7 @@ const CASES = {
     await page.waitForTimeout(5000);
     const taken = await page.evaluate(() => window.taken), all = taken.reduce((a, b) => a + b), { times } = JSON.parse(fs.readFileSync(path.join(site, 'src/home-page/film/reel/pc.json'), 'utf8')), passed = await timeOf(page), least = times.filter((time) => time < passed).length;
     assert.ok(all >= 0.9 * least, `${all} pictures have come in five seconds, and the way has passed ${least}`);
-    assert.ok(Math.max(...taken) <= 3, `${Math.max(...taken)} pictures come in one frame`);
+    assert.ok(Math.max(...taken) <= 2, `${Math.max(...taken)} pictures come in one frame`);
   },
   async 'the play button from the start, and every way to stop it'(context) {
     const page = await open(context, { waits: true });

@@ -450,11 +450,12 @@ export async function createScreen(canvas) {
       parts = { shape, buffers, places, table: new Float32Array(data.parts * ROWS * 4), times: [] }; // `times` are those that the table has.
     },
     /**
-     * Room for a picture. `take` puts a VideoFrame there, or an ImageBitmap, and draws the map of the machine at the time of
-     * the picture. The graphics processor reads the frame later than this: it stays open for some frames of the screen (reel.js).
+     * Room for a picture. `take` puts the colors of a VideoFrame there, or of an ImageBitmap, and `chart` the map of the
+     * machine at the time of the picture. The graphics processor reads the frame later than this: it stays open for some
+     * frames of the screen (reel.js).
      */
     room: () => ({ light: textureOf(), tint: textureOf(), map: null, around: null, width: 0, height: 0, time: null }),
-    take(room, frame, time = null) {
+    take(room, frame) {
       const width = frame.displayWidth ?? frame.width, height = frame.displayHeight ?? frame.height, halves = [[room.light, gl.R8, gl.RED, width, height], [room.tint, gl.RG8, gl.RG, width >> 1, height >> 1]];
       gl.activeTexture(SPARE);
       if (room.width !== width || room.height !== height) {
@@ -475,20 +476,22 @@ export async function createScreen(canvas) {
         gl.uniform1i(split.at.isColor, i);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
-      if (time !== null && room.time !== time) {
-        const isNew = !room.map, [across, down] = MAP[machine.form];
-        drawMap(room.map ??= textureOf(gl.TEXTURE_2D, gl.NEAREST), isNew, time, cameraAt(machine, time));
-        room.around ??= textureOf(gl.TEXTURE_2D, gl.NEAREST);
-        put(UNITS.uFrom, room.around);
-        if (isNew) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, across, down, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, bench);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room.around, 0);
-        put(UNITS.uFrom, null);
-        put(UNITS.uDepth, room.map);
-        gl.useProgram(nearby.program);
-        gl.bindVertexArray(whole);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    },
+    chart(room, time) {
+      if (room.time === time) return; // A larger picture of the same moment has come.
+      const isNew = !room.map, [across, down] = MAP[machine.form];
+      drawMap(room.map ??= textureOf(gl.TEXTURE_2D, gl.NEAREST), isNew, time, cameraAt(machine, time));
+      room.around ??= textureOf(gl.TEXTURE_2D, gl.NEAREST);
+      put(UNITS.uFrom, room.around);
+      if (isNew) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, across, down, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bench);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room.around, 0);
+      put(UNITS.uFrom, null);
+      put(UNITS.uDepth, room.map);
+      gl.useProgram(nearby.program);
+      gl.bindVertexArray(whole);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       room.time = time;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     },

@@ -26,6 +26,11 @@ const ownFrame = window.requestAnimationFrame.bind(window), ownScroll = window.s
 window.requestAnimationFrame = (call) => ownFrame(timed('frame', call));
 window.scrollTo = timed('scroll', ownScroll);
 for (const name of ['texImage2D', 'getSyncParameter', 'fenceSync', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'texSubImage2D', 'clear']) if (prototype[name]) prototype[name] = timed(name, prototype[name]);
+const { texImage2D } = prototype;
+prototype.texImage2D = function (...all) {
+  if (all.at(-1) instanceof VideoFrame) spent.pictures = (spent.pictures ?? 0) + 1;
+  return texImage2D.apply(this, all);
+};
 window.VideoDecoder = class extends VideoDecoder {
   constructor({ output, error }) { super({ output: timed('decoded', output), error }); }
 };
@@ -87,6 +92,8 @@ async function measure() {
   const isLate = ({ gap }) => gap > 1.5 * usual;
   /** The late frames of each second, as one sign each. A device that stands still for long takes more than the seconds of the timetable. */
   const strip = (all) => Array.from({ length: Math.ceil(all.at(-1)?.at ?? 0) }, (_, second) => { const late = all.filter((one) => isLate(one) && Math.floor(one.at) === second).length; return late > 9 ? '+' : late || '.'; }).join('');
+  /** The usual work of a frame in ms, in the first half of a run and in the second one: a device that has got warm needs longer. */
+  const works = (all) => [[0, 0.5], [0.5, 1]].map(([from, to]) => middle(all.slice(from * all.length, to * all.length).map(({ busy }) => busy)).toFixed(1)).join('→');
   for (let n = 1; n <= RUNS; n++) {
     tell(say(`${n}/${RUNS} 触らずに待ってください`, `${n}/${RUNS} Please wait, and do not touch the screen.`));
     const all = await run(), gaps = all.map(({ gap }) => gap);
@@ -96,14 +103,14 @@ async function measure() {
       lines.push(say('1秒ごとの遅れたコマ (.は0、+は10以上)', 'late frames of each second (. is 0, + is 10 or more)'), Array.from({ length: Math.ceil((all.at(-1)?.at ?? 0) / 10) }, (_, i) => String(10 * i).padEnd(10)).join(''));
     }
     const late = all.filter(isLate).length;
-    lines.push(strip(all), say(` 遅れたコマ ${late}/${all.length}, 最長 ${longest(gaps)}ms, 画素の変更 ${changes}回`, ` late ${late}/${all.length}, longest ${longest(gaps)} ms, the number of pixels changed ${changes} times`));
+    lines.push(strip(all), say(` 遅れたコマ ${late}/${all.length}, 最長 ${longest(gaps)}ms, 画素の変更 ${changes}回, 処理 ${works(all)}`, ` late ${late}/${all.length}, longest ${longest(gaps)} ms, the number of pixels changed ${changes} times, work ${works(all)}`));
     // A frame that takes long makes the one after it late.
     frames.push(...all.map((one, i) => ({ ...one, gap: Math.max(one.gap, all[i + 1]?.gap ?? 0) })));
   }
   // What `frame` does not have of the work is for the browser.
-  lines.push('', say('長かったコマ: 秒 (場面) 長さ | 処理 (ページの分)', 'longest frames: s (scene) length | work (of the page)'), ...frames.sort((a, b) => b.gap - a.gap).slice(0, 6).map(({ gap, busy, at, time, spent: own }) => {
-    const parts = Object.entries(own).filter(([part, ms]) => part !== 'frame' && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 3).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
-    return ` ${at.toFixed(1)} (${time.toFixed(1)}) ${Math.round(gap)}ms | ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${parts}`;
+  lines.push('', say('長かったコマ: 秒 (場面) 長さ | 処理 (ページの分) 渡した絵', 'longest frames: s (scene) length | work (of the page), new pictures'), ...frames.sort((a, b) => b.gap - a.gap).slice(0, 6).map(({ gap, busy, at, time, spent: own }) => {
+    const parts = Object.entries(own).filter(([part, ms]) => !['frame', 'pictures'].includes(part) && ms > 2).sort(([, a], [, b]) => b - a).slice(0, 3).map(([part, ms]) => `${part} ${Math.round(ms)}`).join(' ');
+    return ` ${at.toFixed(1)} (${time.toFixed(1)}) ${Math.round(gap)}ms | ${Math.round(busy)} (${Math.round(own.frame ?? 0)}) ${own.pictures ?? 0}${say('枚', ' pictures')} ${parts}`;
   }));
   lines.push('', say('おわり。この画面を写して送ってください', 'Done. Please send a screenshot of this'));
   tell();
