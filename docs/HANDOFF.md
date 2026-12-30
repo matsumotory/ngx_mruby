@@ -6109,8 +6109,8 @@ checking whether a decision fits the evidence and requirements.
   page on a system without Hiragino Sans, too. #1151 keeps the size of the title when all
   pictures are there, where a scrollbar takes its place from the page.
   With #1152, the iPhone had 4 late frames of 2389 in the first run, and 49 of 2306 and 36
-  of 2324 in the two right after it. No gap is longer than two frames any more (39 ms, and
-  74 before). Most of what is left is where some 40 new pictures come in a second, at the
+  of 2324 in the two right after it. The longest gap was 39 ms, and 74 before.
+  Most of what is left is where some 40 new pictures come in a second, at the
   film times 75 to 81 and 97 to 101. Two ways out of it were tried:
   - Every other picture at these places, on a phone only. At the moment of a picture that
     is left out, the one in its place has 28 to 34 dB, and 39 is the least for one that
