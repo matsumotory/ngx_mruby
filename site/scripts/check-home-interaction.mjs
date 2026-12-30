@@ -518,7 +518,7 @@ async function checkWays(page, card, text, when) {
   const links = card.locator('[data-app]'), send = card.locator('[data-share]'), rowNow = () => card.locator('.card-actions').evaluate((row) => {
     const box = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return [left, right, top, bottom].map(Math.round); }, can = (el) => !el.closest('[inert]') && getComputedStyle(el.closest('.apps') ?? el).opacity === '1';
     const [copy, first, last, round] = ['[data-copy]', '[data-app]:first-child', '[data-app]:last-child', '[data-share]'].map((part) => row.querySelector(part));
-    return { can: [can(copy), can(first) && can(last)], edges: [box(copy), [box(first)[0], box(last)[1], ...box(first).slice(2)]], row: box(row), round: box(round), label: round.getAttribute('aria-label') };
+    return { can: [can(copy), can(first) && can(last)], edges: [box(copy), [box(first)[0], box(last)[1], ...box(first).slice(2)]], row: box(row), round: box(round), isOpen: round.getAttribute('aria-expanded') };
   });
   assert.deepEqual(await links.evaluateAll((all) => all.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
   const canSend = await page.evaluate(() => 'share' in navigator && !matchMedia('(min-width: 641px) and (hover: hover)').matches), before = await rowNow();
@@ -528,7 +528,7 @@ async function checkWays(page, card, text, when) {
   if (canSend) return assert.equal(await page.evaluate(() => window.shared), text, `${when}: the text that is sent`);
   await page.waitForTimeout(300);
   const after = await rowNow();
-  assert.deepEqual([after.can, after.edges[1], after.round], [[false, true], before.edges[0], before.round], `${when}: the apps are not where the copy button was`);
+  assert.deepEqual([after.can, after.edges[1], after.round, after.isOpen, before.isOpen], [[false, true], before.edges[0], before.round, 'true', 'false'], `${when}: the apps are not where the copy button was`);
   await send.click();
   await page.waitForTimeout(300);
   assert.deepEqual((await rowNow()).can, [true, false], `${when}: the copy button does not come back`);

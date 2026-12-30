@@ -1385,7 +1385,7 @@
     --edge-end: 0px;
     color-scheme: light;
   }
-  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .scroll, .handover, .more, .pill, .icon) {
+  :root[data-home] :is([data-paint], .card-actions, .rounds, .schemes, .scroll, .handover, .more, .pill, .icon) {
     display: none !important;
   }
   .home,

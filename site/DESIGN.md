@@ -531,8 +531,8 @@ an agent.
 - **The card** shows the text in full, for whoever wants to see or change it: a
   changed text is the one that is copied and handed on, for as long as the page is
   open. Below it is one row, from the left edge of the text to its right one: the
-  button that copies it, and a round one like those of the stage. On a phone that one
-  opens the sheet with which the phone shares a text. On a computer it puts two apps
+  button that copies it, and a round one like those of the stage. On a touch device that can share a text, that one
+  opens the sheet for it. Elsewhere it puts two apps
   into the place of the first button, with the text in their input box, as in the row
   of [Handing a page to an agent](#handing-a-page-to-an-agent), and turns into the cross
   that brings it back. Nothing else moves, and no line of links stands below the button:
@@ -849,8 +849,8 @@ number and no word. When all are there, the button turns white, the words that o
 appear, and the light begins to run. The title, the paints, the header and the asks
 work from the start, and whoever presses the button meanwhile gets the run when it
 can begin.
-When all are there, the page gets twelve windows long at once. The title has a layer of its
-own from the start, so that the browser does not draw it anew then, and the button gets
+When all are there, the page gets twelve windows long at once. The title asks for a layer of its
+own from the start, so that it need not be drawn anew then, and the button gets
 white in a fifth of a second and not in one frame (`home.css`).
 
 - The files come eight at a time, in the size of the window when all of them take 8

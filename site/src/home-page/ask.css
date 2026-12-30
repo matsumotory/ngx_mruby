@@ -165,7 +165,7 @@
 }
 .apps {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));  /* With a much larger text they stand below each other. */
   gap: 10px;
 }
 .card-actions:not([data-apps]) .apps {
@@ -183,21 +183,22 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  height: 52px;
+  min-height: 52px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
   border-radius: var(--radius-pill);
   background: none;
   color: inherit;
   font-size: 1rem;
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
 }
 .apps a:hover {
   border-color: var(--color-text-primary);
 }
 .card-actions .send {
   width: 52px;
+  height: 52px;
 }
 .send .icon {
   grid-area: 1 / 1;
@@ -286,7 +287,11 @@
   cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.card, .paper, .card-actions > :is(.pill, .apps), .send .icon) {
+  :is(.card, .paper) {
+    transition: none;
+  }
+  .card-actions > :is(.pill, .apps),
+  .send .icon {
     transition: none;
   }
 }

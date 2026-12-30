@@ -61,8 +61,11 @@ for (const card of cards.filter(fieldOf)) {
   });
   const row = share.parentElement, list = row.querySelector('.apps');
   const spread = (isOn) => {
+    const [goes, comes] = isOn ? [button, list] : [list, button];
+    if (goes.contains(document.activeElement)) share.focus({ preventScroll: true }); // Safari leaves the focus where it was before the press.
     row.toggleAttribute('data-apps', isOn);
-    [button.inert, list.inert] = [isOn, !isOn];
+    [goes.inert, comes.inert] = [true, false];
+    if (!('inert' in HTMLElement.prototype)) [goes.style.visibility, comes.style.visibility] = ['hidden', ''];
     share.setAttribute('aria-expanded', isOn);
   };
   if (!canSend) {
