@@ -1,21 +1,5 @@
 /* The cards with the texts of the asks, and the one with the list of them (AskCards.astro) */
 
-/* The links open an app of a computer, and a phone sends the text to one of its apps. */
-.card-actions a {
-  display: none;
-}
-@media (min-width: 641px) and (hover: hover) {
-  .card-actions a {
-    display: inline-flex;
-  }
-  .card-actions [data-share] {
-    display: none;
-  }
-}
-[data-share][hidden] {
-  display: none !important;
-}
-
 /* ---- The card with the text ---- */
 
 .card {
@@ -167,12 +151,65 @@
   clip-path: inset(50%);
   white-space: pre;
 }
+/* One row, from the left edge of the text to its right one: what one mostly does, and a round button. That one puts the apps
+   of a computer into the place of the other, so that nothing below or beside it moves. */
 .card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 10px;
   margin-top: 28px;
+}
+.card-actions > :is(.pill, .apps) {
+  grid-area: 1 / 1;
+  transition: opacity 200ms, transform 200ms;
+}
+.apps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.card-actions:not([data-apps]) .apps {
+  opacity: 0;
+  transform: translateX(28px);
+  pointer-events: none;
+}
+.card-actions[data-apps] .pill {
+  opacity: 0;
+  transform: translateX(-28px);
+  pointer-events: none;
+}
+.apps a,
+.send {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-text-primary) 38%, transparent);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font-size: 1rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.apps a:hover {
+  border-color: var(--color-text-primary);
+}
+.card-actions .send {
+  width: 52px;
+}
+.send .icon {
+  grid-area: 1 / 1;
+  transition: opacity 200ms, transform 200ms;
+}
+.card-actions:not([data-apps]) .send .icon-close {
+  opacity: 0;
+  transform: rotate(-90deg);
+}
+.card-actions[data-apps] .send .icon-share {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 .card .pill {
   width: 100%;
@@ -181,23 +218,10 @@
   min-height: 52px;
   font-size: 1rem;
 }
-.card-actions :is(a, .link) {
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-nav);
-  text-decoration: underline 1px;
-  text-underline-offset: 0.36em;
-  cursor: pointer;
-}
 .ask-text:focus-visible {
   outline: 2px solid var(--color-text-primary);
 }
-:root:not([data-home-script]) .card :is(.pill, .link, [data-app]) {
+:root:not([data-home-script]) .card .card-actions {
   display: none;
 }
 /* What else one can ask for. Without scripts, the list in the ruby opens the cards. */
@@ -262,7 +286,7 @@
   cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.card, .paper) {
+  :is(.card, .paper, .card-actions > :is(.pill, .apps), .send .icon) {
     transition: none;
   }
 }

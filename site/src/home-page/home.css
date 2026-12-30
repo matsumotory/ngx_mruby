@@ -727,6 +727,15 @@
 [data-loading] {
   overflow-y: scroll;  /* The place of a scrollbar stays. */
 }
+/* When the way opens, the page gets twelve windows long, and the browser makes its layers anew. The title keeps its own, and
+   the button gets white in a fifth of a second: nothing on the first screen jumps. */
+[data-film] .see .words {
+  will-change: opacity, transform;
+}
+.watch,
+.watch :is(.icon, span) {
+  transition: background-color 200ms, color 200ms, opacity 200ms;
+}
 @media screen {
   [data-film][data-loading=""] .home {
     height: 100svh;
@@ -759,7 +768,7 @@
   outline-offset: 2px;
 }
 [data-loading=""] .watch :is(.icon, span) {
-  visibility: hidden;  /* They keep its width. */
+  opacity: 0;  /* They keep its width. */
 }
 [data-loading=""] .watch::after {
   counter-reset: share var(--percent, 0);
@@ -1169,7 +1178,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .says,
-  .topics {
+  .topics,
+  .watch,
+  .watch :is(.icon, span) {
     transition: none;
   }
 }

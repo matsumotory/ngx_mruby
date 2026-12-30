@@ -513,16 +513,25 @@ async function checkCopied(page, engine, { card, way, text, lang, when }) {
   const [was, is] = [before, await places(page)].map((all) => JSON.parse(all));
   assert.deepEqual(is.filter((one, i) => JSON.stringify(one) !== JSON.stringify(was[i])), [], `${when}: a press moves something`);
 }
-/** The ways to go on with a text: the links to two apps on a computer, and the button that sends it to another app elsewhere */
+/** The ways to go on with a text: the round button sends it to an app on a phone, and elsewhere puts the links to two apps into the place of the copy button. */
 async function checkWays(page, card, text, when) {
-  const isComputer = await page.evaluate(() => matchMedia('(min-width: 641px) and (hover: hover)').matches);
-  assert.deepEqual(await card.locator('[data-app]').evaluateAll((links) => links.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
-  assert.equal(await card.locator('[data-app]:visible').count(), isComputer ? 2 : 0, `${when}: the links to an app are there on a computer only`);
-  const send = card.locator('[data-share]:visible'), canSend = !isComputer && await page.evaluate(() => 'share' in navigator);
-  assert.equal(await send.count(), canSend ? 1 : 0, `${when}: the button that sends the text is there where the browser can do it`);
-  if (!canSend) return;
+  const links = card.locator('[data-app]'), send = card.locator('[data-share]'), rowNow = () => card.locator('.card-actions').evaluate((row) => {
+    const box = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return [left, right, top, bottom].map(Math.round); }, can = (el) => !el.closest('[inert]') && getComputedStyle(el.closest('.apps') ?? el).opacity === '1';
+    const [copy, first, last, round] = ['[data-copy]', '[data-app]:first-child', '[data-app]:last-child', '[data-share]'].map((part) => row.querySelector(part));
+    return { can: [can(copy), can(first) && can(last)], edges: [box(copy), [box(first)[0], box(last)[1], ...box(first).slice(2)]], row: box(row), round: box(round), label: round.getAttribute('aria-label') };
+  });
+  assert.deepEqual(await links.evaluateAll((all) => all.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
+  const canSend = await page.evaluate(() => 'share' in navigator && !matchMedia('(min-width: 641px) and (hover: hover)').matches), before = await rowNow();
+  assert.deepEqual(before.can, [true, false], `${when}: the copy button is there at first, and the apps are not`);
+  assert.ok(before.edges[0][0] === before.row[0] && before.round[1] === before.row[1] && before.round[2] === before.edges[0][2] && before.round[3] === before.edges[0][3] && before.round[1] - before.round[0] === before.round[3] - before.round[2], `${when}: the two buttons do not fill their row: ${JSON.stringify(before)}`);
   await send.click();
-  assert.equal(await page.evaluate(() => window.shared), text, `${when}: the text that is sent`);
+  if (canSend) return assert.equal(await page.evaluate(() => window.shared), text, `${when}: the text that is sent`);
+  await page.waitForTimeout(300);
+  const after = await rowNow();
+  assert.deepEqual([after.can, after.edges[1], after.round], [[false, true], before.edges[0], before.round], `${when}: the apps are not where the copy button was`);
+  await send.click();
+  await page.waitForTimeout(300);
+  assert.deepEqual((await rowNow()).can, [true, false], `${when}: the copy button does not come back`);
 }
 
 /** What is open, as the page and the browser's history have it, what cannot be reached, and where the reader is */

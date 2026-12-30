@@ -43,6 +43,8 @@ function say(button) {
   button.textContent = status.dataset.copied;
   button.timer = setTimeout(() => { button.textContent = label; }, 2400);
 }
+/** A phone sends the text to one of its apps, and a computer opens one of two. */
+const canSend = Boolean(navigator.share) && !matchMedia('(min-width: 641px) and (hover: hover)').matches;
 let isHanded = false; // The ruby answers when the card is closed (film/player.js).
 for (const card of cards.filter(fieldOf)) {
   const field = fieldOf(card), button = card.querySelector('[data-copy]'), share = card.querySelector('[data-share]'), apps = card.querySelectorAll('a[data-app]');
@@ -57,8 +59,23 @@ for (const card of cards.filter(fieldOf)) {
   goal?.addEventListener('click', () => {
     if (!('changed' in field.dataset)) getSelection().setBaseAndExtent(goal, 0, last, last.data.trimEnd().length);
   });
-  share.hidden = !navigator.share;
-  share.addEventListener('click', () => { navigator.share({ text: textOf(card) }).then(() => { isHanded = true; }, () => {}); });
+  const row = share.parentElement, list = row.querySelector('.apps');
+  const spread = (isOn) => {
+    row.toggleAttribute('data-apps', isOn);
+    [button.inert, list.inert] = [isOn, !isOn];
+    share.setAttribute('aria-expanded', isOn);
+  };
+  if (!canSend) {
+    share.title = share.dataset.appsLabel;
+    share.setAttribute('aria-label', share.title);
+    share.setAttribute('aria-controls', list.id);
+    spread(false);
+    card.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'open') spread(false); });
+  }
+  share.addEventListener('click', () => {
+    if (canSend) navigator.share({ text: textOf(card) }).then(() => { isHanded = true; }, () => {});
+    else spread(!('apps' in row.dataset));
+  });
 }
 
 // ---- The cards, and the browser's history ----
