@@ -377,7 +377,7 @@ One machine, whose pictures go on with the scroll position. From the top:
    the left edge, the end of the title, and the red light that falls from the engine. That
    light is what leads down. It goes on behind the title to the lower edge of the window,
    and a brighter one runs down in it, again and again, out of the lens below the ruby. On
-   a phone it is the line between two columns. On its left is the button 40秒で見る, 40-second
+   a phone it is the line between two columns. On its left is the button 40秒で見る, 40-sec
    tour, which lets the page go on by itself. On its right are the three paints and,
    below them, one quiet word: スクロール, Scroll. The light beside it says the rest. In a
    wide window the title and the button stand beside the engine, and the quiet word at the

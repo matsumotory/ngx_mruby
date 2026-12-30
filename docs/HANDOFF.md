@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (09:00 UTC)
+## State as of 2026-12-30 (09:40 UTC)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `480dd99914`, the merge of
-  [#1151](https://github.com/matsumotory/ngx_mruby/pull/1151), when the pull
+  at `0ed5c567f9`, the merge of
+  [#1153](https://github.com/matsumotory/ngx_mruby/pull/1153), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -6085,7 +6085,7 @@ checking whether a decision fits the evidence and requirements.
 
 - **The way around the machine on the home page.** Since #1124, its pictures have
   the pixels of the screen, and the browser draws the machine between them. #1126 to
-  #1151 followed: how it starts, stops and goes fast, the light that leads down on the
+  #1153 followed: how it starts, stops and goes fast, the light that leads down on the
   first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
   for a computer with a third of the blur of the camera (35 and 36 MB), fewer words, a
   first screen that waits for all pictures, everything that the graphics processor
@@ -6108,9 +6108,20 @@ checking whether a decision fits the evidence and requirements.
   the card of an ask has one row of buttons, and the first paint has the letters of the
   page on a system without Hiragino Sans, too. #1151 keeps the size of the title when all
   pictures are there, where a scrollbar takes its place from the page.
-  Next step: `#measure` on a phone with #1150. If the
-  later runs are to be as even as the first one, the pictures of the fastest places can be
-  taken apart further ahead, or a phone can do with every other one there.
+  With #1152, the iPhone had 4 late frames of 2389 in the first run, and 49 of 2306 and 36
+  of 2324 in the two right after it. The longest gap was 39 ms, and 74 before.
+  Most of what is left is where some 40 new pictures come in a second, at the
+  film times 75 to 81 and 97 to 101. Two ways out of it were tried:
+  - Every other picture at these places, on a phone only. At the moment of a picture that
+    is left out, the one in its place has 28 to 34 dB, and 39 is the least for one that
+    looks the same. So all pictures stay.
+  - Less work for a new picture. Of its 0.95 ms on the processor of a computer, the shaders
+    of the page take some 0.3, and the browser's copy of the frame most of the rest: a few
+    per cent of a frame could be won at most.
+
+  Whoever looks once sees a run like the first one. A timetable that is slower at these two
+  places would help the later ones, and change the rhythm of the run: only if a reader sees
+  late frames in a first run.
   `site/art/README.md` says how the pictures are made again.
 
 ## Queue
