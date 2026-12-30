@@ -46,7 +46,7 @@ export const HOME = {
     by: 'Ryosuke Matsumoto',
     tryIt: 'Ask your agent', others: 'Choose a topic',
     notes: { license: ['', 'Open source', ', MIT license'] },
-    watch: '40-second tour', loading: 'Loading', scroll: 'Scroll', play: 'Play', pause: 'Pause', replay: 'Replay', top: 'Back to top',
+    watch: '40-sec tour', loading: 'Loading', scroll: 'Scroll', play: 'Play', pause: 'Pause', replay: 'Replay', top: 'Back to top',
     scheme: 'Paint', schemes: { midnight: 'Midnight', gunmetal: 'Gunmetal', candy: 'Candy' },
     enter: ['Requests from AI agents'],
     scenes: { route: ['Edit one line of Ruby,', 'and the route changes'], budget: ['Over the token limit,', 'requests are rejected'], tools: ['Without permission,', 'the MCP call is rejected'], key: ['With permission,', 'the same call is allowed'] },
