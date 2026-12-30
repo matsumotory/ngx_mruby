@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (15:40 JST)
+## State as of 2026-12-30 (17:30 JST)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `5ba4c3d40b`, the merge of
-  [#1149](https://github.com/matsumotory/ngx_mruby/pull/1149), when the pull
+  at `480dd99914`, the merge of
+  [#1151](https://github.com/matsumotory/ngx_mruby/pull/1151), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
   `master` has two pull requests: #1094, which writes v2.8.4 into the
   installation guide, and #1119, whose clone for a build leaves out the
@@ -6075,9 +6075,17 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
+- **How to find out what a frame of the home page costs.** `site/scripts/home-lab.mjs`
+  measures it, and
+  [the section of that name](../site/art/README.md#how-to-find-out-what-a-frame-costs)
+  has the order of the work: from the late second on a device to the part of the frame
+  that takes the time, the places of the picture that need it, the comparison of the
+  picture before and after, the look at it in Safari, and the checks, of which it
+  replaces none. It also says how a card or a button is designed anew.
+
 - **The way around the machine on the home page.** Since #1124, its pictures have
   the pixels of the screen, and the browser draws the machine between them. #1126 to
-  #1149 followed: how it starts, stops and goes fast, the light that leads down on the
+  #1151 followed: how it starts, stops and goes fast, the light that leads down on the
   first screen, less work for each frame, a run of 40 seconds, pictures for a phone and
   for a computer with a third of the blur of the camera (35 and 36 MB), fewer words, a
   first screen that waits for all pictures, everything that the graphics processor
@@ -6091,12 +6099,16 @@ checking whether a decision fits the evidence and requirements.
   takes 21 to 43 % off the time of the heavy scenes on a phone, and up to 33 % on a
   computer, with the same picture: the dark beyond the edge of a picture had taken up to
   half of it. On a screen with 120 frames a second and 3024 x 1714 pixels, 2 of 4793
-  frames were late with it.
+  frames were late with it, and with #1150 none of 4800 in a window of 2564 x 1426.
   With it, the iPhone had no late frame in a first run of 40 seconds, and in a second and a
   third one right after it 108 of 2264 and 89 of 2307. #1149 gives one new picture at a time
   to the graphics processor, in two halves: 0, 41 of 2325 and 29 of 2328, in the seconds 19
   to 25 and 30 to 32. The first run had none in both measurements.
-  Next step: `#measure` on a phone with the pull request that brings this text. If the
+  With #1150, no frame gets more than one new picture where the page goes on by itself,
+  the card of an ask has one row of buttons, and the first paint has the letters of the
+  page on a system without Hiragino Sans, too. #1151 keeps the size of the title when all
+  pictures are there, where a scrollbar takes its place from the page.
+  Next step: `#measure` on a phone with #1150. If the
   later runs are to be as even as the first one, the pictures of the fastest places can be
   taken apart further ahead, or a phone can do with every other one there.
   `site/art/README.md` says how the pictures are made again.

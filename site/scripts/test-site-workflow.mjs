@@ -6,6 +6,7 @@
 // build job also runs in npm run check:ci, with the browser checks.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
 const workflow = read('../../.github/workflows/site.yml');
@@ -88,3 +89,11 @@ for (const command of ['check-home-film.mjs', 'check-home-interaction.mjs', 'che
 assert.ok(/\[ "\$mode" = browser \] \|\| static_checks\n/.test(local), 'check:home runs the checks that need no browser');
 assert.equal(pkg.scripts['check:home'], 'sh scripts/check-ci.sh --home');
 console.log('check:home runs the checks without a browser and those of the home pages: PASS');
+
+// Use the shell's actual whitelist, including its ERE semantics. The lab belongs
+// to the home pages; a similar name or a shared script does not.
+const homePattern = /grep -vE '([^']+)'/.exec(local)[1];
+const paths = ['site/scripts/home-lab.mjs', 'site/scripts/test-home-lab.mjs', 'site/art/README.md', 'site/scripts/home-lab.mjs.extra', 'site/scripts/lib/serve.mjs', 'site/src/styles/tokens.css'];
+const others = execFileSync('grep', ['-vE', homePattern], { input: paths.join('\n') + '\n', encoding: 'utf8' }).trim().split('\n');
+assert.deepEqual(others, paths.slice(3));
+console.log('check:home accepts the lab and rejects shared or similarly named files: PASS');
