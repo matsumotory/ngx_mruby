@@ -153,6 +153,7 @@ function checkFirst(got, isLow, isLargeText = false) {
     if (!i && isLargeText) continue;
     if (i) assert.ok(part.left >= 0 && part.right <= viewport.client + 0.5, `${what} is cut at the edge of the screen (${part.left.toFixed(0)} to ${part.right.toFixed(0)})`);
     for (const [other, box] of parts.slice(i + 1)) assert.ok(!overlaps(part, box), `${what} and ${other} lie over each other`);
+    if (what === 'the button' && samples.length && samples[0].top < part.bottom && samples[0].left > part.left) assert.ok(samples[0].left - part.right >= 20, `the samples of the paints begin ${(samples[0].left - part.right).toFixed(1)} px beside the button, which is under 20`);
     if (!isLow) assert.ok(part.bottom <= viewport.height, `${what} ends at ${part.bottom.toFixed(0)} px, below the first screen of ${viewport.height} px`);
   }
 }
