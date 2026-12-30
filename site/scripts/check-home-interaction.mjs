@@ -365,6 +365,7 @@ async function checkFirstPaint(page, url) {
   });
   assert.deepEqual(got, { missing: 0, others: [], isBlurredThere: true }, 'the first paint has the title, the button and the paints over the small photograph, and no word of a later part');
   const letters = await wordsAt(page);
+  assert.deepEqual(await page.evaluate(() => [...document.fonts].filter(({ family }) => family.includes('ngx Sans First')).map(({ status }) => status)), ['loaded', 'loaded'], 'the letters of the first screen are not there in the first paint');
   release();
   await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
   assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
@@ -1258,7 +1259,7 @@ async function checkRoute(browser, engine, route) {
 async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
-  jobs.push(look(browser, at('the first paint'), { viewport }, (page) => checkFirstPaint(page, url)));
+  for (const route of routes) jobs.push(look(browser, `${engine.name()} ${route} ${viewport.width}px, the first paint`, { viewport }, (page) => checkFirstPaint(page, server.url + route)));
   // Only Chromium says when the largest part is there, and only in a narrow window that part is the photograph.
   if (engine === chromium) jobs.push(look(browser, `chromium ${routes[0]} ${PHONE.width}px, the first paint`, { viewport: { width: PHONE.width, height: PHONE.height } }, (page) => checkFirstPaint(page, url)));
   for (const missing of [/\/(see|gem1)-/, /\/gem1-/]) for (const reducedMotion of ['reduce', 'no-preference']) {

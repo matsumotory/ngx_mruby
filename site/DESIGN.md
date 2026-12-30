@@ -991,7 +991,8 @@ in two weights, cut out and served from the site
 the page itself as well (10 kB), so that its first paint has them. A file comes
 later: the title would change from the letters of the system to its own, and
 its size with them, before the eyes of the reader. No device of Apple shows
-that, because Hiragino Sans is there. Its large lines have the
+that, because Hiragino Sans is there. The name of the software in the header has the
+monospaced face of the system. The large lines of the page have the
 weight 700, and everything else, the name of the software included, 400 or 600. Their
 sizes depend on the window and are in `src/home-page/home.css`; the front
 matter above has those of a wide window, and no other page uses them. A line
