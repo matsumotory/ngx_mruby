@@ -33,7 +33,8 @@ device that is late for long is off.
            Replacement must set labMark=true where that path runs. Only fragment
            shaders of the final picture can be marked. Patterns see built GLSL.
     node site/scripts/home-lab.mjs where 'edge=bright<=0.0\\)\\{=>bright<=0.0){labMark=true;' --at 65.4:0.02
-  pace     One complete run (40 film seconds), median/p95 frame gap per second.
+  pace     One complete run (film time 0 to 120, in about 40 s), median and p95 of the
+           gaps between frames for each second.
            Free by default; --screen uses a real visible window and its refresh.
     node site/scripts/home-lab.mjs pace --free --window pc --rate 120
     node site/scripts/home-lab.mjs pace --screen --rate 120
@@ -41,8 +42,8 @@ device that is late for long is off.
              ones. files-*.json has the request, finish and bytes of each.
     node site/scripts/home-lab.mjs files https://ngx.mruby.org/ --line 100:30
   trace    No measurement: serves the built dist with a script in it that says here what
-           a browser does, such as Safari in a simulator: each event, scrollY, the
-           window and the film time. Open the address that it says. Ctrl-C ends it.
+           a browser does, such as Safari in a simulator: each event (byPage: a script
+           of the page made it), scrollY, the window and the film time. Open the address that it says. Ctrl-C ends it.
     node site/scripts/home-lab.mjs trace
   first URL  PNGs at device pixels from first paint to 3 s after loading opens.
              Says where the words went after the first paint (nowhere, if all is
@@ -559,9 +560,10 @@ async function first(browser, o, imagePage) {
 /** In the page: says each event, and where the page is then */
 function tell() {
   const rows = [], send = () => { if (rows.length) navigator.sendBeacon('/lab-trace', JSON.stringify(rows.splice(0))); };
-  for (const event of ['scroll', 'resize', 'orientationchange', 'touchstart', 'touchend', 'focusin', 'popstate', 'visibilitychange', 'pageshow', 'pagehide']) {
-    addEventListener(event, ({ target }) => rows.push({ at: Math.round(performance.now()), event, on: target?.id || target?.nodeName, scrollY: Math.round(scrollY * 10) / 10, window: [innerWidth, innerHeight], seen: Math.round(visualViewport.height), film: Number(window.ngxHome?.film?.time?.toFixed(2) ?? -1) }), { capture: true, passive: true });
-  }
+  const note = (event) => ({ target, isTrusted }) => rows.push({ at: Math.round(performance.now()), event, byPage: isTrusted ? undefined : true, on: target?.id || target?.nodeName, scrollY: Math.round(scrollY * 10) / 10,
+    window: [innerWidth, innerHeight], seen: Math.round(visualViewport.height), film: Number(window.ngxHome?.film?.time?.toFixed(2) ?? -1) });
+  for (const event of ['scroll', 'resize', 'orientationchange', 'touchstart', 'touchend', 'focusin', 'popstate', 'visibilitychange', 'pageshow', 'pagehide']) addEventListener(event, note(event), { capture: true, passive: true });
+  for (const event of ['scroll', 'resize']) visualViewport.addEventListener(event, note(`visualViewport ${event}`));
   addEventListener('pagehide', send);
   setInterval(send, 200);
 }

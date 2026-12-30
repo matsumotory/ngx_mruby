@@ -623,13 +623,15 @@ const CASES = {
             }).join(' | ') : '';
             if (now !== before) window.places.push(now);
             before = now;
+            if (now) (window.seen ??= new Set()).add('loading' in document.documentElement.dataset);
             requestAnimationFrame(look);
           })();
         }) });
         await page.waitForFunction(() => window.ngxHome.film?.film && !('loading' in document.documentElement.dataset), null, { timeout: 40_000 });
         await page.waitForTimeout(500);
-        const { places, bar } = await page.evaluate(() => ({ places: window.places, bar: innerWidth - document.documentElement.clientWidth })), what = `${lang}, ${size.viewport.width} x ${size.viewport.height}`;
+        const { places, seen, bar } = await page.evaluate(() => ({ places: window.places, seen: window.seen.size, bar: innerWidth - document.documentElement.clientWidth })), what = `${lang}, ${size.viewport.width} x ${size.viewport.height}`;
         assert.ok(bar > 0, `${what}: the scrollbar of this browser takes no place, so that this look says nothing`);
+        assert.equal(seen, 2, `${what}: the first screen was not seen both while the pictures came and after that`);
         assert.equal(places.length, 1, `${what}: the words of the first screen move: ${places.join(' → ')}`);
         assert.deepEqual(errorsOf(page), []);
       })));

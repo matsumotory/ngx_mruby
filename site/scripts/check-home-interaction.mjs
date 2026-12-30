@@ -1262,25 +1262,34 @@ async function checkRoute(browser, engine, route) {
 async function checkLateWindow(page, url) {
   const [early, late] = [{ width: 390, height: 844 }, { width: 390, height: 664 }], looks = () => page.evaluate(() => {
     const at = (element) => { const { left, top, width, height } = element.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
-    return { isLow: 'low' in document.documentElement.dataset, picture: document.querySelector('.photo .lit:last-of-type img').currentSrc.split('/').at(-1), places: ['.photo', '.see h1', '.watch', '.schemes', '.scroll'].map((part) => at(document.querySelector(part))) };
+    return { isLow: 'low' in document.documentElement.dataset, picture: document.querySelector('.photo .lit img').currentSrc.split('/').at(-1), places: ['.photo', '.see h1', '.watch', '.schemes', '.scroll'].map((part) => at(document.querySelector(part))) };
   });
-  await page.setViewportSize(late);
-  await open(page, url);
-  await isOpen(page);
-  const wanted = await looks();
-  let release;
-  const wait = new Promise((resolve) => { release = resolve; });
-  await page.route(/\/page\.[^/]*\.js$/, async (route) => { await wait; await route.continue(); });
-  await page.setViewportSize(early);
-  await page.goto(url, { waitUntil: 'commit' });
-  await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete, null, { timeout: 10_000 });
-  assert.deepEqual([wanted.isLow, (await looks()).isLow], [true, false], 'the two windows of this look show the same photograph, so that it says nothing');
-  await page.setViewportSize(late);
-  await page.waitForTimeout(200);
-  release();
-  await isOpen(page);
-  await page.waitForTimeout(700);
-  assert.deepEqual(await looks(), wanted, 'the first screen is that of a window that is not there any more');
+  let held, slow = null;
+  await page.route(/\/page\.[^/]*\.js$/, async (route) => { await held; await route.continue(); });
+  await page.route(/\/see-[^/]*$/, async (route) => { if (slow && route.request().url().includes(slow)) await new Promise((resolve) => { setTimeout(resolve, 400); }); await route.continue(); });
+  /** The first screen of a visit with this paint, which the browser has kept from an earlier one */
+  const visit = async (paint, first) => {
+    let release;
+    held = new Promise((resolve) => { release = resolve; });
+    await page.setViewportSize(first);
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete, null, { timeout: 10_000 });
+    assert.equal((await looks()).isLow, first === late, 'the two windows of this look have the same photograph, so that it says nothing');
+    await page.setViewportSize(late);
+    await page.waitForTimeout(200);
+    await page.evaluate((name) => { document.querySelector(`.schemes [value="${name}"]`).checked = true; }, paint);
+    release();
+    await isOpen(page);
+    await page.waitForTimeout(700);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.photo .lit')].map((layer) => [layer.className, layer.querySelector('img').complete])), [['lit', true]], `${paint}: not one photograph is there`);
+    return looks();
+  };
+  // With a paint that the browser has kept, two photographs are on their way: whichever comes first, the one for this window stays.
+  for (const [paint, orders] of [['midnight', [null]], ['gunmetal', ['see-phone', 'see-short']]]) {
+    const wanted = await visit(paint, late);
+    for (slow of orders) assert.deepEqual(await visit(paint, early), wanted, `${paint}, ${slow ?? 'none'} late: the first screen is that of a window that is not there any more`);
+    slow = null;
+  }
 }
 
 /** What does not depend on the language */

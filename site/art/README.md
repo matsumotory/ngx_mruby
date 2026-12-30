@@ -144,8 +144,8 @@ With fnm, the build is `fnm exec --using=22.24.0 npm run build` in `site/`.
 Chrome is the default. For Chromium, run `npx playwright install chromium`
 in `site/`, then add `--channel chromium`. Exit 77 means that the browser,
 graphics processor or timer is missing. It is no measurement.
-The tool leaves the page's files alone. Its output is JSON lines. But for `files`
-and `first`, it draws the pixels that the page draws at rest, up to 9.5 million:
+The tool leaves the page's files alone. Its output is JSON lines. But for `files`,
+`first` and `trace`, it draws the pixels that the page draws at rest, up to 9.5 million:
 `ease.js`, which takes some away on a device that is late for long, is off in it.
 `#measure` on the device says how often that happens.
 Save the commands, build commits, browser version, window and results together.
@@ -294,8 +294,9 @@ paint (`wordsAfterFirstPaint`): none should. `first.json` has all of it. The
 captures are samples of what was displayed, not every frame.
 
 What a reader sees and you do not comes from what their system has or lacks. The title
-grew a little when the page was loaded, on some computers and in Japanese only, and five
-windows on a Mac showed nothing. There were two reasons, and a Mac has neither:
+grew a little when the page was loaded, on some computers and in Japanese only. A system
+with Hiragino Sans, whose scrollbars lie over the page, never shows that. There were two
+reasons:
 
 - A system without Hiragino Sans got the letters from a file, after the first paint, 2 %
   larger than those before. A photograph of such a screen says so: its letters are those of
@@ -340,8 +341,8 @@ and in landscape, send the page on with one swipe, and look at it where it stops
 
 To find out what Safari does, let it tell. `trace` serves the built site with a script
 in it that says each event in the terminal, with its time, `scrollY`, the window and
-the film time. Open the address that it prints on the simulator. One turn of the
-device then shows the order.
+the film time. `byPage` marks an event that a script of the page has made. Open the
+address that it prints on the simulator. One turn of the device then shows the order.
 
 ```sh
 node site/scripts/home-lab.mjs trace

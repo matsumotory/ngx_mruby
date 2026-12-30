@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (17:30 JST)
+## State as of 2026-12-30 (09:00 UTC)
 
 - Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
   [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was

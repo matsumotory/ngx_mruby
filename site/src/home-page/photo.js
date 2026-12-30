@@ -2,6 +2,7 @@
 // How it goes over into the film is a matter of film/photo-way.js.
 const root = document.documentElement, { dataset } = root, home = window.ngxHome;
 const box = document.querySelector('.photo');
+let changes = 0; // photographs that were asked for: the last one stays, whichever comes first
 
 /** Two frames: what has changed is on the screen. */
 const isSeen = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -25,16 +26,17 @@ export const photo = {
    */
   async change(name, { isPassing = false, isAgain = false } = {}) {
     if (!isAgain && name === (photo.next ?? photo.scheme)) return;
+    const own = ++changes;
     photo.next = name;
     const layer = document.createElement('div'), old = [...box.querySelectorAll('.lit')];
     layer.className = 'lit next';
     layer.append(home.picture(`see-${name}`));
     box.insertBefore(layer, old.at(-1)?.nextSibling ?? null);
-    // Meanwhile the reader may have chosen another one, or the picture may not come.
+    // Meanwhile the reader may have chosen another one, or the window needs another form of this one, or the picture may not come.
     const isThere = await layer.querySelector('img').decode().then(() => true, () => false);
-    if (photo.next !== name || !isThere) {
+    if (own !== changes || !isThere) {
       layer.remove();
-      if (photo.next === name) photo.next = null;
+      if (own === changes) photo.next = null;
       return;
     }
     if (isPassing) {
@@ -47,11 +49,12 @@ export const photo = {
       const animations = [...layer.getAnimations(), ...band.getAnimations()];
       await Promise.all(animations.map(({ finished }) => finished.catch(() => {})));
       band.remove();
+      if (!layer.isConnected) return; // A later one has taken its place meanwhile.
     }
     for (const element of old) element.remove();
     layer.className = 'lit';
     box.dataset.came = 'lit';
     photo.scheme = name;
-    if (photo.next === name) photo.next = null;
+    if (own === changes) photo.next = null;
   },
 };
