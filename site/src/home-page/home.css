@@ -137,6 +137,12 @@
     --ruby-top: 45%;
   }
 }
+/* The place of a scrollbar, always. Where it takes that from the page, as on most computers, browsers leave it out of 100vw
+   for as long as this stands here. The title and the edges have their size from 100vw: if this went when all pictures are
+   there, the title would get larger by half a pixel, and go to the right, before the eyes of the reader. */
+:root[data-home] {
+  overflow-y: scroll;
+}
 :root[data-home][lang="en"] {
   --title-fit: 9.4;
   --heading-fit: 14.3;
@@ -741,9 +747,6 @@
    The reader waits on the first screen for some seconds (head.js, page.js), while --loaded goes from 0 to 1. What shows it
    is what is there anyway: the ruby gets brighter, its light grows out of the lens down to the lower edge of the window,
    where the page goes on, and the button fills up with it. Then the button gets white, and the way is open. */
-[data-loading] {
-  overflow-y: scroll;  /* The place of a scrollbar stays. */
-}
 /* When the way opens, the page gets twelve windows long, and the browser makes its layers anew. The title keeps its own, and
    the button gets white in a fifth of a second: nothing on the first screen jumps. */
 [data-film] .see .words {
