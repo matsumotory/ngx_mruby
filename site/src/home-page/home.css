@@ -28,6 +28,18 @@
   font-display: swap;
   src: url("./fonts/ngx-sans-700.woff2") format("woff2");
 }
+/* The letters of the first screen are in the page itself: a file comes after the first paint, and then the title would
+   change from the letters of the system to these, and its size with them, before the eyes of the reader. */
+@font-face {
+  font-family: "ngx Sans First";
+  font-weight: 100 599;
+  src: url("./fonts/ngx-sans-first-500.woff2?inline") format("woff2");
+}
+@font-face {
+  font-family: "ngx Sans First";
+  font-weight: 600 900;
+  src: url("./fonts/ngx-sans-first-700.woff2?inline") format("woff2");
+}
 /* ---- Sizes and places ----
    The widths and heights at which the layout changes are in em: a reader
    whose browser has a larger text gets the layout of a narrower window. */
@@ -307,6 +319,11 @@
   font-family: var(--font-home);
   font-weight: var(--weight-home);
   text-autospace: no-autospace;
+}
+.home-header,
+.see {
+  --font-home: "Hiragino Sans", "ngx Sans First", "ngx Sans", var(--font-body);
+  font-family: var(--font-home);
 }
 .home :is(p, h1, h2) {
   margin: 0;
@@ -727,6 +744,15 @@
 [data-loading] {
   overflow-y: scroll;  /* The place of a scrollbar stays. */
 }
+/* When the way opens, the page gets twelve windows long, and the browser makes its layers anew. The title keeps its own, and
+   the button gets white in a fifth of a second: nothing on the first screen jumps. */
+[data-film] .see .words {
+  will-change: opacity, transform;
+}
+.watch,
+.watch :is(.icon, span) {
+  transition: background-color 200ms, color 200ms, opacity 200ms;
+}
 @media screen {
   [data-film][data-loading=""] .home {
     height: 100svh;
@@ -760,6 +786,7 @@
 }
 [data-loading=""] .watch :is(.icon, span) {
   visibility: hidden;  /* They keep its width. */
+  opacity: 0;
 }
 [data-loading=""] .watch::after {
   counter-reset: share var(--percent, 0);
@@ -1169,7 +1196,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .says,
-  .topics {
+  .topics,
+  .watch,
+  .watch :is(.icon, span) {
     transition: none;
   }
 }
@@ -1374,7 +1403,7 @@
     --edge-end: 0px;
     color-scheme: light;
   }
-  :root[data-home] :is([data-paint], [data-app], .rounds, .schemes, .scroll, .handover, .more, .pill, .icon) {
+  :root[data-home] :is([data-paint], .card-actions, .rounds, .schemes, .scroll, .handover, .more, .pill, .icon) {
     display: none !important;
   }
   .home,

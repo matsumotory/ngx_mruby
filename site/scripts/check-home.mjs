@@ -208,7 +208,7 @@ function checkCards(tree, lang, problem) {
     if (own.role !== 'textbox' || own.contentEditable !== 'plaintext-only' || String(own.ariaLabelledBy) !== `card-${name}-title`) tell('its text is not a field with a name, in which a reader can change it');
     const buttons = elements(card).filter((e) => e.tagName === 'button').map((e) => {
       const p = e.properties;
-      return p.popoverTargetAction === 'hide' && p.ariaLabel === t.close ? `closes ${p.popoverTarget}` : p.dataShare !== undefined ? `sends as "${textContent(e).trim()}"` : `copies ${p.dataCopy} as "${textContent(e).trim()}"`;
+      return p.popoverTargetAction === 'hide' && p.ariaLabel === t.close ? `closes ${p.popoverTarget}` : p.dataShare !== undefined ? `sends as "${p.ariaLabel}"` : `copies ${p.dataCopy} as "${textContent(e).trim()}"`;
     });
     const wantButtons = [`closes card-${name}`, `copies ${name} as "${t.copy}"`, `sends as "${t.share}"`];
     if (buttons.join() !== wantButtons.join()) tell(`its buttons are: ${buttons.join(', ')}; expected ${wantButtons.join(', ')}`);
@@ -311,6 +311,18 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
   const said = [...page, ...allOf(tree, 'card')].map(shown).join('') + t.copied;
   const missing = new Set([...said].filter((c) => c.trim() && !chars.has(c)));
   if (missing.size) problem(`src/home-page/fonts/chars.txt lacks ${[...missing].join(' ')}: add them and run make.sh there`);
+  // The letters of the first screen are in the page itself, in the weight that each has there. The button also counts, and
+  // the name of the software has the monospaced face of the system.
+  const own = Object.fromEntries([500, 700].map((weight) => [weight, new Set(fs.readFileSync(path.join(SITE, `src/home-page/fonts/first-${weight}.txt`), 'utf8'))]));
+  const lacks = { 500: new Set(), 700: new Set() }, has = (node, name) => [node.properties?.className ?? []].flat().includes(name), isBold = (node) => node.tagName === 'h1' || has(node, 'pill');
+  const look = (node, weight) => {
+    if (node.type === 'text') for (const c of node.value) if (c.trim() && !own[weight].has(c)) lacks[weight].add(c);
+    if (['script', 'style', 'template'].includes(node.tagName) || isHidden(node) || has(node, 'site-title')) return;
+    for (const child of node.children ?? []) look(child, isBold(child) ? 700 : weight);
+  };
+  for (const part of elements(tree).filter((node) => has(node, 'home-header') || has(node, 'see'))) look(part, 500);
+  look({ type: 'text', value: '0123456789%' }, 700);
+  for (const [weight, some] of Object.entries(lacks)) if (some.size) problem(`src/home-page/fonts/first-${weight}.txt lacks ${[...some].join(' ')} of the first screen: add them and run make.sh there`);
 
   // What one can press, and nothing else: the button that lets the page run,
   // those that open the card of an ask, the one of the list, and the two round

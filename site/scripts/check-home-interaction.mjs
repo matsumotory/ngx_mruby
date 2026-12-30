@@ -333,8 +333,23 @@ async function checkMotion(page, isCalm) {
   assert.deepEqual(await layers(page), FINISHED, 'the light ends in the finished photograph, with all of the words');
 }
 
-/** What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part */
+/** Where the words of the first screen are, and how large */
+const wordsAt = (page) => page.evaluate(() => [...document.querySelectorAll('.home-header a, .home-header button, .see :is(.phrase, .watch span, .scroll)')].map((element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const { left, width, height } = range.getBoundingClientRect();
+  return [element.textContent.trim(), ...[left, width, height].map((n) => Math.round(n * 10) / 10)].join(' ');
+}));
+
+/**
+ * What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part. The page is one
+ * on a system without Hiragino Sans, which has the letters from the site: they are those of the first paint already.
+ */
 async function checkFirstPaint(page, url) {
+  await page.route(({ pathname }) => pathname.endsWith('/'), async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll(/"?Hiragino Sans"?,/g, '') });
+  });
   let release;
   const wait = new Promise((resolve) => { release = resolve; });
   await page.route(({ pathname }) => /\.\w+$/.test(pathname), async (route) => { await wait; await route.continue(); });
@@ -349,9 +364,13 @@ async function checkFirstPaint(page, url) {
     };
   });
   assert.deepEqual(got, { missing: 0, others: [], isBlurredThere: true }, 'the first paint has the title, the button and the paints over the small photograph, and no word of a later part');
+  const letters = await wordsAt(page);
+  assert.deepEqual(await page.evaluate(() => [...document.fonts].filter(({ family }) => family.includes('ngx Sans First')).map(({ status }) => status)), ['loaded', 'loaded'], 'the letters of the first screen are not there in the first paint');
   release();
   await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
   assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await wordsAt(page), letters, 'the words of the first screen change their size after the first paint');
   // Search engines ask Chrome when the largest picture is there. One that comes from an opacity of 0 counts at its next paint only.
   if (page.context().browser().browserType() !== chromium) return;
   const { isPhotograph, late } = await page.evaluate(() => new Promise((resolve) => {
@@ -513,16 +532,25 @@ async function checkCopied(page, engine, { card, way, text, lang, when }) {
   const [was, is] = [before, await places(page)].map((all) => JSON.parse(all));
   assert.deepEqual(is.filter((one, i) => JSON.stringify(one) !== JSON.stringify(was[i])), [], `${when}: a press moves something`);
 }
-/** The ways to go on with a text: the links to two apps on a computer, and the button that sends it to another app elsewhere */
+/** The ways to go on with a text: the round button sends it to an app on a phone, and elsewhere puts the links to two apps into the place of the copy button. */
 async function checkWays(page, card, text, when) {
-  const isComputer = await page.evaluate(() => matchMedia('(min-width: 641px) and (hover: hover)').matches);
-  assert.deepEqual(await card.locator('[data-app]').evaluateAll((links) => links.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
-  assert.equal(await card.locator('[data-app]:visible').count(), isComputer ? 2 : 0, `${when}: the links to an app are there on a computer only`);
-  const send = card.locator('[data-share]:visible'), canSend = !isComputer && await page.evaluate(() => 'share' in navigator);
-  assert.equal(await send.count(), canSend ? 1 : 0, `${when}: the button that sends the text is there where the browser can do it`);
-  if (!canSend) return;
+  const links = card.locator('[data-app]'), send = card.locator('[data-share]'), rowNow = () => card.locator('.card-actions').evaluate((row) => {
+    const box = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return [left, right, top, bottom].map(Math.round); }, can = (el) => !el.closest('[inert]') && getComputedStyle(el.closest('.apps') ?? el).opacity === '1';
+    const [copy, first, last, round] = ['[data-copy]', '[data-app]:first-child', '[data-app]:last-child', '[data-share]'].map((part) => row.querySelector(part));
+    return { can: [can(copy), can(first) && can(last)], edges: [box(copy), [box(first)[0], box(last)[1], ...box(first).slice(2)]], row: box(row), round: box(round), isOpen: round.getAttribute('aria-expanded') };
+  });
+  assert.deepEqual(await links.evaluateAll((all) => all.map((link) => link.href)), [claudeLink, codexLink].map((link) => link(text)), `${when}: the links to an app hand over the same text`);
+  const canSend = await page.evaluate(() => 'share' in navigator && !matchMedia('(min-width: 641px) and (hover: hover)').matches), before = await rowNow();
+  assert.deepEqual(before.can, [true, false], `${when}: the copy button is there at first, and the apps are not`);
+  assert.ok(before.edges[0][0] === before.row[0] && before.round[1] === before.row[1] && before.round[2] === before.edges[0][2] && before.round[3] === before.edges[0][3] && before.round[1] - before.round[0] === before.round[3] - before.round[2], `${when}: the two buttons do not fill their row: ${JSON.stringify(before)}`);
   await send.click();
-  assert.equal(await page.evaluate(() => window.shared), text, `${when}: the text that is sent`);
+  if (canSend) return assert.equal(await page.evaluate(() => window.shared), text, `${when}: the text that is sent`);
+  await page.waitForTimeout(300);
+  const after = await rowNow();
+  assert.deepEqual([after.can, after.edges[1], after.round, after.isOpen, before.isOpen], [[false, true], before.edges[0], before.round, 'true', 'false'], `${when}: the apps are not where the copy button was`);
+  await send.click();
+  await page.waitForTimeout(300);
+  assert.deepEqual((await rowNow()).can, [true, false], `${when}: the copy button does not come back`);
 }
 
 /** What is open, as the page and the browser's history have it, what cannot be reached, and where the reader is */
@@ -1231,7 +1259,7 @@ async function checkRoute(browser, engine, route) {
 async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
-  jobs.push(look(browser, at('the first paint'), { viewport }, (page) => checkFirstPaint(page, url)));
+  for (const route of routes) jobs.push(look(browser, `${engine.name()} ${route} ${viewport.width}px, the first paint`, { viewport }, (page) => checkFirstPaint(page, server.url + route)));
   // Only Chromium says when the largest part is there, and only in a narrow window that part is the photograph.
   if (engine === chromium) jobs.push(look(browser, `chromium ${routes[0]} ${PHONE.width}px, the first paint`, { viewport: { width: PHONE.width, height: PHONE.height } }, (page) => checkFirstPaint(page, url)));
   for (const missing of [/\/(see|gem1)-/, /\/gem1-/]) for (const reducedMotion of ['reduce', 'no-preference']) {

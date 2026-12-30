@@ -530,10 +530,13 @@ an agent.
   the list.
 - **The card** shows the text in full, for whoever wants to see or change it: a
   changed text is the one that is copied and handed on, for as long as the page is
-  open. Below it are the button that copies it, and the ways to go on: to an app
-  of the computer, with the text in its input box, as in the row of
-  [Handing a page to an agent](#handing-a-page-to-an-agent), or on a phone to one
-  of its apps. The card covers the page, so it is a step of the browser: its
+  open. Below it is one row, from the left edge of the text to its right one: the
+  button that copies it, and a round one like those of the stage. On a touch device that can share a text, that one
+  opens the sheet for it. Elsewhere it puts two apps
+  into the place of the first button, with the text in their input box, as in the row
+  of [Handing a page to an agent](#handing-a-page-to-an-agent), and turns into the cross
+  that brings it back. Nothing else moves, and no line of links stands below the button:
+  a way that few need shows as a sign until somebody asks for it. The card covers the page, so it is a step of the browser: its
   cross, the Escape key, a press beside it and the step back close it, and the
   reader is where they were, with the focus on what they had pressed. A card that
   is opened from the list takes its place. While one is open, the page does not go
@@ -708,7 +711,9 @@ goes on by itself.
   that is up to a quarter of a narrow window, and took up to half of the time for a frame.
   The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). After
   that, the iPhone was late with none of 2393 frames in a first run, and in a second and a
-  third one right after it with 108 and 89, from the 18th second on. Compare
+  third one right after it with 108 and 89, from the 18th second on. With one new picture
+  after the other (`film/reel.js`), these were 41 and 29, in the seconds 19 to 25 and 30 to
+  32. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -844,6 +849,9 @@ number and no word. When all are there, the button turns white, the words that o
 appear, and the light begins to run. The title, the paints, the header and the asks
 work from the start, and whoever presses the button meanwhile gets the run when it
 can begin.
+When all are there, the page gets twelve windows long at once. The title asks for a layer of its
+own from the start, so that it need not be drawn anew then, and the button gets
+white in a fifth of a second and not in one frame (`home.css`).
 
 - The files come eight at a time, in the size of the window when all of them take 8
   seconds at most, as far as one can tell from those that have come, and otherwise in
@@ -911,8 +919,9 @@ has. A device that cannot draw them draws fewer while the picture moves
 sharp one that jerks. A file brings six pictures at once.
 The work for one goes over two frames of the screen, its colors and then its map, and
 the next one begins when it is finished, because two or three of them in one frame make it
-long. Only the two of the moment do not wait, nor do any while a
-finger flicks through the way (`film/reel.js`). A picture is kept
+long. Where a reader moves the page, the two of the moment do not wait, nor do any while a
+finger flicks through the way. Where it goes on by itself, no frame gets more than one
+(`film/reel.js`). A picture is kept
 on the graphics processor as its light in full and its color in a quarter of the
 pixels, which is what the file has, 1.5 bytes a pixel and not 4 (`film/screen.js`).
 
@@ -978,7 +987,12 @@ size stays at the browser default; rem text follows text enlargement.
 The words of the home page are set in Hiragino Sans on the devices of Apple,
 and elsewhere in ngx Sans: the letters of Noto Sans JP that the page writes,
 in two weights, cut out and served from the site
-(`src/home-page/fonts/`, about 95 kB). Its large lines have the
+(`src/home-page/fonts/`, about 105 kB). The letters of the first screen are in
+the page itself as well (10 kB), so that its first paint has them. A file comes
+later: the title would change from the letters of the system to its own, and
+its size with them, before the eyes of the reader. No device of Apple shows
+that, because Hiragino Sans is there. The name of the software in the header has the
+monospaced face of the system. The large lines of the page have the
 weight 700, and everything else, the name of the software included, 400 or 600. Their
 sizes depend on the window and are in `src/home-page/home.css`; the front
 matter above has those of a wide window, and no other page uses them. A line

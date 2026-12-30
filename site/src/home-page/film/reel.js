@@ -240,12 +240,14 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
    * three pictures in one frame of the screen make it long. So the work for one goes over two frames, its colors and
    * then its map, and where others wait the next one begins when one is finished. Only the two of the moment do not wait,
    * nor do any while a finger flicks through the way, which goes on without them otherwise, or when more than a dozen are
-   * there: a decoder may stop until its pictures are closed.
+   * there: a decoder may stop until its pictures are closed. Where the page goes on by itself, none of them makes a frame
+   * longer than by one picture: nobody sees that a picture comes a frame later, and everybody that the page stands still.
    */
   function put(place) {
     const waits = ({ i }) => (i - place) * way < -1 ? 100 + Math.abs(i - place) : Math.abs(i - place), hasFinished = Boolean(begun), isFlick = hand > 0 && rush > HAND && Boolean(busy);
     if (begun) finish();
-    for (let n = 0; arrived.length && n < 3;) {
+    const most = hand > 0 || isBringingAll ? 3 : 1;
+    for (let n = 0; arrived.length && n < most;) {
       const first = arrived.reduce((best, one) => (waits(one) < waits(best) ? one : best)), isUrgent = isBringingAll || isFlick || arrived.length > 12 || waits(first) < 1;
       if (!isUrgent && (n || (hasFinished && arrived.length < 2))) return;
       arrived.splice(arrived.indexOf(first), 1);
@@ -265,7 +267,7 @@ export function createReel(indexes, screen, { load = (...all) => fetch(...all), 
       lend(frame);
       begun = { i, size, room };
       n++;
-      if (isUrgent) finish();
+      if (isUrgent && !(hasFinished && most === 1)) finish();
       if (isBringingAll && !isFurnishing) furnish(frame.clone(), i, room);
     }
   }

@@ -16,7 +16,7 @@ export const HOME = {
     // header, which has the room for a short one only: the name beside the logo goes first where there is none.
     ask: 'エージェントと相談する', pill: 'エージェントと相談',
     own: 'そのほかの相談',
-    copy: 'プロンプトをコピー', copied: 'コピーしました', share: '共有',
+    copy: 'プロンプトをコピー', copied: 'コピーしました', share: '共有', apps: 'アプリで開く',
     select: 'コピーできませんでした。選択した文をコピーしてください', close: '閉じる',
     by: '松本亮介',
     tryIt: 'エージェントと相談', others: '相談したいこと',
@@ -41,7 +41,7 @@ export const HOME = {
     inDevelopment: ' (dev)', stable: ' (stable)',
     ask: 'Ask your agent', pill: 'Ask your agent',
     own: 'Something else',
-    copy: 'Copy prompt', copied: 'Copied', share: 'Share',
+    copy: 'Copy prompt', copied: 'Copied', share: 'Share', apps: 'Open in an app',
     select: 'Couldn’t copy. Copy the selected text.', close: 'Close',
     by: 'Ryosuke Matsumoto',
     tryIt: 'Ask your agent', others: 'Choose a topic',

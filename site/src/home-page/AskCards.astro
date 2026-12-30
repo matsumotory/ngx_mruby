@@ -23,10 +23,12 @@ const cards = [...Object.entries(ASKS[lang]).map(([name, { topic, lines }]) => (
       <div class="ask-text" id={`text-${name}`} role="textbox" aria-multiline="true" aria-labelledby={`card-${name}-title`} contenteditable="plaintext-only" spellcheck="false" tabindex="0" set:html={askLines(lines)} />
       <div class="card-actions">
         <button type="button" class="pill" data-copy={name}>{t.copy}</button>
-        {/* ask.js writes the text into the links. */}
-        <a data-app="claude://code/new?q=">{open.claude}</a>
-        <a data-app="codex://new?prompt=">{open.codex}</a>
-        <button type="button" class="link" data-share>{t.share}</button>
+        {/* The round button puts them in the place of the copy button on a computer, and shares the text on a phone (ask.js), which also writes the text into the links. */}
+        <div class="apps" id={`apps-${name}`} inert>
+          <a data-app="claude://code/new?q=" aria-label={open.claude}>Claude Code</a>
+          <a data-app="codex://new?prompt=" aria-label={open.codex}>Codex</a>
+        </div>
+        <button type="button" class="round send" data-share data-apps-label={t.apps} aria-label={t.share} title={t.share}><Fragment set:html={ICONS.share + ICONS.close} /></button>
       </div>
     </div>
   </section>
