@@ -780,6 +780,9 @@ the way and in both languages (`check-home-film.mjs`).
 
 ### The weight of the home page
 
+[How to find out what a frame costs](art/README.md#how-to-find-out-what-a-frame-costs)
+has the order of measurement, the commands and the comparison of pictures.
+
 **As fine as the screen.** The pictures are what one comes for, so all pixels of
 the screen are drawn, on a computer, a tablet and a phone. The weight is not kept
 low for its own sake: 45 MB at most, which take less than 4 seconds at 100 Mbit/s.

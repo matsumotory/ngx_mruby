@@ -1196,6 +1196,10 @@ sh test.sh
 
 ### The site
 
+For a late frame of the home page, follow
+[How to find out what a frame costs](site/art/README.md#how-to-find-out-what-a-frame-costs).
+It has the measurements, the comparison of pictures and the order of the checks.
+
 A pull request to `next` runs no job of `site.yml`: its author runs
 `npm run check:ci` in `site/` ("Build and test" above), which runs the
 checks of the build job and every browser check on every page, and quotes

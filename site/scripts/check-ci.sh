@@ -67,7 +67,7 @@ if [ "$mode" = home ]; then
     if [ "$base" = "$(git -C "$repo" rev-parse HEAD)" ]; then base=$(git -C "$repo" rev-parse 'HEAD^1'); fi
     base=$(git -C "$repo" rev-parse --verify "${SITE_CI_SINCE:-$base}^{commit}") || exit 2
     changed=$(git -C "$repo" diff --no-renames --name-only "$base"; git -C "$repo" ls-files --others --exclude-standard)
-    others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$)' || true)
+    others=$(printf '%s\n' "$changed" | grep -vE '^$|^(site/src/home-page/|site/src/pages/(ja/)?index\.astro$|site/art/|site/scripts/((check|test)-home[^/]*|home-lab\.mjs|check-design-md\.mjs|lib/home-[^/]*)$|site/DESIGN\.md$)' || true)
     if [ -n "$others" ]; then
         echo "check:home: these files are not only of the home pages. Run npm run check:ci:" >&2
         echo "$others" >&2

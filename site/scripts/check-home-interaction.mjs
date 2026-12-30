@@ -1255,11 +1255,49 @@ async function checkRoute(browser, engine, route) {
   await Promise.all(jobs);
 }
 
+/**
+ * A phone's browser can give the window its size only after the photograph has been chosen (lights.js) and before the script
+ * of the page listens, for example where another app opens the page: then the first screen is that of the window all the same.
+ */
+async function checkLateWindow(page, url) {
+  const [early, late] = [{ width: 390, height: 844 }, { width: 390, height: 664 }], looks = () => page.evaluate(() => {
+    const at = (element) => { const { left, top, width, height } = element.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
+    return { isLow: 'low' in document.documentElement.dataset, picture: document.querySelector('.photo .lit img').currentSrc.split('/').at(-1), places: ['.photo', '.see h1', '.watch', '.schemes', '.scroll'].map((part) => at(document.querySelector(part))) };
+  });
+  let held, slow = null;
+  await page.route(/\/page\.[^/]*\.js$/, async (route) => { await held; await route.continue(); });
+  await page.route(/\/see-[^/]*$/, async (route) => { if (slow && route.request().url().includes(slow)) await new Promise((resolve) => { setTimeout(resolve, 400); }); await route.continue(); });
+  /** The first screen of a visit with this paint, which the browser has kept from an earlier one */
+  const visit = async (paint, first) => {
+    let release;
+    held = new Promise((resolve) => { release = resolve; });
+    await page.setViewportSize(first);
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForFunction(() => document.querySelector('.photo .lit img')?.complete, null, { timeout: 10_000 });
+    assert.equal((await looks()).isLow, first === late, 'the two windows of this look have the same photograph, so that it says nothing');
+    await page.setViewportSize(late);
+    await page.waitForTimeout(200);
+    await page.evaluate((name) => { document.querySelector(`.schemes [value="${name}"]`).checked = true; }, paint);
+    release();
+    await isOpen(page);
+    await page.waitForTimeout(700);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.photo .lit')].map((layer) => [layer.className, layer.querySelector('img').complete])), [['lit', true]], `${paint}: not one photograph is there`);
+    return looks();
+  };
+  // With a paint that the browser has kept, two photographs are on their way: whichever comes first, the one for this window stays.
+  for (const [paint, orders] of [['midnight', [null]], ['gunmetal', ['see-phone', 'see-short']]]) {
+    const wanted = await visit(paint, late);
+    for (slow of orders) assert.deepEqual(await visit(paint, early), wanted, `${paint}, ${slow ?? 'none'} late: the first screen is that of a window that is not there any more`);
+    slow = null;
+  }
+}
+
 /** What does not depend on the language */
 async function checkEngine(browser, engine) {
   const jobs = [];
   const [viewport] = patternsFor(engine.name()), phone = viewport.width === PHONE.width, url = server.url + routes[0], at = (what) => `${engine.name()} ${routes[0]} ${viewport.width}px, ${what}`;
   for (const route of routes) jobs.push(look(browser, `${engine.name()} ${route} ${viewport.width}px, the first paint`, { viewport }, (page) => checkFirstPaint(page, server.url + route)));
+  jobs.push(look(browser, `${engine.name()} ${routes[0]} 390px, a window that gets its size late`, {}, (page) => checkLateWindow(page, url), allowFilm));
   // Only Chromium says when the largest part is there, and only in a narrow window that part is the photograph.
   if (engine === chromium) jobs.push(look(browser, `chromium ${routes[0]} ${PHONE.width}px, the first paint`, { viewport: { width: PHONE.width, height: PHONE.height } }, (page) => checkFirstPaint(page, url)));
   for (const missing of [/\/(see|gem1)-/, /\/gem1-/]) for (const reducedMotion of ['reduce', 'no-preference']) {

@@ -126,14 +126,17 @@ function goBack([i, share, time = TIMES[i]]) {
   const { top, height } = parts[i].getBoundingClientRect();
   if (i || scrollY) scrollTo({ top: Math.round(scrollY + top + share * height - innerHeight / 2), behavior: 'instant' });
 }
+/** The photograph has the form for this window. */
+function fitPhotograph() {
+  const wasLow = 'low' in dataset;
+  if (home.markLow() === wasLow) return;
+  photo.finish();
+  photo.change(dataset.scheme, { isAgain: true });
+}
 addEventListener('resize', () => {
   const isOther = widthNow() !== width; // The bars of a phone's browser change the height only.
   width = widthNow();
-  const wasLow = 'low' in dataset;
-  if (home.markLow() !== wasLow) { // another form of the photograph
-    photo.finish();
-    photo.change(dataset.scheme, { isAgain: true });
-  }
+  fitPhotograph();
   const isSame = isFilm() === (!hasPartsOnly && home.isHigh());
   if (isSame && !isOther) return;
   last ??= look();
@@ -164,6 +167,7 @@ if (chosen !== dataset.scheme) {
 // ---- The start ----
 
 home.isStarted = true;
+fitPhotograph(); // Safari can give the window its size after the photograph has been chosen (lights.js), and before this script listens.
 const isLate = !('homeScript' in dataset); // The page has given up waiting for this script (head.js).
 dataset.homeScript = '';
 const reason = isLate ? 'its script has come late' : reasonAgainst();
