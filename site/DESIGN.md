@@ -851,7 +851,13 @@ work from the start, and whoever presses the button meanwhile gets the run when 
 can begin.
 When all are there, the page gets twelve windows long at once. The title asks for a layer of its
 own from the start, so that it need not be drawn anew then, and the button gets
-white in a fifth of a second and not in one frame (`home.css`).
+white in a fifth of a second and not in one frame (`home.css`). The place of the
+scrollbar is there from the first paint on and stays (`overflow-y: scroll`). On most
+computers a scrollbar takes its place from the page, and browsers leave it out of
+`100vw` for as long as that stands there: when it went with the wait, the title, whose
+size comes from `100vw`, grew by half a pixel and moved. `check-home-film.mjs` looks at
+the first screen with such a scrollbar, which a browser without a window hides
+otherwise.
 
 - The files come eight at a time, in the size of the window when all of them take 8
   seconds at most, as far as one can tell from those that have come, and otherwise in

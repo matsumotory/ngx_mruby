@@ -607,6 +607,36 @@ const CASES = {
       assert.ok(await page.evaluate(() => 'film' in document.documentElement.dataset && window.ngxHome.film.film.reel === window.own), 'the pictures that are there go, and all of them come once more');
     } finally { await context.close(); }
   },
+  async 'nothing on the first screen moves when all pictures are there'(context) {
+    await context.close();
+    // The browser of the other looks hides its scrollbar. On most computers it takes its place from the page.
+    const own = await chromium.launch({ args: [...GRAPHICS, '--disable-features=OverlayScrollbar'], ignoreDefaultArgs: ['--hide-scrollbars'] });
+    try {
+      await Promise.all(['en', 'ja'].flatMap((lang) => [view(1280, 900), view(1536, 730, 1.25)].map(async (size) => {
+        const page = await open(await own.newContext(size), { url: lang === LANG ? home : `${server.url}/`, holds: true, prepare: (tab) => tab.addInitScript(() => {
+          window.places = [];
+          let before = '';
+          (function look() {
+            const now = performance.getEntriesByName('first-paint').length ? [...document.querySelectorAll('.home-header a, .see :is(.phrase, .watch, .schemes, .scroll)')].map((element) => {
+              const { left, top, width, height } = element.getBoundingClientRect();
+              return [left, top, width, height].map((n) => n.toFixed(2)).join(' ');
+            }).join(' | ') : '';
+            if (now !== before) window.places.push(now);
+            before = now;
+            requestAnimationFrame(look);
+          })();
+        }) });
+        await page.waitForFunction(() => window.ngxHome.film?.film && !('loading' in document.documentElement.dataset), null, { timeout: 40_000 });
+        await page.waitForTimeout(500);
+        const { places, bar } = await page.evaluate(() => ({ places: window.places, bar: innerWidth - document.documentElement.clientWidth })), what = `${lang}, ${size.viewport.width} x ${size.viewport.height}`;
+        assert.ok(bar > 0, `${what}: the scrollbar of this browser takes no place, so that this look says nothing`);
+        assert.equal(places.length, 1, `${what}: the words of the first screen move: ${places.join(' → ')}`);
+        assert.deepEqual(errorsOf(page), []);
+      })));
+    } finally {
+      await own.close();
+    }
+  },
   async 'the first screen does not wait for ever, and not for whoever goes elsewhere'(context) {
     const opens = async (page, ms) => { const from = Date.now(); await page.waitForFunction(() => document.documentElement.dataset.loading !== '', null, { timeout: ms }).catch(() => assert.fail(`the first screen still waits after ${ms} ms`)); return Date.now() - from; };
     await Promise.all([
