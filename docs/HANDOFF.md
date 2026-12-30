@@ -6095,7 +6095,7 @@ checking whether a decision fits the evidence and requirements.
   With it, the iPhone had no late frame in a first run of 40 seconds, and in a second and a
   third one right after it 108 of 2264 and 89 of 2307. #1149 gives one new picture at a time
   to the graphics processor, in two halves: 0, 41 of 2325 and 29 of 2328, in the seconds 19
-  to 25 and 30 to 32. Whoever looks at the page once sees no late frame.
+  to 25 and 30 to 32. The first run had none in both measurements.
   Next step: `#measure` on a phone with the pull request that brings this text. If the
   later runs are to be as even as the first one, the pictures of the fastest places can be
   taken apart further ahead, or a phone can do with every other one there.
