@@ -1104,6 +1104,20 @@ with the same code, `mcp_checks.rb` took 650 seconds in part 2 of 2 and 1249 in
 part 1 of 2. So the table has the longer time of two runs, and for the two cases
 of the next paragraph the share of it that is left.
 
+`hash_many_names.rb` has an nginx of its own (`test/conf/private/hash-many-names.conf`, on
+a UNIX socket, under `NGINX_RUNNER` as the test nginx is). The heap that its requests
+leave behind has many times the slots of the others, and every later full collection in
+the same nginx went through them. The weights of the cases after it are still those from
+before.
+
+The case of `event_change.rb` in which a client leaves while changed events wait to be
+written (`test/t/cases/_event_change_busy.rb`) has an nginx of its own, too. An event of
+8 MiB waits behind `limit_rate 1`, the debug log says that it has reached the write
+filter, and then the client closes the connection. The blocks of these events come from
+`malloc`, which neither the count of the request pool nor that of mruby has, so that the
+case compares the memory of the process: after four requests, sixteen more may add 32 MiB.
+They added 128 MiB in a build that did not give the blocks back.
+
 `sh test/ci/part_test.sh` checks that every case is in exactly one part, that a
 value other than `K/N` stops, that `test.yml` runs every part of a cell under
 valgrind, and that the longest of these parts takes at most 1.3 times the
@@ -1962,7 +1976,8 @@ purpose (`ngx_cleanup_environment()` and
 `ngx_cleanup_environment_variable()` in `nginx.c`), and the connection and
 event arrays that
 `ngx_event_process_init()` allocates in a worker process (the nginx of
-`test/t/cases/_workers.rb`, "Several workers and reloads" above). The
+`test/t/cases/_workers.rb`, "Several workers and reloads" above) or in a single
+one. The
 environment is an array, definitely lost in every cell (8 bytes, or 16
 bytes with the 1.30 line: seen on nginx 1.30.6, and `src/core/nginx.c`
 and `src/event/quic/ngx_event_quic_bpf.c` did not change up to 1.30.8),
@@ -1982,8 +1997,10 @@ pool that points at them and exits, and on the x86-64 runner valgrind
 reports them as definitely and indirectly lost (14,848 and 2 x 6,144
 bytes in each such worker, in the first CI run of #706), where the arm64
 container reports them as possibly lost. That entry needs the frame
-`ngx_worker_process_init`, so it does not cover the single process of the
-test nginx. The last entry is not a leak. In the cells that build OpenSSL from
+`ngx_worker_process_init`. The next one is for the same arrays of a single
+process: the nginx of `test/t/cases/hash_many_names.rb`, which also runs under
+valgrind, leaves no pointer to them on the x86-64 runner either (15,360 and
+2 x 6,144 bytes, in the first CI run of #1148). The last entry is not a leak. In the cells that build OpenSSL from
 source, valgrind 3.18.1 reports that the ranges of a `memcpy` overlap. The
 call is the `memmove` of mruby's `mrb_float_to_str()`, for which gcc emits a
 call to `__memmove_chk`, and `memmove` allows overlapping ranges (the nightly

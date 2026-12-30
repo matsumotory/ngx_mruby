@@ -40,6 +40,16 @@ event_change_mode(t, 'others', 23, 'other responses, a page and a subrequest')
 event_change_mode(t, 'cut', 8, 'an upstream that ends or stops in the middle of a stream, over TLS')
 event_change_mode(t, 'http23', 13, 'HTTP/2 and HTTP/3')
 
+# A private nginx makes the retained malloc blocks observable without the
+# allocations of the other cases. The helper documents the busy-state proof.
+busy = `ruby #{suite_path('test/t/cases/_event_change_busy.rb')}`.lines.to_h { |line| line.chomp.split('=', 2) }
+t.assert('ngx_mruby - event filter with change', 'a departing client releases busy blocks') do
+  t.assert_nil busy['error']
+  t.assert_nil busy['sanitizer']
+  t.assert_equal 'exited 0', busy['exit']
+  t.assert_equal 'ok', busy['busy_cleanup']
+end
+
 # The parameters of the directives (nginx -t on a configuration of its own).
 [
   ["mruby_output_event_filter_code 'x' events=a on_error=stop;",

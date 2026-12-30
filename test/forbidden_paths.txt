@@ -38,6 +38,9 @@
 # these lines also fail a forced add.
 ^site/(dist|build-screenshots|generated|\.astro)/
 
+# Generated pictures of the home page, also ignored by site/.gitignore.
+^site/src/home-page/film/reel/.*\.bin$
+
 # Files that ./configure (Makefile, config, config.status, config.log,
 # autom4te.cache/, .openssl_options) and the Makefile (mrbgems_config,
 # mrbgems_config_dynamic, .mruby_version, .openssl_build_done,

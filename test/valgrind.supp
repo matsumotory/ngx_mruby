@@ -56,9 +56,7 @@
 # lost (the events, ngx_event.c:758 and 770; run 41226606511 of #706); in
 # the arm64 container the same blocks are possibly lost. test/lsan.supp
 # suppresses the same arrays for LeakSanitizer. The entry needs the frame
-# ngx_worker_process_init, so the single process of the test nginx, whose
-# arrays are possibly lost at exit ("valgrind in CI" in
-# docs/test/README.md), is not covered.
+# ngx_worker_process_init; the next one is for a single process.
 {
    nginx-worker-event-arrays-at-exit
    Memcheck:Leak
@@ -67,6 +65,24 @@
    fun:ngx_alloc
    fun:ngx_event_process_init
    fun:ngx_worker_process_init
+   ...
+}
+
+# The same three arrays in a single process (master_process off) that runs under
+# NGINX_RUNNER beside the test nginx, that of test/t/cases/hash_many_names.rb
+# with 64 connections. On the x86-64 runner, no stale pointer to them is left
+# at exit: valgrind reports 15,360 bytes in 1 block definitely lost (the
+# connections, ngx_event.c:751 in 1.31.11) and 6,144 bytes in each of 2 blocks
+# indirectly lost (the events, ngx_event.c:758 and 770; run 52634452937 of
+# #1148). In the arm64 container the same blocks are possibly lost.
+{
+   nginx-single-process-event-arrays-at-exit
+   Memcheck:Leak
+   match-leak-kinds: definite,indirect
+   fun:malloc
+   fun:ngx_alloc
+   fun:ngx_event_process_init
+   fun:ngx_single_process_cycle
    ...
 }
 
