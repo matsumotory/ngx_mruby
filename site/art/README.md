@@ -250,7 +250,8 @@ node site/scripts/home-lab.mjs same --window pc --dist before/dist --other after
 ```
 
 The default moments cover rests, motion and the busy scenes. `--at` selects
-others. Both builds must supply the same picture times, blend, crop and sizes;
+others. Fewer pictures are another picture, too: with every other one at the fastest
+places, those left out come back with 28 to 34 dB. Both builds must supply the same picture times, blend, crop and sizes;
 otherwise the tool stops. It compares the RGB of the pixels drawn: PSNR in dB,
 mean absolute channel difference on 0 to 255, the share of changed pixels,
 and the share whose mean difference exceeds 8. Identical pictures give
