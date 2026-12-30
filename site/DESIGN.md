@@ -987,7 +987,11 @@ size stays at the browser default; rem text follows text enlargement.
 The words of the home page are set in Hiragino Sans on the devices of Apple,
 and elsewhere in ngx Sans: the letters of Noto Sans JP that the page writes,
 in two weights, cut out and served from the site
-(`src/home-page/fonts/`, about 95 kB). Its large lines have the
+(`src/home-page/fonts/`, about 105 kB). The letters of the first screen are in
+the page itself as well (10 kB), so that its first paint has them. A file comes
+later: the title would change from the letters of the system to its own, and
+its size with them, before the eyes of the reader. No device of Apple shows
+that, because Hiragino Sans is there. Its large lines have the
 weight 700, and everything else, the name of the software included, 400 or 600. Their
 sizes depend on the window and are in `src/home-page/home.css`; the front
 matter above has those of a wide window, and no other page uses them. A line

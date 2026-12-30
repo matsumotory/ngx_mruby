@@ -1,0 +1,8 @@
+ngx_mruby 0123456789%
+Rubyとnginxで制御する
+AIゲートウェイ
+40秒で見る
+エージェントと相談
+An AI gateway inside nginx, scripted in Ruby
+40-second tour
+Ask your agent

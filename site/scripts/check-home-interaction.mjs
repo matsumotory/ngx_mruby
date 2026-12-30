@@ -333,8 +333,23 @@ async function checkMotion(page, isCalm) {
   assert.deepEqual(await layers(page), FINISHED, 'the light ends in the finished photograph, with all of the words');
 }
 
-/** What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part */
+/** Where the words of the first screen are, and how large */
+const wordsAt = (page) => page.evaluate(() => [...document.querySelectorAll('.home-header a, .home-header button, .see :is(.phrase, .watch span, .scroll)')].map((element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const { left, width, height } = range.getBoundingClientRect();
+  return [element.textContent.trim(), ...[left, width, height].map((n) => Math.round(n * 10) / 10)].join(' ');
+}));
+
+/**
+ * What one sees when only the HTML of the page is there: the whole first screen, and no word of a later part. The page is one
+ * on a system without Hiragino Sans, which has the letters from the site: they are those of the first paint already.
+ */
 async function checkFirstPaint(page, url) {
+  await page.route(({ pathname }) => pathname.endsWith('/'), async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll(/"?Hiragino Sans"?,/g, '') });
+  });
   let release;
   const wait = new Promise((resolve) => { release = resolve; });
   await page.route(({ pathname }) => /\.\w+$/.test(pathname), async (route) => { await wait; await route.continue(); });
@@ -349,9 +364,12 @@ async function checkFirstPaint(page, url) {
     };
   });
   assert.deepEqual(got, { missing: 0, others: [], isBlurredThere: true }, 'the first paint has the title, the button and the paints over the small photograph, and no word of a later part');
+  const letters = await wordsAt(page);
   release();
   await page.waitForFunction(() => window.ngxHome.film && document.documentElement.dataset.lights === 'done', null, { timeout: 15_000 });
   assert.deepEqual(await layers(page), FINISHED, 'the photograph takes the place of the small one');
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(await wordsAt(page), letters, 'the words of the first screen change their size after the first paint');
   // Search engines ask Chrome when the largest picture is there. One that comes from an opacity of 0 counts at its next paint only.
   if (page.context().browser().browserType() !== chromium) return;
   const { isPhotograph, late } = await page.evaluate(() => new Promise((resolve) => {

@@ -28,6 +28,18 @@
   font-display: swap;
   src: url("./fonts/ngx-sans-700.woff2") format("woff2");
 }
+/* The letters of the first screen are in the page itself: a file comes after the first paint, and then the title would
+   change from the letters of the system to these, and its size with them, before the eyes of the reader. */
+@font-face {
+  font-family: "ngx Sans First";
+  font-weight: 100 599;
+  src: url("./fonts/ngx-sans-first-500.woff2?inline") format("woff2");
+}
+@font-face {
+  font-family: "ngx Sans First";
+  font-weight: 600 900;
+  src: url("./fonts/ngx-sans-first-700.woff2?inline") format("woff2");
+}
 /* ---- Sizes and places ----
    The widths and heights at which the layout changes are in em: a reader
    whose browser has a larger text gets the layout of a narrower window. */
@@ -307,6 +319,11 @@
   font-family: var(--font-home);
   font-weight: var(--weight-home);
   text-autospace: no-autospace;
+}
+.home-header,
+.see {
+  --font-home: "Hiragino Sans", "ngx Sans First", "ngx Sans", var(--font-body);
+  font-family: var(--font-home);
 }
 .home :is(p, h1, h2) {
   margin: 0;
