@@ -1,122 +1,42 @@
 # Handoff: the state of the work
 
-## State as of 2027-01-01 (08:30 UTC)
+## State as of 2027-01-01 (11:41 UTC)
 
-- Heads: `master` and `v2.x` are `cc878922ee`, the merge of
-  [#1160](https://github.com/matsumotory/ngx_mruby/pull/1160), and `next` is
-  `86fdc642`, the merge of
-  [#1159](https://github.com/matsumotory/ngx_mruby/pull/1159). `next` has
-  `master` up to `23551bcdb8`.
-- Open pull requests, besides the one that brings this text and the one that it
-  builds on: [#1156](https://github.com/matsumotory/ngx_mruby/pull/1156) (the
-  check of the public text reads every commit),
-  [#1157](https://github.com/matsumotory/ngx_mruby/pull/1157) (an added file that
-  was removed again is no reason to rewrite a branch),
-  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158) (both for `next`),
-  [#1161](https://github.com/matsumotory/ngx_mruby/pull/1161) (the rulesets and
-  the settings allow a merge commit only) and
-  [#1162](https://github.com/matsumotory/ngx_mruby/pull/1162) (how to read and
-  take back a history with every commit).
-- v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
-  and
-  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
-  was published on 2026-12-28 at 16:20 JST (`isImmutable` is true; `gh
-  release verify` passes), with the notes `docs/releases/v2.8.4.md` and
-  `.ja.md`. It is a release of fixes, with 25 entries under "Behavior
-  changes: read before upgrading".
-- The check before the 2.8.4 tag ("Before the tag" in `docs/releases/README.md`; it
-  needed no pull request of its own). Four pull
-  requests were merged into `master` between `v2.8.3` and the fixes: #1077
-  (the installation guide and the links of the notes, no entry), #1079 (the
-  test harness, no entry), #1086 (the rules for pull requests, no entry) and
-  #1092, whose body names its entries. The two files of the notes were
-  compared. The suite ran in ubuntu:22.04 containers on linux/arm64, on a tree
-  that differs from the tag in documents and `.github/CODEOWNERS` only: the
-  static module (3,180 assertions), the dynamic module (3,174), nginx 1.26.3
-  (3,167), the sanitizers and valgrind (3,180 each, no report and 0 errors),
-  all passed. In nginx-tests (511 files), no file fails with ngx_mruby only;
-  with the handlers and filters that the run adds, the same 36 files fail as
-  with v2.8.3. The code was read by reviewers that had not written it, no "must
-  fix" was open.
-
-  The comparison of performance with v2.8.3 (`sh test/perf/compare.sh`, in an
-  ubuntu:22.04 container on linux/arm64) has its 15 rows at `ok`, from -0.41%
-  (`match`, 40591 → 40424) to +1.36% (`hello`, 10826 → 10974).
-- v3.0.0-rc.6 is the latest pre-release: the tag `v3.0.0-rc.6` is on
-  `c8674ba76`, and
-  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.6)
-  was published on 2026-12-28 at 16:24 JST (`isImmutable` is true).
-  `tarball.yml` attached `ngx_mruby-3.0.0-rc.6.tar.gz` (16,567,671 bytes,
-  `sha256:386e026f4d2b`) to the draft
-  ([run 52246971664](https://github.com/matsumotory/ngx_mruby/actions/runs/52246971664)).
-  Its attestation verifies with the digest `c8674ba76`, and its content is
-  that of `git archive` of the tag, with `bundled_sources.json` and the
-  sources of the gems under `mruby/build/` added. `images.yml` ran on the push
-  of the tag
-  ([run 52247516434](https://github.com/matsumotory/ngx_mruby/actions/runs/52247516434),
-  success):
-  the four images (`3.0.0-rc.6-nginx1.31.11`, `3.0.0-rc.6-nginx1.30.9` and the
-  `-alpine` tag of each) can be read without signing in, and the attestation of
-  each verifies with the tag and `c8674ba76`.
-- The check before the 3.0.0-rc.6 tag, in the same way. Fourteen pull requests
-  were merged into `next` between `v3.0.0-rc.5` and the fixes: #1076, #1078
-  (the installation guides and the links of the notes, no entry), #1080 (the
-  test harness, no entry), #1090 (the jobs under valgrind, under "Build and
-  test changes"), #1081,
-  #1082, #1084, #1085, #1087, #1088 and #1091 (the site, no entry), #1083 (the
-  rules for pull requests, no entry), #1089 (a test case, under "Build and
-  test changes") and #1093, whose body names its entries. The two files of the
-  notes were compared. The suite ran on a tree that differs from the tag in four
-  files of `docs/releases/` only: the static module (3,807 assertions), the
-  dynamic module with nginx 1.30.9 (3,802), the same with the case of the
-  observability guide (3,809), the sanitizers and valgrind (3,807 each, no
-  report and 0 errors), and the soak (22 scenarios), all passed. In
-  nginx-tests, no file fails with ngx_mruby only, nor with the handlers and
-  filters that the run adds. In a build with mruby-encoding, 3,803 of 3,807
-  assertions pass: three compare the text of `inspect` or a list of methods,
-  and one meets the defect of the row on this build under "Queue", which
-  v3.0.0-rc.5 has as well.
-
-  The comparison of performance with v3.0.0-rc.5 has 43 of its 44 rows at `ok`,
-  from -0.41% (`body_reader_64k`, 42813 → 42636) to +2.49% (`sub_request`,
-  43875 → 44967). `event_change_data_50` is at `WARN`, +3.87% (1090253 →
-  1132464): Ruby replaces text in 50 events with `String#sub`, about 840
-  instructions more for each call. The row is accepted for this release: its
-  limit was 5%, and the instructions belong to the fixes of
-  mruby-onig-regexp.
-- Advisories: 12 were published on 2026-12-28 from 16:24 to 16:25 JST, without
-  CVE ids, as
-  [advisories of this repository](https://github.com/matsumotory/ngx_mruby/security/advisories).
-  v2.8.4 fixes ten of them and v3.0.0-rc.6 ten, eight in common. The body of
-  each release has a table of its ten, and the entries of the notes link them.
+- Heads: `master` and `v2.x` are at `690e0c1d8c`
+  ([#1168](https://github.com/matsumotory/ngx_mruby/pull/1168)). `next` is at
+  `1be30df9c6` ([#1158](https://github.com/matsumotory/ngx_mruby/pull/1158)),
+  before the pull request that brings this text, and has `master` up to
+  `690e0c1d8c`.
+- Latest releases:
+  [v2.8.4](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4) on
+  `master`, and the pre-release
+  [v3.0.0-rc.6](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.6)
+  on `next`, both of 2026-12-28.
+- Open pull requests: the one that brings this text.
+- Open issues: none.
+- Work in progress: none besides the open pull request.
 
 ## How to use this file
 
-This file records where the work on ngx_mruby stands now, so that any session,
-clone or contributor can continue it: the heads of the branches, the latest
-release of each line, the open pull requests, the work in progress, and the
-queue with what each item waits for. It is short enough to be read as a whole
-before work starts.
+This file says where the work on ngx_mruby stands now, so that any session,
+clone or contributor can continue it. Read it as a whole before work starts.
 
-- It records state, not rules and not decisions. The rules are in
-  [AGENTS.md](../AGENTS.md), the plan for v3 is
-  [docs/proposals/v3-plan.md](proposals/v3-plan.md), and a decision is written
-  in the document that it concerns. "Session handoff" in AGENTS.md says when
-  this file changes, and what happens to a decision that cannot be written in
-  its place yet.
-- What is finished leaves this file in the pull request that finishes it, and a
-  new release replaces the record of the one before it on its line. The pull
-  requests, the release notes and `git log` keep the history.
-- Until 2027-01-01, this file also kept every decision and every merged pull
-  request since October 2026. Documents of that time, such as the archived
-  proposals, name "Decisions" of this file: they mean
-  [that version](https://github.com/matsumotory/ngx_mruby/blob/86fdc6426933707744071468d8867540c2299b32/docs/HANDOFF.md)
-  (`git show 86fdc642:docs/HANDOFF.md`).
+- It holds the state above and the queue below, and nothing else. What is
+  finished leaves it in the pull request that finishes it, and a decision goes
+  into the document that it concerns. "Session handoff" in
+  [AGENTS.md](../AGENTS.md#session-handoff) has the rules, and
+  [Continuing shared work](DEVELOPMENT.md#continuing-shared-work) the steps to
+  start, stop and resume work.
+- The state is a snapshot. Check it with `git` and `gh` before you act on it.
 - The file lives on `next`. From a checkout of another branch, read it with
   `git fetch origin next` and `git show origin/next:docs/HANDOFF.md`.
-- The statements about branches, pull requests and issues were checked with
-  `gh` and `git` at the time in the heading above. Check them again before
-  you act on them: other sessions merge pull requests all the time.
+- Until 2027-01-01, it also kept every decision, every merged pull request and
+  the check of every release since October 2026. Archived proposals that name
+  "Decisions" of this file mean
+  [that version](https://github.com/matsumotory/ngx_mruby/blob/1be30df9c680b890f77bfd1b9367dd2db34d98b7/docs/HANDOFF.md)
+  (`git show 1be30df9:docs/HANDOFF.md`).
+- Reports of vulnerabilities and their fixes are never written here
+  ([SECURITY.md](../SECURITY.md)).
 
 ## Work in progress
 
@@ -167,16 +87,3 @@ before work starts.
 | The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) stays in `mruby/` until a release of mruby has the fix; the update of `mruby/` on `master` and `next` that takes such a release removes it and its entry under "Do not" in `AGENTS.md`. A pull request to mruby/mruby with the fix and a test in `mrbgems/mruby-fiber/test/fiber2.rb`, which resumes a fiber from C after a `break` or a `return` through `Proc.c_tunnel`, was prepared on 2026-12-20 and not submitted: on the `master` of mruby/mruby at `7aa431f9d277` (2026-12-19), the test ended `mrbtest` with a segmentation fault, and with the fix every test of `build_config/default.rb` passed (3433 in all, 3305 OK, 0 KO, 0 crashes), in an ubuntu:22.04 container on linux/arm64 | `master` and `next` | A release of mruby whose `mrb_vm_exec` no longer clears `vmexec` where it throws a break to the C caller; until then, each update of `mruby/` applies the line again, as "Do not" in `AGENTS.md` asks. Submitting the pull request to mruby/mruby is not ready to start: it waits until it is established that upstream mruby wants the change for its own users, and for a decision to offer it |
 | `$+` in the copy of mruby-onig-regexp (`mrbgems/mruby-onig-regexp`) is the last group of the expression also when that group took no part in the match, and the whole match without a group, where CRuby gives the last group that took part, and `nil`; and `$~` after `String#gsub` and `#scan` is mostly `nil`. `docs/class_and_method/README.md` describes both. The groups of `$~` in the block of these methods, which this row had, are those of the match of the block since v2.8.3 and v3.0.0-rc.5 | `master` and `next` | Ready to start, as a change of the copy on `master`, which reaches `next` by the merge; on the v2 line, it needs its entry under "Behavior changes" |
 | The npm packages of `site/`: (a) `overrides` in `site/package.json` gives svgo 4.1.0 the fixed css-select 7.0.0 and css-what 8.1.0; remove it when the lock has a release of svgo that asks for them ("The site" in [AGENTS.md](../AGENTS.md)). (b) A weekly check. `site/` is only on `next`, so the alerts of GitHub, which read the default branch, do not name its packages. `.github/dependabot.yml` of `master` can open update pull requests for `/site` with `target-branch: next`, but for npm it updates only the packages that `package.json` names; a published vulnerability in one that only the lock names needs `npm audit` on a checkout of `next`, in a workflow on `master` | (a) `next`, (b) `master` | (a) A release of svgo with css-select 7 and css-what 8.1; (b) ready to start |
-
-## How a session continues
-
-Use [Continuing shared work](DEVELOPMENT.md#continuing-shared-work) for
-startup, ownership, checkpoints, temporary files and resumption. The rules
-are in [AGENTS.md](../AGENTS.md#session-handoff); this file records the
-queue and what it waits for, while each PR records its current head and evidence.
-The procedure applies to Claude, Codex and human contributors alike.
-
-## Private material
-
-Vulnerability reports and their fixes are handled privately as
-[SECURITY.md](../SECURITY.md) describes; this file does not record them.
