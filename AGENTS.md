@@ -243,6 +243,11 @@ release notes as a behavior change.
   commits and description leave out goes into the body of the merge commit.
   When a bug fix came without the two commits of "Writing tests", do not ask
   for other commits: ask the owner what evidence to use instead.
+- `master` and `next` have every commit of every PR. `git log --first-parent
+  <branch>` shows the merge of each PR without the commits of its branch. `git
+  revert -m 1 <merge>` takes a whole PR back, and `git revert <commit>` one step
+  of it. To bring back a PR that was taken back, revert the revert: a second
+  merge of the same commits changes nothing.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -969,7 +974,9 @@ sh test.sh
     include a changed header before building: headers in `src/` are not
     make dependencies, so an unchanged `.c` is not rebuilt otherwise.
   - The merge commit keeps the red first commit in the history, so
-    `git bisect` needs `git bisect skip` on it.
+    `git bisect` needs `git bisect skip` on it. With a good and a bad commit
+    of `master` or `next`, `git bisect start --first-parent` steps from merge
+    to merge and does not meet it.
   - When no harness test can express the bug (build, CI or packaging
     problems), say so in the PR and ask the owner what evidence to use
     instead.
