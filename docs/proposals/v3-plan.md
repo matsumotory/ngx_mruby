@@ -293,8 +293,9 @@ release.
 
 ### Agent proxy: the v3 use case
 
-The agent proxy adopted on 2026-10-04 (section 7, item 12) is the first
+The agent proxy (section 7, item 12) is the first
 implementation of the AI gateway direction. The reference configuration
+([`examples/agent-proxy/`](../../examples/agent-proxy/README.md))
 relays model API calls from AI applications and agents such as Claude Code
 and Codex. It authenticates the client, checks the client's model
 allowlist and its token and money budgets, chooses the upstream and the
@@ -310,8 +311,8 @@ memory per open stream.
 **Protocol scope** (section 7, item 13): pass-through of the Anthropic
 Messages API, the OpenAI Responses API and the Gemini API
 (`generateContent` and `streamGenerateContent` of the Gemini Developer
-API, in the scope since 2026-12-09), including their streamed responses
-(server-sent events, SSE). The reference proxy below relays the first two;
+API), including their streamed responses
+(server-sent events, SSE). The reference proxy relays the first two;
 the API key track of the agent kit (`docs/proposals/agent-kit.md`) relays
 the Gemini API for Antigravity CLI, whose stream carries `usageMetadata` in
 every event, which the event filter reads as it reads the usage of the
@@ -356,7 +357,7 @@ Facts the rows below rest on, checked against the cited page on 2026-10-04
   runs no first-byte deadline ("Network configuration"); it waits for the
   response headers up to `API_TIMEOUT_MS`, 600,000 ms by default ("Errors").
 - A Messages API request can be up to 128 MB (API "Errors", request size
-  limits, read 2026-12-26; 32 MB before 2026-10-28). In a stream,
+  limits, read 2026-12-26). In a stream,
   `message_start` carries the first usage values and `message_delta` the
   cumulative ones: the output tokens are known at the end ("Streaming messages").
 - Codex speaks only the Responses API: it rejects `wire_api = "chat"`, and a
@@ -374,27 +375,9 @@ Facts the rows below rest on, checked against the cited page on 2026-10-04
   `limit_req` counts requests and `limit_conn` connections; neither counts
   tokens.
 
-**What is on `next`.** The harness for the use case came with #554.
-`test/soak/mock_llm.rb` is a mock upstream that answers like the Messages
-API and the Responses API: streams of a given length, a hold or a reset
-after a given event, an error status before the first event, and for
-Responses the terminal event (`docs/test/README.md`, "Mock LLM
-upstream"). The soak lane (#542, #557, #600) runs four scenarios in front of it
-in the required `soak` job: `agent_stream`, `agent_client_abort`,
-`agent_upstream_reset` and `agent_responses_stream`; the first three passed
-their checks in three runs on aarch64 and two on the CI runner on 2026-10-04 (`docs/test/README.md`, "Thresholds and
-calibration" of the soak test). The perf lane (#549, #555) measures the
-scenarios of the table below; the `perf` job, which `ci-ok` needs, runs those of its
-default set. `test/t/cases/agent_proxy.rb` checks the recipes that work with
-today's build: a server rewrite handler that rejects an unknown key with a
-JSON 401 before the upstream is contacted, an access handler that routes by
-the `model` of the JSON body and replaces the client's credential,
-`limit_conn` per client key with a JSON 429, an upstream 529 passed to the
-client unchanged, and a log handler that reads `$upstream_status`.
-
 **Measured baselines.** One run of `test/perf/perf.rb` on 2026-10-04
 (`docs/test/README.md`, "Agent proxy scenarios in the comparison"): release
-builds of `next` at f62880c with the harness of #554, nginx 1.31.6, Ubuntu
+builds of `next` at f62880c (mruby 3.3), nginx 1.31.6, Ubuntu
 22.04 (gcc 11, valgrind 3.18.1) in a container on aarch64, `PERF_N=20000`.
 Values are callgrind instructions (Ir) per request, in total and without the
 GC. H is the `hello` scenario of the same run (`Nginx.rputs "hello"`), 11,856
@@ -413,100 +396,59 @@ total by 11,856.
 | The same with a 64 KB body | `route_json_64k` - `proxy_plain_64k` | 1,581,578 (1,577,952) | 133 |
 | One more Ruby call (`mruby_set_code`) | (`ruby_call_10` - `ruby_call_1`) / 9 | 3,349 (2,722) | 0.28 |
 
-These baselines were measured with mruby 3.3 and before #572, which interns
-ngx_mruby's fixed symbol names once per `mrb_state`. On 2026-10-14,
-`test/perf/compare.sh` with the same settings measured `next` at bc2488a
-(mruby 3.3 and #572) against the same tree with mruby 4.0.0 (#561): `auth` -
+On 2026-10-14, `test/perf/compare.sh` with the same settings measured `next` at
+bc2488a, which interns ngx_mruby's fixed symbol names once per `mrb_state`, with
+mruby 3.3 and with mruby 4.0.0: `auth` -
 `proxy_plain_2k` is 21,934 Ir per request (19,766 without the GC) on 3.3
 and 25,276 (23,305) on 4.0.0, and `route_json_2k` - `proxy_plain_2k` is
-83,317 (80,059) and 85,228 (82,097). The remaining difference of 4.0.0 is in
+83,317 (80,059) and 85,228 (82,097). The difference of 4.0.0 is in
 mruby's method lookup on a miss, its lookup of constants and instance
-variables, and its new argument count check; 4.1.0-rc2 has the same code
-for all three.
+variables, and its argument count check.
 
 What the measurements show:
 
 - One Ruby call costs about 8 times what nginx spends to relay one more event
   (3,349 against 398 Ir). A Ruby call for every event would make the cost of
-  a stream grow with its length, so the event filter below calls Ruby only
+  a stream grow with its length, so the event filter calls Ruby only
   for the events it lists.
 - `JSON.parse` of the whole body costs about 24,100 Ir per KB without the GC
   (the 64 KB row minus the 2 KB row, over the 62 KB between them), while a
-  Messages request can be 128 MB. Routing needs one field, so the JSON body
-  read below returns one value, read in C.
+  Messages request can be 128 MB. Routing needs one field, so
+  `Nginx::Request#body_json` returns one value, read in C.
 - The authentication check in Ruby (2.3 H) costs more than proxying the 2 KB
-  request without Ruby (1.85 H). It is the baseline for the Pillar B changes
-  to the Ruby call and `Nginx::Var` paths, and for the dictionary operations
-  that the check gains.
+  request without Ruby (1.85 H).
 - The stream rows depend on how many relay calls nginx makes per request
   (4.97 and 38.43 in this run), which depends on when the bytes arrive. Null
   changes moved the agent proxy scenarios by at most 0.042% on aarch64 and
   by at most 0.39% between the base and the head of one run on the CI runner
   (x86_64), below the 3% of `WARN`.
 
-The features, in the order of section 6 (step 4 is Pillar B, step 7 the
-agent proxy, step 9 the capabilities that item 20 of section 7 adds before
-v3.0.0):
+What is left of the features (step 7 of section 6 is the agent proxy):
 
 | Feature | What it adds for the proxy | Pillar | Impact | Step |
 |---|---|---|---|---|
-| Log handlers before `access_log`: ngx_mruby's log-phase handlers run before nginx's log module (done by [#770](https://github.com/matsumotory/ngx_mruby/pull/770), which puts them at the front of the log phase in `ngx_http_mruby_handler_init`; before it they were appended after it), and an exception in a log handler does not change the status that `access_log` and later log-phase handlers see. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The cost, the tokens and the estimate for a cut stream that the log handler computes reach the access log line of the same request. | B | behavior (`access_log` and later log-phase handlers see what the mruby log handlers set) | 4 |
-| Variable declaration (optional): `mruby_variable $name [value];` declares a variable that Ruby may assign, without a `set` that runs. serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | A server rewrite handler sets the variables of `proxy_set_header` and `access_log` without a declaration-only `location`: a server-level `set` runs after the handler in the same phase and would overwrite its values. | B (with the `Nginx::Var` row) | additive | 4 |
-| Shared dictionary (the Pillar C row, done by [#898](https://github.com/matsumotory/ngx_mruby/pull/898)): `mruby_shared_dict NAME SIZE [evict];` and `Nginx::SharedDict[name]` with `get`, `set` with a TTL, an atomic `incr` with a TTL and an option not to create a missing key, `delete`, `keys(prefix)`, and an entry count for the soak test. serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`mcp-tool-profiles`](edge-control.md#mcp-tool-profiles), [`mcp-progressive-retrieval`](edge-control.md#mcp-progressive-retrieval), [`llm-api-fallback`](edge-control.md#llm-api-fallback), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | Token and money counters per key and period, a cooldown per provider credential after a 429, and counters per key and model for a metrics endpoint, shared by the workers of one host. A zone with the same name and size survives a reload. | C | additive | 7a |
-| JSON body read (done by [#930](https://github.com/matsumotory/ngx_mruby/pull/930), designed in [json-body-read.md](archive/json-body-read.md)): `Nginx::Request#body_json(path)` returns one value of the JSON request body, read in C from memory or from nginx's temporary file, without a Ruby String of the whole body. If the top-level key that the path starts with appears more than once, `body_json` raises an error instead of choosing one of the values, and the handler rejects the request with 400: receivers disagree on repeated names, and many keep only the last pair (RFC 8259, section 4), so a read that kept the first `model` could approve one model while the upstream serves another. To find a repeat, the read goes on to the end of the top-level object. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`semantic-cache`](edge-control.md#semantic-cache). | Routing by `model` at a cost that does not grow like `JSON.parse` (above), up to the 128 MB of the Messages API, which is above the 10 MiB limit of a Ruby String in the default build (`MRB_STR_LENGTH_MAX` in `build_config.rb`). | C | additive | 7b |
-| SSE event filter (done by [#931](https://github.com/matsumotory/ngx_mruby/pull/931), designed in [sse-event-filter.md](archive/sse-event-filter.md), except two parts that stay here as remaining work: the C-side measures of named JSON fields and the count of the characters of text deltas; section 7 of the design says why. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own): `mruby_output_event_filter` (file and `_code`) with a list of event names, C-side measures of named JSON fields and a size limit per event; `Nginx::Filter::Event` with `#name`, `#data` and `#json(path)`. ngx_mruby frames the stream in C by the HTML Standard's event stream rules and runs Ruby once per complete listed event, which Ruby reads. The filter only reads (section 7, item 13): every byte of the stream, the listed events included, goes on to the client unchanged as it arrives. A listed event larger than the size limit (proposed default 1 MiB) is not given to Ruby; a variable names it for the access log, and its bytes go on unchanged. The terminal `response.*` events of the Responses API carry the whole `Response` object, so a Responses proxy sets the limit above the responses it expects. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Usage from `message_start` and `message_delta` (Messages) and from the terminal `response.*` events (Responses) with a fixed number of Ruby calls per request; counts of events and of the characters of text deltas, to estimate the output of a cut stream; variables for `access_log` without Ruby: the event count, the last event name, and the time to the first event from the start of the upstream attempt that served it. Today `mruby_output_body_filter` reads only a response of known length, as one buffer, and passes a stream on unread (`src/http/ngx_http_mruby_module.c:1826-1838`). | C, on the filter typing and merge of Pillar B | additive | 7b |
-| Upstream peer hook (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899), designed in [upstream-peer-hook.md](archive/upstream-peer-hook.md)): ngx_mruby wraps the peer functions (`init`, `get`, `free` and the others) of every `upstream {}` block and of the addresses that directives such as `proxy_pass` name, outside the keepalive module, only when a directive of the `http {}` block uses the hook (the first-byte deadline, later the balancer API), as the Pillar B row registers phase handlers only where a directive exists. For a location without such a directive, the wrapper calls nginx's functions and does nothing else. serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | The place, per request and per attempt, where the first-byte deadline and the balancer API attach. | C | none | 7c |
-| First-byte deadline (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899)): `mruby_upstream_first_byte_timeout TIME;` per location, on the peer hook. `proxy_read_timeout` stays the idle timeout between reads, and `keepalive ... local` keeps matching connections to their location. serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | A provider that accepts a request and sends no response header is given up after the deadline (nginx's usual upstream timeout: 504, or the next server when `proxy_next_upstream timeout` is set), while `proxy_read_timeout` stays above the 300 seconds without a byte that Claude Code allows a stream. | C | additive | 7c |
-| Non-blocking socket API and Redis on it (the Pillar C rows). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Budgets shared by several proxy hosts in an external store. A log handler cannot wait (`Nginx::Async` raises there since #551), so the charges are queued per worker and sent by a worker timer. | C | additive | 7d |
+| What is left of the SSE event filter ([`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter), designed in [sse-event-filter.md](archive/sse-event-filter.md), whose section 7 says why these parts were left out): the C-side measures of named JSON fields and the count of the characters of text deltas. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The usage of a stream in `access_log` without Ruby, and the characters of text deltas, to estimate the output of a cut stream. | C | additive | 7b |
+| Non-blocking socket API and Redis on it (the Pillar C rows). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Budgets shared by several proxy hosts in an external store. A log handler cannot wait (`Nginx::Async` raises there), so the charges are queued per worker and sent by a worker timer. | C | additive | 7d |
 | Worker timers: a repeating timer per worker, stopped when the worker exits. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Sends the queued charges, and refreshes the local copy of the shared budgets and the key and price tables without a reload. | C | additive | 7d |
-| Reference agent proxy (done by [#933](https://github.com/matsumotory/ngx_mruby/pull/933), designed in [agent-proxy-example.md](archive/agent-proxy-example.md); Claude Code and Codex ran through it on 2026-12-07 against the version before [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which fixed the two defects that the run found, and through the fixed version on 2026-12-08, see the last item of section 8): `examples/agent-proxy/` with `compose.yaml` and a README with the expected output, started in CI; `GET /v1/models` answered by a content handler from the client's model allowlist; a how-to page with trace export through `ngx_otel_module` by configuration; the client settings for Claude Code (`ANTHROPIC_BASE_URL`) and Codex (a custom provider). | The demonstration of the use case, and the configuration that the end-to-end perf and soak scenarios measure. | F | none | 7e |
-| Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook, chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request (the decision of 2026-10-30 in [the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0, unless the fallback through a named location fails its test (section 8) |
-| `Nginx::Async::HTTP.sub_request` with a method, a body and headers (done, designed in [sub-request-options.md](archive/sub-request-options.md)): the handler calls an external HTTP API through a location whose `proxy_pass` names it, so that nginx's upstream module does TLS, keepalive and the timeouts, as OpenResty's `ngx.location.capture` does. serves: [`semantic-cache`](edge-control.md#semantic-cache), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | Calls from a handler to a key service, a ledger, an external guardrail or a cache over HTTP, before the request goes upstream. | C | additive | 9b, before `v3.0.0-rc.5` |
-| Event filter that changes events (done, designed in [sse-event-edit.md](archive/sse-event-edit.md)): the code of a listed event of an SSE stream replaces the event, removes it, or ends the stream after a last event that the code gives. A location asks for it with the parameter `change`; without it the filter only reads. serves: [`streamed-response-guardrails`](edge-control.md#streamed-response-guardrails). | A guardrail that checks each listed event and replaces, removes or ends what it refuses. The reference proxy does not use it and forwards every event unchanged (item 13 of section 7). | C, on the SSE event filter | additive | 9c, before `v3.0.0-rc.5` |
-| Signature verification API (done, designed in [signature-verification.md](archive/signature-verification.md)): Ruby methods over the OpenSSL that nginx links, which verify a JWT (JWS), an Ed25519 signature and an HTTP Message Signature of RFC 9421, with keys from a file or from the issuer's URL. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | The validation of a client's JWT in the handler, without `auth_request` to another service, and the verification of agents that sign their requests (the Web Bot Auth drafts build on RFC 9421). | C | additive | 9d, before `v3.0.0-rc.5` |
+| Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook ([upstream-peer-hook.md](archive/upstream-peer-hook.md)), chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request ([the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0 |
 | Several `sub_request` calls at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | A lookup in several services before the request goes upstream, without waiting for one after the other. | C | additive | after v3.0.0 |
 
-The proxy also needs four existing Pillar B rows: the execution-context type
-(a per-request store across phases, and variable assignment from a filter),
-a Ruby-built body with any status (the JSON error bodies of 401, 403 and
-429), the exact-match `Headers#delete`, and the typing and merge of filter
-handler pointers (event filter settings at server level reach the named
-location of a fallback). All four are done on `next`: #826 and #832, #779
-and #783, #855, and #835.
-
-### Wider AI edge uses (direction, 2026-11-01)
+### Wider AI edge uses
 
 The [edge-control proposal](edge-control.md) extends the thin nginx/Ruby boundary
 into MCP authorization, client profiles, recovery guidance, bounded document
 retrieval and interaction observation, alongside LLM fallback, bot traffic policy
-and external semantic-cache hooks. These are planned uses, not completed APIs or
-a promise that every recipe ships in v3.0. The proposal maps them onto the existing
-Pillar B/C/F work, with privacy, replay, tenant and protocol acceptance tests.
+and external semantic-cache hooks.
 The gateway does not take over the user's AI orchestration or the backend's domain
 semantics. The public [guide](../guides/edge-control.md) is the entry for readers.
 [The ledger of these uses](edge-control.md#use-cases-and-the-features-they-need)
 lists, for each use, the features it needs and its status; the `serves:` notes
-on the rows of Pillars B and C and of the agent proxy name the uses that each row serves.
+on the rows above name the uses that each row serves.
 
 ## 5. v2 policy
 
-- Scope: security fixes from the advisory, nginx version tracking in CI and
-  `nginx_version`, build fixes (#519, #526, `/opt/homebrew`), test.sh
-  version-gating fix (#529), CI on PRs (#530), mirror (#532). No API or
-  directive changes. mruby stays 3.3.0; evaluate backporting the mruby CVE
-  fixes after checking each commit against 3.3.0.
-- `mruby-redis`: v2.7.0 users have `Redis` in the default build. Recommended:
-  restore it in v2.7.1 with `hiredis` pinned to a release tag, or state the
-  removal in the release notes as a breaking change. Decided: see section 7,
-  item 5.
-- `auto-ssl`: document that the ACMEv1 path no longer works; keep the
-  dehydrated hook path.
-- Support period: recommended until twelve months after v3.0.0, revisited
-  when Debian trixie's nginx 1.26 leaves support. Decided: see section 7,
-  item 11.
-- Released since this plan: v2.7.1 (2026-10-19) and v2.7.2 (2026-10-29). The next
-  v2 release is v2.7.3 (the pull requests to `master` that need an entry create
-  its release notes).
+"Branches and pull requests" in `AGENTS.md` says what the v2 line takes, and
+item 11 of section 7 how long it is supported.
 
 ## 6. Order of work (decided 2026-10-03; the priority paragraph and steps 2, 4, 7 and 8 amended 2026-10-04)
 
