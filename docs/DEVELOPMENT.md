@@ -40,10 +40,10 @@ context, not prerequisites for continuing work.
    Keep its template sections current as the head or evidence changes;
    update the queue through HANDOFF as AGENTS requires. Use commit messages
    to preserve the problem, reasoning, relevant tradeoffs, the ways that
-   were tried and not taken, and validation, with explicit limits when
+   were tried and dropped, and validation, with explicit limits when
    something was not tested. "Branches and pull requests" in AGENTS says
-   what one PR and one commit hold, and that pushed commits are not
-   rewritten.
+   what one PR and one commit hold, and that a correction is a new commit,
+   also before the push.
 4. Before work on a PR stops, put a dated checkpoint in that PR:
    **scope and decisions** (link the accepted decision, distinguish open
    questions); **state** (branch, head/base, that the work stopped at that

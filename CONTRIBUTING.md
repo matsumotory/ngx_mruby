@@ -24,8 +24,6 @@ prepared privately too.
 
 ## What a pull request needs
 
-- One change: one reason explains all of it, and it can be reverted alone.
-  Its code, its tests and its documentation come together.
 - Every section of the
   [pull request template](.github/PULL_REQUEST_TEMPLATE.md), with "n/a"
   where one does not apply.
@@ -56,10 +54,12 @@ there hold. A release with its tag, the merge of a security fix from an
 advisory's private fork and the publication of an advisory need the owner's
 go-ahead.
 
-A pull request is merged with the commits that it has. There is no need to
-squash, reorder or rebase them: a correction is a further commit, and what
-the commits and the description leave out is added to the body of the merge
-commit.
+A contributor's pull request is merged with the commits that it has. There
+is no need to split, squash, reorder or rebase them, and the rules of
+AGENTS.md on what one commit holds and on keeping every commit are not asked
+of a contributor: they are for the maintainers of this repository and their
+agents. What the commits and the description leave out is added to the body
+of the merge commit.
 
 ## Where to ask
 

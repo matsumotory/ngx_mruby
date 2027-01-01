@@ -219,20 +219,20 @@ release notes as a behavior change.
   documentation that describes it are one change, and so are parts that do
   not work without each other. Only the commits that this file asks for
   separately are apart: the regression test before its fix ("Writing
-  tests") and vendored code ("Do not"). The number of PRs or commits is not
-  a goal.
+  tests"), with later corrections after them, and vendored code ("Do not").
+  The number of PRs or commits is not a goal.
 - Commits and PRs record what was done, in the order in which it was done.
-  For each way that was tried and not taken, the body says what was tried,
-  what happened and why it was not taken. A pushed commit is not rewritten,
-  by an amend, a rebase or a force push: a correction is a new commit, and
-  new commits of the base come in by a merge, so that the commits that
-  reviews and test results name stay in the branch. The one exception, a
-  commit with something that must not stay in the history, is under "What
-  public records hold".
-- A contributor is not asked to split, squash or rewrite commits for the
-  sake of these two rules: the PR is merged with the history it came with,
-  and what its commits and description leave out goes into the body of the
-  merge commit.
+  For a way that was tried and dropped, the body says what was tried, what
+  happened and why it was dropped. Changes and fixes go on top as new
+  commits, and the base comes in by a merge. Once something is committed,
+  do not tidy it up with an amend, a rebase, a reset or a force push, not
+  even before the push: the commits that redo or correct something show how
+  the work went and where its problems are. The only reason to rewrite
+  history is content that must not be seen outside ("What public records
+  hold").
+- These two rules are not asked of a contributor, and neither is tidying up
+  commits: the PR is merged with the history it came with, and what its
+  commits and description leave out goes into the body of the merge commit.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -623,13 +623,17 @@ are published, and copies of them remain after an edit or a deletion.
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
   with the body>`). When it reports a line, rewrite the line: no marker or
   setting turns a finding off.
-- A later commit does not take such information out of the history, nor a
-  file that `sh test/check_added_files.sh` reports. Run both checks before
-  each push. When a commit with one of them has been pushed all the same,
-  rewrite only the commits that need it, push with
-  `--force-with-lease=<branch>:<the head that was read>`, and say in the PR
-  that its commits changed. A secret is revoked first. No other pushed
-  commit is rewritten ("Branches and pull requests").
+- History is rewritten only for content that must not be seen outside: what
+  the list above never allows, or details of a vulnerability that is not
+  published. A later commit does not take it out of the history, so read the
+  staged change and the message for it before each commit. When a commit has
+  it all the same, revoke a secret first, rewrite only the commits that need
+  it, push with `--force-with-lease=<branch>:<the head that was read>` if
+  they were pushed, and record in the PR that the history was rewritten and
+  why, without the content. `test/check_added_files.sh` also fails for a
+  file that one commit adds and a later one removes, and offers a rebase or
+  a squash: when nothing in the file has to be kept from view, leave the
+  commits as they are and ask the owner.
 
 ## Session handoff
 
@@ -705,7 +709,7 @@ How it is kept:
   changing it. Before pushing to a branch that another writer has pushed
   to, fetch it, and push without force: git refuses the push when the
   branch has commits that yours does not have, instead of overwriting them;
-  then read the new head and start again from it.
+  then read the new head and merge it into your branch.
 - Keep the PR body current when its head, scope or verification changes.
   Before work on the PR stops, leave a dated checkpoint in the PR
   with the head and base, completed work, commands and results tied to
