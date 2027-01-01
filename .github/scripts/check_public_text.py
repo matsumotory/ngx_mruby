@@ -39,7 +39,7 @@ For each finding it prints the place, the kind and how to rewrite it, never
 the matched text, and it exits with 1. It exits with 0 when it finds
 nothing, and with 2 on a usage or git error. There is no marker or setting
 that turns a finding off: a finding is fixed by rewriting the text, in a
-new commit.
+new commit, except for what only a commit holds.
 
 A line that only an earlier commit adds, and HEAD no longer, and a line of
 the message of a commit are printed with the commit. A secret there is a
@@ -547,8 +547,8 @@ def main(argv=None):
     if in_commits:
         print(ADVICE, file=sys.stderr)
     if out:
-        print("%d finding(s). Rewrite each line as \"What public records hold\" "
-              "in AGENTS.md says." % len(out), file=sys.stderr)
+        print("%d finding(s). Do what each line says; the rules are in "
+              "\"What public records hold\" in AGENTS.md." % len(out), file=sys.stderr)
         return 1
     return 0
 

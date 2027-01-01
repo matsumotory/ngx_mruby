@@ -570,7 +570,8 @@ not reported. The added lines are read from `git diff` and `git log` with
 file only between `diff --git` (`diff --cc` for a merge) and the first hunk
 of that file. For each finding it prints the file or text, the line, the
 kind and how to rewrite it, never the matched text, and exits with 1.
-Nothing turns a finding off: the line is rewritten, in a new commit.
+Nothing turns a finding off: the line is rewritten, in a new commit,
+except for what only a commit holds.
 
 A line that only an earlier commit adds, and a line of a commit's message,
 are printed with the commit: no new commit takes them away. A secret there
