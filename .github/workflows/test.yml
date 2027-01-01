@@ -271,8 +271,9 @@ jobs:
 
   # Files that do not belong in the repository (docs/test/README.md, "Files
   # that do not belong in the repository"): test/check_added_files.sh fails
-  # when the change, or one of its commits, adds a path that
-  # test/forbidden_paths.txt forbids, or when the change adds an empty file.
+  # when the change adds a path that test/forbidden_paths.txt forbids or an
+  # empty file, and, for such a path that a later commit of the change
+  # removes, when the history must not take the file.
   # A pull request is checked on its merge commit against the base it was
   # merged into, and on its own commits; a push to a branch from the
   # previous tip to the pushed commit. A draft pull request skips it (see
