@@ -572,7 +572,9 @@ only when the history must not take it:
   directory holds, also the files that git does not track, or hold contents
   in a form that the check does not read: `.DS_Store` (names in UTF-16),
   `Thumbs.db` (small copies of pictures, with their names), the tag files of
-  GNU Global and ctags, and `node_modules/.cache/` (often compressed).
+  GNU Global and ctags, and `node_modules/.cache/` (often compressed). A copy
+  of a key, of `config.log` or `libtool`, or of a tag file (`~`, `.orig`,
+  `.rej`) fails like the file.
 - A version of it, the one that was added or a later one, holds a secret or a
   local absolute path. The contents are read with the patterns of
   [Public text](#public-text) (`check_public_text.py --blobs`), those of

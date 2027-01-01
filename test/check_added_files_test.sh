@@ -140,7 +140,9 @@ for path in .env server.key .claude/settings.local.json core.123 config.log \
   .claude/tmp/session.log .claude/x/node_modules/a.js node_modules/x/.env \
   docs/.DS_Store docs/Thumbs.db GPATH GTAGS src/tags \
   node_modules/.cache/a.json.gz site/node_modules/.cache/b/c \
-  mruby/build/host/mrbgems/a/libtool; do
+  mruby/build/host/mrbgems/a/libtool \
+  api.key~ api.key.orig a.p12~ a.gpg.rej id_rsa~ config.log~ tags.orig \
+  .a.c.swo .a.c.swg; do
   start "kept_from_view_$(printf %s "$path" | tr -c 'A-Za-z0-9' _)"
   mkdir -p "$(dirname "$path")"
   echo x >"$path"
@@ -149,6 +151,13 @@ for path in .env server.key .claude/settings.local.json core.123 config.log \
   commit 'remove the file'
   check 1 "$path: matches the forbidden pattern"
 done
+
+start copy_of_a_source_file
+echo 'int a;' >a.c~
+commit 'add a copy'
+git rm -q a.c~
+commit 'remove the copy'
+check 0 'a.c~: only in the history'
 
 # An exception after such a pattern still holds.
 start log_below_an_exception
