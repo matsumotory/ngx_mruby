@@ -570,200 +570,74 @@ done. What the others have left:
     code shares between requests
     ([the proposal for the frame of handler code](archive/handler-code-frame.md)).
 
-15. Decisions of 2026-10-29; the amendments of items 1 and 6 are in those
-    items.
-    - The two agent proxy rows of step 4 of section 6 (mruby log handlers
-      run before nginx's `access_log`, a behavior change of 3.0.0, and the
-      directive `mruby_variable $name [value];`) are part of step 4 and ship
-      in `v3.0.0-alpha.1`, among the behavior changes of item 8.
-    - Parts (a) and (c) of step 7 (`mruby_shared_dict NAME SIZE;` with
-      `Nginx::SharedDict[name]`, and the upstream peer hook with
-      `mruby_upstream_first_byte_timeout TIME;`) start after the safety net
-      of step 2 is merged, beside the core stabilization of step 4, not
-      after step 3.
-    - The rewrite of how resumed handlers end (the resume of a handler after
-      `Nginx::Async::HTTP.sub_request` from its own request) lands on
-      `next`, in the core stabilization of 3.0.0; `master` (2.x) gets only
-      the minimal fix for `Nginx::Async.sleep` in a content handler, which
-      ends the request without a response. This amends the decision of
-      2026-10-04 to put the rewrite into `master` after 2.7.1.
-    - 2.x (the next release, 2.7.3) gets the fix for an output body filter
-      that ends with an empty body, the same change as #574 on `next`: the
-      response is sent with its status and `Content-Length: 0` instead of
-      nothing. The expectation in `test/t/cases/filter_connection.rb` on
-      `master` changes accordingly: an empty String now sends an empty
-      response instead of closing the connection without one.
-    - In 3.0.0 the content handler of a subrequest that returns
-      `Nginx::HTTP_OK` without output keeps answering 500, so that
-      `auth_request` fails closed.
-    - The body of the published GitHub release v2.7.2 gets the section
-      "Behavior changes: read before upgrading" in English and then in
-      Japanese, as the body of v2.7.1 has.
-16. Order inside step 7 of section 6 and the condition of `v3.0.0-rc.1`
-    for the agent proxy, decided on 2026-12-03.
-    - Part (b), the SSE event filter and the JSON body read, is the next
-      part to start. What it waits for, the core stabilization of step 4,
-      is done in `v3.0.0-alpha.1`.
-    - Part (e), the reference proxy and its how-to, is built on parts (a),
-      (b) and (c).
-    - `v3.0.0-rc.1` waits for parts (a), (b) and (c) and the reference
-      proxy built on them. Part (d), the non-blocking socket API with
-      worker timers, Redis on it and budgets shared across hosts, holds
-      back neither `v3.0.0-rc.1` nor v3.0.0. Until (d) lands, the reference
-      proxy keeps its budgets in the shared dictionary of one host.
-    - Rationale: the wait of (b) is met, so nothing holds it back. The
-      design of the socket API has not been evaluated yet; making (d) a
-      condition of `v3.0.0-rc.1` would leave open when rc.1 can be tagged.
-    - Not part of this decision: the condition of step 8 (`v3.0.0-rc.1`
-      when the site and the examples are complete), decided on 2026-12-07
-      in item 17, and the targets in section 8, which stay proposals.
-17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
-    - The site and the examples are complete: the banner of "Versions and languages" in
-      `site/README.md` that says that 3.x is in development (done by #970);
-      the observability guide (`ngx_otel_module`, done by #965) and the
-      certificate-lookup guide (done by #962); an empty `NOTES_ONLY` in
-      `site/scripts/check-japanese-lines.mjs` (done by #970);
-      `examples/check_example.py` that does not stop on Docker Desktop for
-      Mac (done by #961); and the run of Claude Code and Codex against the
-      reference proxy below (done with #945). All of them are met.
-    - The condition of item 16 holds: (a) by #898, (b) by #930 and #931,
-      (c) by #899 and the reference proxy by #933.
-    - The target of the Ruby share of the event filter (1 H, section 8) is
-      not a condition. The check pull request of rc.1 measures the current
-      values and records them; the C-side measures of named JSON fields
-      (section 4) come after rc.1.
-    - Before rc.1, a session runs Claude Code and Codex against the
-      reference proxy. Before the run, it states the keys, the models, the
-      number of requests and the estimated cost, and asks the owner for
-      permission for that run, since the run calls billed model APIs. The
-      run stays within the credits that the accounts include (decided on
-      2026-12-07). Both clients ran on 2026-12-07
-      against the version before
-      [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which
-      fixed the two defects that the run found. Both clients ran
-      against the fixed version on 2026-12-08, with the owner's permission
-      for that run, so this item is met.
-    - Rationale: while the condition of step 8 was a proposal without a
-      list, when rc.1 could be tagged stayed open, the problem that item
-      16 avoided by not making (d) a condition. A list can be checked
-      item by item, and a later decision can change it.
+15. In 3.0.0 the content handler of a subrequest that returns
+    `Nginx::HTTP_OK` without output answers 500, so that
+    `auth_request` fails closed.
+16. Part (d) of step 7 of section 6, the non-blocking socket API with
+    worker timers, Redis on it and budgets shared across hosts, **does not hold
+    back v3.0.0**. The design of the socket API has not been evaluated yet;
+    making (d) a condition would leave open when v3.0.0 can be tagged.
+17. The target of the Ruby share of the event filter (1 H, section 8) **does
+    not hold back v3.0.0**. Before a session runs Claude Code and Codex against
+    the reference proxy, it states the keys, the models, the
+    number of requests and the estimated cost, and asks the owner for
+    permission for that run, since the run calls billed model APIs.
 
-18. Direction of v3, decided on 2026-12-08: **specialize in the AI
+18. Direction of v3: **specialize in the AI
     gateway layer** for applications that combine models, agents and MCP
     components. Its working hypothesis: HTTP forwarding becomes basic
     infrastructure, and more of the decisions that operators need move
-    to the layer that connects those components. The model API relay in
-    v3.0.0-beta.1 is the first implemented part of the direction. The
-    wider uses, including MCP tool authorization, retain the status and
+    to the layer that connects those components. The model API relay is the
+    first implemented part of the direction. The
+    wider uses have their status and
     evidence in the edge-control proposal. The gateway owns policy at
     the boundary. Application orchestration and domain decisions remain
-    with the application and its services. This decision sets the
-    direction of v3 and its public presentation. The order of work and
-    release conditions remain as recorded in section 6 and items 16 and 17.
-19. The stable v3.0.0 and the promotion of v3 to `master`, decided on
-    2026-12-11. These answer the open questions of "Promoting v3 to
-    master" in `docs/DEVELOPMENT.md` (its condition 4).
-    - After the promotion, `next` stays the development branch of the
-      next minor release (v3.1), with pre-release tags. `master` is then
-      the released v3 line that users of the default branch build, as it
-      is the released v2 line today.
-    - nginx 1.31.11 and 1.30.9 and mruby 4.1.1, a security release of
-      mruby, all released on 2026-12-09 (UTC), change the binary after
-      `v3.0.0-rc.1`. They land on `next` first; then `v3.0.0-rc.2` is
-      tagged, and v3.0.0 follows a release candidate without a reported
-      defect that blocks the release. The fix of such a defect leads to a
-      new release candidate. Reason: the updates reach users in a release
-      candidate before the stable tag. No date and no period is set:
-      when v3.0.0 is released is decided at that time, from the state of
-      the last release candidate and the reports against it (amended on
-      2026-12-27; before, it was to be out for two weeks).
-    - The last v2 release on `master` (condition 3 of the promotion) is
-      v2.8.0, or a later v2 release when one is tagged on `master` before
-      step 1 of the promotion. v2.8.0 moves the bundled mruby of the v2
-      line from 3.3.0 to 4.1.1 (decided on 2026-12-12): mruby 3.3.0 has
-      published memory-safety defects, and mruby makes no maintenance
-      releases of 3.x that would fix them. Like every release, it goes
-      through the check of "Before the tag" and is tagged after the
-      owner's go-ahead. v2.7.21, with the update to nginx 1.31.11 and
-      1.30.9, and v2.7.22 came before it.
-    - After the promotion, a fix that both lines need is merged into
-      `master` first and backported to `v2.x` on a
-      `backport/v2.x/<topic>` branch. Merging `v2.x` into `master` would
-      also bring changes made only for v2.
-    - The owner gives the go for the promotion and makes the repository
-      settings of its steps 2 and 3 and the deployment branch rule of the
-      Pages environment: they need admin rights, and a mistake there lets
-      `v2.x` move to v3.
-    - The capabilities that remain after rc.1, such as part (d) of step 7
-      of section 6, are not conditions of v3.0.0 (item 16), except the four
-      of item 20 (amended on 2026-12-20).
-20. Four AI gateway capabilities before v3.0.0, decided on 2026-12-20.
-    They are implemented on `next` one after another, in this order (step
-    9 of section 6, with their rows in section 4):
+    with the application and its services.
+19. The stable v3.0.0 **follows a release candidate without a reported
+    defect that blocks the release**. The fix of such a defect, and an update
+    that changes the binary, lead to a new release candidate, so that they
+    reach users in one before the stable tag. No date and no period is set:
+    when v3.0.0 is released is decided at that time, from the state of
+    the last release candidate and the reports against it. "Decisions on the
+    promotion" in [docs/DEVELOPMENT.md](../DEVELOPMENT.md#decisions-on-the-promotion)
+    has what follows for the branches.
+20. Four AI gateway capabilities **are in v3.0.0**:
     - (a) The MCP gateway parts: `Nginx::MCP`, a Ruby library bundled as
-      an mrbgem of the default build of `next`, for MCP revision
-      2026-07-28, built without new C on `Nginx::Request#body_json`, the
-      body reader, `Nginx::Request#store`, the shared dictionary, the
-      output of a handler with any status, log handlers before
-      `access_log` and `mruby_upstream_first_byte_timeout`. It comes in two
-      parts, in this order. Part A is for operators who run their own MCP
-      service behind nginx: the check of a request (the headers against
-      the body and the version, -32020 and -32022), a limit per principal
-      and tool with 429 and the `RateLimit` headers, the detection of
-      repeated calls without keeping the values of the arguments, a cache
-      of the answers of `server/discover` and `tools/list` that follows
-      their `ttlMs` and `cacheScope`, a record without the values of the
-      arguments, and JSON-RPC errors with `Retry-After` when the service
-      is slow or down. Part B is for operators who put nginx in front of
-      MCP servers that others run: the refusals with 401, 403 and 404, the
-      authorization of a tool per tenant, the pinning of the answer of
-      `tools/list`, and the replacement of the client's token toward the
-      backend with the protected resource metadata.
+      an mrbgem of the default build, for MCP revision
+      2026-07-28, built without new C of its own. One part is for operators who
+      run their own MCP service behind nginx
+      ([the guide](../guides/mcp-gateway.md)), the other for operators who put
+      nginx in front of MCP servers that others run
+      ([the guide](../guides/mcp-tool-authorization.md)).
       [mcp-gateway.md](archive/mcp-gateway.md) has the form and the scope of both.
     - (b) `Nginx::Async::HTTP.sub_request` with a method, a body and
-      headers. The handler calls an external HTTP API through a location
-      whose `proxy_pass` names it, so that nginx's upstream module does
-      TLS, keepalive and the timeouts, as OpenResty's
-      `ngx.location.capture` does. Its row in section 4 was planned for
-      after v3.0.0; calling several at once stays there.
+      headers ([the guide](../guides/http-api.md)). Calling several at once
+      comes after v3.0.0.
       [sub-request-options.md](archive/sub-request-options.md) has the form
       and the reasons.
-    - (c) The event filter that changes events: the code of a listed SSE
-      event can replace the event, remove it, or end the stream after a
-      last event. This answers the question that the amendment of
-      2026-10-04 left open, whether Ruby may change the events of a
-      stream: yes, before v3.0.0. The reference agent proxy keeps
-      forwarding every event unchanged, as item 13 and Claude Code's
+    - (c) The event filter that changes events
+      ([the guide](../guides/event-guardrail.md)). The reference agent proxy
+      forwards every event unchanged, as item 13 and Claude Code's
       gateway guide ask, so the filter changes events only where the
       configuration asks for it. Changing the request body stays out of
       the scope. [sse-event-edit.md](archive/sse-event-edit.md) has the
       form and the reasons.
     - (d) An API that verifies signatures with the OpenSSL that nginx
-      links: a JWT (JWS), an Ed25519 signature and an HTTP Message
-      Signature of RFC 9421.
-    - `v3.0.0-rc.5` is tagged when the four are on `next` (amended on
-      2026-12-21; before, `v3.0.0-rc.4` was to have the four).
-      `v3.0.0-rc.4` was published before that, with (a) and the other
-      changes since `v3.0.0-rc.3`, so that users can try them while (b)
-      to (d) are built. v3.0.0 follows rc.5, or a later release
-      candidate, without a defect that blocks the release, the condition
-      of item 19: (b) to (d) change the binary, and each such change
-      reaches users in a release candidate first.
+      links: a JWT ([the guide](../guides/verify-tokens.md)), an Ed25519
+      signature and an HTTP Message
+      Signature of RFC 9421 ([the guide](../guides/signed-agents.md)).
+      [signature-verification.md](archive/signature-verification.md) has the
+      form and the reasons.
     - Rationale, from a survey of primary sources on 2026-12-20 (section 9):
       - Most model API and MCP gateways offer external guardrails, a
         semantic cache and the validation of tokens. Each needs a call
         from the gateway to another service with a request body, or the
-        verification of a signature. On `next` at that date, Ruby called
-        another service only through `sub_request`, a GET with query arguments to a
-        location, and a token is validated only by another service through
-        `auth_request`; no bundled gem verifies a JWT in Ruby. A call from
-        Ruby with a method, a body and headers, and the verification of a
-        signature in Ruby, are what these features miss.
+        verification of a signature.
       - The body filters of OpenResty (`body_filter_by_lua`), njs
         (`js_body_filter`), Envoy (the Lua filter's `bodyChunks()`) and
         Pingora (`response_body_filter`) give a script the chunks of the
         body as they arrive, not SSE events; Kong and APISIX frame the
-        events in their own Lua code. The event filter of `next` frames
+        events in their own Lua code. The event filter of ngx_mruby frames
         the events in C, so Ruby can change whole events without framing
         them itself.
       - Pinning the answer of `tools/list` and refusing a tool whose
