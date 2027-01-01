@@ -222,9 +222,9 @@ release notes as a behavior change.
   regression test before its fix ("Writing tests"), with later corrections
   after them, and vendored code ("Do not").
   The number of PRs or commits is not a goal.
-- Improvements come one at a time. The body says what effect was expected,
-  and what changed, and how, when it was run, also when this differs from
-  what was expected. When several come together, nobody can tell later which
+- Improvements come one at a time. The PR body says what effect was
+  expected, and what changed, and how, when it was run, also when this
+  differs from what was expected. When several come together, nobody can tell later which
   of them had the effect.
 - Commits and PRs record what was done, in the order in which it was done.
   For a way that was tried and dropped, the body says what was tried, what
