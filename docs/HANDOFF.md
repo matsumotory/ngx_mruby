@@ -1,12 +1,12 @@
 # Handoff: the state of the work
 
-## State as of 2027-01-01 (11:41 UTC)
+## State as of 2027-01-01 (12:40 UTC)
 
-- Heads: `master` and `v2.x` are at `690e0c1d8c`
-  ([#1168](https://github.com/matsumotory/ngx_mruby/pull/1168)). `next` is at
-  `1be30df9c6` ([#1158](https://github.com/matsumotory/ngx_mruby/pull/1158)),
+- Heads: `master` and `v2.x` are at `9063988664`
+  ([#1171](https://github.com/matsumotory/ngx_mruby/pull/1171)). `next` is at
+  `5ba107d4b3` ([#1170](https://github.com/matsumotory/ngx_mruby/pull/1170)),
   before the pull request that brings this text, and has `master` up to
-  `690e0c1d8c`.
+  `9063988664` with it.
 - Latest releases:
   [v2.8.4](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4) on
   `master`, and the pre-release
