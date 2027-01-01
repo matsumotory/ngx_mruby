@@ -36,6 +36,9 @@
 # mruby/lib/mruby/build/ is source, so these are anchored at the top.
 ^build(_[a-z]+)?/
 ^mruby/build/
+# The script that the configure script of a library writes there has the name
+# of the host.
++^(mruby/)?build(_[a-z]+)?/(.*/)?libtool$
 
 # Files that ./configure (Makefile, config, config.status, config.log,
 # autom4te.cache/, .openssl_options) and the Makefile (mrbgems_config,
@@ -54,9 +57,10 @@
 # Vagrant's machine state, with the key and the id of the machine
 +(^|/)\.vagrant/
 
-# The tag files of GNU Global and ctags
-(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
-(^|/)tags$
+# The tag files of GNU Global and ctags. They name every source file below
+# the directory, also those that git does not track.
++(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
++(^|/)tags$
 
 # Logs. The one of ./configure has the name of the host.
 \.log$
@@ -76,16 +80,19 @@
 +(^|/)id_(rsa|dsa|ecdsa|ed25519)$
 
 # Editor and OS leftovers. A swap file of Vim has the names of the user and
-# the host.
-(^|/)\.DS_Store$
+# the host. .DS_Store has the names of the files of its directory in UTF-16,
+# and Thumbs.db small copies of its pictures with their names.
++(^|/)\.DS_Store$
 +\.swp$
 ~$
 \.orig$
 \.rej$
-(^|/)Thumbs\.db$
++(^|/)Thumbs\.db$
 
-# Package and bytecode directories of other languages
+# Package and bytecode directories of other languages. Build tools keep what
+# they made in node_modules/.cache/, and some of them compress it.
 (^|/)node_modules/
++(^|/)node_modules/(.*/)?\.cache/
 (^|/)__pycache__/
 \.pyc$
 
