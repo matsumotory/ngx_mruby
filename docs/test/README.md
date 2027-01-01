@@ -4479,7 +4479,8 @@ version string and the release date).
     `next` at `dee9b1675` (linux/arm64), the GC share of `auth` went from
     13.4% to 4.1% and of `headers` from 17.3% to 5.6%, and no scenario
     changed by more than 1.4% without GC. The other GC settings are
-    mruby's defaults.
+    mruby's defaults. In return, a worker keeps a larger heap. A pull request
+    takes the setting back if a later measurement shows a cost.
 - These differences were accepted on 2026-10-31 (the record is on #678).
 
 A comparison whose base bundles an older mruby than the head measures such

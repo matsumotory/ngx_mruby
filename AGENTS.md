@@ -2135,7 +2135,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
       `src/string.c`, `src/symbol.c`, `src/vm.c`,
       `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
-      shows them. Apply them again at an update of `mruby/`. The one of
+      shows them. Such a change is for a defect that was confirmed in
+      ngx_mruby and that upstream mruby has not fixed, and comes with its
+      test in the suite of this repository. Apply them again at an update of `mruby/`, except one
+      whose fix the new release of mruby has: its test tells. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.
