@@ -882,12 +882,14 @@ How it is kept:
   change in a small PR to `next`, or in the merge of `master` into `next` if
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
-- A document says what holds now: the specification, a proposal in progress,
+- Every document says what holds now: the specification, a proposal in progress,
   what waits and for what, and the results of a measurement or an evaluation.
-  How it came to be is in the commits, the PRs and `git log`: when and why it
-  was changed, what it said before, which PR did it. What of that a reader
-  still has to have goes into an archived proposal or a record of its own that
-  the document links, not into a file that is read before the work starts. A
+  A reason that still holds stays with it, in a sentence or two.
+  How the document came to be is in the commits, the PRs and `git log`: when it
+  was changed and by whom, what it said before, which PR did it. A longer story
+  that a reader still has to have goes into an archived proposal or a record of
+  its own that the document links, not into a file that is read before the work
+  starts. A
   date or a number stays where it is content: the day on which a source was
   read or something was measured, the version from which something works, and
   what the release notes, the advisories and the migration guide tell a user.
@@ -989,7 +991,7 @@ being done. These rules keep it a list of the work in progress:
 - A file directly under `docs/proposals/` is a proposal in progress.
   `docs/proposals/archive/` holds the finished and the rejected ones. The
   paragraph under the title that starts with `Status:` says what is decided
-  and what is done.
+  and what is left, and in an archived one where its content is now.
 - A proposal in progress names, before its first `##` heading, its next
   step in a paragraph that starts with `Next step:` (the next piece of
   work), or what it waits for in one that starts with `Waits for:` (what

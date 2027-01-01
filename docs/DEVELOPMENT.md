@@ -663,8 +663,8 @@ The owner checks that all of these hold and gives the go before step 1:
 3. The last v2 release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. v2 fixes merged after that tag
    go out in the next v2 release from `v2.x`.
-4. The questions of "Decisions on the promotion" below are decided and
-   recorded: they are. Step 4 describes the branches as they are after the
+4. The questions of "Decisions on the promotion" below are decided, and the
+   answers are recorded there. Step 4 describes the branches as they are after the
    promotion, and that text depends on what `next` becomes, how fixes travel
    between the lines and which version the site shows.
 
@@ -857,11 +857,12 @@ Condition 4 asks for these before step 1.
   bundled mruby of the v2 line from 3.3.0 to 4.1.1, because mruby 3.3.0 has
   published memory-safety defects and mruby makes no maintenance releases of
   3.x.
+- **Which version the site shows after the promotion.** The unprefixed paths
+  show the released v3 from `master`, and `/v2/` shows v2 from `v2.x`.
 
 The site, ngx.mruby.org (`site/README.md` on `next`), is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
 v3 from `next` at the unprefixed paths, and
-v2 from `master` under `/v2/`. From the promotion on, the unprefixed
-paths show the released v3 from `master` and `/v2/` shows v2 from
-`v2.x`: steps 4, 5 and 7 move the workflows and the deployment branch
+v2 from `master` under `/v2/`. At the promotion,
+steps 4, 5 and 7 move the workflows and the deployment branch
 rule.
