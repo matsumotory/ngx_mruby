@@ -159,8 +159,8 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
   The report is in `$D/head/build_perf/report.txt`. The measurement
   (`test/perf/`, the scenarios in `test/soak/`) comes from the head, so a
   tag from before the lane was added is measured as well. The check PR
-  quotes the table as above (without a check PR, the record of the check
-  in `docs/HANDOFF.md` on `next` does), and a `WARN` or `FAIL` there goes
+  quotes the table as above (without a check PR, the PR that records the
+  release in `docs/HANDOFF.md` on `next` does), and a `WARN` or `FAIL` there goes
   to the owner before the tag.
 - Planned, not in place yet: a benchmark of the test nginx for throughput
   and latency (Pillar E and section 8 of `docs/proposals/v3-plan.md` on
@@ -698,13 +698,14 @@ How it is kept:
 
 - `docs/HANDOFF.md` on `next` records the state of the work as it is now,
   and nothing older: the heads of the branches, the latest release of each
-  line with its check, the open PRs, the work in progress, and the queue
-  with what each item waits for. The heads and the PRs are a snapshot as of
+  line, the open PRs, the work in progress, and the queue: what is ready to
+  start, and what waits and for what. The heads and the PRs are a snapshot as of
   the date in its heading; check them with `git` and `gh` before you act on
   them.
 - What is finished leaves the file in the PR that finishes it: an item of
   the queue, the work in progress, the PRs that are merged. A new release
-  replaces the record of the one before it on its line. The PRs, the
+  replaces the one before it on its line. The check before its tag is in the
+  body of a PR ("Before the tag" in `docs/releases/README.md`). The PRs, the
   release notes and `git log` keep the history. A file that keeps it as
   well grows until nobody can read it before the work starts (it had
   460 KB on 2027-01-01), and PRs that all add to it conflict with each
@@ -780,8 +781,8 @@ How it is kept:
   with the head and base, completed work, commands and results tied to
   commits, checks still running or not run, unresolved decisions or
   blockers, and the next concrete step. Link to existing review/CI evidence
-  instead of copying raw logs. Update HANDOFF as above when the queue or
-  state changes; do not make another private handoff file the only record.
+  instead of copying raw logs. Update HANDOFF as above when its queue or
+  the work in progress changes; do not make another private handoff file the only record.
 - Working documents and handoffs, public or private, state intent, rationale,
   technical constraints and decisions. Do not quote conversations or use
   attribution to justify a conclusion; assess its meaning against the evidence.
