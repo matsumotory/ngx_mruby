@@ -159,8 +159,8 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
   The report is in `$D/head/build_perf/report.txt`. The measurement
   (`test/perf/`, the scenarios in `test/soak/`) comes from the head, so a
   tag from before the lane was added is measured as well. The check PR
-  quotes the table as above (without a check PR, the record of the check
-  in `docs/HANDOFF.md` on `next` does), and a `WARN` or `FAIL` there goes
+  quotes the table as above (without a check PR, the PR that records the
+  release in `docs/HANDOFF.md` on `next` does), and a `WARN` or `FAIL` there goes
   to the owner before the tag.
 - Planned, not in place yet: a benchmark of the test nginx for throughput
   and latency (Pillar E and section 8 of `docs/proposals/v3-plan.md` on
@@ -296,8 +296,7 @@ A PR is merged, with a merge commit, when all of these hold:
    (one of them in each output is enough, since the build runs the tests
    on the code). An overlap of `docs`, `site`, `examples` or `workflows`
    alone runs nothing again, because CI is not relied on for what runs
-   locally (the decision and its reason are in "Decisions" of
-   `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
+   locally: the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
    and `examples`, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
@@ -377,6 +376,8 @@ release notes as a behavior change.
 - 2.x fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
+  After each merge into `master`, a PR merges `master` into `next`, so that
+  the two lines do not drift apart.
 - v3 work: PR with base `next`.
 - Never push to `master` or `next` directly. Until v3 is promoted, `v2.x` is
   a copy of `master`: right after each merge into `master`, it is updated
@@ -516,8 +517,7 @@ release notes as a behavior change.
   run locally, its reason is written here, and the proposal to add it
   gives that reason (the end of this item). CI is not packed with so many checks that a
   run takes tens of minutes, and what ran locally is not repeated in CI
-  beyond that spread and the exception of the published text above (the decisions of 2026-10-31, 2026-11-02 and
-  2026-11-12 in "Decisions" of `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
+  beyond that spread and the exception of the published text above. So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/`, and
   `site.yml` runs on the push to `next`, where it builds, checks without a
   browser, deploys and checks the published site ("Site CI" in
@@ -540,7 +540,7 @@ release notes as a behavior change.
   the smallest set of jobs that the change needs ("Which jobs a run
   starts" in `docs/test/README.md`). A change of the code runs four cells
   of the build matrix, and every cell runs in the scheduled run and in the
-  check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
+  check before a release:
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
   code or the tests runs nginx 1.31.11 with the static module, 1.30.9 with the
@@ -670,6 +670,11 @@ here.
   gem's PR discloses an unpublished vulnerability or a secret; and the PR has no
   conflicts. If any of these cannot be met, the session asks the owner
   instead of merging.
+- The ruleset `protected-master` of mruby-redis, mruby-vedis,
+  mruby-localmemcache, mruby-simplehttp and mruby-httprequest lets their
+  `master` change only through a PR with one approval, and refuses a force
+  push and a deletion. An administrator can pass over the approval in a PR
+  only.
 - Afterwards, a PR to `master` moves the gem's commit in
   `mrbgems/v2-build.rb`, and a PR to `next` moves its pin in
   `build_config.rb.lock`, each to the merge commit on the gem's default
@@ -693,26 +698,38 @@ repository, so that the work can be continued from the repository alone.
 
 How it is kept:
 
-- `docs/HANDOFF.md` on `next` records the state of the work: the heads of
-  the branches, the open PRs and their stage, the decisions with their
-  dates, reasons and the place where each will be written, the work in
-  progress, and the queue. The heads and stages are a snapshot as of the
-  date in its heading; check them with `git` and `gh` before you act on
+- `docs/HANDOFF.md` on `next` records the state of the work as it is now,
+  and nothing older: the heads of the branches, the latest release of each
+  line, the open PRs, the work in progress, and the queue: what is ready to
+  start, and what waits and for what. The heads and the PRs are a snapshot as of
+  the date in its heading; check them with `git` and `gh` before you act on
   them.
-- A PR with base `next` updates the file in the same PR when it changes
-  what the file records, its own row and the item of the queue that it
-  finishes included. A PR with base `master` cannot, because the file is
-  only on `next`: after the merge, the session that merged it updates the
-  file in a small PR to `next`, or in the merge of `master` into `next` if
+- What is finished leaves the file in the PR that finishes it: an item of
+  the queue, the work in progress, the PRs that are merged. A new release
+  replaces the one before it on its line. The check before its tag is in the
+  body of a PR ("Before the tag" in `docs/releases/README.md`). The PRs, the
+  release notes and `git log` keep the history. A file that keeps it as
+  well grows until nobody can read it before the work starts (it had
+  460 KB on 2027-01-01), and PRs that all add to it conflict with each
+  other.
+- A PR with base `next` updates the file in the same PR when it starts,
+  changes or finishes an item of the queue or the work in progress. A PR
+  that does neither leaves the file alone: its own merge and the new heads
+  are in `git` and `gh`, and are written down with the next change of the
+  file. A PR with base `master` cannot update it, because the file is
+  only on `next`: after the merge, the session that merged it makes such a
+  change in a small PR to `next`, or in the merge of `master` into `next` if
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
-- It records state. The rules live in this file and in the plan
-  (`docs/proposals/v3-plan.md` on `next`). A decision that the owner
-  adopted and that is not written there yet is recorded in
-  `docs/HANDOFF.md` with its date. It
+- A decision is written, with its date and its reason, in the document that
+  it concerns, by the PR that carries it out: this file, the plan
+  (`docs/proposals/v3-plan.md` on `next`), a guide, or `site/DESIGN.md` on
+  `next`. A decision that no PR can write there yet is an item of the queue,
+  which names that place. It
   holds over an older text here until a PR writes it here, but only when
-  its row records an adopted decision, its date, scope, rationale and
-  constraints, and the older rule it replaces. Link public evidence when
+  the item records an adopted decision, its date, scope, rationale and
+  constraints, and the older rule it replaces; the PR that writes it
+  removes the item. Link public evidence when
   available. Label proposals separately; a proposal changes no rule.
 - The proposals of `docs/proposals/` are on `next` only, and their rules
   are in "Proposals" of `AGENTS.md` on `next`. Their weekly report runs
@@ -733,8 +750,9 @@ How it is kept:
   work stopped at that head, so that the record shows that nobody is
   pushing to the branch. Who continues is not written. The top of the PR body (its "State"
   paragraph or the dated checkpoint comment that "Continuing shared work"
-  in `docs/DEVELOPMENT.md` asks for) and the row in `docs/HANDOFF.md` say
-  the same state, and text that the state has left behind (a "WIP"
+  in `docs/DEVELOPMENT.md` asks for) says this state. `docs/HANDOFF.md`
+  says the same when the PR belongs to an item of its queue or to the work
+  in progress. Text that the state has left behind (a "WIP"
   paragraph, "the comparison is not finished", "keep as a draft for X") is
   rewritten in the same change. The work continues from the state in the
   final diff and the recorded results, not from the names of earlier WIP
@@ -765,8 +783,8 @@ How it is kept:
   with the head and base, completed work, commands and results tied to
   commits, checks still running or not run, unresolved decisions or
   blockers, and the next concrete step. Link to existing review/CI evidence
-  instead of copying raw logs. Update HANDOFF as above when the queue or
-  state changes; do not make another private handoff file the only record.
+  instead of copying raw logs. Update HANDOFF as above when its queue or
+  the work in progress changes; do not make another private handoff file the only record.
 - Working documents and handoffs, public or private, state intent, rationale,
   technical constraints and decisions. Do not quote conversations or use
   attribution to justify a conclusion; assess its meaning against the evidence.
