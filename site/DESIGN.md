@@ -1304,30 +1304,12 @@ the card, and when it refreshes its cache, is not verified.
 
 ## Code, identifiers and lists that read the same on a phone
 
-Adopted on 2026-12-07.
-
-Between the rebrand (2026-12-08) and 2026-12-24, the home pages had a measured
-table, the one exception to "Stacked or scrolling tables" under "Not adopted"
-below. They have no table now, and no exception is left.
-
-The review of the screens of #934 found six places where a reader at 402 px
-cannot do what the page asks: read an identifier as one word, tell a
-continued line of code from a new line, read the numbers of the table of
-instructions per request as separate columns, see the same example the same
-length in both languages, find the guides in the order in which the
-documentation index presents them, and tell the ten links of the future use
-cases apart. Four of the changes were decided on 2026-12-07: the right
-edge gives way to an identifier, column headers take the text face, code
-takes the same line height in Japanese, and wrapped code takes a hanging
-indent, with the visual lines that it adds. The amount of the indent, three characters, was chosen
-by measurement, below. A review of #939 found the faults that this section
-also records as fixed: the caps of the indent, the lines of spaces in
-wrapped code, the time of a theme switch, the destination and the names of
-the use-case links, and the right-edge exception. This section records the sources
-read, the principles adopted and not adopted, and the measurements; the
-earlier rules that it changed were rewritten where they stood in the site
-proposal (now `docs/proposals/archive/site.md`) and in
-[Documentation and planned use cases](#documentation-and-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
+A reader at 402 px has to be able to do what the page asks: read an
+identifier as one word, tell a continued line of code from a new line, read
+numbers in separate columns, see the same example the same length in both
+languages, find the guides in the order in which the documentation index
+presents them, and tell the links of the planned use cases apart. This section
+has the rules for that, the sources read and the measurements. Values were measured in WebKit at 402 by 664 px and in Chromium at
 1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
 face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
 320 px and at 200% code text where reflow was at stake.
@@ -1391,19 +1373,12 @@ Adopted:
   characters still wrap one by one (`word-break: normal`, `line-break:
   strict`), and no `keep-all` or `<wbr>` is added to prose. `word-break:
   break-all`, which allows a break between any two letters (CSS Text 3
-  5.1), is removed from inline code; its selector also reached the code
-  blocks inside list items of the Japanese pages. The generator puts
+  5.1), is not used. The generator puts
   `<wbr>` into long names only in headings and table cells, where a name is
-  often wider than its box; in prose those `<wbr>` added breaks that the
-  reader did not need. Breaks after a hyphen, a slash or a dot remain: CSS
+  often wider than its box; in prose those `<wbr>` would add breaks that the
+  reader does not need. Breaks after a hyphen, a slash or a dot remain: CSS
   keeps a break after U+002D under `hyphens: none` (5.3), and
   `white-space: nowrap` would overflow at 320 px (WCAG 1.4.10).
-  On the Japanese pages at 402 px, the breaks between two letters or digits
-  inside inline code went from 4254 to 49, and those inside a name that
-  fits the line from 3859 to 2; at 1440 px from 1988 to 5. The breaks
-  after a hyphen, a slash or a dot inside inline code went from 1013 to
-  1353 at 402 px, since a long name now breaks there instead of between
-  letters.
 - **A continued line of code starts to the right of the text of its own
   line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
   the wrapped part from the line's own indentation, and copying keeps the
@@ -1422,15 +1397,11 @@ Adopted:
   indentation should shrink when text is enlarged (WCAG 1.4.10,
   Understanding). The indent stops at 15 characters, and at 5 while the
   code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; the samples that the home page had then held 33 and 35 at 402 px,
-  and a narrow cap there put lines indented by 4 left of their text). Both caps
+  phone; a narrow cap there could put lines indented by 4 left of their text). Both caps
   are odd, so a capped continued line does not stand where a line indented
   by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
-  right of its text. Capping at half of the code area left about 8
-  characters for the text of a deep line at 200%; with these caps the
-  narrowest room is 9.9 characters in `check-code-layout.mjs` (10.8 at 200%
-  and 18.6 at 320 px on nine code pages; a narrow cap of 3 gave 14.2 and
-  23.4 but put lines indented by 4 left of their text). While the code area holds 36 characters, more
+  right of its text. With these caps the
+  narrowest room is 9.9 characters in `check-code-layout.mjs`. While the code area holds 36 characters, more
   than the deepest indent of the examples (27 spaces), the indentation of
   a line is `white-space: pre`, so that a line does not start with a
   visual line of spaces alone; below that the indentation wraps and never
@@ -1439,27 +1410,22 @@ Adopted:
   spaces in a line, such as the spaces before an aligned comment, hangs at
   the end of a visual line (`white-space: pre-wrap`, CSS Text 3), and the
   line clips what hangs past its edge (`overflow-x: clip`), which WebKit
-  otherwise counted as overflow at 200% on `/reference/ruby/` and
-  `/releases/migration/`. `break-spaces` on the whole line made such runs
-  a visual line of their own, so that the comment read as a separate line
-  after an empty one (15 such lines at 320 px and 108 at 200% on seven
-  code pages; 0 now). The indentation at the start of a line keeps
+  otherwise counts as overflow at 200% text. `break-spaces` on the whole line
+  would make such runs
+  a visual line of their own, so that the comment reads as a separate line
+  after an empty one. The indentation at the start of a line keeps
   `break-spaces`.
 - **The indent of a line is a class, not a custom property.** Expressive
   Code writes `style="--ecIndent:Nch"` on every line; `ec.config.mjs` turns
   it into the class `ec-indent-K` (K the indent, capped at 15) and
   `data-ec-indent="N"`, and `site.css` gives each class its padding and
   text-indent. A custom property on every line, inherited by every token
-  of the line, and a container unit on every line made Chromium resolve
-  every line again when the theme or the width changed. On
+  of the line, and a container unit on every line make Chromium resolve
+  every line again when the theme or the width changes. On
   `/reference/ruby/` (689 lines), Chromium at 402 px with a CPU four times
-  slower, median of 5, a click on the theme button (Event Timing) takes
-  184 to 216 ms before the indent (medians of runs on different hours),
-  264 ms with the first form of the indent, and 200 to 224 ms now (single
-  clicks up to 240 ms); a change of the page width that does not cross the
-  narrow cap 31, 93 and 32 ms, and one from 402 to 320 px, which crosses
-  it, 36 ms before and 64 to 75 ms now. About 16 ms over the base are the
-  rules of the indent classes: without the classes the click took 184 ms.
+  slower, a click on the theme button (Event Timing) takes
+  200 to 224 ms with the classes and 264 ms with the custom property, and a
+  change of the page width 32 and 93 ms (medians of 5).
   The theme switch of that page stays at or a little above the 200 ms of a
   responsive interaction on a slowed phone; other pages stay near or below
   120 ms.
@@ -1467,16 +1433,12 @@ Adopted:
   monospace Latin text: no line of code on the site has kana or kanji. They
   take a line height of 1.5 in both languages (`--leading-code`), as the
   Digital Agency design system sets all of its Mono styles at 150%.
-  Japanese body text keeps 1.8. The value also stays at the 1.5 that WCAG
+  The value also stays at the 1.5 that WCAG
   1.4.8 (AAA, paragraphs) asks of text. Code blocks set `line-break:
   normal` in both languages: WebKit applies one set of break rules for
   `auto` and another for an explicit value, and the Japanese pages
-  inherited the `strict` of their body text, so the same example wrapped
-  differently on the two pages; the `word-break: break-all` of inline code
-  also reached the code blocks inside list items of the Japanese pages
-  until it was removed. At 402 px on the v3 pages, `normal` gives
-  9750 visual lines and 568 breaks inside a word, the inherited values 9795
-  and 688. The title row of a code block may hold Japanese, so it keeps the
+  would inherit the `strict` of their body text, so that the same example would wrap
+  differently on the two pages. The title row of a code block may hold Japanese, so it keeps the
   navigation line height; the frame of a block with a title is therefore
   about 3 px taller on a Japanese page, and `check-code-layout.mjs`
   compares the `pre`.
@@ -1489,10 +1451,8 @@ Adopted:
   number in a data cell stays monospace (monospace for code and numbers, [Color and typography](#color-and-typography)).
 - **Numbers in adjacent columns are visibly apart.** Larger cell margins
   are the most effective way to make a dense table legible (Butterick).
-  The home table keeps 402 px without scrolling and adds `--space-4`
-  before its last column only, which keeps the page free of sideways
-  scrolling at 320 px. At 402 px the numbers of the head release and of
-  the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
+  Two cells of numbers side by side have their text at least 16 px apart at
+  402 px (`check-styles.mjs`).
 - **The guides follow the order of the documentation index, in both
   languages.** Navigation is grouped by reader task ("Site design
   acceptance"). An alphabetical order helps only readers who already know
@@ -1501,10 +1461,7 @@ Adopted:
   last. `SIDEBAR_ORDER` holds the order, and `check-v2.mjs` compares it
   with the links of the built index. Ordering the same way in both
   languages keeps the previous and next links and the position after a
-  language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
-  guides below the fold are now edge-control and the use cases of v2,
-  instead of tcp and upstream-headers; readers miss what is below a long
-  list (U.S. Web Design System, side navigation).
+  language switch the same (WCAG 3.2.3).
 - **The open menu shows the current page.** On a phone the sidebar is a
   menu that is closed when the page opens; the sidebar's script scrolls the
   current row into view when the menu opens, not only on load.
@@ -1517,10 +1474,10 @@ Adopted:
   different pages, and a link to a page in another language says so
   (GOV.UK, Add links). `hreflang="en"` is added, but it is advisory (HTML
   Standard), so the visible text carries the language. The links of the
-  future use cases lead to the row of the use case in the ledger of
+  planned use cases lead to the row of the use case in the ledger of
   `docs/proposals/edge-control.md`, an `<a id="row-...">` in its first
   cell, which GitHub keeps as `user-content-row-...`. One rule for their
-  text in both languages, on the home page and in the guides: it holds the
+  text in both languages: it holds the
   name of the row as the ledger gives it, which the reader finds there;
   Japanese adds the name of the Japanese guide and the language,
   「<Japanese name>」の行を英語で読む：<row name>.
@@ -1548,24 +1505,17 @@ Not adopted:
 - **`hanging-punctuation: allow-end` on Japanese text.** It cut the lines
   that start with 、 or 。 at 402 px from 13 to 4 in WebKit, but the hanging
   marks end 6 px from the edge, inside the 20 px gutter of [Layout](#layout).
-- **`--space-5` in every column of the home table.** It widened the
-  English table to 327 px and scrolled the page sideways at 320 and 340 px.
-- **Stacked or scrolling tables** (U.S. Web Design System; Digital
-  Agency). The decision of 2026-11-25 keeps this table at 402 px
-  without scrolling.
 - **Ordering the guides by their titles.** Sorted with
   `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and
   kanji runs, not into kana order. English titles begin with verbs.
 - **Distinguishing the links only with `aria-label`.** Sighted readers
   would still see ten identical links.
 - **Removing the status label of a use case or the status word from its
-  first Japanese sentence.** The label is the status (GOV.UK, tag; the
-  decision of 2026-11-25). In Japanese, the word marks what does not exist
+  first Japanese sentence.** The label is the status (GOV.UK, tag). In Japanese, the word marks what does not exist
   yet, as "could" and "would" do in English, and the build's check of the
   ledger depends on it. The repetition is kept on purpose.
 - **The last line of a link or a paragraph as a criterion.** The rule on
-  one or two characters on the last line applies to h1 to h4 only
-  (decision of 2026-11-27).
+  one or two characters on the last line applies to h1 to h4 only.
 
 Known, not fixed here:
 
@@ -1574,43 +1524,39 @@ Known, not fixed here:
 - Lines whose first visual line holds only their indentation, where the
   code area holds fewer than 36 characters: 840 in all the conditions of
   `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
-  at 200% (8 of them at 402 px) and 6 in the two home samples at 402 px
-  (83 lines on the v3 pages at 402 px before).
+  at 200% (8 of them at 402 px).
 - Gaps of 2 em or more in the middle of a Japanese block whose longest line
   reaches the edge, which the right-edge check counts and does not fail
-  (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
-  stand before a Latin unit that did not fit (names no longer break
-  inside), 64 and 73 before Japanese that does not start a line (small
-  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7), 12 and
+  (402 px, Noto): 4265 lines. Of these, 4110
+  stand before a Latin unit that did not fit (names do not break
+  inside), 73 before Japanese that does not start a line (small
+  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7),
   52 before a name that UAX #14 binds to the Japanese before it (no break
-  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and 14 and
+  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and
   30 others: lists of quoted names or of versions joined by 、 that move
   together, and names in table cells (`check-japanese-lines.mjs --middle`
   lists them).
 - Lines that start with 、 。 or ）, which a name as wide as the line pushes
   there (the last break of `overflow-wrap: anywhere` falls between the
-  name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
+  name and the mark): at 402 px in WebKit, 13 on `/ja/` and 3 on
   `/v2/ja/` (`check-japanese-lines.mjs` counts them).
-- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`
-  (a page of `NOTES_ONLY` until #970): `.waitp|id` and `.locatio|n` after 、. UAX #14
+- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`:
+  `.waitp|id` and `.locatio|n` after 、. UAX #14
   allows no break before the full stop (LB13) and 、 does not start a line,
   so 、 and the name form one unit wider than the room left, and
   `overflow-wrap: anywhere` breaks the name.
 - At 320 px in WebKit, the box of inline code (with its padding) crosses
   the right edge of its paragraph by 2 to 4 px in 8 places on the 57
-  Japanese pages (1 before), as long names no longer break inside; no page
+  Japanese pages, as long names do not break inside; no page
   scrolls sideways.
-- At 320 px, the home table crosses the 280 px text box by 15 px into the
-  gutter (11 px before the change), without a page scroll.
 - A numeric column header written as code in the Markdown (`b3df70f` in
   the performance table of `/releases/v2.7.1/`) stays monospace, as code
   (monospace for code and numbers, [Color and typography](#color-and-typography)).
-- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
-  predate this section, in the Japanese release notes of v2 on `master`
+- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja`
+  in the Japanese release notes of v2 on `master`
   (a heading that ends with one character on the release notes of v2.7.1
   to v2.7.3, an h3 of v2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
-  itself. The English pages of v2 under `/v2/ja/` no longer fail on their
-  English titles: since #952 the check measures only their notice.
+  itself.
 
 Checks:
 
