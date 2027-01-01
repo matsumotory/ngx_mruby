@@ -24,6 +24,10 @@ prepared privately too.
 
 ## What a pull request needs
 
+- One purpose, which the description states in one sentence: for whom
+  something changes, and how. A change that is useful without the rest is
+  easier to review, and to take back, in a pull request of its own. A pull
+  request that has several is not sent back for that.
 - Every section of the
   [pull request template](.github/PULL_REQUEST_TEMPLATE.md), with "n/a"
   where one does not apply.
@@ -56,7 +60,8 @@ go-ahead.
 
 A contributor's pull request is merged with the commits that it has. There
 is no need to split, squash, reorder or rebase them, and the rules of
-AGENTS.md on what one commit holds and on keeping every commit are not asked
+AGENTS.md on what one pull request and one commit hold and on keeping every
+commit are not asked
 of a contributor: they are for the maintainers of this repository and their
 agents. What the commits and the description leave out is added to the body
 of the merge commit. The two commits of a bug fix, above, are the one thing

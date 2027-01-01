@@ -5,7 +5,7 @@ Do not describe security vulnerabilities here. Report them privately (see SECURI
 
 ## Summary
 
-<!-- What does this change, and why? Link related issues. If another way was tried and dropped: what was tried, what happened, and why it was dropped. -->
+<!-- The purpose in one sentence: for whom does something change, and how? Then: what does this change, and why? Link related issues. If another way was tried and dropped: what was tried, what happened, and why it was dropped. -->
 
 ## Target branch
 
