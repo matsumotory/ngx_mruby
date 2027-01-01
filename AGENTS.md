@@ -626,7 +626,10 @@ are published, and copies of them remain after an edit or a deletion.
   before marking a pull request ready (`python3
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
   with the body>`). When it reports a line, rewrite the line: no marker or
-  setting turns a finding off.
+  setting turns a finding off. It reads every commit message, and a later
+  commit does not clear a finding there, so give it the draft of a message
+  before the commit (`--body-file <the draft>`). A finding in the message of
+  a commit that is made falls under the next item.
 - History is rewritten only for content that must not be seen outside: what
   the list above never allows, or details of a vulnerability that is not
   published. A later commit does not take it out of the history, so read the
