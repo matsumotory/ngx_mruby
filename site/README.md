@@ -292,7 +292,7 @@ docs or the site alone ("Which jobs a run starts" in
 |---|---|---|
 | Hello world | `mruby_content_handler` with `Nginx.echo` | a fragment and a case that compares the body |
 | Reverse proxy | `mruby_set` picks a backend for `proxy_pass` at random | a fragment with two backends; the case checks that both answer |
-| Change to maintenance mode with Redis | needs `mruby-redis`, which `build_config.rb` comments out | a sample when `mruby-redis` is back in the default build (the queue of [HANDOFF](../docs/HANDOFF.md#queue)) and the test job runs a Redis server; until then, the page marks the example as untested |
+| Change to maintenance mode with Redis | needs a Redis server, which the test job does not run; `mruby-redis` is in the default build | a sample when the test job runs a Redis server; until then, the page marks the example as untested |
 | Markdown web page | needs `mruby-discount`, which `build_config.rb` comments out and which does not build at present | a sample when a CI job builds that gem; until then, the page marks the example as untested |
 | Output filter converting Markdown to HTML | relies on `mruby_output_filter`, a configuration error since its removal | rewritten with `mruby_output_body_filter`; its filter part becomes a sample on the default build, the Markdown part waits as the use case above |
 | File based access list | `mruby_access_handler` reads a deny list | a fragment with a list file in `test/html/` and two locations; the cases expect 403 for a listed client and 200 for another |

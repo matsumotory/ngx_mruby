@@ -89,7 +89,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [テスト](../test/README.md)：テストの種類と実行方法。
 - [`next`のCI](https://github.com/matsumotory/ngx_mruby/actions/workflows/test.yml?query=branch%3Anext)：開発ブランチの状態。
 - [開発の手順](../DEVELOPMENT.md)：ブランチの運用と共同作業の引継ぎ。
-- [現在の作業](../HANDOFF.md)：日付付きの作業・公開記録。
+- [現在の作業](../HANDOFF.md)：ブランチの先頭、開いているプルリクエスト、これから始められる作業と待っている作業。
 - [ブランチの運用](../../README.md#branch-strategy)：保守・開発系列。
 - [その他のユースケース](use_case/README.md)：追加の例と、それぞれの前提。
 
