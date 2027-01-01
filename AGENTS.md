@@ -227,7 +227,9 @@ release notes as a behavior change.
 - Commit when a step works, when a try has failed, and when the plan changes,
   not once at the end. Work that is committed once at its end does not show
   what was tried and where it went wrong, and there is no going back to a
-  state inside it.
+  state inside it. In a bug fix, the test is still the first commit and the
+  fix the next one ("Writing tests"): a try that failed before the fix goes
+  into the body of the fix.
 - Improvements come one at a time. The PR body says what effect was
   expected, and what changed, and how, when it was run, also when this
   differs from what was expected. When several come together, nobody can tell later which
