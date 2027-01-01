@@ -215,11 +215,12 @@ release notes as a behavior change.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
 - A PR, and each of its commits, holds one change: one reason explains all
-  of it, and it can be reverted alone. The code, its tests and the
-  documentation that describes it are one change, and so are parts that do
-  not work without each other. Only the commits that this file asks for
-  separately are apart: the regression test before its fix ("Writing
-  tests"), with later corrections after them, and vendored code ("Do not").
+  of it, and it can be reverted alone. A PR can have several commits, each a
+  step that is understood by itself. A step keeps together its code, its
+  tests and the documentation that describes it, and parts that do not work
+  without each other. Only what this file asks for separately is apart: the
+  regression test before its fix ("Writing tests"), with later corrections
+  after them, and vendored code ("Do not").
   The number of PRs or commits is not a goal.
 - Improvements come one at a time. The body says what effect was expected,
   and what changed, and how, when it was run, also when this differs from
