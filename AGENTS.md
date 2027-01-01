@@ -216,36 +216,37 @@ release notes as a behavior change.
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
 - Never move or delete a tag, and create one only as part of a release,
   which needs the owner's go-ahead each time (the last item of this section).
-- A PR, and each of its commits, holds one change: one reason explains all
-  of it, and it can be reverted alone. A PR can have several commits, each a
-  step that is understood by itself. A step keeps together its code, its
-  tests and the documentation that describes it, and parts that do not work
-  without each other. Only what this file asks for separately is apart: the
-  regression test before its fix ("Writing tests"), with later corrections
-  after them, and vendored code ("Do not").
-  The number of PRs or commits is not a goal.
+- A PR has one purpose. The "Summary" of its body starts with the purpose in
+  one sentence: for whom something changes, and how. A change that works without the rest
+  of the PR and is useful on its own goes into a PR of its own, also when it
+  is in the same file or was found in the same review. What does not work in
+  parts stays in one PR, and so do the code, its tests and the documentation
+  that describes it, and the fix of a problem that the PR itself caused. When
+  two purposes share a PR, its review can miss the one behind the other, and
+  a revert takes both back. The number of lines decides nothing, and the
+  number of PRs is not a goal. To part a branch that has grown, put each
+  purpose on a new branch, and leave the old one as it is. A PR that merges
+  `master` into `next`, or `next` into `master` at the promotion of v3, takes
+  what the other branch has, and its purposes are not counted.
+- A commit has one reason, is understood by itself and can be reverted alone.
+  It holds the code, the tests and the documentation of that reason together.
+  A PR can have several commits. Only what this file asks for separately goes
+  into a commit of its own: the regression test before its fix ("Writing
+  tests"), with later corrections after them, and vendored code ("Do not").
 - Commit when a step works, when a try has failed, and when the plan changes,
   not once at the end. Work that is committed once at its end does not show
   what was tried and where it went wrong, and there is no going back to a
   state inside it. In a bug fix, the test is still the first commit and the
   fix the next one ("Writing tests"): a try that failed before the fix goes
-  into the body of the fix.
-- Keep PRs small, too. A task usually gives several of them: when a part is
-  done that breaks nothing by itself, open a PR with that part, and go on
-  with the next one. A large PR hides faults from its review, and a revert
-  takes back what was right with what was wrong. Take more than 500 lines,
-  or 10 files and more than 200 lines, as a sign to look for parts, in a PR
-  and in a commit. Generated and vendored files do not count. What does not
-  work in parts stays together, however large it is, and the body says why:
-  the size is no condition for a merge. To part a branch that has grown, put
-  each part on a new branch, and leave the old one as it is.
-- Improvements come one at a time. The PR body says what effect was
-  expected, and what changed, and how, when it was run, also when this
-  differs from what was expected. When several come together, nobody can tell later which
-  of them had the effect.
+  into the body of the commit with the fix.
+- Each improvement is a PR of its own, not a commit beside others in one PR.
+  The body of the PR says what effect was expected, and what changed, and
+  how, when it was run, also when this differs from what was expected. When
+  several come together, nobody can tell later which of them had the effect.
 - Commits and PRs record what was done, in the order in which it was done.
-  For a way that was tried and dropped, the body says what was tried, what
-  happened and why it was dropped. Changes and fixes go on top as new
+  For a way that was tried and dropped, the body of the commit that comes
+  after it says what was tried, what happened and why it was dropped, and the
+  body of the PR repeats what its review needs. Changes and fixes go on top as new
   commits, and the base comes in by a merge. Once something is committed,
   do not tidy it up with an amend, a rebase, a reset or a force push, not
   even before the push: the commits that redo or correct something show how
@@ -415,7 +416,9 @@ release notes as a behavior change.
 ### Review and merge
 
 Every PR gets a review by an agent (or person) that did not write it, with
-this checklist: the change is inside the agreed scope (`docs/proposals/` on
+this checklist: the PR has one purpose, which its body states ("Branches and
+pull requests"; this is not asked of a contributor's PR, a PR of Dependabot,
+or a PR that merges one of `master` and `next` into the other); the change is inside the agreed scope (`docs/proposals/` on
 `next`, an issue, or a fix with evidence); the code and tests are correct when read
 against `src/` and, where it matters, the nginx source; a bug fix has its
 regression test in a commit of its own before the fix commit, and the
