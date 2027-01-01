@@ -12,7 +12,7 @@ name: site-v2
 # site-v2.
 #
 # Pull requests and pushes do not run it, because CI is not relied on for
-# what runs locally ("Decisions" of docs/HANDOFF.md on next): the author of a pull request to master that
+# what runs locally ("Branches and pull requests" in AGENTS.md): the author of a pull request to master that
 # changes docs/ runs these checks locally ("The 2.x pages of the site" in
 # docs/test/README.md), and every push to master starts site.yml on next
 # through site-dispatch.yml, which builds /v2/ from the new master, checks

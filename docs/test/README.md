@@ -4479,8 +4479,7 @@ version string and the release date).
     13.4% to 4.1% and of `headers` from 17.3% to 5.6%, and no scenario
     changed by more than 1.4% without GC. The other GC settings are
     mruby's defaults.
-- The owner accepted these differences on 2026-10-31 (the record on #678
-  and in `docs/HANDOFF.md`).
+- These differences were accepted on 2026-10-31 (the record is on #678).
 
 A comparison whose base bundles an older mruby than the head measures such
 a difference again: one with a commit of `next` from before #678 as the

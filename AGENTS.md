@@ -391,9 +391,7 @@ release notes as a behavior change.
   item). CI is
   not packed with so many checks that a run takes tens of minutes, and
   what ran locally is not repeated in CI beyond that spread and the
-  exception of the published text above (the
-  decisions of 2026-10-31, 2026-11-02 and 2026-11-12 in "Decisions" of
-  `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
+  exception of the published text above. So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/` (`npm run
   check:home` for a change of the home pages alone, which may follow the merge,
   "The site"), and
@@ -415,8 +413,7 @@ release notes as a behavior change.
   `docs/test/README.md`). A listed file that passes is a finding too, so the
   fix of a defect that `known.txt` lists removes its lines there. PRs do not
   run `nginx-tests.yml`, which CI keeps only as a nightly run of `next`
-  ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
-  is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
+  ("nginx-tests in CI" in `docs/test/README.md` on `next`). The reason: the
   rules above run locally what can run locally and do not repeat it in
   CI, and nginx-tests runs in Docker. The case of the observability guide
   (`test/t/cases/guide_observability.rb`, which builds nginx's
@@ -442,8 +439,7 @@ release notes as a behavior change.
   `test/html/guide_observability*` and the steps of `test.yml` that run
   it) runs `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` locally
   before marking the PR ready, in a Linux container on macOS
-  ("OpenTelemetry" in `docs/test/README.md`, with the decision in
-  "Decisions" of `docs/HANDOFF.md`). The author runs
+  ("OpenTelemetry" in `docs/test/README.md`). The author runs
   the checks that the change touches locally before marking the PR ready
   (`sh test/check_added_files.sh` and `python3
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file
@@ -463,7 +459,7 @@ release notes as a behavior change.
   valgrind as three jobs, each with a third of the suite, so that no job comes
   near its `timeout-minutes` and the run of a PR stays short), and every cell
   runs in the scheduled run and in the
-  check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
+  check before a release:
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
   code or the tests runs nginx 1.31.11 with the static module, 1.30.9 with the
@@ -624,8 +620,7 @@ A PR is merged, with a merge commit, when all of these hold:
    (one of them in each output is enough, since the build runs the tests
    on the code). An overlap of `docs`, `site`, `examples` or `workflows`
    alone runs nothing again, because CI is not relied on for what runs
-   locally (the decision and its reason are in "Decisions" of
-   `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
+   locally: the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
    and `examples`, for the home pages alone what "The site" lists, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),

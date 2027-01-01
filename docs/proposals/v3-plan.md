@@ -414,7 +414,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. Done (#926): the `.so` reaches users inside the images of the next row, not as release assets ([distribution.md](archive/distribution.md), decision 1). | none | 3.1, 3.7 |
-| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). v3.0.0 publishes no `-otel` variant with `ngx_otel_module` (decided on 2026-12-07, decision 2 of that entry under "Decisions" in [HANDOFF](../HANDOFF.md#decisions)): the module is not part of ngx_mruby, nginx.org packages it as `nginx-module-otel`, and [the observability guide](../guides/observability.md) builds it against the nginx that loads it, while each image variant adds builds and checks to every release. | none | 3.1, 2.5 |
+| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). v3.0.0 publishes no `-otel` variant with `ngx_otel_module` (decided on 2026-12-07): the module is not part of ngx_mruby, nginx.org packages it as `nginx-module-otel`, and [the observability guide](../guides/observability.md) builds it against the nginx that loads it, while each image variant adds builds and checks to every release. | none | 3.1, 2.5 |
 | A `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. Not now: it needs a `config` that builds mruby by itself; taken up when a user asks ([distribution.md](archive/distribution.md), section 13). | none | 3.1, 2.5 |
 | Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a v3 release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
 | deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. Not now: both build from `--add-dynamic-module` alone, which ngx_mruby's build does not support ([distribution.md](archive/distribution.md), section 13). | none | 3.7 |
@@ -426,7 +426,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | Test harness rewrite: no `killall`, pid-managed nginx, configurable ports, readiness check instead of fixed `sleep`, requests sent from CRuby (or Go) rather than from a test-built mruby, HTTP/1.1, HTTP/2 and HTTP/3 clients, `master_process on`, multi-worker and reload cases. | none | 2.3 |
 | Required gate: ASan+UBSan build (nginx settings from 3.7) running the whole suite. valgrind moved to nightly with `--error-exitcode`. | none | 3.7 |
 | Memory accounting tests: a test-only method exposing the GC root count and arena index; soak test with `oha`/`h2load` recording worker `Pss` and `Private_Dirty` over time with a slope threshold set after measuring. `Nginx::Debug` of the soak build exposes the counts (#542, #605), and the soak records `Pss` and `Private_Dirty` from `smaps_rollup` and bounds their least-squares slope at 8 bytes per request (#867); its clients are CRuby threads, not `oha` or `h2load`. | none | 3.7, 2.1 |
-| nginx-tests run against nginx with ngx_mruby loaded, with the modules that its files need: once with nothing configured for ngx_mruby, compared with nginx without it, and once with handlers and filters in every configuration of the suite (`TEST_NGINX_GLOBALS_HTTP`, `TEST_NGINX_GLOBALS_STREAM`) that change nothing, compared with the run without code. The author of a change of the nginx binary, `test.sh` or `test/nginx-tests/` runs it locally before the PR is ready, and the run fails on a test file that fails with ngx_mruby only, or with the code only outside a list with the reasons; CI runs it nightly on `next`, not on PRs (the decision of 2026-11-27 in "Decisions" of `docs/HANDOFF.md`). | none | 3.7 |
+| nginx-tests run against nginx with ngx_mruby loaded, with the modules that its files need: once with nothing configured for ngx_mruby, compared with nginx without it, and once with handlers and filters in every configuration of the suite (`TEST_NGINX_GLOBALS_HTTP`, `TEST_NGINX_GLOBALS_STREAM`) that change nothing, compared with the run without code. The author of a change of the nginx binary, `test.sh` or `test/nginx-tests/` runs it locally before the PR is ready, and the run fails on a test file that fails with ngx_mruby only, or with the code only outside a list with the reasons; CI runs it nightly on `next`, not on PRs, because CI does not repeat what runs locally ("Branches and pull requests" in `AGENTS.md`). | none | 3.7 |
 | Coverage: tests for the 15 untested directives and ~20 untested methods before touching the core, so v3 refactors are checked against v2 behaviour. | none | 2.3 |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers. | none | 3.7 |
 | Matrix: nginx 1.30.x and 1.31.x current patch, OpenSSL 3.5 and the newest 4.x (4.1.1 now; the 4.1.1 cell of the full `build` matrix since [#958](https://github.com/matsumotory/ngx_mruby/pull/958)), gcc and clang, Ubuntu 24.04, Debian, Alpine, FreeBSD; nightly build against mruby master. Throughput benchmarks recorded with Bencher or github-action-benchmark, not gated. Done: the build and suite against mruby master, `test/mruby-master/run.sh`, which the `mruby-master` workflow runs when it is started by hand ("The suite against mruby master" in `docs/test/README.md`). | none | 3.1, 3.7 |
@@ -712,8 +712,8 @@ demand from users.
    `v3.0.0-alpha.1` was tagged on 2026-11-25 as a pre-release. The part of
    the Pillar B row on headers that this step left, `Content-Length` set
    through `headers_out` and its relation to the output of `Nginx.rputs`
-   (the decision of 2026-11-17 in "Decisions" of `docs/HANDOFF.md`), was
-   designed in [content-length.md](archive/content-length.md) and
+   (left out of this step on 2026-11-17, because that relation had to be
+   designed first), was designed in [content-length.md](archive/content-length.md) and
    implemented by #874 (2026-11-26).
 5. **Distribution** (Pillar D): `.so` per nginx version, images, releases
    with attestations. Designed in [distribution.md](archive/distribution.md)
@@ -914,7 +914,7 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
     every event of the uncompressed stream carries `usageMetadata`. The
     track therefore has the shape of those of Claude Code and Codex, and
     reads the usage with the SSE event filter, with nothing added to
-    ngx_mruby (the decision is in "Decisions" of `docs/HANDOFF.md`).
+    ngx_mruby (decision 10 of section 1 of [agent-kit.md](agent-kit.md)).
 
 14. Frame of handler code (#502), decided on 2026-10-15: **keep the
     top-level frame**. Handler code keeps running as the top-level code of
@@ -998,8 +998,8 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
       reference proxy. Before the run, it states the keys, the models, the
       number of requests and the estimated cost, and asks the owner for
       permission for that run, since the run calls billed model APIs. The
-      run stays within the credits that the accounts include (the decision
-      of 2026-12-07 in `docs/HANDOFF.md`). Both clients ran on 2026-12-07
+      run stays within the credits that the accounts include (decided on
+      2026-12-07). Both clients ran on 2026-12-07
       against the version before
       [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which
       fixed the two defects that the run found. Both clients ran
