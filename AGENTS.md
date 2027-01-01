@@ -2005,9 +2005,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
     list the release has, and apply again the ones that it does not have,
     and the changes of this repository whose fix it does not have. Such a
     change is for a defect that was confirmed in ngx_mruby and that
-    upstream mruby has not fixed. It comes with its test in the suite of
-    this repository, and its entry here or its commit names the files, the
-    reason and how to tell that a release of mruby has the fix.
+    upstream mruby has not fixed. It is a commit of its own, comes with its
+    test in the suite of this repository, and has an entry here that names
+    the files, the reason and how to tell that a release of mruby has the
+    fix. For the changes that the last entry groups, the message of each
+    commit has the reason, and its test tells whether a release has the fix.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
@@ -2132,7 +2134,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       Set, comes from the hash function with a random key that places the
       String keys, so that the time does not depend on what the numbers are.
       It builds on the changes of `src/hash.c` for String keys in the entry
-      below. After an update of `mruby/`, apply it again after them, and run
+      below. After an update of `mruby/` to a release without the fix,
+      apply it again after them, and run
       `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
       it.
     - Other changes of this repository, in `include/mruby.h`,
