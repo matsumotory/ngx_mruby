@@ -214,6 +214,8 @@ release notes as a behavior change.
   Backports to 2.x: `backport/v2.x/<topic>`.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
+- Never move or delete a tag. A release, which creates its tag, needs the
+  owner's go-ahead each time (the last item of this section).
 - A PR, and each of its commits, holds one change: one reason explains all
   of it, and it can be reverted alone. A PR can have several commits, each a
   step that is understood by itself. A step keeps together its code, its
