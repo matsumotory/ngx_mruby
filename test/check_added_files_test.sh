@@ -256,6 +256,22 @@ git clone -q --filter=blob:none "file://$repo" "$tmp/partial" || exit 2
 cd "$tmp/partial" || exit 2
 check 1 'path.log: holds a local path'
 
+# A python3 that is missing, or that was killed, has found nothing.
+for status in 127 137; do
+  start "python_that_exits_with_$status"
+  echo built >build.log
+  commit 'add a log'
+  git rm -q build.log
+  commit 'remove the log'
+  mkdir "$tmp/python$status"
+  printf '#!/bin/sh\nexit %s\n' "$status" >"$tmp/python$status/python3"
+  chmod 755 "$tmp/python$status/python3"
+  saved=$PATH
+  PATH=$tmp/python$status:$PATH
+  check 2 'check_public_text.py failed'
+  PATH=$saved
+done
+
 # Without the script that reads contents, no run passes.
 start without_the_script_that_reads_contents
 mkdir "$tmp/alone"
