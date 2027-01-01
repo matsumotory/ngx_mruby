@@ -649,10 +649,11 @@ are published, and copies of them remain after an edit or a deletion.
   pushed, and record in the PR that the history was rewritten because a
   commit held content that must not be public, and nothing more specific,
   whatever the content was: a record that leaves out its reason only for a
-  vulnerability that is not published would point to it. `test/check_added_files.sh` also fails for a
-  file with a path of `test/forbidden_paths.txt` that one commit adds and a
-  later one removes, and offers a rebase or a squash: when nothing in the file has to be kept from view, leave the
-  commits as they are and ask the owner.
+  vulnerability that is not published would point to it.
+  `test/check_added_files.sh` also fails for a file with a path of
+  `test/forbidden_paths.txt` that one commit adds and a later one removes:
+  when nothing in the file has to be kept from view, leave the commits as
+  they are and ask the owner.
 
 ## Session handoff
 

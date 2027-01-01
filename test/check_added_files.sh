@@ -275,8 +275,10 @@ if [ "$failed" -ne 0 ]; then
   echo "Remove these files from the change. If one belongs in the repository, change"
   echo "$pattern_file (or, for an empty file, this script) in the same change and say why."
   if [ "$in_history" -ne 0 ]; then
-    echo "A file that a commit adds stays in the history after a later commit removes it:"
-    echo "remove it from the commit that added it, or squash the commits."
+    echo "A file that a commit adds stays in the history after a later commit removes it."
+    echo "Do not rewrite the commits to make this check pass. When the file holds something"
+    echo "that must not be public, revoke that first. Then ask the repository's owner, as"
+    echo "\"Files that do not belong in the repository\" in docs/test/README.md says."
   fi
   exit 1
 fi
