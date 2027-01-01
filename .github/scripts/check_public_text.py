@@ -270,15 +270,16 @@ def scan_text(text, place, patterns, allowed, out):
 # git takes the attributes of files from a tree without any, and not from
 # .gitattributes or the files of the user and the system: with -diff or
 # binary, it would hide the lines of a text file. A file that holds a NUL
-# byte near its start stays binary. git before 2.41 does not know the
-# variable and reads .gitattributes.
+# byte near its start stays binary. Two limits: git before 2.41 does not know
+# the variable and reads .gitattributes, and every version reads the file
+# info/attributes of the git directory, which a new clone does not have.
 NO_ATTRIBUTES = {"GIT_ATTR_SOURCE": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
                  "GIT_ATTR_NOSYSTEM": "1"}
 
 
 def git(root, *args):
-    result = subprocess.run(["git", "-C", root, "-c", "core.attributesFile=" + os.devnull]
-                            + list(args), env=dict(os.environ, **NO_ATTRIBUTES),
+    result = subprocess.run(["git", "-C", root, "-c", "core.attributesFile=" + os.devnull,
+                             "-c", "core.bigFileThreshold=512m"] + list(args), env=dict(os.environ, **NO_ATTRIBUTES),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode != 0:
         sys.stderr.write("git %s failed: %s" % (
