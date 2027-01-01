@@ -716,9 +716,10 @@ uses in place of the upstream repository, through a pull request here;
 the copy's `README.md` says where it comes from and what this repository
 changed. Whether such an upstream is maintained is not known, and the
 copy lets ngx_mruby fix a defect when it decides to and in the release
-that it chooses. mruby itself (mruby/mruby) gets a pull request only for
-the fix of a serious defect, and the session asks the owner, for each
-fix, whether to offer it; until a release of mruby has the fix, it stays
+that it chooses. mruby itself (mruby/mruby) gets a report or a pull
+request only for a serious defect that was confirmed and whose fix mruby
+needs for its own users, not only for ngx_mruby, and only with a patch. The
+session asks the owner, for each fix, whether to offer it; until a release of mruby has the fix, it stays
 in `mruby/` as the exceptions under "Do not" allow.
 
 The rest of this subsection is the procedure for changes of the owner's
@@ -2002,7 +2003,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
     list the release has, and apply again the ones that it does not have,
-    and the changes of this repository.
+    and the changes of this repository whose fix it does not have. Such a
+    change is for a defect that was confirmed in ngx_mruby and that
+    upstream mruby has not fixed. It comes with its test in the suite of
+    this repository, and its entry here or its commit names the files, the
+    reason and how to tell that a release of mruby has the fix.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
@@ -2135,10 +2140,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
       `src/string.c`, `src/symbol.c`, `src/vm.c`,
       `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
-      shows them. Such a change is for a defect that was confirmed in
-      ngx_mruby and that upstream mruby has not fixed, and comes with its
-      test in the suite of this repository. Apply them again at an update of `mruby/`, except one
-      whose fix the new release of mruby has: its test tells. The one of
+      shows them. Apply them again at an update of `mruby/`, except those
+      whose fix the release has. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.

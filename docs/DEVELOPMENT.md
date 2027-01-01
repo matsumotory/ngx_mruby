@@ -649,8 +649,8 @@ makes one commit of them, and a rebase makes new ones in their place.
 
 `GITHUB_TOKEN` can only read by default, and GitHub Actions cannot approve a
 pull request. A workflow that writes asks for that permission itself. Together
-with the rulesets, this keeps a single account with write access from changing a
-line alone.
+with the rulesets, this keeps an account that has write access and is not an
+administrator's from changing `master` or `next` alone.
 
 ### Conditions
 
