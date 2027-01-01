@@ -295,6 +295,55 @@ release notes as a behavior change.
   Backports to v2: `backport/v2.x/<topic>`.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
+- Never move or delete a tag, and create one only as part of a release,
+  which needs the owner's go-ahead each time (the last item of this section).
+- A PR, and each of its commits, holds one change: one reason explains all
+  of it, and it can be reverted alone. A PR can have several commits, each a
+  step that is understood by itself. A step keeps together its code, its
+  tests and the documentation that describes it, and parts that do not work
+  without each other. Only what this file asks for separately is apart: the
+  regression test before its fix ("Writing tests"), with later corrections
+  after them, and vendored code ("Do not").
+  The number of PRs or commits is not a goal.
+- Commit when a step works, when a try has failed, and when the plan changes,
+  not once at the end. Work that is committed once at its end does not show
+  what was tried and where it went wrong, and there is no going back to a
+  state inside it. In a bug fix, the test is still the first commit and the
+  fix the next one ("Writing tests"): a try that failed before the fix goes
+  into the body of the fix.
+- Keep PRs small, too. A task usually gives several of them: when a part is
+  done that breaks nothing by itself, open a PR with that part, and go on
+  with the next one. A large PR hides faults from its review, and a revert
+  takes back what was right with what was wrong. Take more than 500 lines,
+  or 10 files and more than 200 lines, as a sign to look for parts, in a PR
+  and in a commit. Generated and vendored files do not count. What does not
+  work in parts stays together, however large it is, and the body says why:
+  the size is no condition for a merge. To part a branch that has grown, put
+  each part on a new branch, and leave the old one as it is.
+- Improvements come one at a time. The PR body says what effect was
+  expected, and what changed, and how, when it was run, also when this
+  differs from what was expected. When several come together, nobody can tell later which
+  of them had the effect.
+- Commits and PRs record what was done, in the order in which it was done.
+  For a way that was tried and dropped, the body says what was tried, what
+  happened and why it was dropped. Changes and fixes go on top as new
+  commits, and the base comes in by a merge. Once something is committed,
+  do not tidy it up with an amend, a rebase, a reset or a force push, not
+  even before the push: the commits that redo or correct something show how
+  the work went and where its problems are. The only reason to rewrite
+  history is content that must not be seen outside, and the owner agrees to
+  it first ("What public records hold").
+- The five items above are for the maintainers of this repository and their
+  agents. They are not asked of other contributors, and neither is tidying
+  up commits: the PR is merged with the history it came with, and what its
+  commits and description leave out goes into the body of the merge commit.
+  When a bug fix came without the two commits of "Writing tests", do not ask
+  for other commits: ask the owner what evidence to use instead.
+- `master` and `next` have every commit of every PR. `git log --first-parent
+  <branch>` shows the merge of each PR without the commits of its branch. `git
+  revert -m 1 <merge>` takes a whole PR back, and `git revert <commit>` one step
+  of it. To bring back a PR that was taken back, revert the revert: a second
+  merge of the same commits changes nothing.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -775,7 +824,27 @@ are published, and copies of them remain after an edit or a deletion.
   before marking a pull request ready (`python3
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
   with the body>`). When it reports a line, rewrite the line: no marker or
-  setting turns a finding off.
+  setting turns a finding off. It reads every commit message, and a later
+  commit does not clear a finding there, so give it the draft of a message
+  before the commit (`--body-file <the draft>`). A finding in the message of
+  a commit that is made falls under the next item.
+- History is rewritten only for content that must not be seen outside: what
+  the list above never allows, or details of a vulnerability that is not
+  published. A later commit does not take it out of the history, so read the
+  staged change and the message for it before each commit. When a commit has
+  it all the same, do not push it, and revoke a secret at once. Before
+  anything is rewritten,
+  discuss with the owner, in private, whether a rewrite is right: what it
+  protects, which records it loses, and whether another way is enough. After
+  that, rewrite only the commits that need it, push with
+  `--force-with-lease=<branch>:<the head that was read>` if they were
+  pushed, and record in the PR that the history was rewritten because a
+  commit held content that must not be public, and nothing more specific,
+  whatever the content was: a record that leaves out its reason only for a
+  vulnerability that is not published would point to it. `test/check_added_files.sh` also fails for a
+  file with a path of `test/forbidden_paths.txt` that one commit adds and a
+  later one removes, and offers a rebase or a squash: when nothing in the file has to be kept from view, leave the
+  commits as they are and ask the owner.
 
 ## Session handoff
 
@@ -851,9 +920,9 @@ How it is kept:
   and preserve the previous worktree and uncommitted changes. One
   writer owns each task worktree; independent reviewers read it without
   changing it. Before pushing to a branch that another writer has pushed
-  to, fetch it and push with `--force-with-lease=<branch>:<the head that
-  was read>`, so that the push fails instead of overwriting commits pushed
-  since; then read the new head and start again from it.
+  to, fetch it, and push without force: git refuses the push when the
+  branch has commits that yours does not have, instead of overwriting them;
+  then read the new head and merge it into your branch.
 - Keep the PR body current when its head, scope or verification changes.
   Before work on the PR stops, leave a dated checkpoint in the PR
   with the head and base, completed work, commands and results tied to
@@ -1888,7 +1957,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     include a changed header before building: headers in `src/` are not
     make dependencies, so an unchanged `.c` is not rebuilt otherwise.
   - The merge commit keeps the red first commit in the history, so
-    `git bisect` needs `git bisect skip` on it.
+    `git bisect` needs `git bisect skip` on it. With a good and a bad commit
+    of `master` or `next`, `git bisect start --first-parent` steps from merge
+    to merge and does not meet it.
   - When no harness test can express the bug (build, CI or packaging
     problems), say so in the PR and ask the owner what evidence to use
     instead.

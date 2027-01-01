@@ -35,16 +35,19 @@ context, not prerequisites for continuing work.
 3. Before continuing an existing PR, read its latest checkpoint (step 4)
    and confirm that the work stopped at the branch's current head; a head
    that has moved since means that the work goes on, so do not push to
-   it. Before pushing to the branch of an existing PR, fetch it and push with
-   `--force-with-lease=<branch>:<the head that was read>`, so that the push
-   fails instead of overwriting commits pushed since. For new work, open a PR as a draft once the scoped changes are
+   it. Before pushing to the branch of an existing PR, fetch it, and push
+   without force, so that the push fails instead of overwriting commits
+   pushed since. For new work, open a PR as a draft once the scoped changes are
    reviewable, and mark it ready for review when the work and its local
    checks are done ("Branches and pull requests" in AGENTS: a draft runs no
    CI, ready starts it, and ready is not approval).
    Keep its template sections current as the head or evidence changes;
    update the queue through HANDOFF as AGENTS requires. Use commit messages
-   to preserve the problem, reasoning, relevant tradeoffs and validation,
-   with explicit limits when something was not tested.
+   to preserve the problem, reasoning, relevant tradeoffs, the ways that
+   were tried and dropped, and validation, with explicit limits when
+   something was not tested. "Branches and pull requests" in AGENTS says
+   what one PR and one commit hold, and that a correction is a new commit,
+   also before the push.
 4. Before work on a PR stops, put a dated checkpoint in that PR:
    **scope and decisions** (link the accepted decision, distinguish open
    questions); **state** (branch, head/base, that the work stopped at that
@@ -614,11 +617,12 @@ go-ahead, publish the releases with their tags, as
 also give the owner the go for the promotion and the repository settings of
 steps 2 and 3, as decided on 2026-12-11 (see "Decisions on the promotion" below).
 
-The repository has seven rulesets (as of 2026-12-27). Step 3 changes the first
+The repository has seven rulesets (as of 2027-01-01). Step 3 changes the first
 four:
 
 - `protected-lines`, on `master` and `next`: changes only through pull
-  requests, the `ci-ok` check must pass, no deletion, no force push. Admins
+  requests, merged with a merge commit, the `ci-ok` check must pass, no
+  deletion, no force push. Admins
   can pass over it for a pull request. The merge of a fix from an advisory
   needs a wider exception for a moment (`docs/releases/README.md`).
 - `owner-approves`, on `master` and `next`: a pull request needs the approval
@@ -637,6 +641,11 @@ four:
   branch.
 - `no-tag-shaped-branches`, on the branches `v*` other than `v2.x`: nobody
   can create them, so that a name such as `v2.8.2` always means the tag.
+
+The settings of the repository allow a merge commit only, too, and give it the
+title and the description of the pull request. A merge commit keeps the commits
+of the pull request as they were made and reviewed, with their messages. A squash
+makes one commit of them, and a rebase makes new ones in their place.
 
 ### Conditions
 

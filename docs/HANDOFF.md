@@ -1,15 +1,21 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-30 (09:40 UTC)
+## State as of 2027-01-01 (08:21 UTC)
 
-- Heads: `master` and `v2.x` are `812c17e3e6`, the merge of
-  [#1119](https://github.com/matsumotory/ngx_mruby/pull/1119), and `next` was
-  at `0ed5c567f9`, the merge of
-  [#1153](https://github.com/matsumotory/ngx_mruby/pull/1153), when the pull
+- Heads: `master` and `v2.x` are `9045ecf423`, the merge of
+  [#1164](https://github.com/matsumotory/ngx_mruby/pull/1164), and `next` was
+  at `86fdc64269`, the merge of
+  [#1159](https://github.com/matsumotory/ngx_mruby/pull/1159), when the pull
   request that brings this text was made. Since the two releases of 2026-12-28,
-  `master` has two pull requests: #1094, which writes v2.8.4 into the
-  installation guide, and #1119, whose clone for a build leaves out the
-  history. `next` has #1095 (the guides install v3.0.0-rc.6), #1117 (the job
+  `master` has eight pull requests: #1094, which writes v2.8.4 into the
+  installation guide, #1119, whose clone for a build leaves out the
+  history, #1155, the rules on what one pull request and one commit hold,
+  on one improvement at a time, and on a history that is not tidied up
+  ("Branches and pull requests" and "What public records hold" in `AGENTS.md`),
+  and five that go with #1155: a diverged `v2.x` is repaired without a force push
+  (#1160), the settings that allow a merge commit only (#1161), how to read and
+  take back a history with every commit (#1162), when to commit (#1163), and
+  small pull requests, with a size that asks for a second look (#1164). `next` has #1095 (the guides install v3.0.0-rc.6), #1117 (the job
   `files` of `test.yml` fetches the history without the contents of its files),
   #1118 (the same as #1119, with the examples), #1121 (Strings with multibyte
   characters, a key for each API in the test behind `examples/gateway/`, and a
@@ -21,11 +27,18 @@
   [#1092](https://github.com/matsumotory/ngx_mruby/pull/1092) on
   `master` (`25dbbc8f4`, 14:50 JST) and
   [#1093](https://github.com/matsumotory/ngx_mruby/pull/1093) on `next`
-  (`fecf05c42`, 15:19 JST). `next` has the branch of v2.8.4 (`a68622afa`), so
-  `master` has only its merge commit, #1094, which changes its installation
-  guide and `docs/releases/README.md`, and #1119, that `next` does not have.
-- Open pull requests: the one that brings this text, with which no frame of the home page
-  gets more than one new picture where the page goes on by itself.
+  (`fecf05c42`, 15:19 JST). `next` has `master` up to `9045ecf423`
+  with the pull request that brings this text.
+- Since 2027-01-01, the rulesets `protected-lines` and `owner-approves` and the
+  settings of the repository allow a merge commit only. A squash or a rebase
+  takes the commits of a pull request out of the history. The list of the
+  rulesets in `docs/DEVELOPMENT.md` and its Japanese page say so (#1161).
+- Open pull requests: the one that brings this text, and the drafts
+  [#1156](https://github.com/matsumotory/ngx_mruby/pull/1156) (the check of the
+  public text reads every commit),
+  [#1157](https://github.com/matsumotory/ngx_mruby/pull/1157) (an added file that
+  was removed again is no reason to rewrite a branch) and
+  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158) (both for `next`).
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -6128,7 +6141,7 @@ checking whether a decision fits the evidence and requirements.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has the branch of v2.8.4 (`a68622afa`) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` up to `9045ecf423` |
 | `String#tr`, `#delete`, `#squeeze` and `#count` in a build with mruby-encoding, which the default build does not have, take the bytes of a character for characters. The other methods that differed from Ruby there have the fixes of mruby ("Do not" in [AGENTS.md](../AGENTS.md)). The commit 160079367 of mruby supports these four, but writes them anew for every build, and the default one, where they work, would become slower | `next` | A release of mruby that has the commit |
 | The pictures of the home page, when they are made again from the model (`site/art/`). The change of 2026-12-28 kept all of them. (a) `"tokens" => 200` on the machine can be read as the status 200 of HTTP: show a number that cannot, with whose limit it is and for which period, also in `test/html/home_gateway.rb` and `examples/gateway/`. (b) On a phone, the letters on the name plates of the tools are about 6px high, and in a wide window the header covers the plate of `search`. (c) The scenes of the route, the limit and the tools have the same composition and the same weight: tell them apart, with a short one, a long one and a close one. (d) Where the machine runs at full speed, light its cylinders one after another, the first three for the route, the limit and the access, and the fourth for the name | `next` | The next change of the model or of a scene that needs new pictures |
 | The time of the job `perf` of `test.yml`: 32 minutes and 47 seconds in the run of [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071) ([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)), of the 40 of its `timeout-minutes`: 4.5 minutes for the two builds and 28 for the scenarios, 8 of them for `event_change_pass_50` and `event_change_data_50`. These two measure a tenth of `PERF_N` now, as the `jwt_*` scenarios do, which by estimate leaves about 25 minutes. Ways to make it shorter, before a new scenario brings it near the limit again: measure the base and the head at the same time (the runner has four CPUs, and the counts are instructions, not times; the scenarios with an upstream vary with when its response arrives, so compare two such runs of one build first), or run the scenarios in two jobs | `next` | Ready to start |
