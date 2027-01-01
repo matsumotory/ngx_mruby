@@ -216,8 +216,8 @@ release notes as a behavior change.
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
 - Never move or delete a tag, and create one only as part of a release,
   which needs the owner's go-ahead each time (the last item of this section).
-- A PR has one purpose. Its body starts with the purpose in one sentence:
-  for whom something changes, and how. A change that works without the rest
+- A PR has one purpose. The "Summary" of its body starts with the purpose in
+  one sentence: for whom something changes, and how. A change that works without the rest
   of the PR and is useful on its own goes into a PR of its own, also when it
   is in the same file or was found in the same review. What does not work in
   parts stays in one PR, and so do the code, its tests and the documentation
@@ -226,12 +226,13 @@ release notes as a behavior change.
   a revert takes both back. The number of lines decides nothing, and the
   number of PRs is not a goal. To part a branch that has grown, put each
   purpose on a new branch, and leave the old one as it is. A PR that merges
-  `master` into `next` takes what `master` has, and its purposes are not
-  counted.
+  `master` into `next`, or `next` into `master` at the promotion of v3, takes
+  what the other branch has, and its purposes are not counted.
 - A commit has one reason, is understood by itself and can be reverted alone.
-  A PR can have several. Only what this file asks for separately is apart:
-  the regression test before its fix ("Writing tests"), with later
-  corrections after them, and vendored code ("Do not").
+  It holds the code, the tests and the documentation of that reason together.
+  A PR can have several commits. Only what this file asks for separately goes
+  into a commit of its own: the regression test before its fix ("Writing
+  tests"), with later corrections after them, and vendored code ("Do not").
 - Commit when a step works, when a try has failed, and when the plan changes,
   not once at the end. Work that is committed once at its end does not show
   what was tried and where it went wrong, and there is no going back to a
@@ -416,8 +417,8 @@ release notes as a behavior change.
 
 Every PR gets a review by an agent (or person) that did not write it, with
 this checklist: the PR has one purpose, which its body states ("Branches and
-pull requests"; of a contributor's PR and of a merge of `master` into `next`,
-this is not asked); the change is inside the agreed scope (`docs/proposals/` on
+pull requests"; this is not asked of a contributor's PR, a PR of Dependabot,
+or a PR that merges one of `master` and `next` into the other); the change is inside the agreed scope (`docs/proposals/` on
 `next`, an issue, or a fix with evidence); the code and tests are correct when read
 against `src/` and, where it matters, the nginx source; a bug fix has its
 regression test in a commit of its own before the fix commit, and the
