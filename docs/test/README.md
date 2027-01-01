@@ -566,7 +566,8 @@ the like), the user information of a URL, the user of a git remote
 `Signed-off-by: dependabot[bot] <...>` with GitHub's support address, which
 Dependabot puts at the end of each of its commits, alone on its line, are
 not reported. The added lines are read from `git diff` and `git log` with
-`core.quotePath=false`, and a line that starts with `+++ ` is the name of a
+`core.quotePath=false` and without the attributes of `.gitattributes`, which
+could hide the lines of a text file, and a line that starts with `+++ ` is the name of a
 file only between `diff --git` (`diff --cc` for a merge) and the first hunk
 of that file. For each finding it prints the file or text, the line, the
 kind and how to rewrite it, never the matched text, and exits with 1.
@@ -578,10 +579,12 @@ are printed with the commit: no new commit takes them away. A secret there
 fails the check, because a new commit does not make the secret safe: revoke
 it first, then ask the repository's owner what to do with the commit,
 without quoting the value. A line of another kind there does not fail it,
-because a check that stayed red would ask for a rewrite of the branch: name
-the commit in the pull request instead, without quoting the line. Commits
-are rewritten only with the owner's permission. Run the check before the
-first push, when nothing is public yet.
+because a check that stayed red would ask for a rewrite of the branch. When
+the commit is pushed, name it in the pull request, without quoting the line.
+Do not push a commit of either kind that is not pushed yet: "What public
+records hold" in AGENTS.md says what to do with it. Commits are rewritten only
+with the owner's permission. Run the check before the first push, when
+nothing is public yet.
 
 The author runs it before marking the pull request ready, after
 committing, with the body in a file (and the title, with `--title-file`);

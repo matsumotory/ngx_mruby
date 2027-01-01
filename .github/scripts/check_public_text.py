@@ -105,19 +105,21 @@ FIX_KEPT_SECRET = ("the head does not add this line, but the merge takes the "
                    "commit to the base branch: revoke the value, then ask the "
                    "repository's owner what to do with the commit")
 FIX_KEPT = ("the head does not add this line, but the merge takes the commit "
-            "to the base branch: name the commit in the pull request, without "
-            "quoting the line")
+            "to the base branch: when the commit is pushed, name it in the "
+            "pull request, without quoting the line")
 # For the message of a commit, which no later commit changes.
 FIX_MESSAGE_SECRET = ("revoke the value, then ask the repository's owner what "
                       "to do with the commit: no new commit changes its message")
 FIX_KEPT_MESSAGE = ("no new commit changes this message, and the merge takes "
-                    "it to the base branch: name the commit in the pull "
-                    "request, without quoting the line")
+                    "it to the base branch: when the commit is pushed, name "
+                    "it in the pull request, without quoting the line")
 ADVICE = ("check_public_text: a new commit does not take a line or a message "
           "out of the commit that holds it, and the merge takes every commit "
           "of the branch to the base branch. Revoke a secret first: a branch "
-          "that was pushed is public. Rewrite commits only when the "
-          "repository's owner permits it, and ask without quoting the text.")
+          "that was pushed is public. Do not push a commit that is not pushed "
+          "yet: \"What public records hold\" in AGENTS.md says what to do "
+          "with it. Rewrite commits only when the repository's owner permits "
+          "it, and ask without quoting the text.")
 
 SECRET_KIND = "secret"
 
@@ -265,8 +267,18 @@ def scan_text(text, place, patterns, allowed, out):
             out.append("%s, line %d: %s: %s" % (place, number, kind, fix))
 
 
+# git takes the attributes of files from a tree without any, and not from
+# .gitattributes or the files of the user and the system: with -diff or
+# binary, it would hide the lines of a text file. A file that holds a NUL
+# byte near its start stays binary. git before 2.41 does not know the
+# variable and reads .gitattributes.
+NO_ATTRIBUTES = {"GIT_ATTR_SOURCE": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+                 "GIT_ATTR_NOSYSTEM": "1"}
+
+
 def git(root, *args):
-    result = subprocess.run(["git", "-C", root] + list(args),
+    result = subprocess.run(["git", "-C", root, "-c", "core.attributesFile=" + os.devnull]
+                            + list(args), env=dict(os.environ, **NO_ATTRIBUTES),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode != 0:
         sys.stderr.write("git %s failed: %s" % (
@@ -368,6 +380,8 @@ def added_lines(diff):
 # say: diff.noprefix, for example, takes away the "b/" before a path.
 DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-renames", "--no-textconv",
                 "-U0", "--src-prefix=a/", "--dst-prefix=b/"]
+# The same for each git log, whose output is read as UTF-8.
+LOG_OPTIONS = ["--no-show-signature", "--encoding=UTF-8"]
 
 
 def scan_added_lines(root, base, head, allowed, out):
@@ -408,14 +422,14 @@ def vendored_commits(root, commits):
     are those of that tree, without its prefix, so excluded() does not know
     them. The message alone does not tell one: each parent, if there is one,
     is the squash of an earlier update of the same tree."""
-    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+    log = git(root, "log", "-z", "--no-patch", *LOG_OPTIONS, "--basic-regexp",
               "--grep=^git-subtree-dir: ", "--format=%H %P%n%B", *commits, "--")
     found = set()
     for entry in log.decode("utf-8", "replace").split("\0"):
         ids, _, message = entry.partition("\n")
         tree = vendored_dir(message)
         if tree and all(
-                vendored_dir(git(root, "log", "-1", "--no-show-signature", "--format=%B", parent)
+                vendored_dir(git(root, "log", "-1", *LOG_OPTIONS, "--format=%B", parent)
                              .decode("utf-8", "replace")) == tree
                 for parent in ids.split()[1:]):
             found.add(ids.split()[0])
@@ -430,7 +444,7 @@ def scan_commit_lines(root, commits, at_head, allowed, out, kept):
     The diff of a merge is --cc, not --remerge-diff: git skips a merge of more
     than two parents with --remerge-diff, and makes each merge again for it."""
     log = git(root, "-c", "core.quotePath=false", "-c", "log.showRoot=true",
-              "log", "--cc", *DIFF_OPTIONS, "--no-show-signature", COMMIT_LINE,
+              "log", "--cc", *DIFF_OPTIONS, *LOG_OPTIONS, COMMIT_LINE,
               *commits, "--")
     vendored = vendored_commits(root, commits)
     for commit, path, number, text in added_lines(log):
@@ -449,7 +463,7 @@ def scan_commit_lines(root, commits, at_head, allowed, out, kept):
 def scan_commit_messages(root, commits, allowed, out, kept):
     """A secret goes to out, and a line of another kind to kept."""
     # A message holds no NUL.
-    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+    log = git(root, "log", "-z", "--no-patch", *LOG_OPTIONS,
               "--format=%H%n%B", *commits, "--")
     for message in log.decode("utf-8", "replace").split("\0"):
         commit, _, text = message.partition("\n")
