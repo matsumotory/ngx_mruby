@@ -575,6 +575,11 @@ here.
   gem's PR discloses an unpublished vulnerability or a secret; and the PR has no
   conflicts. If any of these cannot be met, the session asks the owner
   instead of merging.
+- The ruleset `protected-master` of mruby-redis, mruby-vedis,
+  mruby-localmemcache, mruby-simplehttp and mruby-httprequest lets their
+  `master` change only through a PR with one approval, and refuses a force
+  push and a deletion. An administrator can pass over the approval in a PR
+  only.
 - Afterwards, a PR to `master` moves the gem's commit in
   `mrbgems/v2-build.rb`, and a PR to `next` moves its pin in
   `build_config.rb.lock`, each to the merge commit on the gem's default
