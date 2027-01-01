@@ -1853,7 +1853,7 @@ or, for the home pages alone, on the merge commit,
 with its last lines, is the evidence of the automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
 areas; do not repeat unchanged successful tests just to increase a count.
 Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
-and update HANDOFF's state. Do not mark the whole design complete while known
+and update HANDOFF when its queue or the work in progress changes. Do not mark the whole design complete while known
 reader-comprehension problems remain.
 
 ## Layout and type hierarchy

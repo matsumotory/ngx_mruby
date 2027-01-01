@@ -87,7 +87,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 - [Testing](test/README.md): the test suites and how to run them.
 - [CI runs of `next`](https://github.com/matsumotory/ngx_mruby/actions/workflows/test.yml?query=branch%3Anext): the state of the development branch.
 - [Development procedure](DEVELOPMENT.md): branch workflow and shared handoffs.
-- [Current work](HANDOFF.md): the dated queue and public checkpoints.
+- [Current work](HANDOFF.md): the heads, the open pull requests, and the work that is ready to start or waits.
 - [Branch strategy](../README.md#branch-strategy): maintenance and development lines.
 - [Other use cases](use_case/README.md): additional examples, with their context.
 

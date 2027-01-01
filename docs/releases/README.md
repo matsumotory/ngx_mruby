@@ -370,9 +370,9 @@ the guides: the check pull request of such a pre-release leaves their
 versions as they are.
 
 When nothing needs a correction, the session opens no pull request, since
-it would change no file. After the release, the session records the check
-in `docs/HANDOFF.md` on `next` instead, in the pull request that records the
-release there ("Session handoff" in [AGENTS.md](../../AGENTS.md#session-handoff)):
+it would change no file. After the release, the session records the check in
+the body of the pull request that writes the release into `docs/HANDOFF.md` on
+`next` ("Session handoff" in [AGENTS.md](../../AGENTS.md#session-handoff)):
 the list of pull requests with the section of each entry, or "no entry" and
 the reason, and that the two files were compared; the performance
 comparison with the previous release ("Design principles" in

@@ -373,8 +373,9 @@ For home-only changes, the full `npm run check:home` and independent review
 follow on the merge commit. `SITE_CI_SINCE` can name the commit before several
 such changes; record the checks on the last one. Fix a finding in the next
 change, or revert. Shared files need `npm run check:ci` before merge.
-Record the state, commits, device results, checks and next step in
-[`docs/HANDOFF.md`](../../docs/HANDOFF.md). No total alone closes the work.
+Record the commits, device results and checks in the body of the pull request.
+[`docs/HANDOFF.md`](../../docs/HANDOFF.md) changes only when an item of its
+queue or the work in progress does. No total alone closes the work.
 
 | In `src/home-page/film/` | Work in a frame |
 |---|---|

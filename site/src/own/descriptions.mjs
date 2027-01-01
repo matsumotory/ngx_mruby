@@ -67,7 +67,7 @@ const topics = {
   'security/trust-boundary': ['Check which inputs the module validates and which checks belong in a Ruby script.', 'モジュールが検証する入力と、Rubyスクリプトで検証する入力の違いを解説します。'],
   contributing: ['Learn how to propose a change, test it and submit a pull request.', '変更を提案し、テストを実行してプルリクエストを作成する手順を紹介します。'],
   'contributing/development': ['Review branch policy, development workflow and release procedures.', 'ブランチの運用、開発の流れ、リリースの手順を確認できます。'],
-  'contributing/handoff': ['Track project decisions, work in progress and upcoming changes.', '開発方針、進行中の作業、今後の予定を確認できます。'],
+  'contributing/handoff': ['Track the current state, the work in progress and upcoming changes.', '現在の状態、進行中の作業、今後の予定を確認できます。'],
   'contributing/test': ['Build the test nginx, run integration tests and add new cases.', 'テスト用のnginxをビルドして結合テストを実行し、テストケースを追加する方法を紹介します。'],
 };
 

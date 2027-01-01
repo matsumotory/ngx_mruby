@@ -25,8 +25,9 @@ adds step 9 of section 6, four AI gateway capabilities before v3.0.0,
 with their rows in section 4; it was amended on 2026-12-21, and
 `v3.0.0-rc.5` is the release candidate that has the four. Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
-need a build and a test. The state of each step is in `docs/HANDOFF.md`,
-Queue.
+need a build and a test. What is left of the steps is in `docs/HANDOFF.md`,
+Queue; what is finished is in the pull requests and in
+`docs/releases/v3.0.0.md`.
 
 Next step: v3.0.0, after the check of "Before the tag" in
 `docs/releases/README.md`, and then the steps of
