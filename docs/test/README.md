@@ -620,7 +620,8 @@ the like), the user information of a URL, the user of a git remote
 Dependabot puts at the end of each of its commits, alone on its line, are
 not reported. The added lines are read from `git diff` and `git log` with
 `core.quotePath=false` and without the attributes of `.gitattributes`, which
-could hide the lines of a text file, and a line that starts with `+++ ` is the name of a
+could hide the lines of a text file (`.git/info/attributes` of a clone still
+can), and a line that starts with `+++ ` is the name of a
 file only between `diff --git` (`diff --cc` for a merge) and the first hunk
 of that file. For each finding it prints the file or text, the line, the
 kind and how to rewrite it, never the matched text, and exits with 1.

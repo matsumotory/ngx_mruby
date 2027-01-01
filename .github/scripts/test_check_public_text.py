@@ -476,7 +476,7 @@ class CommandTest(unittest.TestCase):
     def test_settings_of_git_that_change_a_diff(self):
         for name, value in [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
                             ("log.showRoot", "false"), ("color.ui", "always"),
-                            ("log.showSignature", "true")]:
+                            ("log.showSignature", "true"), ("core.bigFileThreshold", "10")]:
             self.git("config", name, value)
         # A commit without a parent, whose whole tree is new.
         self.git("checkout", "-q", "--orphan", "topic")
