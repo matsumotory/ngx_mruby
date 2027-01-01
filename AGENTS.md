@@ -631,7 +631,8 @@ are published, and copies of them remain after an edit or a deletion.
   the list above never allows, or details of a vulnerability that is not
   published. A later commit does not take it out of the history, so read the
   staged change and the message for it before each commit. When a commit has
-  it all the same, revoke a secret at once. Before anything is rewritten,
+  it all the same, do not push it, and revoke a secret at once. Before
+  anything is rewritten,
   discuss with the owner, in private, whether a rewrite is right: what it
   protects, which records it loses, and whether another way is enough. After
   that, rewrite only the commits that need it, push with
