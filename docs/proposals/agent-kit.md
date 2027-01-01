@@ -5,17 +5,18 @@ adopted; the cases and the order of work (sections 3 to 5) are a proposal.
 Steps 1 to 3 of section 5, and what decisions 7 to 10 ask of the kit, are built
 in the public repository
 [`matsumotory/ngx-mruby-agent-kit`](https://github.com/matsumotory/ngx-mruby-agent-kit),
-version 0.2.0, on the image of `v3.0.0-rc.5`. What was run with a real agent or
-API, and what was not:
+version 0.2.0, on the image of `v3.0.0-rc.5`. Version 0.2.0 was checked with the
+kit's own tests on linux/arm64, and not with a real agent. What earlier versions
+were run with, and what no version was:
 
 | Part | Run with | Not run with |
 |---|---|---|
-| Step 1, the API key track | the OpenAI API and Codex CLI 0.174.0; the Anthropic API and Claude Code 2.1.221, from the Claude Agent SDK 0.2.190, whose token counts equal those of the proxy | version 0.2.0 in a real session |
-| Step 2, the subscription track | Claude Code 2.1.221 from the SDK with an Anthropic API key: the telemetry, the session of the hook and `no-push-to-main` | a subscription sign-in and its `rate_limits`; a real Codex session |
+| Step 1, the API key track | the OpenAI API and Codex CLI 0.174.0; the Anthropic API and Claude Code 2.1.221, from the Claude Agent SDK 0.2.190: the counts of input, output and prompt cache writes in the proxy equal what the SDK reports | |
+| Step 2, the subscription track | Claude Code 2.1.221 from the SDK with an Anthropic API key: the telemetry, the session of the hook, the token counts, which equal the SDK's report, and `no-push-to-main` | a subscription sign-in and its `rate_limits`; the option `--plan-usage` in a real session of Claude Code; a real Codex session |
 | Step 3, MCP | Claude Code 2.1.221 from the SDK and the kit's mock MCP server: the allow-list and the pin | a real remote MCP server |
 | Antigravity CLI | the kit's mock upstream, and `agy plugin validate` of 1.5.27 | the CLI in a real session, and the real Gemini API |
 
-What remains: the runs of the last column; the check that matches a
+What remains: version 0.2.0 with real agents; the runs of the last column; the check that matches a
 `tool_use` of the model's stream with the `tools/call` that the agent sends; and
 the skills that add a metric or a control (section 3.3).
 
@@ -514,6 +515,7 @@ JSON receiver (`POST /otlp/v1/logs`; `/otlp/v1/metrics` and
 exports get 415); the path is under `/otlp/` to keep it apart from the
 model APIs under `/v1/`. A hook endpoint (`POST /hooks/claude-code`) that
 needs the hook token and keeps the Host and Origin checks; the plugin's
+rules judge a tool call by what the kit could read of its input. The plugin's
 hooks are `command` hooks (exec form, 5 s timeout) that post to it with
 `curl`, fail open when the proxy does not answer, and exit 2 only when the
 user chose to block. The rules framework in Ruby
@@ -649,7 +651,9 @@ unnecessary.
    read. The pin needs the whole answer to `tools/list`: the event filter reads
    the SSE form, and the body reader (`mruby_output_body_reader`,
    `body_reader.rb`) reads the JSON form of unknown length (chunked),
-   which `mruby_output_body_filter` passes on unread. After a list that
+   which `mruby_output_body_filter` passes on unread. The kit compares every
+   list of tools that an agent may hold with the pins, and writes the settings of
+   a project only inside that project. After a list that
    the kit could not read, it stops every call to that server, with the
    reason, until `agent-kit-mcp clear <name>`.
 

@@ -229,9 +229,9 @@ event with the usage, is charged by an estimate;
 [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
-On 2026-12-08, Claude Code 2.1.221, Codex CLI 0.174.0 and curl were run through
+On 2026-12-08, Claude Code, Codex and curl were run through
 the reference proxy, with the Anthropic API and the OpenAI API as its
-providers. Both clients worked with the settings below. Every stream arrived
+providers. Claude Code and Codex worked with the settings below. Every stream arrived
 uncompressed and was charged, although the clients asked for compressed
 answers. The cache writes and
 cache reads of the Messages API were charged as Claude Code's own record
@@ -329,7 +329,7 @@ proxy as well. `ANTHROPIC_DEFAULT_HAIKU_MODEL` names a model of the key
 for Claude Code's requests to its small model. `/status` in Claude Code
 shows the base URL that it uses.
 
-In a run of 2026-12-07, Claude Code 2.1.221 sent
+In a run of 2026-12-07 with an earlier version of the proxy, Claude Code 2.1.221 sent
 `Accept-Encoding: gzip, deflate, br, zstd`, which the proxy clears, and
 used prompt caching on every request, so that most of its input tokens
 were cache writes and cache reads. In `claude -p` with
@@ -397,7 +397,7 @@ of the proxy is above it. Codex reads its list of models from
 `{base_url}/models` in a format of its own, not in that of the Models API
 which the reference proxy answers for Claude Code.
 
-In a run of 2026-12-07, Codex CLI 0.174.0 worked with the provider block
+In the same run of 2026-12-07, Codex CLI 0.174.0 worked with the provider block
 as written. It sent `Accept-Encoding: zstd,gzip`, which the proxy clears
 as well, and no `GET /v1/models`. `codex exec` in a directory outside a
 git repository needs `--skip-git-repo-check`. Codex sends a failed request
