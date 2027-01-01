@@ -1949,7 +1949,7 @@ job (run
 and on 2026-12-27 the first of two jobs reached the limit (run
 [52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)).
 What a job does before the tests (it builds
-OpenSSL, mruby and nginx) took 3 to 10 minutes in the runs of these days,
+OpenSSL, mruby and nginx) took 3 to 10 minutes in runs of 2026-12-26 and 2026-12-27,
 and the build of `ngx_otel_module` 7 to 8 more in each job of the cell that has
 it ([OpenTelemetry](#opentelemetry)).
 
@@ -4745,7 +4745,7 @@ above). In 15 runs of the job on pull requests to `next` (2026-11-09 and
 10, 16 scenarios each), every row was `ok`, the largest change 0.60%
 without GC (`responses_stream_plain_50`). In 28 runs on the pull requests that
 were merged into `master` from 2026-10-19 to 2026-11-24 (14 scenarios each; 23 of
-them changed `src/`, `mrbgems/`, `mruby/` or `build_config.rb`), every row was `ok`;
+the pull requests changed `src/`, `mrbgems/`, `mruby/` or `build_config.rb`), every row was `ok`;
 the largest change in either direction was -0.62% without GC
 (`proxy_stream_plain_50`, 57543 to 57186 Ir per request).
 "Design principles" in
