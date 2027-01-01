@@ -311,8 +311,7 @@ release notes as a behavior change.
   run locally, its reason is written here, and the proposal to add it
   gives that reason (the end of this item). CI is not packed with so many checks that a
   run takes tens of minutes, and what ran locally is not repeated in CI
-  beyond that spread and the exception of the published text above (the decisions of 2026-10-31, 2026-11-02 and
-  2026-11-12 in "Decisions" of `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
+  beyond that spread and the exception of the published text above. So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/`, and
   `site.yml` runs on the push to `next`, where it builds, checks without a
   browser, deploys and checks the published site ("Site CI" in
@@ -335,7 +334,7 @@ release notes as a behavior change.
   the smallest set of jobs that the change needs ("Which jobs a run
   starts" in `docs/test/README.md`). A change of the code runs four cells
   of the build matrix, and every cell runs in the scheduled run and in the
-  check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
+  check before a release:
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
   code or the tests runs nginx 1.31.11 with the static module, 1.30.9 with the
@@ -453,8 +452,7 @@ A PR is merged, with a merge commit, when all of these hold:
    (one of them in each output is enough, since the build runs the tests
    on the code). An overlap of `docs`, `site`, `examples` or `workflows`
    alone runs nothing again, because CI is not relied on for what runs
-   locally (the decision and its reason are in "Decisions" of
-   `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
+   locally: the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
    and `examples`, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
