@@ -40,7 +40,9 @@
   takes the commits of a pull request out of the history. The list of the
   rulesets in `docs/DEVELOPMENT.md` and its Japanese page say so (#1161).
 - Open pull requests: the one that brings this text,
-  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158).
+  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158), and the draft
+  [#1169](https://github.com/matsumotory/ngx_mruby/pull/1169), after which the
+  documents give a reason in place of pointing at "Decisions" of this file.
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
