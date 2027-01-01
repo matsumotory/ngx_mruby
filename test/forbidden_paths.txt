@@ -9,6 +9,12 @@
 # lets it pass, and a path that matches no line passes. Blanks around a line
 # are ignored; empty lines and lines that start with "#" are comments.
 #
+# A line that starts with "+" is a pattern of files that fail also when only
+# an earlier commit has them, whatever is found in them: they hold secrets, or
+# information about a machine or the work that has no shape to look for. A
+# file of another pattern that a later commit removes fails only for what it
+# holds or for its size.
+#
 # Patterns here must be generic: no names of other projects, people or
 # hosts.
 
@@ -17,11 +23,11 @@
 # repository. The rules below still apply to the exceptions. The last line
 # fails a .claude/ below another .claude/, such as the .claude/skills/ of a
 # worktree copied into .claude/worktrees/.
-(^|/)\.claude/
++(^|/)\.claude/
 !(^|/)\.claude/settings\.json$
 !(^|/)\.claude/commands/
 !(^|/)\.claude/skills/
-(^|/)\.claude/(.*/)?\.claude/
++(^|/)\.claude/(.*/)?\.claude/
 
 # Build directories: test.sh builds in build/ (build_dynamic/ for dynamic
 # modules), the soak test and the performance comparison of next in
@@ -49,20 +55,21 @@
 (^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
 (^|/)tags$
 
-# Logs
+# Logs. The one of ./configure has the name of the host.
 \.log$
++(^|/)config\.log$
 
 # Environment files
-(^|/)\.env$
-(^|/)\.env\.
++(^|/)\.env$
++(^|/)\.env\.
 
 # Private key material
-\.pem$
-\.key$
-\.p12$
-\.pfx$
-\.gpg$
-(^|/)id_(rsa|dsa|ecdsa|ed25519)$
++\.pem$
++\.key$
++\.p12$
++\.pfx$
++\.gpg$
++(^|/)id_(rsa|dsa|ecdsa|ed25519)$
 
 # Editor and OS leftovers
 (^|/)\.DS_Store$
@@ -77,7 +84,8 @@
 (^|/)__pycache__/
 \.pyc$
 
-# Core dumps, and valgrind's vgcore.<pid>
-(^|/)core$
-(^|/)core\.[0-9]+$
-(^|/)vgcore\.
+# Core dumps, and valgrind's vgcore.<pid>: the memory of a process, with its
+# environment
++(^|/)core$
++(^|/)core\.[0-9]+$
++(^|/)vgcore\.

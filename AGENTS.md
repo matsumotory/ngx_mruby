@@ -653,10 +653,11 @@ are published, and copies of them remain after an edit or a deletion.
   commit held content that must not be public, and nothing more specific,
   whatever the content was: a record that leaves out its reason only for a
   vulnerability that is not published would point to it.
-  `test/check_added_files.sh` also fails for a file with a path of
-  `test/forbidden_paths.txt` that one commit adds and a later one removes:
-  when nothing in the file has to be kept from view, leave the commits as
-  they are and ask the owner.
+  For a file with a path of `test/forbidden_paths.txt` that one commit adds
+  and a later one removes, `test/check_added_files.sh` fails only when the
+  file holds such content or is of a kind that can hold it, or when it makes
+  every later clone larger by more than a limit. Then ask the owner. It names
+  any other such file and passes: leave the commits as they are.
 
 ## Session handoff
 
@@ -807,7 +808,11 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `mrbgems/v2-build.rb`, a `README.md` or an `mrbgem.rake` of `mrbgems/`,
   `test/gem_heads.sh` or `.github/workflows/gem-heads.yml`, and `sh
   test/gem_commits_test.sh` ("Testing the versions of the gems" there), which
-  no CI job runs, when it touches `mrbgems/v2-build.rb` or updates `mruby/`.
+  no CI job runs, when it touches `mrbgems/v2-build.rb` or updates `mruby/`,
+  and `sh test/check_added_files_test.sh` ("Files that do not belong in the
+  repository" there), which no CI job runs either, when it touches
+  `test/check_added_files.sh`, `test/forbidden_paths.txt` or
+  `.github/scripts/check_public_text.py`.
   The oldest
   nginx of the build matrix is the oldest version of the list
   `NGINX_VERSION` of `full_matrix` in `.github/workflows/test.yml` (now
