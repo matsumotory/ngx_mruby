@@ -11,8 +11,9 @@
 #
 # A line that starts with "+" is a pattern of files that fail also when only
 # an earlier commit has them, whatever is found in them: they hold secrets, or
-# information about a machine or the work that has no shape to look for. A
-# file of another pattern that a later commit removes fails only for what it
+# information about a machine or the work that has no shape to look for. Such
+# a line decides over the patterns after it; only an exception after it takes
+# it back. A file of another pattern that a later commit removes fails only for what it
 # holds or for its size.
 #
 # Patterns here must be generic: no names of other projects, people or
@@ -50,8 +51,10 @@
 ^\.mruby_version$
 ^\.openssl_([a-z]+_done|options)$
 
-# Vagrant's machine state, and the tag files of GNU Global and ctags
-(^|/)\.vagrant/
+# Vagrant's machine state, with the key and the id of the machine
++(^|/)\.vagrant/
+
+# The tag files of GNU Global and ctags
 (^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
 (^|/)tags$
 
@@ -62,6 +65,7 @@
 # Environment files
 +(^|/)\.env$
 +(^|/)\.env\.
++(^|/)\.env~$
 
 # Private key material
 +\.pem$
@@ -71,9 +75,10 @@
 +\.gpg$
 +(^|/)id_(rsa|dsa|ecdsa|ed25519)$
 
-# Editor and OS leftovers
+# Editor and OS leftovers. A swap file of Vim has the names of the user and
+# the host.
 (^|/)\.DS_Store$
-\.swp$
++\.swp$
 ~$
 \.orig$
 \.rej$

@@ -215,9 +215,10 @@ BLOB_PATTERNS = [(k, p, fix) for k, p, fix in STAGE1 if k in (SECRET_KIND, PATH_
 # In a binary file, the type and the length of a string can stand right
 # before it and look like one or two letters, as in Python's bytecode. So
 # only three characters of a name before a path make it a part of another
-# path or of a URL.
+# path or of a URL. A name has no control character, which ends a string.
 def _in_binary(pattern):
     text = pattern.pattern.replace(_START, r"(?<![\w.~-]{3})")
+    text = text.replace("[^", r"[^\x00-\x1f\x7f")
     return re.compile(text[2:] if text.startswith(r"\b") else text, re.A)
 
 
@@ -585,6 +586,8 @@ def main(argv=None):
 
     root = git(os.getcwd(), "rev-parse", "--show-toplevel").decode().strip()
     allowed = allowed_emails(root)
+    # A name that the encoding of the output does not have stops nothing.
+    sys.stdout.reconfigure(errors="backslashreplace")
     out = []
     if args.blobs:
         if args.base or args.head or args.all:

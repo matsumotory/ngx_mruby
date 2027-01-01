@@ -20,7 +20,8 @@
 #
 # A path is forbidden when the last line of forbidden_paths.txt (next to this
 # script) that it matches is a pattern, not an exception (a line starting
-# with "!"). A file of the first list fails when its path is forbidden, or
+# with "!"). A pattern that starts with "+" (below) decides over the patterns
+# after it, and only an exception after it takes it back. A file of the first list fails when its path is forbidden, or
 # when it is empty (0 bytes) and its name is not .gitkeep or .keep.
 #
 # A file with a forbidden path that only the second list has is not in HEAD,
@@ -154,12 +155,20 @@ fi
 # or T. The files that the change adds come first, then the files that only
 # its commits add, each path once. Each line of the list is "<mode> <blob id>
 # <1 when the change adds it, else 0> <the oldest commit that adds it, or ->
-# <the blobs that the commits give it, with commas, or -><TAB><path>". The
-# id of a submodule entry is that of a commit, which has no content here.
+# <the blobs that the commits give it, with commas, or -> <1 when HEAD has it,
+# else 0><TAB><path>". HEAD can have a path that the change does not add: one
+# of BASE that was removed and added again. The id of a submodule entry is
+# that of a commit, which has no content here.
+at_head=$(git -c core.quotePath=false ls-tree -r --full-tree "$head") || {
+  echo "$me: git ls-tree $head failed" >&2
+  exit 2
+}
 list=$({
+  printf '%s\n' "$at_head"
   printf '%s\n' "$raw"
   printf '%s\n' "$log"
 } | LC_ALL=C awk -F "$tab" '
+  /^[0-7]/ { at_head[substr($0, length($1) + 2)] = 1; next }
   /^commit / { c = substr($0, 8); next }
   /^:/ {
     p = substr($0, length($1) + 2)
@@ -176,7 +185,7 @@ list=$({
   }
   END {
     for (i = 1; i <= n; i++)
-      printf "%s %s %s %s %s\t%s\n", mode[i], blob[i], added[i], by[i], all[i], path[i]
+      printf "%s %s %s %s %s %d\t%s\n", mode[i], blob[i], added[i], by[i], all[i], (path[i] in at_head), path[i]
   }') || {
   echo "$me: awk failed" >&2
   exit 2
@@ -196,12 +205,13 @@ while IFS= read -r line; do
   added=$3
   by=$4
   versions=$5
+  has=$6
   case $path in
     \"*\") name=${path#\"}; name=${name%\"} ;;
     *) name=$path ;;
   esac
   count=$((count + 1))
-  eval "path_$count=\$path; added_$count=\$added; by_$count=\$by; versions_$count=\$versions"
+  eval "path_$count=\$path; added_$count=\$added; by_$count=\$by; versions_$count=\$versions; has_$count=\$has"
   names="$names$name
 "
   if [ "$added" = 1 ]; then
@@ -222,7 +232,7 @@ LIST
 
 # Each line of the pattern file, in order, becomes the deciding line of the
 # paths it matches: decided_<n> holds the number of the last line that the
-# n-th path matched.
+# n-th path matched, or that of a "+" line with only patterns after it.
 lineno=0
 npat=0
 while read -r pat || [ -n "$pat" ]; do
@@ -261,6 +271,11 @@ while read -r pat || [ -n "$pat" ]; do
         exit 2
         ;;
     esac
+    if [ "$kind" = pattern ]; then
+      eval "before=\${decided_$n:-}"
+      [ -z "$before" ] || eval "before=\$kind_$before"
+      [ "$before" != secret ] || continue
+    fi
     eval "decided_$n=\$npat"
   done <<HITS
 $hits
@@ -281,7 +296,7 @@ kept=
 i=0
 while [ "$i" -lt "$count" ]; do
   i=$((i + 1))
-  eval "path=\$path_$i; added=\$added_$i; by=\$by_$i; versions=\$versions_$i"
+  eval "path=\$path_$i; added=\$added_$i; by=\$by_$i; versions=\$versions_$i; has=\$has_$i"
   eval "decided=\${decided_$i:-}; empty=\${empty_$i:-}"
   if [ "$by" = - ]; then
     from=
@@ -290,7 +305,7 @@ while [ "$i" -lt "$count" ]; do
   fi
   if [ -n "$decided" ]; then
     eval "kind=\$kind_$decided; pat=\$pat_$decided; line=\$line_$decided"
-    if [ "$kind" = pattern ] && [ "$added" = 0 ]; then
+    if [ "$kind" = pattern ] && [ "$has" = 0 ]; then
       echo "$path: only in the history$from; its path matches '$pat' ($pattern_file:$line)"
       nkept=$((nkept + 1))
       while [ "$versions" != - ]; do
@@ -304,7 +319,7 @@ while [ "$i" -lt "$count" ]; do
     elif [ "$kind" != exception ]; then
       echo "$path: matches the forbidden pattern '$pat' ($pattern_file:$line)$from"
       failed=$((failed + 1))
-      [ "$added" = 1 ] || in_history=$((in_history + 1))
+      [ "$has" = 1 ] || in_history=$((in_history + 1))
     fi
   fi
   if [ -n "$empty" ]; then
@@ -314,14 +329,19 @@ while [ "$i" -lt "$count" ]; do
 done
 
 if [ -n "$kept" ]; then
-  # The size of a pack with the contents that neither BASE nor HEAD has. In a
-  # clone without contents, git pack-objects fetches all of them at once.
-  trees=$(git ls-tree -r "$base" && git ls-tree -r "$head") || {
-    echo "$me: git ls-tree failed" >&2
+  # In a clone without contents, git pack-objects fetches all that it is given
+  # at once, and git cat-file, which the scan below uses, one at a time.
+  printf '%s' "$kept" | cut -f 1 | git pack-objects --stdout -q >/dev/null || {
+    echo "$me: git pack-objects failed" >&2
+    exit 2
+  }
+  # The size of a pack with the contents that neither BASE nor HEAD has.
+  at_base=$(git ls-tree -r --full-tree "$base") || {
+    echo "$me: git ls-tree $base failed" >&2
     exit 2
   }
   new=$({
-    printf '%s\n' "$trees"
+    printf '%s\n' "$at_base" "$at_head"
     printf '%s' "$kept"
   } | LC_ALL=C awk '
     length($1) == 6 { have[$3] = 1; next }
@@ -329,7 +349,7 @@ if [ -n "$kept" ]; then
   if [ -n "$new" ]; then
     # The exit status of git goes past wc, and comes first.
     size=$({ {
-      printf '%s\n' "$new" | git pack-objects --stdout -q
+      printf '%s\n' "$new" | git -c pack.compression=-1 pack-objects --stdout -q
       echo "$?" >&3
     } | wc -c; } 3>&1)
     set -- $size
@@ -343,10 +363,12 @@ if [ -n "$kept" ]; then
       in_history=$((in_history + 1))
     fi
   fi
+  # Python also exits with 1 after an error that it does not expect, but
+  # without a finding.
   found=$(printf '%s' "$kept" | python3 -B "$content_check" --blobs -)
-  case $? in
+  case $?$found in
     0) ;;
-    1)
+    1?*)
       printf '%s\n' "$found"
       n=$(printf '%s\n' "$found" | wc -l)
       failed=$((failed + n))

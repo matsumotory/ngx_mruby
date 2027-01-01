@@ -480,12 +480,17 @@ only when the history must not take it:
 - Its pattern starts with `+` in `test/forbidden_paths.txt`. Files of these
   kinds hold secrets, or information that has no shape to look for: `.env`
   files, key material, core dumps (the memory of a process), `config.log`
-  (the name of the host) and what is under `.claude/`.
+  (the name of the host), the swap files of Vim (the names of the user and
+  the host), and what is under `.claude/` or `.vagrant/`.
 - A version of it, the one that was added or a later one, holds a secret or a
   local absolute path. The contents are read with the patterns of
   [Public text](#public-text) (`check_public_text.py --blobs`), those of
   binary files too: Python's bytecode, for example, has the path of its
-  source. What is compressed in a file is not seen.
+  source. What is compressed in a file, or written in UTF-16, is not seen.
+  A local path fails here, while [Public text](#public-text) only prints one
+  in a line that a later commit removes. Such a line is often an example or a
+  command in a text, which was then written in another way. In a file of a
+  forbidden path, a tool wrote the path of the machine that it ran on.
 - All such files together add more than 1 MiB to every clone
   (`history_limit` in the script). What counts is the size of a pack with
   the contents that neither the base nor the head has, so a log that
@@ -534,8 +539,8 @@ change.
 `test/forbidden_paths.txt` holds one POSIX extended regular expression (as
 `grep -E` reads it) per line, matched against the path from the top of the
 repository. A line that starts with `+` is a pattern of files that fail also
-when a later commit removes them (above). A line that starts with `!` is an
-exception, and the last line
+when a later commit removes them (above), and it decides over the patterns
+after it. A line that starts with `!` is an exception. Otherwise the last line
 that a path matches decides, as in `.gitignore`: `.claude/skills/a/SKILL.md`
 matches `+(^|/)\.claude/` and then the exception `!(^|/)\.claude/skills/`, so
 it passes, while `.claude/skills/a/.DS_Store` also matches `(^|/)\.DS_Store$`
