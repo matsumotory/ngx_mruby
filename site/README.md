@@ -445,9 +445,9 @@ push to `next`.
 ## Deployment and previews
 
 - `.github/workflows/site.yml` on `next` runs on every push to `next` and
-  on `workflow_dispatch`, not on pull requests, because since
-  2026-11-02 CI is not relied on for what runs locally ("Decisions"
-  of `docs/HANDOFF.md`), and the author of a pull request that touches
+  on `workflow_dispatch`, not on pull requests, because CI is not relied
+  on for what runs locally ("Branches and pull requests" in
+  `AGENTS.md`), and the author of a pull request that touches
   `site/`, `docs/` or `examples/` runs `npm run check:ci` in `site/`,
   which runs the checks of the build job and every browser check ("Site
   CI" in `docs/test/README.md`; for the home pages alone, `npm run

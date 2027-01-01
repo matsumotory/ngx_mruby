@@ -647,6 +647,11 @@ title and the description of the pull request. A merge commit keeps the commits
 of the pull request as they were made and reviewed, with their messages. A squash
 makes one commit of them, and a rebase makes new ones in their place.
 
+`GITHUB_TOKEN` can only read by default, and GitHub Actions cannot approve a
+pull request. A workflow that writes asks for that permission itself. Together
+with the rulesets, this keeps an account that has write access and is not an
+administrator's from changing `master` or `next` alone.
+
 ### Conditions
 
 The owner checks that all of these hold and gives the go before step 1:
