@@ -665,26 +665,37 @@ repository, so that the work can be continued from the repository alone.
 
 How it is kept:
 
-- `docs/HANDOFF.md` on `next` records the state of the work: the heads of
-  the branches, the open PRs and their stage, the decisions with their
-  dates, reasons and the place where each will be written, the work in
-  progress, and the queue. The heads and stages are a snapshot as of the
-  date in its heading; check them with `git` and `gh` before you act on
+- `docs/HANDOFF.md` on `next` records the state of the work as it is now,
+  and nothing older: the heads of the branches, the latest release of each
+  line with its check, the open PRs, the work in progress, and the queue
+  with what each item waits for. The heads and the PRs are a snapshot as of
+  the date in its heading; check them with `git` and `gh` before you act on
   them.
-- A PR with base `next` updates the file in the same PR when it changes
-  what the file records, its own row and the item of the queue that it
-  finishes included. A PR with base `master` cannot, because the file is
-  only on `next`: after the merge, the session that merged it updates the
-  file in a small PR to `next`, or in the merge of `master` into `next` if
+- What is finished leaves the file in the PR that finishes it: an item of
+  the queue, the work in progress, the PRs that are merged. A new release
+  replaces the record of the one before it on its line. The PRs, the
+  release notes and `git log` keep the history. A file that keeps it as
+  well grows until nobody can read it before the work starts (it had
+  460 KB on 2027-01-01), and PRs that all add to it conflict with each
+  other.
+- A PR with base `next` updates the file in the same PR when it starts,
+  changes or finishes an item of the queue or the work in progress. A PR
+  that does neither leaves the file alone: its own merge and the new heads
+  are in `git` and `gh`, and are written down with the next change of the
+  file. A PR with base `master` cannot update it, because the file is
+  only on `next`: after the merge, the session that merged it makes such a
+  change in a small PR to `next`, or in the merge of `master` into `next` if
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
-- It records state. The rules live in this file and in the plan
-  (`docs/proposals/v3-plan.md` on `next`). A decision that the owner
-  adopted and that is not written there yet is recorded in
-  `docs/HANDOFF.md` with its date. It
+- A decision is written, with its date and its reason, in the document that
+  it concerns, by the PR that carries it out: this file, the plan
+  (`docs/proposals/v3-plan.md` on `next`), the guide or `site/DESIGN.md`. A
+  decision that no PR can write there yet is an item of the queue, which
+  names that place. It
   holds over an older text here until a PR writes it here, but only when
-  its row records an adopted decision, its date, scope, rationale and
-  constraints, and the older rule it replaces. Link public evidence when
+  the item records an adopted decision, its date, scope, rationale and
+  constraints, and the older rule it replaces; the PR that writes it
+  removes the item. Link public evidence when
   available. Label proposals separately; a proposal changes no rule.
 - The proposals of `docs/proposals/` are on `next` only, and their rules
   are in "Proposals" of `AGENTS.md` on `next`. Their weekly report runs
