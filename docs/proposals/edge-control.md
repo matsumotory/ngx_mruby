@@ -61,7 +61,7 @@ This table is the ledger of the AI uses of v3. Sessions choose the next work
 from it: first the rows at `designing`, then the rows at `direction`, and a
 feature of [the v3 plan](v3-plan.md) is taken up for the uses that need it
 (the `serves:` notes on its rows). The queue of [docs/HANDOFF.md](../HANDOFF.md)
-copies these rows; when the two disagree, this table holds.
+links this table and does not copy its rows.
 
 Status, for the use case as a whole:
 

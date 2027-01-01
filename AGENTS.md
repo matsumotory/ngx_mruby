@@ -955,8 +955,8 @@ How it is kept:
   with the head and base, completed work, commands and results tied to
   commits, checks still running or not run, unresolved decisions or
   blockers, and the next concrete step. Link to existing review/CI evidence
-  instead of copying raw logs. Update HANDOFF as above when the queue or
-  state changes; do not make another private handoff file the only record.
+  instead of copying raw logs. Update HANDOFF as above when its queue or
+  the work in progress changes; do not make another private handoff file the only record.
 - Working documents and handoffs, public or private, state intent, rationale,
   technical constraints and decisions. Do not quote conversations or use
   attribution to justify a conclusion; assess its meaning against the evidence.
