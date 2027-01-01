@@ -636,8 +636,9 @@ are published, and copies of them remain after an edit or a deletion.
   protects, which records it loses, and whether another way is enough. After
   that, rewrite only the commits that need it, push with
   `--force-with-lease=<branch>:<the head that was read>` if they were
-  pushed, and record in the PR that the history was rewritten and why,
-  without the content. `test/check_added_files.sh` also fails for a
+  pushed, and record in the PR that the history was rewritten. Give the
+  reason, without the content, only when it discloses nothing: no public
+  text says that a vulnerability that is not published was the reason. `test/check_added_files.sh` also fails for a
   file that one commit adds and a later one removes, and offers a rebase or
   a squash: when nothing in the file has to be kept from view, leave the
   commits as they are and ask the owner.
