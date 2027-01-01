@@ -4543,38 +4543,30 @@
 
 ## How to use this file
 
-This file records where the work on ngx_mruby stands, so that any session,
-clone or contributor can continue it: the open pull requests, the decisions
-that are not written down elsewhere yet, the work in progress and the queue.
+This file records where the work on ngx_mruby stands now, so that any session,
+clone or contributor can continue it: the heads of the branches, the latest
+release of each line, the open pull requests, the work in progress, and the
+queue with what each item waits for. It is short enough to be read as a whole
+before work starts.
 
-- It records state, not rules. The rules are in [AGENTS.md](../AGENTS.md).
-  The plan for v3 and the decisions about it are in
-  [docs/proposals/v3-plan.md](proposals/v3-plan.md). Where this file
-  disagrees with them, they win, with the one exception that AGENTS.md
-  "Session handoff" sets: a dated row under "Decisions" holds over their
-  older text until a pull request writes it there, but only when the row
-  records an adopted decision, its date, scope, rationale and constraints,
-  and the older rule it replaces. Proposals are labeled separately and
-  change no rule.
-- A decision of the owner that is not written there yet is recorded under
-  "Decisions", in short, with its date, rationale, technical constraints and the
-  place where it will be written. Where the sessions apply a decision with
-  a procedure of their own, the row names that procedure separately.
-- A pull request on `next` updates this file in the same pull request when
-  it changes what the file records, its own row and the queue item that it
-  finishes included. A pull request on `master` cannot, because the file is
-  only on `next`: the session that merged it into `master` opens a small
-  pull request on `next` that updates the file, or updates the file in the
-  merge of `master` into `next` if that comes first. A release is recorded
-  in the same way by the first session that finds its tag missing here.
-  Link pull requests and issues instead of copying their text.
-- Remove an item when its pull request is merged or closed, when its issue
-  is closed, or when it is written in the place that its row names. The
-  pull requests and issues keep the history (see the `gh` commands below).
+- It records state, not rules and not decisions. The rules are in
+  [AGENTS.md](../AGENTS.md), the plan for v3 is
+  [docs/proposals/v3-plan.md](proposals/v3-plan.md), and a decision is written
+  in the document that it concerns. "Session handoff" in AGENTS.md says when
+  this file changes, and what happens to a decision that cannot be written in
+  its place yet.
+- What is finished leaves this file in the pull request that finishes it, and a
+  new release replaces the record of the one before it on its line. The pull
+  requests, the release notes and `git log` keep the history.
+- Until 2027-01-01, this file also kept every decision and every merged pull
+  request since October 2026. Documents of that time, such as the archived
+  proposals, name "Decisions" of this file: they mean
+  [that version](https://github.com/matsumotory/ngx_mruby/blob/86fdc6426933707744071468d8867540c2299b32/docs/HANDOFF.md)
+  (`git show 86fdc642:docs/HANDOFF.md`).
 - The file lives on `next`. From a checkout of another branch, read it with
   `git fetch origin next` and `git show origin/next:docs/HANDOFF.md`.
 - The statements about branches, pull requests and issues were checked with
-  `gh` and `git` at the time in the next heading. Check them again before
+  `gh` and `git` at the time in the heading above. Check them again before
   you act on them: other sessions merge pull requests all the time.
 
 ## Decisions
