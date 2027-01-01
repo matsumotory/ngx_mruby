@@ -342,9 +342,9 @@ four:
   can create them, so that a name such as `v2.8.2` always means the tag.
 
 The settings of the repository allow a merge commit only, too, and give it the
-title and the description of the pull request. A squash or a rebase would take
-the commits of the pull request, and the reasons in them, out of the history of
-`master` and `next`.
+title and the description of the pull request. A merge commit keeps the commits
+of the pull request as they were made and reviewed, with their messages. A squash
+makes one commit of them, and a rebase makes new ones in their place.
 
 ### Conditions
 
