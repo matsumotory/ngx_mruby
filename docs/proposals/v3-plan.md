@@ -51,8 +51,8 @@ decisions.
 
 ## 2. Starting point
 
-The code, build, tests, documentation and users of v2.7.0, from which the plan
-started, are in
+The code, build, tests, documentation and users of `master` shortly after
+v2.7.0, from which the plan started, are in
 [section 2 of an earlier version](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#2-where-ngx_mruby-stands-2026-10-03).
 The users were blocked by builds that broke on new nginx and OS releases, by
 builds that were not reproducible, and by behavior under long-running load, not
@@ -224,7 +224,9 @@ All claims below were checked against the cited page on 2026-10-03.
 ## 4. What is left, by pillar
 
 A row stands here while something of it is left. What is built is described in
-the documentation that the top of this file names.
+the documentation that the top of this file names. Nothing that is left here
+holds back v3.0.0: its conditions are in
+[Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
 
 Compatibility impact uses four values: **none** (internal), **additive**
 (new API or directive, old ones unchanged), **behavior** (same API, different
@@ -250,7 +252,7 @@ this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Non-blocking socket API on the nginx event loop with a per-worker connection pool (Redis, HTTP APIs, certificate stores). Evaluate mruby 4.0 `mruby-task` with an nginx HAL versus extending the Fiber design. This is the prerequisite for Redis, external auth and certificate lookup; until it exists, the reuse of connections belongs to the gem of the client. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | additive | 3.5 |
-| `Nginx::SSL`: keep for lookups nginx variables cannot express (external stores, tenant logic, ECH outer SNI); chain with nginx's own `cert_cb` or reject the combination at config time; add an in-process certificate cache with TTL; verify behaviour under ECH. | additive | 3.1, 3.4 |
+| `Nginx::SSL`: keep for lookups nginx variables cannot express (external stores, tenant logic, ECH outer SNI); chain with nginx's own `cert_cb` or reject the combination at config time; add an in-process certificate cache with TTL; verify behaviour under ECH. | additive; behavior where the combination is rejected | 3.1, 3.4 |
 | Redis on the new socket API. mruby-redis, which blocks its worker, is in the default build, pinned in `build_config.rb.lock`. | additive | |
 | Read-only TLS facts for Ruby (`$ssl_curve`, ECH status, protocol). | additive | 3.4 |
 | stream: `preread` and `content` phase handlers, variables, SNI-based routing; stream APIs share their implementation with HTTP through the common layer. | additive / behavior | |
@@ -281,13 +283,14 @@ release.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Generated reference: directives extracted from `ngx_command_t` tables and checked against prose in CI; Ruby API from YARD + yard-mruby; C API from Doxygen. | none | 3.6 |
+| Examples in place of `auto-ssl`: nginx-acme for fixed names, and an external ACME client with a lookup of its certificates in a store for names that come on demand. [The certificate lookup guide](../guides/certificate-lookup.md) has the lookup from files that are read at the start. | none | 3.1, 3.4 |
 | Introduction video with Remotion (license depends on who produces it) or HyperFrames; form (length, sound, aspect) decided with the owner before production. | none | 3.6 |
 
 ### Pillar G: process
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| semver, pre-release tags, a migration guide that lists every change of behavior and every new requirement, deprecation warnings one release before removal. | none | 3.1 (njs precedent) |
+| Deprecation warnings one release before a removal, beside semver, pre-release tags and a migration guide that lists every change of behavior and every new requirement. | none | 3.1 (njs precedent) |
 
 <a id="agent-proxy-the-v30-use-case"></a>
 
@@ -427,7 +430,7 @@ What is left of the features (step 7 of section 6 is the agent proxy):
 
 | Feature | What it adds for the proxy | Pillar | Impact | Step |
 |---|---|---|---|---|
-| What is left of the SSE event filter ([`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter), designed in [sse-event-filter.md](archive/sse-event-filter.md), whose section 7 says why these parts were left out): the C-side measures of named JSON fields and the count of the characters of text deltas. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The usage of a stream in `access_log` without Ruby, and the characters of text deltas, to estimate the output of a cut stream. | C | additive | 7b |
+| What is left of the SSE event filter ([`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code), designed in [sse-event-filter.md](archive/sse-event-filter.md), whose section 7 says why these parts were left out): the C-side measures of named JSON fields and the count of the characters of text deltas. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The usage of a stream in `access_log` without Ruby, and the characters of text deltas, to estimate the output of a cut stream. | C | additive | 7b |
 | Non-blocking socket API and Redis on it (the Pillar C rows). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Budgets shared by several proxy hosts in an external store. A log handler cannot wait (`Nginx::Async` raises there), so the charges are queued per worker and sent by a worker timer. | C | additive | 7d |
 | Worker timers: a repeating timer per worker, stopped when the worker exits. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Sends the queued charges, and refreshes the local copy of the shared budgets and the key and price tables without a reload. | C | additive | 7d |
 | Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook ([upstream-peer-hook.md](archive/upstream-peer-hook.md)), chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request ([the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0 |
@@ -506,8 +509,8 @@ done. What the others have left:
 4. Default artifact: **dynamic module**; static build documented, not
    released as a binary.
 5. `mruby-redis`: **in the default build, with pinned `hiredis`**.
-6. `auto-ssl`: **removed in v3**, with nginx-acme and store-lookup examples in
-   its place; 2.x keeps it. The reason: `auto-ssl` depends on
+6. `auto-ssl`: **removed in v3**, to be replaced by examples with nginx-acme and
+   with a certificate store (Pillar F); 2.x keeps it. The reason: `auto-ssl` depends on
    `pyama86/mruby-polarssl` (through `pyama86/mruby-acme-client`), which
    is not the owner's gem, has had no commit on its default branch since March
    2017 and does not build on mruby 4, and the ACMEv1
@@ -709,7 +712,9 @@ done. What the others have left:
       request at both lengths ("SSE event
       filter scenarios in the comparison" in `docs/test/README.md`).
       This target holds back no release (section 7, item 17).
-    - One dictionary operation: at most 0.1 H.
+    - One dictionary operation: at most 0.1 H (1,186 Ir). Measured on
+      2026-11-30: 1,010 for `get` and 882 for `incr` ("Shared dictionary
+      scenarios in the comparison" in `docs/test/README.md`).
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
     and its target is set from the sum of its parts once they are measured.
@@ -739,8 +744,9 @@ done. What the others have left:
     than the deadline between events, and leaves `keepalive ... local`
     reusing connections.
   - The reference proxy (`examples/agent-proxy/`) starts in CI and answers
-    the requests of its README; Claude Code and Codex are run against it
-    before the documentation names them as supported clients.
+    the requests of its README; a client is run against it
+    before the documentation names it as supported. Claude Code and Codex were
+    ([the guide](../guides/agent-proxy.md)).
 
 ## 9. Sources
 
