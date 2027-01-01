@@ -38,7 +38,7 @@
 ^mruby/build/
 # The script that the configure script of a library writes there has the name
 # of the host.
-+^(mruby/)?build(_[a-z]+)?/(.*/)?libtool$
++^(mruby/)?build(_[a-z]+)?/(.*/)?libtool(~|\.orig|\.rej)?$
 
 # Files that ./configure (Makefile, config, config.status, config.log,
 # autom4te.cache/, .openssl_options) and the Makefile (mrbgems_config,
@@ -59,31 +59,31 @@
 
 # The tag files of GNU Global and ctags. They name every source file below
 # the directory, also those that git does not track.
-+(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
-+(^|/)tags$
++(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)(~|\.orig|\.rej)?$
++(^|/)tags(~|\.orig|\.rej)?$
 
 # Logs. The one of ./configure has the name of the host.
 \.log$
-+(^|/)config\.log$
++(^|/)config\.log(~|\.orig|\.rej)?$
 
 # Environment files
 +(^|/)\.env$
 +(^|/)\.env\.
 +(^|/)\.env~$
 
-# Private key material
-+\.pem$
-+\.key$
-+\.p12$
-+\.pfx$
-+\.gpg$
-+(^|/)id_(rsa|dsa|ecdsa|ed25519)$
+# Private key material, and the copies that editors and patch leave of it
++\.pem(~|\.orig|\.rej)?$
++\.key(~|\.orig|\.rej)?$
++\.p12(~|\.orig|\.rej)?$
++\.pfx(~|\.orig|\.rej)?$
++\.gpg(~|\.orig|\.rej)?$
++(^|/)id_(rsa|dsa|ecdsa|ed25519)(~|\.orig|\.rej)?$
 
-# Editor and OS leftovers. A swap file of Vim has the names of the user and
-# the host. .DS_Store has the names of the files of its directory in UTF-16,
+# Editor and OS leftovers. A swap file of Vim (.swp, then .swo, .swn and
+# so on) has the names of the user and the host. .DS_Store has the names of the files of its directory in UTF-16,
 # and Thumbs.db small copies of its pictures with their names.
 +(^|/)\.DS_Store$
-+\.swp$
++\.sw[g-p]$
 ~$
 \.orig$
 \.rej$
