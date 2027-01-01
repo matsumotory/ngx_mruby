@@ -5,6 +5,7 @@ in AGENTS.md).
     python3 .github/scripts/check_public_text.py BASE HEAD [--title-file F] [--body-file F]
     python3 .github/scripts/check_public_text.py BASE HEAD --event-file F
     python3 .github/scripts/check_public_text.py --all
+    python3 .github/scripts/check_public_text.py --blobs F
 
 With BASE and HEAD, it reads:
 
@@ -26,6 +27,12 @@ With BASE and HEAD, it reads:
 With --all, it reads every file that git tracks, outside mruby/,
 dependence/ and configure and outside binary files, with the patterns of stage 1. That
 shows whether a pattern matches text that the rules allow.
+
+With --blobs, it reads the contents of files that the repository holds as
+blobs, binary files too, for secrets and local absolute paths. Each line of
+F (- is the standard input) is the id of a blob, a tab and the name to print
+for it. test/check_added_files.sh uses it for files that only an earlier
+commit has.
 
 Stage 1 is for every public text: secrets, local absolute paths, e-mail
 addresses, and wording that names who decided something. Stage 2 is for
@@ -199,6 +206,23 @@ STAGE2 = [
 ]
 
 EMAIL_KIND = "e-mail address"
+PATH_KIND = "local path"
+
+# The patterns for the content of a whole file (--blobs).
+BLOB_PATTERNS = [(k, p, fix) for k, p, fix in STAGE1 if k in (SECRET_KIND, PATH_KIND)]
+
+
+# In a binary file, the type and the length of a string can stand right
+# before it and look like one or two letters, as in Python's bytecode. So
+# only three characters of a name before a path make it a part of another
+# path or of a URL. A name has no control character, which ends a string.
+def _in_binary(pattern):
+    text = pattern.pattern.replace(_START, r"(?<![\w.~-]{3})")
+    text = text.replace("[^", r"[^\x00-\x1f\x7f")
+    return re.compile(text[2:] if text.startswith(r"\b") else text, re.A)
+
+
+BINARY_PATTERNS = [(k, _in_binary(p), fix) for k, p, fix in BLOB_PATTERNS]
 
 
 def allowed_emails(root):
@@ -514,6 +538,33 @@ def scan_all(root, allowed, out):
         scan_text(data.decode("utf-8", "replace"), path, STAGE1, allowed, out)
 
 
+def scan_blobs(root, lines, out):
+    """Each of the lines is the id of a blob, a tab and a name. A name is
+    printed once for each kind that one of its blobs holds."""
+    with subprocess.Popen(["git", "-C", root, "cat-file", "--batch"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cat:
+        for line in lines:
+            blob, _, name = line.rstrip(b"\n").partition(b"\t")
+            cat.stdin.write(blob + b"\n")
+            cat.stdin.flush()
+            header = cat.stdout.readline().split()
+            if len(header) != 3 or header[1] != b"blob":
+                sys.stderr.write("check_public_text: %s is not a blob of this repository\n"
+                                 % blob.decode("utf-8", "replace"))
+                sys.exit(2)
+            data = cat.stdout.read(int(header[2]))
+            cat.stdout.read(1)
+            if b"\0" in data:
+                texts, patterns = [data.decode("latin-1")], BINARY_PATTERNS
+            else:
+                texts, patterns = data.decode("utf-8", "replace").splitlines(), BLOB_PATTERNS
+            for text in texts:
+                for kind, _ in scan_line(text, patterns, set()):
+                    finding = "%s: holds a %s" % (name.decode("utf-8", "replace"), kind)
+                    if finding not in out:
+                        out.append(finding)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Check the text that a pull request publishes "
@@ -527,11 +578,28 @@ def main(argv=None):
                              "body of the pull request")
     parser.add_argument("--all", action="store_true",
                         help="read every tracked file with the patterns of stage 1")
+    parser.add_argument("--blobs", metavar="F",
+                        help="read the blobs that the file F lists for secrets and local "
+                             "paths (each line: an id, a tab and a name; - is the standard "
+                             "input)")
     args = parser.parse_args(argv)
 
     root = git(os.getcwd(), "rev-parse", "--show-toplevel").decode().strip()
     allowed = allowed_emails(root)
+    # A name that the encoding of the output does not have stops nothing.
+    sys.stdout.reconfigure(errors="backslashreplace")
     out = []
+    if args.blobs:
+        if args.base or args.head or args.all:
+            parser.error("--blobs takes no BASE and HEAD, and no --all")
+        if args.blobs == "-":
+            scan_blobs(root, sys.stdin.buffer, out)
+        else:
+            with open(args.blobs, "rb") as f:
+                scan_blobs(root, f, out)
+        for line in out:
+            print(line)
+        return 1 if out else 0
     # The lines that only a commit holds, in its message or because a later
     # commit removes them, other than secrets.
     kept = []

@@ -631,6 +631,46 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("docs/a.md, line 1: who decided:", result.stdout)
 
+    def blobs(self, contents):
+        # The output and the exit status of --blobs for files with these
+        # contents, which no commit has to hold.
+        lines = []
+        for path, data in contents.items():
+            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo,
+                                  input=data, check=True, stdout=subprocess.PIPE).stdout
+            lines.append(blob.strip() + b"\t" + path.encode() + b"\n")
+        result = subprocess.run([sys.executable, SCRIPT, "--blobs", "-"], cwd=self.repo,
+                                input=b"".join(lines), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE)
+        return result.stdout.decode().splitlines(), result.returncode
+
+    def test_blobs(self):
+        home = j("/", "home", "/alice/a.py").encode()
+        self.assertEqual(self.blobs({
+            "clean.log": b"cc -I/work/src\n",
+            "path.log": b"one\ncc -I" + home + b"\n",
+            "key.bin": b"\0\xff" + j("AK", "IA", "ABCDEFGH12345678").encode() + b"\0",
+            # Names, addresses and wording are for the lines of a change.
+            "mail.log": j("by alice@", "mruby.", "org").encode(),
+        }), (["path.log: holds a local path", "key.bin: holds a secret"], 1))
+        self.assertEqual(self.blobs({"clean.log": b"ok\n", "empty.log": b""}), ([], 0))
+
+    def test_blobs_with_a_local_path_in_a_binary_file(self):
+        home = j("/", "home", "/alice/a.py").encode()
+        windows = j("C:", chr(92), "Users", chr(92), "alice", chr(92), "a.py").encode()
+        for before in [b"\xfaA", b"zA", b"\xe3\x10\0\0\0", b" "]:
+            for path in [home, windows]:
+                with self.subTest(before=before, path=path[:3]):
+                    self.assertEqual(self.blobs({"a.pyc": b"\0" + before + path + b"\0"}),
+                                     (["a.pyc: holds a local path"], 1))
+        # Two strings, the first of which ends with the directory.
+        two = j("/", "home", "/").encode() + b"\0\x07" + b"/work/a"
+        self.assertEqual(self.blobs({"a.pyc": b"\0" + two + b"\0"}), ([], 0))
+        # A part of a URL or of a path below another directory.
+        for text in [j("https://example.com/", "home", "/alice/"), j("site/src/", "home", "/page/")]:
+            with self.subTest(text=text):
+                self.assertEqual(self.blobs({"a.pyc": b"\0" + text.encode() + b"\0"}), ([], 0))
+
     def test_usage(self):
         self.assertEqual(run([], self.repo).returncode, 2)
 

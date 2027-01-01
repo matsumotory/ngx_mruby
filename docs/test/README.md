@@ -453,7 +453,7 @@ checks two lists of files:
   first parent. A file that one commit adds and a later commit removes stays
   in the history after the merge, so it is checked as well.
 
-A file of either list fails with exit status 1 when it matches a pattern of
+A path is forbidden when it matches a pattern of
 `test/forbidden_paths.txt`: a session directory or the local settings of an AI
 coding agent under `.claude/` (everything there except
 `.claude/settings.json`, `.claude/commands/` and `.claude/skills/`, which also
@@ -464,17 +464,62 @@ that `./configure` or the Makefile writes at the top (`Makefile`, `config`,
 `.openssl_*_done` files, `.openssl_options`), `.vagrant/`, a tag file of GNU Global or ctags, a
 `.log` file, `.env` or `.env.*`, private key material, an editor or OS
 leftover, `node_modules/`, `__pycache__/` or a `.pyc` file, or a core dump. A
-file of the first list also fails when it is empty (0 bytes), unless its name
-is `.gitkeep` or `.keep`. Both lists include submodule entries (gitlinks),
+file of the first list fails with exit status 1 when its path is forbidden,
+or when it is empty (0 bytes), unless its name is `.gitkeep` or `.keep`. Both
+lists include submodule entries (gitlinks),
 whatever the git configuration or `.gitmodules` says about ignoring
 submodules.
 
+A file with a forbidden path that only the second list has was removed again
+by a later commit. No new commit takes it out of the history, and a check
+that failed for it would stay red until the commits are rewritten, which is
+only for content that must not be seen outside ("What public records hold" in
+[AGENTS.md](../../AGENTS.md#what-public-records-hold)). So such a file fails
+only when the history must not take it:
+
+- Its pattern starts with `+` in `test/forbidden_paths.txt`. Files of these
+  kinds hold secrets, or information that has no shape to look for: `.env`
+  files, key material, core dumps (the memory of a process), `config.log`
+  and `libtool` of a build (the name of the host), the swap files of Vim (the names of the user and
+  the host), and what is under `.claude/` or `.vagrant/`. Others list what a
+  directory holds, also the files that git does not track, or hold contents
+  in a form that the check does not read: `.DS_Store` (names in UTF-16),
+  `Thumbs.db` (small copies of pictures, with their names), the tag files of
+  GNU Global and ctags, and `node_modules/.cache/` (often compressed). A copy
+  of a key, of `config.log` or `libtool`, or of a tag file (`~`, `.orig`,
+  `.rej`) fails like the file.
+- A version of it, the one that was added or a later one, holds a secret or a
+  local absolute path. The contents are read with the patterns of
+  [Public text](#public-text) (`check_public_text.py --blobs`), those of
+  binary files too: Python's bytecode, for example, has the path of its
+  source. What is compressed in a file, or written in UTF-16, is not seen.
+  A local path fails here, while [Public text](#public-text) only prints one
+  in a line that a later commit removes. Such a line is often an example or a
+  command in a text, which was then written in another way. In a file of a
+  forbidden path, a tool wrote the path of the machine that it ran on.
+- All such files together add more than 1 MiB to every clone
+  (`history_limit` in the script). What counts is the size of a pack with
+  the contents that neither the base nor the head has, so a log that
+  compresses well, or a file that was moved, adds little. The limit is for
+  the sum, because the history of `next` grew to hundreds of megabytes with
+  pictures of less than 400 kB each. A clone of `master` alone has about
+  11 MB (January 2027), so 1 MiB is a tenth of it.
+
+The script names any other such file with the commit that added it, and the
+exit status stays 0: leave the commits as they are.
+
 The script prints each failing path with the pattern and its line in the
-pattern file, or with "empty file", and with the commit that added it. When
-every file passes, it prints how many files it checked and exits 0. It exits
-2 when the pattern file is missing, a pattern is invalid, a revision is not
-in the repository, the repository is a shallow clone or a git command fails.
-It reads only the pattern file and the git repository.
+pattern file, with "empty file" or with what it holds (never the text
+itself), and with the commit that added it. When every file passes, it prints
+how many files it checked and exits 0. It exits 2 when the pattern file or
+`.github/scripts/check_public_text.py` is missing, a pattern is invalid, a
+revision is not in the repository, the repository is a shallow clone or a git
+command fails. It reads only the pattern file and the git repository, and
+runs `check_public_text.py` with Python 3 for the contents. In a clone without
+the contents of files (`git clone --filter=blob:none`), git fetches those that
+are read. `sh test/check_added_files_test.sh` tests the script in a few
+seconds; run it after a change of the script, the pattern file or
+`check_public_text.py`.
 
 The commits follow first parents only. A merge commit among them is compared
 with its first parent, so the files that its second parent brings in are
@@ -499,9 +544,11 @@ change.
 
 `test/forbidden_paths.txt` holds one POSIX extended regular expression (as
 `grep -E` reads it) per line, matched against the path from the top of the
-repository. A line that starts with `!` is an exception, and the last line
+repository. A line that starts with `+` is a pattern of files that fail also
+when a later commit removes them (above), and it decides over the patterns
+after it. A line that starts with `!` is an exception. Otherwise the last line
 that a path matches decides, as in `.gitignore`: `.claude/skills/a/SKILL.md`
-matches `(^|/)\.claude/` and then the exception `!(^|/)\.claude/skills/`, so
+matches `+(^|/)\.claude/` and then the exception `!(^|/)\.claude/skills/`, so
 it passes, while `.claude/skills/a/.DS_Store` also matches `(^|/)\.DS_Store$`
 further down and fails. Empty lines and lines that start with `#` are
 comments. The patterns must be generic: no names of other projects, people or
@@ -523,13 +570,13 @@ it on disk), or, if it belongs in the repository, change
 `test/forbidden_paths.txt` (for an empty file, the script) in the same pull
 request and say why in its description.
 
-A file that a commit adds and a later commit removes stays in the history,
-and the check goes on failing for the commit that added it. Do not rewrite
-the commits to make it pass: the branch keeps what was done, in the order
-it was done. When the file holds something that must not be public (a
-private key, an `.env` file), revoke that first, then ask the repository's
-owner, without quoting the content, whether the commits are rewritten. For
-any other file, name it and its commit in the pull request and ask the
+When a file fails that only an earlier commit has, the check goes on failing
+for the commit that added it. Do not rewrite the commits to make it pass: the
+branch keeps what was done, in the order it was done. When the file holds
+something that must not be public (a private key, an `.env` file), revoke
+that first, then ask the repository's owner, without quoting the content,
+whether the commits are rewritten. When it fails for its size, or holds
+nothing of the kind, name it and its commit in the pull request and ask the
 owner, as for every condition of "Review and merge" in
 [AGENTS.md](../../AGENTS.md#review-and-merge) that cannot be met.
 
@@ -615,7 +662,8 @@ $ python3 .github/scripts/check_public_text.py origin/master HEAD --body-file "$
 
 It prints nothing and exits with 0 when it finds nothing. `--all` reads
 every tracked file with the first set of patterns, which shows whether a
-pattern matches text that the rules allow. The script and its test use
+pattern matches text that the rules allow. `--blobs` reads the contents of
+files for `test/check_added_files.sh`. The script and its test use
 only the standard library of Python 3.
 
 ## The 2.x pages of the site
