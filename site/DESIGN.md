@@ -658,7 +658,7 @@ goes on by itself.
   picture that is there.
 - **All pixels, and as many all the way.** To change their number in a run does not bring
   the frames in time: an iPhone 17 Pro that got fewer when it was late, and more when it was
-  in time, was late with 4 to 5 % of them all the same. So a device keeps all pixels, also when it is
+  in time, was late with 4 to 5 % of its frames all the same. So a device keeps all pixels, also when it is
   late in a scene, and what it draws there is made lighter. Only one that is late with half
   of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
   draw, by the time that a frame has taken, and no more of them on the way. A phone goes
