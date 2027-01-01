@@ -521,9 +521,26 @@ check_added_files.sh: 2 added file(s) checked between origin/master and HEAD and
 When a file fails, remove it from the change (`git rm --cached <path>` keeps
 it on disk), or, if it belongs in the repository, change
 `test/forbidden_paths.txt` (for an empty file, the script) in the same pull
-request and say why in its description. A file that a commit adds and a later
-commit removes stays in the history: remove it from the commit that added it
-(for example with `git rebase -i`), or squash the commits.
+request and say why in its description.
+
+A file that a commit adds and a later commit removes stays in the history,
+and the check goes on failing for the commit that added it. Do not rewrite
+the commits to make it pass: the branch keeps what was done, in the order
+it was done. When the file holds something that must not be public (a
+private key, an `.env` file), revoke that first, then ask the repository's
+owner, without quoting the content, whether the commits are rewritten. For
+any other file, name it and its commit in the pull request and ask the
+owner, as for every condition of "Review and merge" in
+[AGENTS.md](../../AGENTS.md#review-and-merge) that cannot be met.
+
+To find such a file before it is in a commit, stage the change and check
+the index, which `git write-tree` writes as a tree:
+
+```console
+$ git add -A
+$ sh test/check_added_files.sh HEAD "$(git write-tree)"
+check_added_files.sh: 1 added file(s) checked between HEAD and c4d0e9f158ace7a6a8a55ac1d0195fb55836d1e5, none forbidden or empty
+```
 
 ### Public text
 
