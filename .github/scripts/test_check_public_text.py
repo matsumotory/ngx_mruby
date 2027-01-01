@@ -493,6 +493,52 @@ class CommandTest(unittest.TestCase):
             "docs/a.md, line 1 in commit %s: secret: %s" % (root[:12], cpt.FIX_KEPT_SECRET)],
             result.stdout)
 
+    def test_attributes_do_not_hide_lines(self):
+        # git prints "Binary files differ" for a file with the attribute -diff
+        # or binary, whatever it holds.
+        for attribute in ["-diff", "binary"]:
+            for name in [".gitattributes", "core.attributesFile"]:
+                with self.subTest(attribute=attribute, name=name):
+                    self.git("checkout", "-q", "-B", "topic", self.base)
+                    rule = "*.md %s\n" % attribute
+                    if name == ".gitattributes":
+                        self.write(name, rule)
+                    else:
+                        self.write(".git/attributes-of-the-user", rule)
+                        self.git("config", name, os.path.join(
+                            self.repo, ".git", "attributes-of-the-user"))
+                    self.write("docs/a.md", "key %s\n" % j("sk", "-ant-", "api03-", A20))
+                    self.commit("docs: a")
+                    first = self.git("rev-parse", "HEAD").strip()
+                    self.write("docs/a.md", "see %s\n" % j("/", "Users", "/alice/x"))
+                    self.commit("docs: a, without the line")
+                    result = run([self.base, "HEAD"], self.repo)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [
+                        "docs/a.md, line 1: local path: " + cpt.FIX_PATH,
+                        "docs/a.md, line 1 in commit %s: secret: %s"
+                        % (first[:12], cpt.FIX_KEPT_SECRET)], result.stdout)
+
+    def test_a_binary_file_is_not_read(self):
+        self.write("docs/a.bin", "\0\nkey %s\n" % j("sk", "-ant-", "api03-", A20))
+        self.commit("docs: a binary file")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_settings_of_git_that_change_a_log(self):
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a\n\n" + j("オーナー", "の", "決定"))
+        commit = self.git("rev-parse", "HEAD").strip()
+        for encoding in ["EUC-JP", "UTF-16"]:
+            with self.subTest(encoding=encoding):
+                self.git("config", "i18n.logOutputEncoding", encoding)
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [
+                    "the message of commit %s, line 3: who decided: %s"
+                    % (commit[:12], cpt.FIX_KEPT_MESSAGE)], result.stdout)
+
     def test_lines_of_published_commits_are_not_read(self):
         # A branch that took in master, which next does not have yet: a line
         # that a commit of master adds and a later one removes is published.
@@ -528,9 +574,12 @@ class CommandTest(unittest.TestCase):
         self.git("merge", "-q", "-s", "ours", "--no-commit", "--allow-unrelated-histories", "squash")
         self.git("read-tree", "--prefix=mruby/", "-u", "squash")
         self.git("commit", "-q", "-m", "Update the bundled mruby")
-        result = run([self.base, "HEAD"], self.repo)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout, "")
+        for patterns in ["default", "fixed"]:
+            with self.subTest(patterns=patterns):
+                self.git("config", "grep.patternType", patterns)
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, "")
         # The same lines in the message of another commit turn nothing off.
         self.write("docs/a.md", line)
         self.commit(message)
