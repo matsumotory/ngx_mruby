@@ -315,8 +315,9 @@ jobs:
 
   # Files that do not belong in the repository (docs/test/README.md, "Files
   # that do not belong in the repository"): test/check_added_files.sh fails
-  # when the change, or one of its commits, adds a path that
-  # test/forbidden_paths.txt forbids, or when the change adds an empty file.
+  # when the change adds a path that test/forbidden_paths.txt forbids or an
+  # empty file, and, for such a path that a later commit of the change
+  # removes, when the history must not take the file.
   # A pull request is checked on its merge commit against the base it was
   # merged into, and on its own commits; a push to a branch from the
   # previous tip to the pushed commit. A draft pull request skips it (see
@@ -331,7 +332,10 @@ jobs:
       # history tells which commits of the pull request the base does not have
       # yet, and check_added_files.sh reads names and ids. With the contents,
       # which are hundreds of megabytes since the site has pictures, this step
-      # took from ten seconds to more than five minutes. No later step needs
+      # took from ten seconds to more than five minutes. The script reads the
+      # contents of the few files with a forbidden path that a later commit
+      # removes, with .github/scripts/check_public_text.py, and git fetches
+      # those when they are read. No later step needs
       # the token that actions/checkout would keep (persist-credentials): the
       # fetch of the previous tip of a push reads the public repository without
       # it.
@@ -339,7 +343,9 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-          sparse-checkout: test
+          sparse-checkout: |
+            test
+            .github/scripts
           persist-credentials: false
       - name: Check the added files
         env:

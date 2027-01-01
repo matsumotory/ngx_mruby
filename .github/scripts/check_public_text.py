@@ -5,6 +5,7 @@ in AGENTS.md).
     python3 .github/scripts/check_public_text.py BASE HEAD [--title-file F] [--body-file F]
     python3 .github/scripts/check_public_text.py BASE HEAD --event-file F
     python3 .github/scripts/check_public_text.py --all
+    python3 .github/scripts/check_public_text.py --blobs F
 
 With BASE and HEAD, it reads:
 
@@ -27,6 +28,12 @@ With --all, it reads every file that git tracks, outside mruby/,
 dependence/ and configure and outside binary files, with the patterns of stage 1. That
 shows whether a pattern matches text that the rules allow.
 
+With --blobs, it reads the contents of files that the repository holds as
+blobs, binary files too, for secrets and local absolute paths. Each line of
+F (- is the standard input) is the id of a blob, a tab and the name to print
+for it. test/check_added_files.sh uses it for files that only an earlier
+commit has.
+
 Stage 1 is for every public text: secrets, local absolute paths, e-mail
 addresses, and wording that names who decided something. Stage 2 is for
 prose only (commit messages, titles and bodies): paths under the home
@@ -39,14 +46,14 @@ For each finding it prints the place, the kind and how to rewrite it, never
 the matched text, and it exits with 1. It exits with 0 when it finds
 nothing, and with 2 on a usage or git error. There is no marker or setting
 that turns a finding off: a finding is fixed by rewriting the text, in a
-new commit.
+new commit, except for what only a commit holds.
 
-A line that only an earlier commit adds, and HEAD no longer, is printed
-with its commit. A secret there is a finding: it has to be revoked, and
-deleting the line revokes nothing. A line of the other kinds there does
-not change the exit status: the head is repaired by a new commit, and a
-check that stayed red would ask for a rewrite of the history, which only
-the repository's owner permits.
+A line that only an earlier commit adds, and HEAD no longer, and a line of
+the message of a commit are printed with the commit. A secret there is a
+finding: it has to be revoked, and a new commit revokes nothing. A line of
+the other kinds there does not change the exit status: no new commit takes
+it away, and a check that stayed red would ask for a rewrite of the
+history, which only the repository's owner permits.
 
 Only the standard library of Python 3 is used.
 """
@@ -105,13 +112,21 @@ FIX_KEPT_SECRET = ("the head does not add this line, but the merge takes the "
                    "commit to the base branch: revoke the value, then ask the "
                    "repository's owner what to do with the commit")
 FIX_KEPT = ("the head does not add this line, but the merge takes the commit "
-            "to the base branch: name the commit in the pull request, without "
-            "quoting the line")
+            "to the base branch: when the commit is pushed, name it in the "
+            "pull request, without quoting the line")
+# For the message of a commit, which no later commit changes.
+FIX_MESSAGE_SECRET = ("revoke the value, then ask the repository's owner what "
+                      "to do with the commit: no new commit changes its message")
+FIX_KEPT_MESSAGE = ("no new commit changes this message, and the merge takes "
+                    "it to the base branch: when the commit is pushed, name "
+                    "it in the pull request, without quoting the line")
 ADVICE = ("check_public_text: a new commit does not take a line or a message "
           "out of the commit that holds it, and the merge takes every commit "
           "of the branch to the base branch. Revoke a secret first: a branch "
-          "that was pushed is public. Rewrite commits only when the "
-          "repository's owner permits it, and ask without quoting the text.")
+          "that was pushed is public. Do not push a commit that is not pushed "
+          "yet: \"What public records hold\" in AGENTS.md says what to do "
+          "with it. Rewrite commits only when the repository's owner permits "
+          "it, and ask without quoting the text.")
 
 SECRET_KIND = "secret"
 
@@ -191,6 +206,23 @@ STAGE2 = [
 ]
 
 EMAIL_KIND = "e-mail address"
+PATH_KIND = "local path"
+
+# The patterns for the content of a whole file (--blobs).
+BLOB_PATTERNS = [(k, p, fix) for k, p, fix in STAGE1 if k in (SECRET_KIND, PATH_KIND)]
+
+
+# In a binary file, the type and the length of a string can stand right
+# before it and look like one or two letters, as in Python's bytecode. So
+# only three characters of a name before a path make it a part of another
+# path or of a URL. A name has no control character, which ends a string.
+def _in_binary(pattern):
+    text = pattern.pattern.replace(_START, r"(?<![\w.~-]{3})")
+    text = text.replace("[^", r"[^\x00-\x1f\x7f")
+    return re.compile(text[2:] if text.startswith(r"\b") else text, re.A)
+
+
+BINARY_PATTERNS = [(k, _in_binary(p), fix) for k, p, fix in BLOB_PATTERNS]
 
 
 def allowed_emails(root):
@@ -259,8 +291,19 @@ def scan_text(text, place, patterns, allowed, out):
             out.append("%s, line %d: %s: %s" % (place, number, kind, fix))
 
 
+# git takes the attributes of files from a tree without any, and not from
+# .gitattributes or the files of the user and the system: with -diff or
+# binary, it would hide the lines of a text file. A file that holds a NUL
+# byte near its start stays binary. Two limits: git before 2.41 does not know
+# the variable and reads .gitattributes, and every version reads the file
+# info/attributes of the git directory, which a new clone does not have.
+NO_ATTRIBUTES = {"GIT_ATTR_SOURCE": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+                 "GIT_ATTR_NOSYSTEM": "1"}
+
+
 def git(root, *args):
-    result = subprocess.run(["git", "-C", root] + list(args),
+    result = subprocess.run(["git", "-C", root, "-c", "core.attributesFile=" + os.devnull,
+                             "-c", "core.bigFileThreshold=512m"] + list(args), env=dict(os.environ, **NO_ATTRIBUTES),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode != 0:
         sys.stderr.write("git %s failed: %s" % (
@@ -362,6 +405,8 @@ def added_lines(diff):
 # say: diff.noprefix, for example, takes away the "b/" before a path.
 DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-renames", "--no-textconv",
                 "-U0", "--src-prefix=a/", "--dst-prefix=b/"]
+# The same for each git log, whose output is read as UTF-8.
+LOG_OPTIONS = ["--no-show-signature", "--encoding=UTF-8"]
 
 
 def scan_added_lines(root, base, head, allowed, out):
@@ -402,14 +447,14 @@ def vendored_commits(root, commits):
     are those of that tree, without its prefix, so excluded() does not know
     them. The message alone does not tell one: each parent, if there is one,
     is the squash of an earlier update of the same tree."""
-    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+    log = git(root, "log", "-z", "--no-patch", *LOG_OPTIONS, "--basic-regexp",
               "--grep=^git-subtree-dir: ", "--format=%H %P%n%B", *commits, "--")
     found = set()
     for entry in log.decode("utf-8", "replace").split("\0"):
         ids, _, message = entry.partition("\n")
         tree = vendored_dir(message)
         if tree and all(
-                vendored_dir(git(root, "log", "-1", "--no-show-signature", "--format=%B", parent)
+                vendored_dir(git(root, "log", "-1", *LOG_OPTIONS, "--format=%B", parent)
                              .decode("utf-8", "replace")) == tree
                 for parent in ids.split()[1:]):
             found.add(ids.split()[0])
@@ -424,7 +469,7 @@ def scan_commit_lines(root, commits, at_head, allowed, out, kept):
     The diff of a merge is --cc, not --remerge-diff: git skips a merge of more
     than two parents with --remerge-diff, and makes each merge again for it."""
     log = git(root, "-c", "core.quotePath=false", "-c", "log.showRoot=true",
-              "log", "--cc", *DIFF_OPTIONS, "--no-show-signature", COMMIT_LINE,
+              "log", "--cc", *DIFF_OPTIONS, *LOG_OPTIONS, COMMIT_LINE,
               *commits, "--")
     vendored = vendored_commits(root, commits)
     for commit, path, number, text in added_lines(log):
@@ -440,14 +485,20 @@ def scan_commit_lines(root, commits, at_head, allowed, out, kept):
                 kept.append("%s: %s" % (place, FIX_KEPT))
 
 
-def scan_commit_messages(root, commits, allowed, out):
+def scan_commit_messages(root, commits, allowed, out, kept):
+    """A secret goes to out, and a line of another kind to kept."""
     # A message holds no NUL.
-    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+    log = git(root, "log", "-z", "--no-patch", *LOG_OPTIONS,
               "--format=%H%n%B", *commits, "--")
     for message in log.decode("utf-8", "replace").split("\0"):
         commit, _, text = message.partition("\n")
-        scan_text(text, "the message of commit %s" % commit[:12],
-                  STAGE1 + STAGE2, allowed, out)
+        for number, line in enumerate(text.splitlines(), 1):
+            for kind, _ in scan_line(line, STAGE1 + STAGE2, allowed):
+                place = "the message of commit %s, line %d: %s" % (commit[:12], number, kind)
+                if kind == SECRET_KIND:
+                    out.append("%s: %s" % (place, FIX_MESSAGE_SECRET))
+                else:
+                    kept.append("%s: %s" % (place, FIX_KEPT_MESSAGE))
 
 
 def scan_file(path, place, allowed, out):
@@ -487,6 +538,33 @@ def scan_all(root, allowed, out):
         scan_text(data.decode("utf-8", "replace"), path, STAGE1, allowed, out)
 
 
+def scan_blobs(root, lines, out):
+    """Each of the lines is the id of a blob, a tab and a name. A name is
+    printed once for each kind that one of its blobs holds."""
+    with subprocess.Popen(["git", "-C", root, "cat-file", "--batch"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cat:
+        for line in lines:
+            blob, _, name = line.rstrip(b"\n").partition(b"\t")
+            cat.stdin.write(blob + b"\n")
+            cat.stdin.flush()
+            header = cat.stdout.readline().split()
+            if len(header) != 3 or header[1] != b"blob":
+                sys.stderr.write("check_public_text: %s is not a blob of this repository\n"
+                                 % blob.decode("utf-8", "replace"))
+                sys.exit(2)
+            data = cat.stdout.read(int(header[2]))
+            cat.stdout.read(1)
+            if b"\0" in data:
+                texts, patterns = [data.decode("latin-1")], BINARY_PATTERNS
+            else:
+                texts, patterns = data.decode("utf-8", "replace").splitlines(), BLOB_PATTERNS
+            for text in texts:
+                for kind, _ in scan_line(text, patterns, set()):
+                    finding = "%s: holds a %s" % (name.decode("utf-8", "replace"), kind)
+                    if finding not in out:
+                        out.append(finding)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Check the text that a pull request publishes "
@@ -500,12 +578,30 @@ def main(argv=None):
                              "body of the pull request")
     parser.add_argument("--all", action="store_true",
                         help="read every tracked file with the patterns of stage 1")
+    parser.add_argument("--blobs", metavar="F",
+                        help="read the blobs that the file F lists for secrets and local "
+                             "paths (each line: an id, a tab and a name; - is the standard "
+                             "input)")
     args = parser.parse_args(argv)
 
     root = git(os.getcwd(), "rev-parse", "--show-toplevel").decode().strip()
     allowed = allowed_emails(root)
+    # A name that the encoding of the output does not have stops nothing.
+    sys.stdout.reconfigure(errors="backslashreplace")
     out = []
-    # The lines that only an earlier commit adds, other than secrets.
+    if args.blobs:
+        if args.base or args.head or args.all:
+            parser.error("--blobs takes no BASE and HEAD, and no --all")
+        if args.blobs == "-":
+            scan_blobs(root, sys.stdin.buffer, out)
+        else:
+            with open(args.blobs, "rb") as f:
+                scan_blobs(root, f, out)
+        for line in out:
+            print(line)
+        return 1 if out else 0
+    # The lines that only a commit holds, in its message or because a later
+    # commit removes them, other than secrets.
     kept = []
     # Whether a commit holds what was found, and not only the title or the
     # body, which an edit changes.
@@ -520,7 +616,7 @@ def main(argv=None):
         at_head = scan_added_lines(root, args.base, args.head, allowed, out)
         commits = new_commits(root, args.base, args.head)
         scan_commit_lines(root, commits, at_head, allowed, out, kept)
-        scan_commit_messages(root, commits, allowed, out)
+        scan_commit_messages(root, commits, allowed, out, kept)
         in_commits = bool(out or kept)
     if args.title_file:
         scan_file(args.title_file, "the title of the pull request", allowed, out)
@@ -534,8 +630,8 @@ def main(argv=None):
     if in_commits:
         print(ADVICE, file=sys.stderr)
     if out:
-        print("%d finding(s). Rewrite each line as \"What public records hold\" "
-              "in AGENTS.md says." % len(out), file=sys.stderr)
+        print("%d finding(s). Do what each line says; the rules are in "
+              "\"What public records hold\" in AGENTS.md." % len(out), file=sys.stderr)
         return 1
     return 0
 

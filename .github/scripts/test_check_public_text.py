@@ -337,18 +337,48 @@ class CommandTest(unittest.TestCase):
         self.commit(j("docs: b, on this ", "Mac"))
         self.git("checkout", "-q", main)
         self.git("merge", "-q", "--no-ff", "-m", j("other, on this ", "Mac"), "other")
-        for message, code in [("Merge the base", 0), (j("merge on this ", "Mac"), 1)]:
-            with self.subTest(code=code):
+        for message, found in [("Merge the base", 0), (j("merge on this ", "Mac"), 1)]:
+            with self.subTest(found=found):
                 self.git("checkout", "-q", "-B", "topic", self.base)
                 self.write("docs/a.md", "a\n")
                 self.commit("docs: a")
                 self.git("merge", "-q", "--no-ff", "-m", message, main)
                 merge = self.git("rev-parse", "HEAD").strip()
                 result = run([main, "topic"], self.repo)
-                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.splitlines(), [
                     "the message of commit %s, line 1: developer's machine: %s"
-                    % (merge[:12], cpt.FIX_MACHINE)][:code])
+                    % (merge[:12], cpt.FIX_KEPT_MESSAGE)][:found])
+
+    def test_message_that_no_commit_can_change(self):
+        # A later commit does not change a message, so a check that failed
+        # here could pass again only after a rewrite of the branch.
+        self.write("docs/a.md", "a\n")
+        self.commit(j("docs: a\n\nWritten in Docker ", "Desktop"))
+        first = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/b.md", "b\n")
+        self.commit("docs: b")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "the message of commit %s, line 3: developer's machine: %s"
+            % (first[:12], cpt.FIX_KEPT_MESSAGE)], result.stdout)
+        self.assertIn(cpt.ADVICE, result.stderr, result.stderr)
+
+    def test_secret_in_a_message(self):
+        # It has to be revoked, and no commit does that.
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a\n\nkey %s\n" % j("sk", "-ant-", "api03-", A20))
+        first = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/b.md", "b\n")
+        self.commit("docs: b")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "the message of commit %s, line 3: secret: %s"
+            % (first[:12], cpt.FIX_MESSAGE_SECRET)], result.stdout)
+        self.assertIn(cpt.ADVICE, result.stderr, result.stderr)
+        self.assertFalse(A20 in result.stdout + result.stderr, "the output holds the made value")
 
     def test_secret_that_a_later_commit_removes(self):
         # The merge takes both commits to main, so the head is not enough.
@@ -446,7 +476,7 @@ class CommandTest(unittest.TestCase):
     def test_settings_of_git_that_change_a_diff(self):
         for name, value in [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
                             ("log.showRoot", "false"), ("color.ui", "always"),
-                            ("log.showSignature", "true")]:
+                            ("log.showSignature", "true"), ("core.bigFileThreshold", "10")]:
             self.git("config", name, value)
         # A commit without a parent, whose whole tree is new.
         self.git("checkout", "-q", "--orphan", "topic")
@@ -462,6 +492,52 @@ class CommandTest(unittest.TestCase):
             "docs/a.md, line 1: local path: " + cpt.FIX_PATH,
             "docs/a.md, line 1 in commit %s: secret: %s" % (root[:12], cpt.FIX_KEPT_SECRET)],
             result.stdout)
+
+    def test_attributes_do_not_hide_lines(self):
+        # git prints "Binary files differ" for a file with the attribute -diff
+        # or binary, whatever it holds.
+        for attribute in ["-diff", "binary"]:
+            for name in [".gitattributes", "core.attributesFile"]:
+                with self.subTest(attribute=attribute, name=name):
+                    self.git("checkout", "-q", "-B", "topic", self.base)
+                    rule = "*.md %s\n" % attribute
+                    if name == ".gitattributes":
+                        self.write(name, rule)
+                    else:
+                        self.write(".git/attributes-of-the-user", rule)
+                        self.git("config", name, os.path.join(
+                            self.repo, ".git", "attributes-of-the-user"))
+                    self.write("docs/a.md", "key %s\n" % j("sk", "-ant-", "api03-", A20))
+                    self.commit("docs: a")
+                    first = self.git("rev-parse", "HEAD").strip()
+                    self.write("docs/a.md", "see %s\n" % j("/", "Users", "/alice/x"))
+                    self.commit("docs: a, without the line")
+                    result = run([self.base, "HEAD"], self.repo)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [
+                        "docs/a.md, line 1: local path: " + cpt.FIX_PATH,
+                        "docs/a.md, line 1 in commit %s: secret: %s"
+                        % (first[:12], cpt.FIX_KEPT_SECRET)], result.stdout)
+
+    def test_a_binary_file_is_not_read(self):
+        self.write("docs/a.bin", "\0\nkey %s\n" % j("sk", "-ant-", "api03-", A20))
+        self.commit("docs: a binary file")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_settings_of_git_that_change_a_log(self):
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a\n\n" + j("オーナー", "の", "決定"))
+        commit = self.git("rev-parse", "HEAD").strip()
+        for encoding in ["EUC-JP", "UTF-16"]:
+            with self.subTest(encoding=encoding):
+                self.git("config", "i18n.logOutputEncoding", encoding)
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [
+                    "the message of commit %s, line 3: who decided: %s"
+                    % (commit[:12], cpt.FIX_KEPT_MESSAGE)], result.stdout)
 
     def test_lines_of_published_commits_are_not_read(self):
         # A branch that took in master, which next does not have yet: a line
@@ -498,9 +574,12 @@ class CommandTest(unittest.TestCase):
         self.git("merge", "-q", "-s", "ours", "--no-commit", "--allow-unrelated-histories", "squash")
         self.git("read-tree", "--prefix=mruby/", "-u", "squash")
         self.git("commit", "-q", "-m", "Update the bundled mruby")
-        result = run([self.base, "HEAD"], self.repo)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout, "")
+        for patterns in ["default", "fixed"]:
+            with self.subTest(patterns=patterns):
+                self.git("config", "grep.patternType", patterns)
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, "")
         # The same lines in the message of another commit turn nothing off.
         self.write("docs/a.md", line)
         self.commit(message)
@@ -519,18 +598,21 @@ class CommandTest(unittest.TestCase):
         self.write("docs/a.md", "a\n")
         self.commit(j("docs: a, checked on this ", "Mac"))
         published = self.git("rev-parse", "HEAD").strip()
-        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        found = ["the message of commit %s, line 1: developer's machine: %s"
+                 % (published[:12], cpt.FIX_KEPT_MESSAGE)]
+        self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found)
         for name in ["other", "next-2", "claude/next"]:
             self.git("update-ref", "refs/remotes/origin/" + name, published)
-            self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1, name)
+            self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found, name)
         self.git("update-ref", "refs/heads/next", published)
-        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found)
         for name in ["master", "next", "v2.x"]:
             with self.subTest(name=name):
                 ref = "refs/remotes/origin/" + name
                 self.git("update-ref", ref, published)
                 result = run([self.base, "HEAD"], self.repo)
                 self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(result.stdout, "", result.stdout)
                 self.git("update-ref", "-d", ref)
         self.git("update-ref", "refs/remotes/origin/next", published)
         self.write("docs/b.md", "b %s\n" % j("/", "Users", "/alice/x"))
@@ -548,6 +630,46 @@ class CommandTest(unittest.TestCase):
         result = run(["--all"], self.repo)
         self.assertEqual(result.returncode, 1)
         self.assertIn("docs/a.md, line 1: who decided:", result.stdout)
+
+    def blobs(self, contents):
+        # The output and the exit status of --blobs for files with these
+        # contents, which no commit has to hold.
+        lines = []
+        for path, data in contents.items():
+            blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo,
+                                  input=data, check=True, stdout=subprocess.PIPE).stdout
+            lines.append(blob.strip() + b"\t" + path.encode() + b"\n")
+        result = subprocess.run([sys.executable, SCRIPT, "--blobs", "-"], cwd=self.repo,
+                                input=b"".join(lines), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE)
+        return result.stdout.decode().splitlines(), result.returncode
+
+    def test_blobs(self):
+        home = j("/", "home", "/alice/a.py").encode()
+        self.assertEqual(self.blobs({
+            "clean.log": b"cc -I/work/src\n",
+            "path.log": b"one\ncc -I" + home + b"\n",
+            "key.bin": b"\0\xff" + j("AK", "IA", "ABCDEFGH12345678").encode() + b"\0",
+            # Names, addresses and wording are for the lines of a change.
+            "mail.log": j("by alice@", "mruby.", "org").encode(),
+        }), (["path.log: holds a local path", "key.bin: holds a secret"], 1))
+        self.assertEqual(self.blobs({"clean.log": b"ok\n", "empty.log": b""}), ([], 0))
+
+    def test_blobs_with_a_local_path_in_a_binary_file(self):
+        home = j("/", "home", "/alice/a.py").encode()
+        windows = j("C:", chr(92), "Users", chr(92), "alice", chr(92), "a.py").encode()
+        for before in [b"\xfaA", b"zA", b"\xe3\x10\0\0\0", b" "]:
+            for path in [home, windows]:
+                with self.subTest(before=before, path=path[:3]):
+                    self.assertEqual(self.blobs({"a.pyc": b"\0" + before + path + b"\0"}),
+                                     (["a.pyc: holds a local path"], 1))
+        # Two strings, the first of which ends with the directory.
+        two = j("/", "home", "/").encode() + b"\0\x07" + b"/work/a"
+        self.assertEqual(self.blobs({"a.pyc": b"\0" + two + b"\0"}), ([], 0))
+        # A part of a URL or of a path below another directory.
+        for text in [j("https://example.com/", "home", "/alice/"), j("site/src/", "home", "/page/")]:
+            with self.subTest(text=text):
+                self.assertEqual(self.blobs({"a.pyc": b"\0" + text.encode() + b"\0"}), ([], 0))
 
     def test_usage(self):
         self.assertEqual(run([], self.repo).returncode, 2)
