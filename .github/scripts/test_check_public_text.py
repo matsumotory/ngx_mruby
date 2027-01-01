@@ -327,15 +327,189 @@ class CommandTest(unittest.TestCase):
         self.commit("docs: add a page")
         self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 0)
 
-    def test_merge_commits_are_skipped(self):
-        self.git("checkout", "-q", "-b", "topic")
-        self.write("docs/a.md", "a\n")
+    def test_merge_commits_of_the_branch_are_read(self):
+        # A branch that took in its base: the message of its own merge goes to
+        # the base branch with the pull request and is read; the commits and
+        # the merges that the base has already are not.
+        main = self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        self.git("checkout", "-q", "-b", "other")
+        self.write("docs/b.md", j("The ", "owner", " decided this.\n"))
+        self.commit(j("docs: b, on this ", "Mac"))
+        self.git("checkout", "-q", main)
+        self.git("merge", "-q", "--no-ff", "-m", j("other, on this ", "Mac"), "other")
+        for message, code in [("Merge the base", 0), (j("merge on this ", "Mac"), 1)]:
+            with self.subTest(code=code):
+                self.git("checkout", "-q", "-B", "topic", self.base)
+                self.write("docs/a.md", "a\n")
+                self.commit("docs: a")
+                self.git("merge", "-q", "--no-ff", "-m", message, main)
+                merge = self.git("rev-parse", "HEAD").strip()
+                result = run([main, "topic"], self.repo)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [
+                    "the message of commit %s, line 1: developer's machine: %s"
+                    % (merge[:12], cpt.FIX_MACHINE)][:code])
+
+    def test_secret_that_a_later_commit_removes(self):
+        # The merge takes both commits to main, so the head is not enough.
+        self.write("docs/a.md", "one\nkey %s\n" % j("sk", "-ant-", "api03-", A20))
         self.commit("docs: a")
-        self.git("checkout", "-q", "-")
+        first = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/a.md", "one\n")
+        self.commit("docs: a, without the line")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/a.md, line 2 in commit %s: secret: %s" % (first[:12], cpt.FIX_KEPT_SECRET)],
+            result.stdout)
+        self.assertIn(cpt.ADVICE, result.stderr, result.stderr)
+        self.assertNotIn(A20, result.stdout + result.stderr)
+
+    def test_path_that_a_later_commit_removes(self):
+        # A new commit has repaired the head, so the check passes; it still
+        # names the commit that keeps the line.
+        self.write("docs/a.md", "see %s\n" % j("/", "Users", "/alice/x"))
+        self.commit("docs: a")
+        first = self.git("rev-parse", "HEAD").strip()
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        # A line of the head is reported once, not again for its commit.
+        self.assertEqual(result.stdout.splitlines(),
+                         ["docs/a.md, line 1: local path: " + cpt.FIX_PATH], result.stdout)
+        self.write("docs/a.md", "see /path/to/x\n")
+        self.commit("docs: a, with an example path")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/a.md, line 1 in commit %s: local path: %s" % (first[:12], cpt.FIX_KEPT)],
+            result.stdout)
+        self.assertIn(cpt.ADVICE, result.stderr, result.stderr)
+
+    def conflict(self):
+        """A merge of main into topic that stops at a conflict in docs/a.md."""
+        main = self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        self.write("docs/a.md", "one\ntwo\nthree\n")
+        self.commit("docs: a")
+        self.git("checkout", "-q", "-b", "topic")
+        self.write("docs/a.md", "one\ntopic\nthree\n")
+        self.commit("docs: topic")
+        self.git("checkout", "-q", main)
+        self.write("docs/a.md", "one\n%s\nthree\n" % j("/", "Users", "/bob/x"))
+        self.commit("docs: main")
+        self.git("checkout", "-q", "topic")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("merge", "-q", main)
+        return main
+
+    def test_line_written_in_a_merge(self):
+        # What the resolution of a conflict writes is in no parent. What it
+        # takes from main is published already.
+        main = self.conflict()
+        self.write("docs/a.md", "one\ntopic\n%s\nkey %s\nthree\n" % (
+            j("/", "Users", "/bob/x"), j("sk", "-ant-", "api03-", A20)))
+        self.commit("Merge branch 'main' into topic")
+        merge = self.git("rev-parse", "HEAD").strip()
+        result = run([main, "topic"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["docs/a.md, line 4: secret: " + cpt.FIX_SECRET], result.stdout)
+        self.write("docs/a.md", "one\ntopic\nthree\n")
+        self.commit("docs: a, without the line")
+        result = run([main, "topic"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/a.md, line 4 in commit %s: secret: %s" % (merge[:12], cpt.FIX_KEPT_SECRET)],
+            result.stdout)
+
+    def test_line_written_in_a_merge_of_three_parents(self):
+        main = self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        for name in ["one", "two"]:
+            self.git("checkout", "-q", "-b", name, self.base)
+            self.write("docs/%s.md" % name, name + "\n")
+            self.commit("docs: " + name)
+        self.git("checkout", "-q", main)
+        self.write("docs/three.md", "three\n")
+        self.commit("docs: three")
+        self.git("merge", "-q", "--no-commit", "one", "two")
+        self.write("docs/four.md", "key %s\n" % j("sk", "-ant-", "api03-", A20))
+        self.commit("Merge one and two")
+        merge = self.git("rev-list", "--parents", "-n", "1", "HEAD").split()
+        self.assertEqual(len(merge), 4, "the merge has three parents")
+        os.remove(os.path.join(self.repo, "docs/four.md"))
+        self.commit("docs: remove four")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/four.md, line 1 in commit %s: secret: %s" % (merge[0][:12], cpt.FIX_KEPT_SECRET)],
+            result.stdout)
+
+    def test_settings_of_git_that_change_a_diff(self):
+        for name, value in [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
+                            ("log.showRoot", "false"), ("color.ui", "always"),
+                            ("log.showSignature", "true")]:
+            self.git("config", name, value)
+        # A commit without a parent, whose whole tree is new.
+        self.git("checkout", "-q", "--orphan", "topic")
+        self.write("docs/a.md", "key %s\n" % j("sk", "-ant-", "api03-", A20))
+        self.commit("docs: a")
+        root = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/a.md", "see %s\n" % j("/", "Users", "/alice/x"))
+        self.commit("docs: a, without the line")
+        self.git("merge", "-q", "--allow-unrelated-histories", "-m", "Merge the base", self.base)
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/a.md, line 1: local path: " + cpt.FIX_PATH,
+            "docs/a.md, line 1 in commit %s: secret: %s" % (root[:12], cpt.FIX_KEPT_SECRET)],
+            result.stdout)
+
+    def test_lines_of_published_commits_are_not_read(self):
+        # A branch that took in master, which next does not have yet: a line
+        # that a commit of master adds and a later one removes is published.
+        self.git("checkout", "-q", "-b", "other")
+        self.write("docs/a.md", "key %s\n" % j("sk", "-ant-", "api03-", A20))
+        self.commit("docs: a")
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a, without the line")
+        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        self.git("update-ref", "refs/remotes/origin/master", "HEAD")
+        self.git("checkout", "-q", "-b", "topic", self.base)
         self.write("docs/b.md", "b\n")
         self.commit("docs: b")
-        self.git("merge", "-q", "--no-ff", "-m", j("merge on this ", "Mac"), "topic")
-        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 0)
+        self.git("merge", "-q", "--no-ff", "-m", "Merge master", "other")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_squash_of_a_vendored_tree(self):
+        # git subtree pull --squash writes a commit whose paths are those of
+        # the vendored tree, without the prefix. Its parent is the squash of
+        # the last update, or it has none.
+        main = self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        message = "Squashed 'mruby/' content\n\ngit-subtree-dir: mruby\ngit-subtree-split: " + "0" * 40
+        line = "by %s\n" % j("alice@", "mruby.", "org")
+        self.git("checkout", "-q", "--orphan", "squash")
+        os.remove(os.path.join(self.repo, "README.md"))
+        self.write("AUTHORS", line)
+        self.commit(message)
+        self.write("NEWS", line)
+        self.commit(message)
+        self.git("checkout", "-q", main)
+        self.git("merge", "-q", "-s", "ours", "--no-commit", "--allow-unrelated-histories", "squash")
+        self.git("read-tree", "--prefix=mruby/", "-u", "squash")
+        self.git("commit", "-q", "-m", "Update the bundled mruby")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        # The same lines in the message of another commit turn nothing off.
+        self.write("docs/a.md", line)
+        self.commit(message)
+        head = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/a.md", "a\n")
+        self.commit("docs: a, without the line")
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.stdout.splitlines(), [
+            "docs/a.md, line 1 in commit %s: e-mail address: %s" % (head[:12], cpt.FIX_KEPT)])
 
     def test_published_commits_are_skipped(self):
         # The message of a commit that a published branch has is not read; the

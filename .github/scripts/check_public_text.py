@@ -11,9 +11,14 @@ With BASE and HEAD, it reads:
 - the lines that HEAD adds since its merge base with BASE, outside mruby/,
   dependence/ and configure (vendored or generated) and outside binary
   files, with the patterns of stage 1;
-- the messages of the commits of BASE..HEAD that are not merges and that
-  no published branch has yet (PUBLISHED_BRANCHES), with the patterns of
-  stages 1 and 2;
+- every commit of BASE..HEAD, merges included, that no published branch
+  has yet (PUBLISHED_BRANCHES), because the merge commit of a pull request
+  takes every commit of its branch to the base branch: the lines that the
+  commit adds outside those files, also those that a later commit removes,
+  with the patterns of stage 1, and its message, with the patterns of
+  stages 1 and 2. Of a merge, the lines are those that none of its parents
+  has: what the resolution of a conflict wrote. The lines of the commits
+  that git subtree writes for a vendored tree are not read;
 - the title and the body of the pull request, from the files given, or
   from the event payload of GitHub Actions (--event-file), with the
   patterns of stages 1 and 2.
@@ -33,7 +38,15 @@ check on each OS, and the product has sessions of its own.
 For each finding it prints the place, the kind and how to rewrite it, never
 the matched text, and it exits with 1. It exits with 0 when it finds
 nothing, and with 2 on a usage or git error. There is no marker or setting
-that turns a finding off: a finding is fixed by rewriting the text.
+that turns a finding off: a finding is fixed by rewriting the text, in a
+new commit.
+
+A line that only an earlier commit adds, and HEAD no longer, is printed
+with its commit. A secret there is a finding: it has to be revoked, and
+deleting the line revokes nothing. A line of the other kinds there does
+not change the exit status: the head is repaired by a new commit, and a
+check that stayed red would ask for a rewrite of the history, which only
+the repository's owner permits.
 
 Only the standard library of Python 3 is used.
 """
@@ -51,9 +64,9 @@ EXCLUDED_DIRS = ("mruby/", "dependence/")
 EXCLUDED_FILES = ("configure",)
 
 # The branches that everybody can read. The check stops a text before it is
-# published, so the message of a commit that one of them already has is not
-# read: the pull request does not publish it, and it cannot be rewritten. For
-# example, master takes the squash commits of mruby/ that next has.
+# published, so a commit that one of them already has is not read: the pull
+# request does not publish it, and it cannot be rewritten. For example, a
+# pull request that merges master into next brings the commits of master.
 PUBLISHED_BRANCHES = ("refs/remotes/origin/master", "refs/remotes/origin/next",
                       "refs/remotes/origin/v2.x")
 
@@ -87,6 +100,20 @@ FIX_MACHINE = ("write the conditions that the result depends on: the CPU "
 FIX_WORK = ("write the state of the work (what is done, what is left, the "
             "next step, the checks and their commits), not who does it")
 FIX_BILLING = "leave out the keys, credits and billing used for the work"
+# For a line that an earlier commit adds and the head does not.
+FIX_KEPT_SECRET = ("the head does not add this line, but the merge takes the "
+                   "commit to the base branch: revoke the value, then ask the "
+                   "repository's owner what to do with the commit")
+FIX_KEPT = ("the head does not add this line, but the merge takes the commit "
+            "to the base branch: name the commit in the pull request, without "
+            "quoting the line")
+ADVICE = ("check_public_text: a new commit does not take a line or a message "
+          "out of the commit that holds it, and the merge takes every commit "
+          "of the branch to the base branch. Revoke a secret first: a branch "
+          "that was pushed is public. Rewrite commits only when the "
+          "repository's owner permits it, and ask without quoting the text.")
+
+SECRET_KIND = "secret"
 
 # (kind, compiled pattern, how to fix)
 STAGE1 = [
@@ -246,7 +273,9 @@ def excluded(path):
     return path.startswith(EXCLUDED_DIRS) or path in EXCLUDED_FILES
 
 
-_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+# The header of a hunk, of a diff with one parent ("@@ -1 +1,2 @@") or of the
+# diff of a merge, which has one "-" range and one more "@" for each parent.
+_HUNK = re.compile(rb"^(@@+) (?:-\d+(?:,\d+)? )+\+(\d+)(?:,\d+)? \1")
 
 _ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13,
             b'"': 34, b"\\": 92}
@@ -282,52 +311,142 @@ def unquote_path(name):
     return name[2:].decode("utf-8", "replace")
 
 
-def scan_added_lines(root, base, head, allowed, out):
-    merge_base = git(root, "merge-base", base, head).decode().strip()
-    diff = git(root, "-c", "core.quotePath=false", "diff", "--no-color",
-               "--no-ext-diff", "--no-renames", "--no-textconv", "-U0",
-               merge_base, head, "--")
-    path = None
+# Starts the line that names a commit in the output of git log (COMMIT_LINE).
+# No other line of that output starts with it: a line of a hunk starts with
+# "+", "-", a space or a backslash, and a line of a header with a word.
+COMMIT_MARK = b"\x1e"
+COMMIT_LINE = "--format=%x1e%H"
+
+
+def added_lines(diff):
+    """Yields (commit, path, line number, text) for each line that a diff
+    made with -U0 adds. The commit is None in the output of git diff. In the
+    diff of a merge (--cc), a line has one mark for each parent, and it is
+    added when no parent has it. A binary file has no added lines."""
+    commit = path = None
     number = 0
-    # The header of a file runs from "diff --git" to its first hunk; only
-    # there is a line that starts with "+++ " the name of the file. Inside a
-    # hunk, it is an added line whose text starts with "++ ".
-    in_header = False
+    parents = 1
+    # The header of a file runs from "diff --git" ("diff --cc" in a merge) to
+    # its first hunk; only there is a line that starts with "+++ " the name of
+    # the file. Inside a hunk, it is an added line whose text starts with "++ ".
+    in_header = True
     for raw in diff.split(b"\n"):
-        if raw.startswith(b"diff --git "):
-            in_header = True
-            path = None
+        if raw.startswith(COMMIT_MARK):
+            commit = raw[1:].decode("ascii")
+            in_header, path = True, None
+            continue
+        if raw.startswith(b"diff --"):
+            in_header, path = True, None
+            continue
+        m = _HUNK.match(raw)
+        if m:
+            in_header = False
+            parents = len(m.group(1)) - 1
+            number = int(m.group(2))
             continue
         if in_header:
             if raw.startswith(b"+++ "):
                 path = unquote_path(raw[4:])
                 if path is not None and excluded(path):
                     path = None
-                continue
-            m = _HUNK.match(raw.decode("utf-8", "replace"))
-            if m:
-                in_header = False
-                number = int(m.group(1))
             continue
-        line = raw.decode("utf-8", "replace")
-        m = _HUNK.match(line)
-        if m:
-            number = int(m.group(1))
+        marks = raw[:parents]
+        if b"-" in marks or b"\\" in marks:
             continue
-        if line.startswith("+") and path is not None:
-            for kind, fix in scan_line(line[1:], STAGE1, allowed):
-                out.append("%s, line %d: %s: %s" % (path, number, kind, fix))
-            number += 1
+        if marks == b"+" * parents and path is not None:
+            yield commit, path, number, raw[parents:].decode("utf-8", "replace")
+        number += 1
 
 
-def scan_commit_messages(root, base, head, allowed, out):
+# The options of a diff that added_lines reads, whatever the settings of git
+# say: diff.noprefix, for example, takes away the "b/" before a path.
+DIFF_OPTIONS = ["--no-color", "--no-ext-diff", "--no-renames", "--no-textconv",
+                "-U0", "--src-prefix=a/", "--dst-prefix=b/"]
+
+
+def scan_added_lines(root, base, head, allowed, out):
+    """The lines that the head adds since the merge base. Returns the kind
+    and the text of each line found."""
+    merge_base = git(root, "merge-base", base, head).decode().strip()
+    diff = git(root, "-c", "core.quotePath=false", "diff", *DIFF_OPTIONS,
+               merge_base, head, "--")
+    found = set()
+    for _, path, number, text in added_lines(diff):
+        for kind, fix in scan_line(text, STAGE1, allowed):
+            out.append("%s, line %d: %s: %s" % (path, number, kind, fix))
+            found.add((kind, text))
+    return found
+
+
+def new_commits(root, base, head):
+    """The commits of BASE..HEAD that no published branch has, as the
+    arguments of git log."""
     refs = git(root, "for-each-ref", "--format=%(refname)", *PUBLISHED_BRANCHES).decode().split()
-    published = [ref for ref in refs if ref in PUBLISHED_BRANCHES]
-    commits = git(root, "rev-list", "--no-merges", "%s..%s" % (base, head),
-                  "--not", *published).decode().split()
-    for commit in commits:
-        message = git(root, "log", "-1", "--format=%B", commit).decode("utf-8", "replace")
-        scan_text(message, "the message of commit %s" % commit[:12],
+    return ["%s..%s" % (base, head), "--not"] + [r for r in refs if r in PUBLISHED_BRANCHES]
+
+
+_SUBTREE_DIR = re.compile(r"^git-subtree-dir: (\S+)$", re.M)
+_SUBTREE_SPLIT = re.compile(r"^git-subtree-split: [0-9a-f]{40}$", re.M)
+
+
+def vendored_dir(message):
+    """The vendored tree whose squash git subtree wrote with this message."""
+    m = _SUBTREE_DIR.search(message)
+    if m and _SUBTREE_SPLIT.search(message) and (m.group(1) + "/").startswith(EXCLUDED_DIRS):
+        return m.group(1)
+    return None
+
+
+def vendored_commits(root, commits):
+    """The commits of git subtree --squash for a vendored tree. Their paths
+    are those of that tree, without its prefix, so excluded() does not know
+    them. The message alone does not tell one: each parent, if there is one,
+    is the squash of an earlier update of the same tree."""
+    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+              "--grep=^git-subtree-dir: ", "--format=%H %P%n%B", *commits, "--")
+    found = set()
+    for entry in log.decode("utf-8", "replace").split("\0"):
+        ids, _, message = entry.partition("\n")
+        tree = vendored_dir(message)
+        if tree and all(
+                vendored_dir(git(root, "log", "-1", "--no-show-signature", "--format=%B", parent)
+                             .decode("utf-8", "replace")) == tree
+                for parent in ids.split()[1:]):
+            found.add(ids.split()[0])
+    return found
+
+
+def scan_commit_lines(root, commits, at_head, allowed, out, kept):
+    """The lines that each of the commits adds, without those that
+    scan_added_lines reported (at_head). A secret goes to out, and a line of
+    another kind to kept.
+
+    The diff of a merge is --cc, not --remerge-diff: git skips a merge of more
+    than two parents with --remerge-diff, and makes each merge again for it."""
+    log = git(root, "-c", "core.quotePath=false", "-c", "log.showRoot=true",
+              "log", "--cc", *DIFF_OPTIONS, "--no-show-signature", COMMIT_LINE,
+              *commits, "--")
+    vendored = vendored_commits(root, commits)
+    for commit, path, number, text in added_lines(log):
+        if commit in vendored:
+            continue
+        for kind, _ in scan_line(text, STAGE1, allowed):
+            if (kind, text) in at_head:
+                continue
+            place = "%s, line %d in commit %s: %s" % (path, number, commit[:12], kind)
+            if kind == SECRET_KIND:
+                out.append("%s: %s" % (place, FIX_KEPT_SECRET))
+            else:
+                kept.append("%s: %s" % (place, FIX_KEPT))
+
+
+def scan_commit_messages(root, commits, allowed, out):
+    # A message holds no NUL.
+    log = git(root, "log", "-z", "--no-patch", "--no-show-signature",
+              "--format=%H%n%B", *commits, "--")
+    for message in log.decode("utf-8", "replace").split("\0"):
+        commit, _, text = message.partition("\n")
+        scan_text(text, "the message of commit %s" % commit[:12],
                   STAGE1 + STAGE2, allowed, out)
 
 
@@ -386,6 +505,11 @@ def main(argv=None):
     root = git(os.getcwd(), "rev-parse", "--show-toplevel").decode().strip()
     allowed = allowed_emails(root)
     out = []
+    # The lines that only an earlier commit adds, other than secrets.
+    kept = []
+    # Whether a commit holds what was found, and not only the title or the
+    # body, which an edit changes.
+    in_commits = False
     if args.all:
         if args.base or args.head:
             parser.error("--all takes no BASE and HEAD")
@@ -393,8 +517,11 @@ def main(argv=None):
     else:
         if not (args.base and args.head):
             parser.error("BASE and HEAD are needed (or --all)")
-        scan_added_lines(root, args.base, args.head, allowed, out)
-        scan_commit_messages(root, args.base, args.head, allowed, out)
+        at_head = scan_added_lines(root, args.base, args.head, allowed, out)
+        commits = new_commits(root, args.base, args.head)
+        scan_commit_lines(root, commits, at_head, allowed, out, kept)
+        scan_commit_messages(root, commits, allowed, out)
+        in_commits = bool(out or kept)
     if args.title_file:
         scan_file(args.title_file, "the title of the pull request", allowed, out)
     if args.body_file:
@@ -402,8 +529,10 @@ def main(argv=None):
     if args.event_file:
         scan_event(args.event_file, allowed, out)
 
-    for line in out:
+    for line in out + kept:
         print(line)
+    if in_commits:
+        print(ADVICE, file=sys.stderr)
     if out:
         print("%d finding(s). Rewrite each line as \"What public records hold\" "
               "in AGENTS.md says." % len(out), file=sys.stderr)
