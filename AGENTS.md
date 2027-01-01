@@ -879,9 +879,8 @@ How it is kept:
   replaces the one before it on its line. The check before its tag is in the
   body of a PR ("Before the tag" in `docs/releases/README.md`). The PRs, the
   release notes and `git log` keep the history. A file that keeps it as
-  well grows until nobody can read it before the work starts (it had
-  460 KB on 2027-01-01), and PRs that all add to it conflict with each
-  other.
+  well grows until nobody can read it before the work starts, and PRs that all
+  add to it conflict with each other.
 - A PR with base `next` updates the file in the same PR when it starts,
   changes or finishes an item of the queue or the work in progress. A PR
   that does neither leaves the file alone: its own merge and the new heads
@@ -891,7 +890,16 @@ How it is kept:
   change in a small PR to `next`, or in the merge of `master` into `next` if
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
-- A decision is written, with its date and its reason, in the document that
+- A document says what holds now: the specification, a proposal in progress,
+  what waits and for what, and the results of a measurement or an evaluation.
+  How it came to be is in the commits, the PRs and `git log`: when and why it
+  was changed, what it said before, which PR did it. What of that a reader
+  still has to have goes into an archived proposal or a record of its own that
+  the document links, not into a file that is read before the work starts. A
+  date or a number stays where it is content: the day on which a source was
+  read or something was measured, the version from which something works, and
+  what the release notes, the advisories and the migration guide tell a user.
+- A decision is written, as what holds and why, in the document that
   it concerns, by the PR that carries it out: this file, the plan
   (`docs/proposals/v3-plan.md` on `next`), a guide, or `site/DESIGN.md` on
   `next`. A decision that no PR can write there yet is an item of the queue,
@@ -964,7 +972,7 @@ How it is kept:
   never copy private conversation text, message identifiers, personal
   environment details or internal circumstances. This applies to commit
   messages, PR and issue text, comments, HANDOFF and other documentation
-  (recording policy, 2026-11-02). Distinguish adopted decisions from
+  alike. Distinguish adopted decisions from
   proposals. Do not rewrite existing public git history without
   an explicit decision; report any sensitive historical content privately.
 - Public checkpoints use repository-relative paths and public commit/PR/run
