@@ -134,7 +134,10 @@ commit 'remove the bytecode'
 check 0 '__pycache__/a.pyc: only in the history'
 
 # Kinds of files that fail by their path, whatever a pattern finds in them.
-for path in .env server.key .claude/settings.local.json core.123 config.log; do
+# Some of them match a later line of the pattern file as well.
+for path in .env server.key .claude/settings.local.json core.123 config.log \
+  .a.c.swp .vagrant/machines/default/virtualbox/id .env~ .env.orig .env.local~ \
+  .claude/tmp/session.log .claude/x/node_modules/a.js node_modules/x/.env; do
   start "kept_from_view_$(printf %s "$path" | tr -c 'a-z0-9' _)"
   mkdir -p "$(dirname "$path")"
   echo x >"$path"
@@ -143,6 +146,62 @@ for path in .env server.key .claude/settings.local.json core.123 config.log; do
   commit 'remove the file'
   check 1 "$path: matches the forbidden pattern"
 done
+
+# An exception after such a pattern still holds.
+start log_below_an_exception
+mkdir -p .claude/skills/a
+echo built >.claude/skills/a/build.log
+commit 'add a log'
+git rm -q -r .claude
+commit 'remove the log'
+check 0 '.claude/skills/a/build.log: only in the history'
+
+start log_that_was_a_link
+ln -s README.md build.log
+commit 'add a link'
+rm build.log
+echo "cc -I$local_path/src" >build.log
+commit 'a file in its place'
+git rm -q build.log
+commit 'remove the log'
+check 1 'build.log: holds a local path'
+
+start log_that_a_merge_adds
+git checkout -q -b topic
+echo text >a.txt
+commit 'add a.txt'
+git checkout -q -b side base
+echo text >b.txt
+commit 'add b.txt'
+git checkout -q topic
+git merge -q --no-commit side
+echo "cc -I$local_path/src" >build.log
+commit 'merge side, with a log'
+git rm -q build.log
+commit 'remove the log'
+check 1 'build.log: holds a local path'
+
+start log_with_a_japanese_name
+echo "cc -I$local_path/src" >記録.log
+commit 'add a log'
+git rm -q 記録.log
+commit 'remove the log'
+PYTHONIOENCODING=ascii
+export PYTHONIOENCODING
+check 1 'holds a local path'
+unset PYTHONIOENCODING
+check 1 '記録.log: holds a local path'
+
+# BASE has it, and the head has it again.
+start log_of_the_base_added_again
+echo built >build.log
+commit 'a log in the base'
+git tag -f base >/dev/null
+git rm -q build.log
+commit 'remove the log'
+echo built again >build.log
+commit 'add the log again'
+check 1 'build.log: matches the forbidden pattern'
 
 # --- What makes every later clone larger
 
@@ -177,6 +236,9 @@ random 1100 >build/a.bin
 commit 'add a picture'
 git mv build/a.bin docs/a.bin
 commit 'move the picture'
+check 0 'build/a.bin: only in the history'
+mkdir empty && cd empty || exit 2
+name=large_file_moved_from_a_subdirectory
 check 0 'build/a.bin: only in the history'
 
 # --- How it runs

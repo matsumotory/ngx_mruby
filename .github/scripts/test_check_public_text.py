@@ -663,6 +663,9 @@ class CommandTest(unittest.TestCase):
                 with self.subTest(before=before, path=path[:3]):
                     self.assertEqual(self.blobs({"a.pyc": b"\0" + before + path + b"\0"}),
                                      (["a.pyc: holds a local path"], 1))
+        # Two strings, the first of which ends with the directory.
+        two = j("/", "home", "/").encode() + b"\0\x07" + b"/work/a"
+        self.assertEqual(self.blobs({"a.pyc": b"\0" + two + b"\0"}), ([], 0))
         # A part of a URL or of a path below another directory.
         for text in [j("https://example.com/", "home", "/alice/"), j("site/src/", "home", "/page/")]:
             with self.subTest(text=text):
