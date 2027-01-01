@@ -221,6 +221,18 @@ release notes as a behavior change.
   separately are apart: the regression test before its fix ("Writing
   tests") and vendored code ("Do not"). The number of PRs or commits is not
   a goal.
+- Commits and PRs record what was done, in the order in which it was done.
+  For each way that was tried and not taken, the body says what was tried,
+  what happened and why it was not taken. A pushed commit is not rewritten,
+  by an amend, a rebase or a force push: a correction is a new commit, and
+  new commits of the base come in by a merge, so that the commits that
+  reviews and test results name stay in the branch. The one exception, a
+  commit with something that must not stay in the history, is under "What
+  public records hold".
+- A contributor is not asked to split, squash or rewrite commits for the
+  sake of these two rules: the PR is merged with the history it came with,
+  and what its commits and description leave out goes into the body of the
+  merge commit.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -611,6 +623,13 @@ are published, and copies of them remain after an edit or a deletion.
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
   with the body>`). When it reports a line, rewrite the line: no marker or
   setting turns a finding off.
+- A later commit does not take such information out of the history, nor a
+  file that `sh test/check_added_files.sh` reports. Run both checks before
+  each push. When a commit with one of them has been pushed all the same,
+  rewrite only the commits that need it, push with
+  `--force-with-lease=<branch>:<the head that was read>`, and say in the PR
+  that its commits changed. A secret is revoked first. No other pushed
+  commit is rewritten ("Branches and pull requests").
 
 ## Session handoff
 
@@ -684,9 +703,9 @@ How it is kept:
   and preserve the previous worktree and uncommitted changes. One
   writer owns each task worktree; independent reviewers read it without
   changing it. Before pushing to a branch that another writer has pushed
-  to, fetch it and push with `--force-with-lease=<branch>:<the head that
-  was read>`, so that the push fails instead of overwriting commits pushed
-  since; then read the new head and start again from it.
+  to, fetch it, and push without force: git refuses the push when the
+  branch has commits that yours does not have, instead of overwriting them;
+  then read the new head and start again from it.
 - Keep the PR body current when its head, scope or verification changes.
   Before work on the PR stops, leave a dated checkpoint in the PR
   with the head and base, completed work, commands and results tied to

@@ -5,7 +5,7 @@ Do not describe security vulnerabilities here. Report them privately (see SECURI
 
 ## Summary
 
-<!-- What does this change, and why? Link related issues. -->
+<!-- What does this change, and why? Link related issues. What else was tried, what happened, and why was it not taken? -->
 
 ## Target branch
 

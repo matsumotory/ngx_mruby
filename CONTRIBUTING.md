@@ -56,6 +56,11 @@ there hold. A release with its tag, the merge of a security fix from an
 advisory's private fork and the publication of an advisory need the owner's
 go-ahead.
 
+A pull request is merged with the commits that it has. There is no need to
+squash, reorder or rebase them: a correction is a further commit, and what
+the commits and the description leave out is added to the body of the merge
+commit.
+
 ## Where to ask
 
 Open an issue on GitHub for a question, a bug that is not a security
