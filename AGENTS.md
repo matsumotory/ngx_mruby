@@ -234,8 +234,9 @@ release notes as a behavior change.
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside, and the owner agrees to
   it first ("What public records hold").
-- These rules are not asked of a contributor, and neither is tidying up
-  commits: the PR is merged with the history it came with, and what its
+- The three items above are for the maintainers of this repository and their
+  agents. They are not asked of other contributors, and neither is tidying
+  up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
