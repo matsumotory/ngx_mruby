@@ -230,6 +230,15 @@ release notes as a behavior change.
   state inside it. In a bug fix, the test is still the first commit and the
   fix the next one ("Writing tests"): a try that failed before the fix goes
   into the body of the fix.
+- Keep PRs small, too. A task usually gives several of them: when a part is
+  done that breaks nothing by itself, open a PR with that part, and go on
+  with the next one. A large PR hides faults from its review, and a revert
+  takes back what was right with what was wrong. Take more than 500 lines,
+  or 10 files and more than 200 lines, as a sign to look for parts, in a PR
+  and in a commit. Generated and vendored files do not count. What does not
+  work in parts stays together, however large it is, and the body says why:
+  the size is no condition for a merge. To part a branch that has grown, put
+  each part on a new branch, and leave the old one as it is.
 - Improvements come one at a time. The PR body says what effect was
   expected, and what changed, and how, when it was run, also when this
   differs from what was expected. When several come together, nobody can tell later which
@@ -243,7 +252,7 @@ release notes as a behavior change.
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside, and the owner agrees to
   it first ("What public records hold").
-- The four items above are for the maintainers of this repository and their
+- The five items above are for the maintainers of this repository and their
   agents. They are not asked of other contributors, and neither is tidying
   up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
