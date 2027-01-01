@@ -9,6 +9,13 @@
 # lets it pass, and a path that matches no line passes. Blanks around a line
 # are ignored; empty lines and lines that start with "#" are comments.
 #
+# A line that starts with "+" is a pattern of files that fail also when only
+# an earlier commit has them, whatever is found in them: they hold secrets, or
+# information about a machine or the work that has no shape to look for. Such
+# a line decides over the patterns after it; only an exception after it takes
+# it back. A file of another pattern that a later commit removes fails only for what it
+# holds or for its size.
+#
 # Patterns here must be generic: no names of other projects, people or
 # hosts.
 
@@ -17,11 +24,11 @@
 # repository. The rules below still apply to the exceptions. The last line
 # fails a .claude/ below another .claude/, such as the .claude/skills/ of a
 # worktree copied into .claude/worktrees/.
-(^|/)\.claude/
++(^|/)\.claude/
 !(^|/)\.claude/settings\.json$
 !(^|/)\.claude/commands/
 !(^|/)\.claude/skills/
-(^|/)\.claude/(.*/)?\.claude/
++(^|/)\.claude/(.*/)?\.claude/
 
 # Build directories: test.sh builds in build/ (build_dynamic/ for dynamic
 # modules), the soak test and the performance comparison of next in
@@ -29,6 +36,9 @@
 # mruby/lib/mruby/build/ is source, so these are anchored at the top.
 ^build(_[a-z]+)?/
 ^mruby/build/
+# The script that the configure script of a library writes there has the name
+# of the host.
++^(mruby/)?build(_[a-z]+)?/(.*/)?libtool(~|\.orig|\.rej)?$
 
 # The build of the site (AGENTS.md, "The site"): npm run build writes the
 # list of pages to site/generated/ and the built site to site/dist/, and
@@ -55,40 +65,50 @@
 ^\.mruby_version$
 ^\.openssl_([a-z]+_done|options)$
 
-# Vagrant's machine state, and the tag files of GNU Global and ctags
-(^|/)\.vagrant/
-(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)$
-(^|/)tags$
+# Vagrant's machine state, with the key and the id of the machine
++(^|/)\.vagrant/
 
-# Logs
+# The tag files of GNU Global and ctags. They name every source file below
+# the directory, also those that git does not track.
++(^|/)(GPATH|GRTAGS|GTAGS|GSYMS)(~|\.orig|\.rej)?$
++(^|/)tags(~|\.orig|\.rej)?$
+
+# Logs. The one of ./configure has the name of the host.
 \.log$
++(^|/)config\.log(~|\.orig|\.rej)?$
 
 # Environment files
-(^|/)\.env$
-(^|/)\.env\.
++(^|/)\.env$
++(^|/)\.env\.
++(^|/)\.env~$
 
-# Private key material
-\.pem$
-\.key$
-\.p12$
-\.pfx$
-\.gpg$
-(^|/)id_(rsa|dsa|ecdsa|ed25519)$
+# Private key material, and the copies that editors and patch leave of it
++\.pem(~|\.orig|\.rej)?$
++\.key(~|\.orig|\.rej)?$
++\.p12(~|\.orig|\.rej)?$
++\.pfx(~|\.orig|\.rej)?$
++\.gpg(~|\.orig|\.rej)?$
++(^|/)id_(rsa|dsa|ecdsa|ed25519)(~|\.orig|\.rej)?$
 
-# Editor and OS leftovers
-(^|/)\.DS_Store$
-\.swp$
+# Editor and OS leftovers. A swap file of Vim (.swp, then .swo, .swn and
+# so on) has the names of the user and the host. .DS_Store has the names of the files of its directory in UTF-16,
+# and Thumbs.db small copies of its pictures with their names.
++(^|/)\.DS_Store$
++\.sw[g-p]$
 ~$
 \.orig$
 \.rej$
-(^|/)Thumbs\.db$
++(^|/)Thumbs\.db$
 
-# Package and bytecode directories of other languages
+# Package and bytecode directories of other languages. Build tools keep what
+# they made in node_modules/.cache/, and some of them compress it.
 (^|/)node_modules/
++(^|/)node_modules/(.*/)?\.cache/
 (^|/)__pycache__/
 \.pyc$
 
-# Core dumps, and valgrind's vgcore.<pid>
-(^|/)core$
-(^|/)core\.[0-9]+$
-(^|/)vgcore\.
+# Core dumps, and valgrind's vgcore.<pid>: the memory of a process, with its
+# environment
++(^|/)core$
++(^|/)core\.[0-9]+$
++(^|/)vgcore\.

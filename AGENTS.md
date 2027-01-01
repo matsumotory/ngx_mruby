@@ -2,6 +2,9 @@
 
 Instructions for AI coding agents (and a quick reference for humans) working on
 ngx_mruby. Tool-specific notes live in separate files (for example `CLAUDE.md`).
+Some tools read only the first 32 KiB of this file. What must not be missed
+before a push or a merge ("What public records hold" and "Review and merge")
+therefore stands before the long sections, and stays within that size.
 
 ## What ngx_mruby is
 
@@ -244,6 +247,199 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
   and latency (Pillar E and section 8 of `docs/proposals/v3-plan.md` on
   `next`). Where its results are recorded is decided when it is added.
 
+## What public records hold
+
+This repository is public. Its tracked files, commit messages, the titles,
+bodies and comments of pull requests and issues, release notes and CI logs
+are published, and copies of them remain after an edit or a deletion.
+
+- They hold the content of the development only: what changed, why it is
+  correct, and how it was checked (the commands and their results).
+  Development can happen anywhere, and its environment is made again each
+  time: a reader who judges or repeats a result needs the content and the
+  reasons, nothing else.
+- They never hold these three kinds of information:
+  1. Secrets: keys, tokens, passwords, private keys, and strings that look
+     like them, real or made up, in tests and samples too. A test makes the
+     credentials that it uses at run time, and documentation writes a
+     placeholder such as `<your API key>`. A prefix that code compares with
+     (`sk-ant-oat`) holds no key and may be written.
+  2. The developer's environment: absolute local paths (those that start
+     with `~/` included), user and host names, internal addresses, the
+     developer's machine and tools ("on my Mac", "in Docker Desktop"),
+     where a tool keeps its settings, and the developer's time zone. The
+     conditions that a result depends on are written instead: the CPU
+     architecture, the OS or container image, and the versions ("in an
+     ubuntu:22.04 container on linux/arm64"). Documentation for
+     contributors may explain how to run a check on each OS.
+  3. Information about people: e-mail addresses, quotes of conversations,
+     who said or decided something, how the work was divided among those
+     who did it (sessions, agents, take-overs, who continues), the keys,
+     credits and billing used for the work, and the names of other
+     projects that are not public. A decision is written as what was
+     decided and why. A procedure may name a role (the owner gives the
+     go-ahead for a release), but the role is not the reason why a rule is
+     right.
+- `.github/scripts/check_public_text.py` checks the lines that a pull
+  request adds, the lines and the message of each of its commits, and its
+  title and body against these rules. The workflow `public-text` runs it on every pull request that is
+  ready for review, and again when the title or body is edited. Run it
+  before marking a pull request ready (`python3
+  .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
+  with the body>`). When it reports a line, rewrite the line: no marker or
+  setting turns a finding off. No later commit takes a line
+  or a message out of the commit that holds it, so give the script the draft
+  of a message before the commit (`--body-file <the draft>`). What only a
+  commit holds is printed with the commit, and the next item says what to do
+  with it. A secret there fails the check. A line of another kind does not:
+  when its commit is pushed and stays, the PR names the commit without
+  quoting the line.
+- History is rewritten only for content that must not be seen outside: what
+  the list above never allows, or details of a vulnerability that is not
+  published. A later commit does not take it out of the history, so read the
+  staged change and the message for it before each commit. When a commit has
+  it all the same, do not push it, and revoke a secret at once. Before
+  anything is rewritten,
+  discuss with the owner, in private, whether a rewrite is right: what it
+  protects, which records it loses, and whether another way is enough. After
+  that, rewrite only the commits that need it, push with
+  `--force-with-lease=<branch>:<the head that was read>` if they were
+  pushed, and record in the PR that the history was rewritten because a
+  commit held content that must not be public, and nothing more specific,
+  whatever the content was: a record that leaves out its reason only for a
+  vulnerability that is not published would point to it.
+  For a file with a path of `test/forbidden_paths.txt` that one commit adds
+  and a later one removes, `test/check_added_files.sh` fails only when the
+  file holds such content or is of a kind that can hold it, or when it makes
+  every later clone larger by more than a limit. Then ask the owner. It names
+  any other such file and passes: leave the commits as they are.
+
+## Review and merge
+
+Every PR gets a review by an agent (or person) that did not write it, with
+this checklist: the PR has one purpose, which its body states ("Branches and
+pull requests"; this is not asked of a contributor's PR, a PR of Dependabot,
+or a PR that merges one of `master` and `next` into the other); the change is inside the agreed scope (`docs/proposals/` on
+`next`, an issue, or a fix with evidence); the code and tests are correct when read
+against `src/` and, where it matters, the nginx source; a bug fix has its
+regression test in a commit of its own before the fix commit, and the
+reviewer has run the suite at both commits (failing, then passing, with
+results matching what the author quoted); expectations assert
+on real responses, not only on "not 500"; "How was this tested" in the PR
+body quotes the local runs of the checks that the change touches (`sh
+test/check_added_files.sh`, `python3 .github/scripts/check_public_text.py`,
+and when `test/ci/changes.sh` gives `build`
+`standard` or `full` the suite with the static and with the dynamic
+module, under the sanitizers and under valgrind, with no sanitizer report
+and every valgrind `ERROR SUMMARY` at 0 errors), with their commands, results and
+the commit they ran on (see "Branches and pull requests" and "Build and
+test"); the CI result on the head commit;
+when an input of the measured binary changed, the local performance
+comparison and the run of the `perf` job quoted in the PR body, and the
+numbers that "Design principles" asks the
+reviewer to write; every line that the PR adds to `test/perf/accepted.txt`
+has the owner's acceptance in a comment on the PR, which the PR body
+links, and its allowance is not above the change that the owner accepted;
+compatibility notes in the PR body match the diff; a change of behavior that a
+configuration, script or build can observe has an entry under "Behavior
+changes: read before upgrading" in `docs/releases/<version>.md` with every
+line of the template, and the same entry in Japanese in
+`docs/releases/<version>.ja.md` (see "Who writes the entries, and when" in
+`docs/releases/README.md`), and `docs/directives/`,
+`docs/class_and_method/` or `docs/install/` describe the new behavior; a PR
+that moves the pin of one of the owner's gems links the
+gem's PR, which has its review and the suite results (see "Other
+repositories"); nothing in the diff, the
+commit messages or the PR text discloses an unpublished vulnerability or a
+secret; and `docs/` is updated when a directive, Ruby method, build option or
+the test harness changes; a PR to `next` that adds a capability that v2
+does not have has the explanation of four parts and the link from the
+documentation index that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
+split into "must fix" (blocks the merge) and "should fix". A behavior change
+of the PR without that entry, an entry of the PR that lacks a line of the
+template, and an entry of the PR whose Japanese version is missing or says
+something other than the English entry are each a "must fix" (which entries
+count as the PR's own, also when the PR creates the Japanese file of an
+earlier release file, is in "Who writes the entries, and when" in
+`docs/releases/README.md`). A PR to `next` that adds a capability that v2 does
+not have without that explanation, or without the link from the
+documentation index, is a "must fix" as well. A missing "New features", "Fixes" or "Build and
+test changes" entry, and a missing or different Japanese version of one, are
+a "should fix". The author fixes every "must fix" and asks for a re-review of
+those items only.
+
+A PR is merged, with a merge commit, when all of these hold:
+
+1. The base branch follows the branch table of "Branches and pull requests".
+2. Every CI check on the head commit passed (`ci-ok`, the check that the
+   branch rules of `master` and `next` require) on the PR's latest run
+   for that commit. When the base has moved since that run, the branch is
+   updated and CI runs again only when both the PR and the base's new
+   commits change `code` or `tests`: with `BASE_AT_RUN` the base commit
+   of the run's merge ref (the first parent of `refs/pull/N/merge` at
+   that time, which the `changes` job prints), the output of `sh
+   test/ci/changes.sh BASE_AT_RUN origin/<base>` (the base's new files)
+   and that of `sh test/ci/changes.sh "$(git merge-base origin/<base>
+   HEAD)" HEAD` (the PR's own files) both give `code` or `tests` `true`
+   (one of them in each output is enough, since the build runs the tests
+   on the code). An overlap of `docs`, `site`, `examples` or `workflows`
+   alone runs nothing again, because CI is not relied on for what runs
+   locally: the checks of those categories are the author's local runs under "How was this
+   tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
+   and `examples`, for the home pages alone what "The site" lists, on `master` the checks of "The 2.x pages of the site"
+   in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
+   which a run
+   on a moved base would only repeat, and on `next` the run of `site.yml`
+   on the push of the merge builds and checks the merged tree before it
+   deploys, and fails there instead of publishing (a push to `master`
+   starts that run on `next` through `site-dispatch.yml`). A failure
+   there is fixed by a PR of its own. The session that merges a PR to
+   `next`, or a PR to `master` that changes `docs/`, reads the result of
+   the run of `site.yml` that the push of the merge started (`gh run
+   list --workflow site.yml --branch next`), because the merge does not
+   wait for that run, and a failure that nobody reads leaves the deploy of
+   the site stopped. The rulesets do not require an
+   up-to-date branch, so this condition is the check. A run made green by
+   skipping or disabling tests does not count. A run in which the
+   `changes` job of `test.yml` skipped jobs that the PR's files do not
+   need counts ("Which jobs a run starts" in `docs/test/README.md` has
+   the table of what runs for which category).
+3. The change is inside the agreed scope, or is a bug fix with the two-commit
+   evidence described under "Writing tests", or changes documentation only.
+   In every case, a change of behavior that a configuration, script or build
+   can observe has an entry under "Behavior changes: read before upgrading"
+   in `docs/releases/<version>.md` with every line of the template, the same
+   entry in Japanese in `docs/releases/<version>.ja.md`, and the docs
+   describe the new behavior.
+4. The review above is recorded on the PR and no "must fix" item is open. For a
+   change of the home pages alone, it may follow the merge ("The site").
+5. The scrub for secrets and unpublished vulnerability details passed.
+6. The PR has no conflicts with its base.
+7. The PR is marked ready for review (GitHub does not merge a draft).
+
+The branch rules of `master` and `next` (and of `v2.x` once v3 is promoted)
+require `ci-ok` on every pull request. A pull request of anyone but the owner
+also needs the owner's approval: the ruleset `owner-approves` asks for one
+from the owner of the code (`.github/CODEOWNERS`), and the administrator of
+the repository is exempt from it. When the conditions hold, a session merges
+with the owner's account: `gh pr merge <number> --merge --match-head-commit
+<head commit>`. It does not use `--admin`, which passes over the required
+`ci-ok`. Right before the merge, two things are read, and the merge is not
+made without them:
+
+- `gh pr checks <number>` lists `ci-ok` as `pass`. The exit status is not
+  enough: the command also exits with 0 when no check has that name, as for
+  a draft.
+- `gh pr view <number> --json reviewDecision` does not give
+  `CHANGES_REQUESTED`. `REVIEW_REQUIRED` is usual for a pull request that
+  the exemption covers. GitHub grants the exemption to the account that
+  merges, whoever opened the pull request, so for one that another person
+  opened, the field must give `APPROVED`. A pull request of Dependabot needs
+  no approval besides the review above.
+
+If any condition cannot be met, the session says which one and why, and asks
+the owner instead of merging.
+
 ## Branches and pull requests
 
 | Branch | Role | Who changes it |
@@ -290,40 +486,61 @@ release notes as a behavior change.
   conflicting edits and expensive checks that compete for the same resources.
   Split investigation, implementation and independent review when it reduces
   completion time; avoid duplicate work and idle handoffs. Parallel work does
-  not relax the review or merge conditions below. Merge an eligible PR promptly.
+  not relax the review or the merge conditions ("Review and merge"). Merge an eligible PR promptly.
 - Topic branches: `claude/<topic>` (other tools: `<tool>/<topic>`).
   Backports to v2: `backport/v2.x/<topic>`.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
 - Never move or delete a tag, and create one only as part of a release,
   which needs the owner's go-ahead each time (the last item of this section).
-- A PR, and each of its commits, holds one change: one reason explains all
-  of it, and it can be reverted alone. A PR can have several commits, each a
-  step that is understood by itself. A step keeps together its code, its
-  tests and the documentation that describes it, and parts that do not work
-  without each other. Only what this file asks for separately is apart: the
-  regression test before its fix ("Writing tests"), with later corrections
-  after them, and vendored code ("Do not").
-  The number of PRs or commits is not a goal.
-- Improvements come one at a time. The PR body says what effect was
-  expected, and what changed, and how, when it was run, also when this
-  differs from what was expected. When several come together, nobody can tell later which
-  of them had the effect.
+- A PR has one purpose. The "Summary" of its body starts with the purpose in
+  one sentence: for whom something changes, and how. A change that works without the rest
+  of the PR and is useful on its own goes into a PR of its own, also when it
+  is in the same file or was found in the same review. What does not work in
+  parts stays in one PR, and so do the code, its tests and the documentation
+  that describes it, and the fix of a problem that the PR itself caused. When
+  two purposes share a PR, its review can miss the one behind the other, and
+  a revert takes both back. The number of lines decides nothing, and the
+  number of PRs is not a goal. To part a branch that has grown, put each
+  purpose on a new branch, and leave the old one as it is. A PR that merges
+  `master` into `next`, or `next` into `master` at the promotion of v3, takes
+  what the other branch has, and its purposes are not counted.
+- A commit has one reason, is understood by itself and can be reverted alone.
+  It holds the code, the tests and the documentation of that reason together.
+  A PR can have several commits. Only what this file asks for separately goes
+  into a commit of its own: the regression test before its fix ("Writing
+  tests"), with later corrections after them, and vendored code ("Do not").
+- Commit when a step works, when a try has failed, and when the plan changes,
+  not once at the end. Work that is committed once at its end does not show
+  what was tried and where it went wrong, and there is no going back to a
+  state inside it. In a bug fix, the test is still the first commit and the
+  fix the next one ("Writing tests"): a try that failed before the fix goes
+  into the body of the commit with the fix.
+- Each improvement is a PR of its own, not a commit beside others in one PR.
+  The body of the PR says what effect was expected, and what changed, and
+  how, when it was run, also when this differs from what was expected. When
+  several come together, nobody can tell later which of them had the effect.
 - Commits and PRs record what was done, in the order in which it was done.
-  For a way that was tried and dropped, the body says what was tried, what
-  happened and why it was dropped. Changes and fixes go on top as new
+  For a way that was tried and dropped, the body of the commit that comes
+  after it says what was tried, what happened and why it was dropped, and the
+  body of the PR repeats what its review needs. Changes and fixes go on top as new
   commits, and the base comes in by a merge. Once something is committed,
   do not tidy it up with an amend, a rebase, a reset or a force push, not
   even before the push: the commits that redo or correct something show how
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside, and the owner agrees to
   it first ("What public records hold").
-- The three items above are for the maintainers of this repository and their
+- The five items above are for the maintainers of this repository and their
   agents. They are not asked of other contributors, and neither is tidying
   up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
   When a bug fix came without the two commits of "Writing tests", do not ask
   for other commits: ask the owner what evidence to use instead.
+- `master` and `next` have every commit of every PR. `git log --first-parent
+  <branch>` shows the merge of each PR without the commits of its branch. `git
+  revert -m 1 <merge>` takes a whole PR back, and `git revert <commit>` one step
+  of it. To bring back a PR that was taken back, revert the revert: a second
+  merge of the same commits changes nothing.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -333,7 +550,7 @@ release notes as a behavior change.
   test/ci/changes_test.sh`, the site's checks, and what the template asks
   for) and quotes them under "How was this tested". Then the author marks
   the PR ready for review (`gh pr ready`), which starts the CI run and asks
-  for the review below; every later push to the head runs CI again, and
+  for the review; every later push to the head runs CI again, and
   cancels the run of the previous head. A PR is not kept as a draft
   because it waits for that review, and is not marked ready to see what CI
   says. Ready means handed to review, not approved and not allowed to
@@ -552,130 +769,6 @@ tool did not confirm. This is Codex selection guidance, not a requirement to
 apply Codex model controls to Claude or another tool. Model selection never
 replaces the required tests, independent review or merge gates.
 
-### Review and merge
-
-Every PR gets a review by an agent (or person) that did not write it, with
-this checklist: the change is inside the agreed scope (`docs/proposals/` on
-`next`, an issue, or a fix with evidence); the code and tests are correct when read
-against `src/` and, where it matters, the nginx source; a bug fix has its
-regression test in a commit of its own before the fix commit, and the
-reviewer has run the suite at both commits (failing, then passing, with
-results matching what the author quoted); expectations assert
-on real responses, not only on "not 500"; "How was this tested" in the PR
-body quotes the local runs of the checks that the change touches (`sh
-test/check_added_files.sh`, `python3 .github/scripts/check_public_text.py`,
-and when `test/ci/changes.sh` gives `build`
-`standard` or `full` the suite with the static and with the dynamic
-module, under the sanitizers and under valgrind, with no sanitizer report
-and every valgrind `ERROR SUMMARY` at 0 errors), with their commands, results and
-the commit they ran on (see "Branches and pull requests" and "Build and
-test"); the CI result on the head commit;
-when an input of the measured binary changed, the local performance
-comparison and the run of the `perf` job quoted in the PR body, and the
-numbers that "Design principles" asks the
-reviewer to write; every line that the PR adds to `test/perf/accepted.txt`
-has the owner's acceptance in a comment on the PR, which the PR body
-links, and its allowance is not above the change that the owner accepted;
-compatibility notes in the PR body match the diff; a change of behavior that a
-configuration, script or build can observe has an entry under "Behavior
-changes: read before upgrading" in `docs/releases/<version>.md` with every
-line of the template, and the same entry in Japanese in
-`docs/releases/<version>.ja.md` (see "Who writes the entries, and when" in
-`docs/releases/README.md`), and `docs/directives/`,
-`docs/class_and_method/` or `docs/install/` describe the new behavior; a PR
-that moves the pin of one of the owner's gems links the
-gem's PR, which has its review and the suite results (see "Other
-repositories"); nothing in the diff, the
-commit messages or the PR text discloses an unpublished vulnerability or a
-secret; and `docs/` is updated when a directive, Ruby method, build option or
-the test harness changes; a PR to `next` that adds a capability that v2
-does not have has the explanation of four parts and the link from the
-documentation index that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
-split into "must fix" (blocks the merge) and "should fix". A behavior change
-of the PR without that entry, an entry of the PR that lacks a line of the
-template, and an entry of the PR whose Japanese version is missing or says
-something other than the English entry are each a "must fix" (which entries
-count as the PR's own, also when the PR creates the Japanese file of an
-earlier release file, is in "Who writes the entries, and when" in
-`docs/releases/README.md`). A PR to `next` that adds a capability that v2 does
-not have without that explanation, or without the link from the
-documentation index, is a "must fix" as well. A missing "New features", "Fixes" or "Build and
-test changes" entry, and a missing or different Japanese version of one, are
-a "should fix". The author fixes every "must fix" and asks for a re-review of
-those items only.
-
-A PR is merged, with a merge commit, when all of these hold:
-
-1. The base branch follows the branch table above.
-2. Every CI check on the head commit passed (`ci-ok`, the check that the
-   branch rules of `master` and `next` require) on the PR's latest run
-   for that commit. When the base has moved since that run, the branch is
-   updated and CI runs again only when both the PR and the base's new
-   commits change `code` or `tests`: with `BASE_AT_RUN` the base commit
-   of the run's merge ref (the first parent of `refs/pull/N/merge` at
-   that time, which the `changes` job prints), the output of `sh
-   test/ci/changes.sh BASE_AT_RUN origin/<base>` (the base's new files)
-   and that of `sh test/ci/changes.sh "$(git merge-base origin/<base>
-   HEAD)" HEAD` (the PR's own files) both give `code` or `tests` `true`
-   (one of them in each output is enough, since the build runs the tests
-   on the code). An overlap of `docs`, `site`, `examples` or `workflows`
-   alone runs nothing again, because CI is not relied on for what runs
-   locally: the checks of those categories are the author's local runs under "How was this
-   tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
-   and `examples`, for the home pages alone what "The site" lists, on `master` the checks of "The 2.x pages of the site"
-   in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
-   which a run
-   on a moved base would only repeat, and on `next` the run of `site.yml`
-   on the push of the merge builds and checks the merged tree before it
-   deploys, and fails there instead of publishing (a push to `master`
-   starts that run on `next` through `site-dispatch.yml`). A failure
-   there is fixed by a PR of its own. The session that merges a PR to
-   `next`, or a PR to `master` that changes `docs/`, reads the result of
-   the run of `site.yml` that the push of the merge started (`gh run
-   list --workflow site.yml --branch next`), because the merge does not
-   wait for that run, and a failure that nobody reads leaves the deploy of
-   the site stopped. The rulesets do not require an
-   up-to-date branch, so this condition is the check. A run made green by
-   skipping or disabling tests does not count. A run in which the
-   `changes` job of `test.yml` skipped jobs that the PR's files do not
-   need counts ("Which jobs a run starts" in `docs/test/README.md` has
-   the table of what runs for which category).
-3. The change is inside the agreed scope, or is a bug fix with the two-commit
-   evidence described under "Writing tests", or changes documentation only.
-   In every case, a change of behavior that a configuration, script or build
-   can observe has an entry under "Behavior changes: read before upgrading"
-   in `docs/releases/<version>.md` with every line of the template, the same
-   entry in Japanese in `docs/releases/<version>.ja.md`, and the docs
-   describe the new behavior.
-4. The review above is recorded on the PR and no "must fix" item is open. For a
-   change of the home pages alone, it may follow the merge ("The site").
-5. The scrub for secrets and unpublished vulnerability details passed.
-6. The PR has no conflicts with its base.
-7. The PR is marked ready for review (GitHub does not merge a draft).
-
-The branch rules of `master` and `next` (and of `v2.x` once v3 is promoted)
-require `ci-ok` on every pull request. A pull request of anyone but the owner
-also needs the owner's approval: the ruleset `owner-approves` asks for one
-from the owner of the code (`.github/CODEOWNERS`), and the administrator of
-the repository is exempt from it. When the conditions hold, a session merges
-with the owner's account: `gh pr merge <number> --merge --match-head-commit
-<head commit>`. It does not use `--admin`, which passes over the required
-`ci-ok`. Right before the merge, two things are read, and the merge is not
-made without them:
-
-- `gh pr checks <number>` lists `ci-ok` as `pass`. The exit status is not
-  enough: the command also exits with 0 when no check has that name, as for
-  a draft.
-- `gh pr view <number> --json reviewDecision` does not give
-  `CHANGES_REQUESTED`. `REVIEW_REQUIRED` is usual for a pull request that
-  the exemption covers. GitHub grants the exemption to the account that
-  merges, whoever opened the pull request, so for one that another person
-  opened, the field must give `APPROVED`. A pull request of Dependabot needs
-  no approval besides the review above.
-
-If any condition cannot be met, the session says which one and why, and asks
-the owner instead of merging.
-
 ### Other repositories
 
 Sessions may change the mrbgem repositories that the owner maintains
@@ -696,9 +789,10 @@ uses in place of the upstream repository, through a pull request here;
 the copy's `README.md` says where it comes from and what this repository
 changed. Whether such an upstream is maintained is not known, and the
 copy lets ngx_mruby fix a defect when it decides to and in the release
-that it chooses. mruby itself (mruby/mruby) gets a pull request only for
-the fix of a serious defect, and the session asks the owner, for each
-fix, whether to offer it; until a release of mruby has the fix, it stays
+that it chooses. mruby itself (mruby/mruby) gets a report or a pull
+request only for a serious defect that was confirmed and whose fix mruby
+needs for its own users, not only for ngx_mruby, and only with a patch. The
+session asks the owner, for each fix, whether to offer it; until a release of mruby has the fix, it stays
 in `mruby/` as the exceptions under "Do not" allow.
 
 The rest of this subsection is the procedure for changes of the owner's
@@ -763,68 +857,6 @@ merge as to a PR here.
   `SECURITY.md`, as "Security" below says, not into a PR on the gem. For
   other defects, do not rewrite a patch from private material into a gem:
   derive the fix from the symptom (the failing build, test or output).
-
-## What public records hold
-
-This repository is public. Its tracked files, commit messages, the titles,
-bodies and comments of pull requests and issues, release notes and CI logs
-are published, and copies of them remain after an edit or a deletion.
-
-- They hold the content of the development only: what changed, why it is
-  correct, and how it was checked (the commands and their results).
-  Development can happen anywhere, and its environment is made again each
-  time: a reader who judges or repeats a result needs the content and the
-  reasons, nothing else.
-- They never hold these three kinds of information:
-  1. Secrets: keys, tokens, passwords, private keys, and strings that look
-     like them, real or made up, in tests and samples too. A test makes the
-     credentials that it uses at run time, and documentation writes a
-     placeholder such as `<your API key>`. A prefix that code compares with
-     (`sk-ant-oat`) holds no key and may be written.
-  2. The developer's environment: absolute local paths (those that start
-     with `~/` included), user and host names, internal addresses, the
-     developer's machine and tools ("on my Mac", "in Docker Desktop"),
-     where a tool keeps its settings, and the developer's time zone. The
-     conditions that a result depends on are written instead: the CPU
-     architecture, the OS or container image, and the versions ("in an
-     ubuntu:22.04 container on linux/arm64"). Documentation for
-     contributors may explain how to run a check on each OS.
-  3. Information about people: e-mail addresses, quotes of conversations,
-     who said or decided something, how the work was divided among those
-     who did it (sessions, agents, take-overs, who continues), the keys,
-     credits and billing used for the work, and the names of other
-     projects that are not public. A decision is written as what was
-     decided and why. A procedure may name a role (the owner gives the
-     go-ahead for a release), but the role is not the reason why a rule is
-     right.
-- `.github/scripts/check_public_text.py` checks the lines that a pull
-  request adds, its commit messages, and its title and body against these
-  rules. The workflow `public-text` runs it on every pull request that is
-  ready for review, and again when the title or body is edited. Run it
-  before marking a pull request ready (`python3
-  .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
-  with the body>`). When it reports a line, rewrite the line: no marker or
-  setting turns a finding off. It reads every commit message, and a later
-  commit does not clear a finding there, so give it the draft of a message
-  before the commit (`--body-file <the draft>`). A finding in the message of
-  a commit that is made falls under the next item.
-- History is rewritten only for content that must not be seen outside: what
-  the list above never allows, or details of a vulnerability that is not
-  published. A later commit does not take it out of the history, so read the
-  staged change and the message for it before each commit. When a commit has
-  it all the same, do not push it, and revoke a secret at once. Before
-  anything is rewritten,
-  discuss with the owner, in private, whether a rewrite is right: what it
-  protects, which records it loses, and whether another way is enough. After
-  that, rewrite only the commits that need it, push with
-  `--force-with-lease=<branch>:<the head that was read>` if they were
-  pushed, and record in the PR that the history was rewritten because a
-  commit held content that must not be public, and nothing more specific,
-  whatever the content was: a record that leaves out its reason only for a
-  vulnerability that is not published would point to it. `test/check_added_files.sh` also fails for a
-  file with a path of `test/forbidden_paths.txt` that one commit adds and a
-  later one removes, and offers a rebase or a squash: when nothing in the file has to be kept from view, leave the
-  commits as they are and ask the owner.
 
 ## Session handoff
 
@@ -1054,7 +1086,10 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
   files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `sh test/ci/part_test.sh` for `test/ci/`, `test/t/cases/` and
-  `test.yml`, `npm run check:ci` in `site/` when it gives `docs`, `site`
+  `test.yml`, `sh test/check_added_files_test.sh` ("Files that do not belong
+  in the repository" in `docs/test/README.md`), which no CI job runs, for
+  `test/check_added_files.sh`, `test/forbidden_paths.txt` and
+  `.github/scripts/check_public_text.py`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples`, or `npm run check:home` for a change of the home pages alone
   (below, and "The site" for when), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
@@ -1949,7 +1984,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     include a changed header before building: headers in `src/` are not
     make dependencies, so an unchanged `.c` is not rebuilt otherwise.
   - The merge commit keeps the red first commit in the history, so
-    `git bisect` needs `git bisect skip` on it.
+    `git bisect` needs `git bisect skip` on it. With a good and a bad commit
+    of `master` or `next`, `git bisect start --first-parent` steps from merge
+    to merge and does not meet it.
   - When no harness test can express the bug (build, CI or packaging
     problems), say so in the PR and ask the owner what evidence to use
     instead.
@@ -1997,7 +2034,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
     list the release has, and apply again the ones that it does not have,
-    and the changes of this repository.
+    and the changes of this repository whose fix it does not have. Such a
+    change is for a defect that was confirmed in ngx_mruby and that
+    upstream mruby has not fixed. It is a commit of its own, comes with its
+    test in the suite of this repository, and has an entry here that names
+    the files, the reason and how to tell that a release of mruby has the
+    fix. For the changes that the last entry groups, the message of each
+    commit has the reason, and its test tells whether a release has the fix.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
@@ -2122,7 +2165,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       Set, comes from the hash function with a random key that places the
       String keys, so that the time does not depend on what the numbers are.
       It builds on the changes of `src/hash.c` for String keys in the entry
-      below. After an update of `mruby/`, apply it again after them, and run
+      below. After an update of `mruby/` to a release without the fix,
+      apply it again after them, and run
       `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
       it.
     - Other changes of this repository, in `include/mruby.h`,
@@ -2130,7 +2174,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
       `src/string.c`, `src/symbol.c`, `src/vm.c`,
       `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
-      shows them. Apply them again at an update of `mruby/`. The one of
+      shows them. Apply them again at an update of `mruby/`, except those
+      whose fix the release has. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.
