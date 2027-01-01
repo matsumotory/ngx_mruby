@@ -723,9 +723,9 @@ How it is kept:
   session that finds its tag missing from the file.
 - A decision is written, with its date and its reason, in the document that
   it concerns, by the PR that carries it out: this file, the plan
-  (`docs/proposals/v3-plan.md` on `next`), the guide or `site/DESIGN.md`. A
-  decision that no PR can write there yet is an item of the queue, which
-  names that place. It
+  (`docs/proposals/v3-plan.md` on `next`), a guide, or `site/DESIGN.md` on
+  `next`. A decision that no PR can write there yet is an item of the queue,
+  which names that place. It
   holds over an older text here until a PR writes it here, but only when
   the item records an adopted decision, its date, scope, rationale and
   constraints, and the older rule it replaces; the PR that writes it
