@@ -626,16 +626,18 @@ are published, and copies of them remain after an edit or a deletion.
      go-ahead for a release), but the role is not the reason why a rule is
      right.
 - `.github/scripts/check_public_text.py` checks the lines that a pull
-  request adds, its commit messages, and its title and body against these
-  rules. The workflow `public-text` runs it on every pull request that is
+  request adds, the lines and the message of each of its commits, and its
+  title and body against these rules. The workflow `public-text` runs it on every pull request that is
   ready for review, and again when the title or body is edited. Run it
   before marking a pull request ready (`python3
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
   with the body>`). When it reports a line, rewrite the line: no marker or
-  setting turns a finding off. It reads every commit message, and a later
-  commit does not clear a finding there, so give it the draft of a message
-  before the commit (`--body-file <the draft>`). A finding in the message of
-  a commit that is made falls under the next item.
+  setting turns a finding off. No later commit takes a line
+  or a message out of the commit that holds it, so give the script the draft
+  of a message before the commit (`--body-file <the draft>`). What only a
+  commit holds is printed with the commit, and the next item says what to do
+  with it. A secret there fails the check. A line of another kind does not,
+  and the PR names the commit without quoting the line.
 - History is rewritten only for content that must not be seen outside: what
   the list above never allows, or details of a vulnerability that is not
   published. A later commit does not take it out of the history, so read the
