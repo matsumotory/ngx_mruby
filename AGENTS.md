@@ -224,6 +224,10 @@ release notes as a behavior change.
   regression test before its fix ("Writing tests"), with later corrections
   after them, and vendored code ("Do not").
   The number of PRs or commits is not a goal.
+- Commit when a step works, when a try has failed, and when the plan changes,
+  not once at the end. Work that is committed once at its end does not show
+  what was tried and where it went wrong, and there is no going back to a
+  state inside it.
 - Improvements come one at a time. The PR body says what effect was
   expected, and what changed, and how, when it was run, also when this
   differs from what was expected. When several come together, nobody can tell later which
@@ -237,7 +241,7 @@ release notes as a behavior change.
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside, and the owner agrees to
   it first ("What public records hold").
-- The three items above are for the maintainers of this repository and their
+- The four items above are for the maintainers of this repository and their
   agents. They are not asked of other contributors, and neither is tidying
   up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
