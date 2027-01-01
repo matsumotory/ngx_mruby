@@ -238,6 +238,8 @@ release notes as a behavior change.
   agents. They are not asked of other contributors, and neither is tidying
   up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
+  When a bug fix came without the two commits of "Writing tests", do not ask
+  for other commits: ask the owner what evidence to use instead.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no

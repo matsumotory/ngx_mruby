@@ -59,7 +59,10 @@ is no need to split, squash, reorder or rebase them, and the rules of
 AGENTS.md on what one commit holds and on keeping every commit are not asked
 of a contributor: they are for the maintainers of this repository and their
 agents. What the commits and the description leave out is added to the body
-of the merge commit.
+of the merge commit. The two commits of a bug fix, above, are the one thing
+asked of the commits. When a fix is already committed in another form, leave
+it so and say it in the description: what evidence to use instead is then
+decided on the pull request.
 
 ## Where to ask
 
