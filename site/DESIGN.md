@@ -626,7 +626,8 @@ goes on by itself.
   than its edge does.
 - **Little is out of focus**, but where the picture is that of a photograph.
   One can read what stands on the plates,
-  and a part has an edge along which the browser can take it out of the picture.
+  and a part has an edge along which the browser can take it out of the picture. With
+  more blur, more light paths and more bytes change nearly nothing.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it
@@ -650,12 +651,14 @@ goes on by itself.
 - **Nothing is asked of the graphics processor.** A picture that it has got stays open
   for some frames, and is not closed when it says that it has read it. For the answer,
   Safari waits until it has done all that it was told before, up to 9 ms on an iPhone 17
-  Pro. How many frames are late does not depend on it.
+  Pro. How many frames are late does not depend on it: 0 to 3 of 1190 with the question,
+  and 0 to 8 without it.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
 - **All pixels, and as many all the way.** To change their number in a run does not bring
-  the frames in time. So a device keeps all pixels, also when it is
+  the frames in time: an iPhone 17 Pro that got fewer when it was late, and more when it was
+  in time, was late with 4 to 5 % of them all the same. So a device keeps all pixels, also when it is
   late in a scene, and what it draws there is made lighter. Only one that is late with half
   of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
   draw, by the time that a frame has taken, and no more of them on the way. A phone goes
@@ -674,9 +677,9 @@ goes on by itself.
   sixteenth of the points, and what the weak ones light up comes from the places of the
   strong ones near them. The machine is not worked out in the dark beyond the edge of a picture,
   which is up to a quarter of a narrow window (`film/screen.js`). One new picture comes
-  after the other (`film/reel.js`). An iPhone 17 Pro is late with none of 2393 frames in a
-  first run, and in a second and a third one right after it with 41 and 29, in the seconds
-  19 to 25 and 30 to 32. Compare
+  after the other (`film/reel.js`). On 2026-12-30, before a frame was held to one new
+  picture, an iPhone 17 Pro was late with 0, 41 and 29 of 2330 frames in three runs one
+  after the other, in the seconds 19 to 25 and 30 to 32. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -1522,7 +1525,7 @@ Known, not fixed here:
 - A break after a hyphen, slash or dot inside an identifier
   (`3.0.0-|alpha.4`).
 - Lines whose first visual line holds only their indentation, where the
-  code area holds fewer than 36 characters: 840 in all the conditions of
+  code area holds fewer than 36 characters: 834 in all the conditions of
   `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
   at 200% (8 of them at 402 px).
 - Gaps of 2 em or more in the middle of a Japanese block whose longest line
@@ -1815,10 +1818,10 @@ old benchmark charts or distinct decoration.
 
 WCAG 2.2, JLREQ and UAX #14 guide contrast, focus and Japanese wrapping.
 
-### Home pages of pictures, read on 2026-12-24
+### Home pages of pictures
 
 Twenty-six public sites of infrastructure software, documentation and agent
-tools were read on this date at 1440px and 402px. What the present home page
+tools were read on 2026-12-24 at 1440px and 402px. What the present home page
 takes from them:
 
 - A title that names the kind of software is understood without a picture
@@ -1852,15 +1855,15 @@ parts, and the light of a studio.
 Not taken: parts, emblems or names of existing models and makers, a video, a
 library for 3D, and a page that takes over the scrolling.
 
-### Reading order, read on 2026-12-08
+### Reading order in other sites
 
 [Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy),
-read at 1440px and 402px, has its subheadings directly above
+read on 2026-12-08 at 1440px and 402px, has its subheadings directly above
 their explanations, with one shared configuration example. Adopt that
 proximity, not its animated/hover-dependent code treatment or large visual
 separators.
 
 [Traefik's service guide](https://doc.traefik.io/traefik/expose/overview/)
 and [Agent Router](https://theagentrouter.ai/) have task-specific guide
-destinations, which separate navigation from running explanations (read in
-their public HTML and CSS, not in a browser).
+destinations, which separate navigation from running explanations (read on
+2026-12-08 in their public HTML and CSS, not in a browser).

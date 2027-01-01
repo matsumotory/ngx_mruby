@@ -159,11 +159,10 @@ Each diagram names the source it describes, at `next` 73fc9098f
 
 The three agent proxy diagrams show v3 features.
 Until v3.0.0 they carry the label "New in v3, in development" and sit
-under the banner of [Versions and languages](#versions-and-languages). Each
-element says whether it exists
-(the recipes of `test/t/cases/agent_proxy.rb`, or the case that the element
-names), with a filled circle, or, for a step of the plan that is not built, with
-a dashed ring, and a legend beside the diagram. The pictures of the home page
+under the banner of [Versions and languages](#versions-and-languages). Every
+element exists on `next`, so they have no status symbols and no legend. A diagram
+with a step that is not built marks what exists with a filled circle and that step
+with a dashed ring, with a legend beside the diagram. The pictures of the home page
 need no legend and have other rules ([The pictures of the home
 page](DESIGN.md#the-pictures-of-the-home-page)).
 
@@ -332,6 +331,9 @@ in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
 home page.
 
+`test/t/cases/home_example.rb` is a test of a content handler, with its
+server in `test/conf/conf.d/70-home-example.conf`. No page shows it.
+
 ## Complete API names in search
 
 Pagefind 1.5.2 segments Japanese body text and browser queries differently
@@ -444,9 +446,10 @@ push to `next`.
   that the dispatch started. A
   `repository_dispatch` would run on the default branch, where setting 2
   refuses the deployment; a `workflow_dispatch` runs on the ref it names.
-  GitHub's documentation says that the
+  GitHub's documentation allows that once the workflow has run, as
+  `site.yml` has on `next`, but also says that the
   workflow must be on the default branch (appendix B of the
-  [archived proposal](../docs/proposals/archive/site.md) quotes it). A
+  [archived proposal](../docs/proposals/archive/site.md) quotes both). A
   run on 2026-10-30 showed that it need not be: with `actions: write` the job's
   token started `site.yml` on `next`, which was not on `master`; with
   `actions: read` GitHub refused the dispatch with HTTP 403. No token or
