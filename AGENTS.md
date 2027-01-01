@@ -885,8 +885,9 @@ How it is kept:
   work stopped at that head, so that the record shows that nobody is
   pushing to the branch. Who continues is not written. The top of the PR body (its "State"
   paragraph or the dated checkpoint comment that "Continuing shared work"
-  in `docs/DEVELOPMENT.md` asks for) and the row in `docs/HANDOFF.md` say
-  the same state, and text that the state has left behind (a "WIP"
+  in `docs/DEVELOPMENT.md` asks for) says this state. `docs/HANDOFF.md`
+  says the same when the PR belongs to an item of its queue or to the work
+  in progress. Text that the state has left behind (a "WIP"
   paragraph, "the comparison is not finished", "keep as a draft for X") is
   rewritten in the same change. The work continues from the state in the
   final diff and the recorded results, not from the names of earlier WIP
