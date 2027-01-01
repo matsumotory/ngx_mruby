@@ -229,13 +229,9 @@ event with the usage, is charged by an estimate;
 [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
-On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through
+On 2026-12-08, Claude Code 2.1.221, Codex CLI 0.174.0 and curl were run through
 the reference proxy, with the Anthropic API and the OpenAI API as its
-providers. Both clients worked with the settings below. The run found two
-defects of the example, which it no longer has: it did not count the
-tokens of prompt caching, and it did not read the events of a stream that
-the provider compressed. On 2026-12-08, the corrected proxy was run the
-same way, with Claude Code, Codex and curl. Every stream arrived
+providers. Both clients worked with the settings below. Every stream arrived
 uncompressed and was charged, although the clients asked for compressed
 answers. The cache writes and
 cache reads of the Messages API were charged as Claude Code's own record
@@ -333,7 +329,7 @@ proxy as well. `ANTHROPIC_DEFAULT_HAIKU_MODEL` names a model of the key
 for Claude Code's requests to its small model. `/status` in Claude Code
 shows the base URL that it uses.
 
-In the run of 2026-12-07, Claude Code 2.1.221 sent
+In a run of 2026-12-07, Claude Code 2.1.221 sent
 `Accept-Encoding: gzip, deflate, br, zstd`, which the proxy clears, and
 used prompt caching on every request, so that most of its input tokens
 were cache writes and cache reads. In `claude -p` with
@@ -401,7 +397,7 @@ of the proxy is above it. Codex reads its list of models from
 `{base_url}/models` in a format of its own, not in that of the Models API
 which the reference proxy answers for Claude Code.
 
-In the run of 2026-12-07, Codex CLI 0.174.0 worked with the provider block
+In a run of 2026-12-07, Codex CLI 0.174.0 worked with the provider block
 as written. It sent `Accept-Encoding: zstd,gzip`, which the proxy clears
 as well, and no `GET /v1/models`. `codex exec` in a directory outside a
 git repository needs `--skip-git-repo-check`. Codex sends a failed request
@@ -559,7 +555,7 @@ callgrind (`test/perf/compare.sh`). Its handlers `agent_auth.rb` and
 `agent_route.rb` of `test/soak/handlers/` look up the client key and route by the `model` of the body as the recipes above do,
 in the perf lane's own configuration. On 2026-10-14, with `PERF_N=20000`
 and nginx 1.31.6, in an Ubuntu 22.04 container on aarch64, the tree of
-`next` at `bc2488a` with mruby 4.0.0 (#561) measured:
+`next` at `bc2488a` with mruby 4.0.0 measured:
 
 | What | Instructions per request (without GC) |
 |---|---|
