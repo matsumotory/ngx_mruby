@@ -298,7 +298,7 @@ change needs (the tables below) and finishes in about fifteen minutes. On
 its end
 ([run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)).
 The jobs under valgrind take longer ([valgrind in CI](#valgrind-in-ci)), and so
-does `perf`: 30 and 23 minutes in two runs
+does `perf`: 30 and 23 minutes in two runs of 2026-12-28 and 2026-12-29
 ([run 52380304899](https://github.com/matsumotory/ngx_mruby/actions/runs/52380304899),
 [run 52428783004](https://github.com/matsumotory/ngx_mruby/actions/runs/52428783004)).
 A proposal to add a check to CI says whether it can run locally, why CI
@@ -1942,13 +1942,14 @@ cell. Which cells run nginx under valgrind depends on the run:
   run starts](#which-jobs-a-run-starts)).
 
 Under valgrind, the time of a cell is mostly that of the suite, and grows with
-it. The cell runs as three jobs: as one job it takes the 60 minutes of
-`timeout-minutes` but for 9 seconds (run
+it. The cell runs as three jobs, because fewer come too near the 60 minutes of
+`timeout-minutes`: on 2026-12-23 the whole cell took 59 minutes 51 seconds in one
+job (run
 [51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)),
-and as two, the first of them reaches them (run
+and on 2026-12-27 the first of two jobs reached the limit (run
 [52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)).
 What a job does before the tests (it builds
-OpenSSL, mruby and nginx) takes 3 to 10 minutes,
+OpenSSL, mruby and nginx) took 3 to 10 minutes in the runs of these days,
 and the build of `ngx_otel_module` 7 to 8 more in each job of the cell that has
 it ([OpenTelemetry](#opentelemetry)).
 
@@ -3580,7 +3581,9 @@ no other secret, and actions pinned by commit, as zizmor checks.
 storage records need the permission `artifact-metadata: write`, which a
 repository of a personal account has no use for.
 
-Both workflows exist only on `next`.
+Both workflows exist only on `next`. GitHub dispatches a workflow that is not on
+the default branch only after another trigger ran it once, as their runs on pull
+requests do.
 
 Before a pull request that changes these files is marked ready, its author
 runs, from a checkout of the head (on macOS, the tarball in a Linux
@@ -4513,7 +4516,8 @@ prints. On `next`, `ci-ok` needs the job; see "In CI" below.
 These differences of the bundled mruby are accepted, so a later comparison
 measures against them.
 
-- mruby 4.1.0-rc2 against 4.0.0, both with the GC root holder:
+- mruby 4.1.0-rc2, from which 4.1.0 differs in the version string and the
+  release date only, against 4.0.0, both with the GC root holder:
   `auth` 42599 → 45621 Ir per request without GC (+7.10%), and the GC share
   of the scenarios with Ruby grows, for example `auth` 3.7% → 13.5% and
   `headers` 6.6% → 20.9%; the other scenarios stay below `WARN` without GC.
@@ -4739,9 +4743,9 @@ valgrind; `compare.sh` and `run.sh` run it first.
 Instruction counts do not vary with the runner's speed (calibration
 above). In 15 runs of the job on pull requests to `next` (2026-11-09 and
 10, 16 scenarios each), every row was `ok`, the largest change 0.60%
-without GC (`responses_stream_plain_50`). In 28 runs on pull requests to
-`master` (2026-10-19 to 2026-11-24, 14 scenarios each; 23 of the pull requests
-changed `src/`, `mrbgems/`, `mruby/` or `build_config.rb`), every row was `ok`;
+without GC (`responses_stream_plain_50`). In 28 runs on the pull requests that
+were merged into `master` from 2026-10-19 to 2026-11-24 (14 scenarios each; 23 of
+them changed `src/`, `mrbgems/`, `mruby/` or `build_config.rb`), every row was `ok`;
 the largest change in either direction was -0.62% without GC
 (`proxy_stream_plain_50`, 57543 to 57186 Ir per request).
 "Design principles" in

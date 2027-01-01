@@ -88,7 +88,7 @@ CIが受け持つのは、1台のマシンでは用意しきれないものと�
 
 readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`と`python3 .github/scripts/check_public_text.py`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
 
-readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の実行では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。valgrindの下のジョブは、これより長くかかります([CIのvalgrind](#ciのvalgrind))。`perf`も長く、2つの実行で30分と23分かかりました([実行52380304899](https://github.com/matsumotory/ngx_mruby/actions/runs/52380304899)、[実行52428783004](https://github.com/matsumotory/ngx_mruby/actions/runs/52428783004))。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
+readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の実行では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。valgrindの下のジョブは、これより長くかかります([CIのvalgrind](#ciのvalgrind))。`perf`も長く、2026年12月28日と29日の2つの実行で30分と23分かかりました([実行52380304899](https://github.com/matsumotory/ngx_mruby/actions/runs/52380304899)、[実行52428783004](https://github.com/matsumotory/ngx_mruby/actions/runs/52428783004))。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
 
 ### 実行するジョブの選択
 
@@ -670,7 +670,7 @@ docker rm -f ngx-otelcol ngx-otel
 
 - 夜間の実行：`.github/workflows/valgrind-nightly.yml`が毎日18:23 UTC、日本時間03:23に、上の項目の`valgrind`入力を付けた`test.yml`の実行を起動し、終了を待って、その実行が失敗したら失敗します。GitHubの定期実行はデフォルトブランチのファイルから動くため、`master`のファイルが`master`と`next`の実行を起動します。PRでは起動しません。`test.yml`か`test/valgrind.supp`を変えるPRは、PR自身の実行で、valgrindのセルを1つ動かします。すべてのセルをvalgrindの下で動かすには、次の夜間の実行を待つか、そのブランチで`valgrind-nightly.yml`か、`valgrind`入力を付けた`test.yml`を「Run workflow」で実行します。この実行は必須チェックの`ci-ok`を出さず、ジョブの名前は`ci-ok (valgrind)`です。[実行するジョブの選択](#実行するジョブの選択)を参照してください。
 
-valgrindの下のセルの時間は、ほとんどがスイートの時間で、スイートとともに延びます。このセルは3つのジョブで実行します。1つのジョブでは59分51秒かかり、`timeout-minutes`の60分まで9秒しか残りません([実行51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107))。2つに分けても、1つ目が60分に達します([実行52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207))。ジョブがテストの前にすること(OpenSSL、mruby、nginxのビルド)は、3〜10分かかります。`ngx_otel_module`をビルドするセルでは、どのジョブにも、そのビルドの7〜8分が加わります([OpenTelemetry](#opentelemetry))。
+valgrindの下のセルの時間は、ほとんどがスイートの時間で、スイートとともに延びます。このセルは3つのジョブで実行します。それより少ないと、`timeout-minutes`の60分に近づきすぎるためです。2026年12月23日には、セルの全体が1つのジョブで59分51秒かかりました([実行51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107))。12月27日には、2つに分けたジョブの1つ目が60分に達しました([実行52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207))。ジョブがテストの前にすること(OpenSSL、mruby、nginxのビルド)は、このころの実行で3〜10分でした。`ngx_otel_module`をビルドするセルでは、どのジョブにも、そのビルドの7〜8分が加わります([OpenTelemetry](#opentelemetry))。
 
 いちばん長い2つのケースの`event_change.rb`と`mcp_checks.rb`は、valgrindの下では送るリクエストを減らします([テストを実行する](#テストを実行する))。ubuntu:22.04のコンテナ(linux/arm64)で、`event_change.rb`は582秒、`mcp_checks.rb`は434秒かかります。`test/t/cases/_part.rb`の重さでは、各ジョブのテストは29分です。runnerの速さには2倍の差があります。2026年12月25日の夜間の実行[51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)にある2/2の10個のジョブで、`event_change.rb`は677秒から1422秒かかりました。
 
@@ -1379,7 +1379,7 @@ v3系のリリースは、GHCRにイメージを公開し、ソースのtarball�
 
 ビルドと検査のジョブは`contents: read`だけを持ちます。`source`は、assetを確かめるために`attestations: read`も持ちます。書き込みの権限(`packages: write`、`id-token: write`、`attestations: write`、アップロードの`contents: write`)は、`publish`、`manifest`、`attest-lists`、`attach`だけが持ちます。初めの3つは`if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'`を持ち、`attach`は「Run workflow」でだけ動きます。このリポジトリのブランチからのPRは、ジョブが宣言した書き込みの権限をそのまま持つので、イベントではなくジョブで分けます。ワークフローは`GITHUB_TOKEN`だけを使い、ほかのシークレットは使いません。actionはコミットで固定し、zizmorが検査します。`actions/attest`は`create-storage-record: false`で動かします。storage recordは組織のページに載せる記録で、`artifact-metadata: write`の権限が要ります。このリポジトリは個人のアカウントのものなので、storage recordを作りません。
 
-2つのワークフローは`next`にしかありません。
+2つのワークフローは`next`にしかありません。デフォルトブランチに無いワークフローを「Run workflow」で動かせるのは、ほかのトリガーで一度動いた後だけです。この2つは、プルリクエストでの実行がそれに当たります。
 
 これらのファイルを変えるPRをreadyにする前に、作者はheadのチェックアウトで次を流します。macOSでは、スクリプトがGNU tarを使うので、tarballはLinuxのコンテナで作ります。
 
@@ -1674,7 +1674,7 @@ CIのランナーでは、`perf`ジョブを加えたプルリクエストのそ
 
 同梱のmrubyの次の差は、受け入れ済みです。そのため、後の比較は、この差を含んだ状態を基準に測ります。
 
-- mruby 4.1.0-rc2と4.0.0の差です。どちらにもGCのルートのholderを入れて比べました。`auth`のGCを除いたリクエストあたりのIrは、42599から45621へ7.10%増えました。Rubyを使うシナリオでは、GCの割合も増えました。たとえば、`auth`は3.7%から13.5%に、`headers`は6.6%から20.9%になりました。ほかのシナリオは、GCを除いた値で`WARN`より下でした。
+- mruby 4.1.0-rc2と4.0.0の差です。4.1.0がrc2と違うのは、バージョンの文字列とリリースの日付だけです。どちらにもGCのルートのholderを入れて比べました。`auth`のGCを除いたリクエストあたりのIrは、42599から45621へ7.10%増えました。Rubyを使うシナリオでは、GCの割合も増えました。たとえば、`auth`は3.7%から13.5%に、`headers`は6.6%から20.9%になりました。ほかのシナリオは、GCを除いた値で`WARN`より下でした。
   - GCを除いた値が増えたのは、mruby 4.1のVMとコアが、同じバイトコードをより多くの命令で実行するからです。`auth`では、mruby自身の関数で、リクエストあたり約2260 Ir増えました。原因は3つあります。1つ目は2-wayのメソッドキャッシュで、リクエストごとに探索で見つけるメソッドが、4.0.0の17個から22個に増えました。2つ目は、Stringのキーで`Hash`を引くときに`obj_eql`を通ることです。3つ目は、Cのメソッドの引数のパースが、さらに分かれたことです。どれもmruby 4.1の作りで、不具合として知られているものはありません。
   - GCの割合が増えたのは、ヒープに空きのスロットが無いときの動作が変わったからです。mruby 4.1は、前回のマークで空きができていれば、ヒープのページを足す代わりにフルGCを実行します。これはmrubyのコミット`c009f1633`の変更で、小さな固定のアリーナで動くターゲットのヒープを抑えるためのものです。コミットの題は「gc: try to reclaim before growing the object heap」です。ngx_mrubyのワーカーは、1024スロットのページ2つに、生きているオブジェクトを約1100個持ちます。そのため、インクリメンタルGCが始まる前にヒープの空きが尽き、そのたびにフルGCが動きます。
   - `GC.interval_ratio`を変えても、この動作は変わりません。ヒープを大きくすると、GCの割合は0〜3%になります。大きくするには、`MRB_HEAP_PAGE_SIZE`を4096にするか、起動時に`mrb_gc_add_region()`でページを足します。しかし、多くのシナリオでGCを除いた値が増え、増え方は最大で17%でした。`ngx_mrb_gc_settings()`(`src/http/ngx_http_mruby_gc_roots.h`)がこの全体のGCを止めます。ヒープは、mruby 4.0までと同じく、いっぱいになると大きくなり、前もってページを足すことはしません。この設定を入れて`dee9b1675`の`next`と比べると(linux/arm64)、GCの割合は、`auth`で13.4%から4.1%に、`headers`で17.3%から5.6%になり、GCを除いた値が1.4%より大きく変わったシナリオはありませんでした。ほかのGCの設定は、mrubyのデフォルトのままです。その代わりに、ワーカーが持つヒープは大きくなります。後の測定でこの設定のために性能が下がると分かったら、プルリクエストで設定を元に戻します。
@@ -1744,7 +1744,7 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 
 リクエストの関数の呼び出しは、名前で数えます。GCCが`-O2`で作る関数のコピーは、元の関数として数えます。コピーとは、`ngx_mrb_start_fiber.part.0`、`.isra.0`、`.constprop.0`、`.cold`のようなものです。あるコピーから別のコピーへの呼び出しは1回と数えます。そのため、GCCが関数を分割したりクローンしたりするようになる変更でも、ウィンドウのチェックは失敗しません。次の2種類のプルリクエストは、`test/perf/perf.rb`の`REQUEST_FUNCTIONS`に新しい名前を加え、古い名前を残す必要があります。`ngx_mrb_start_fiber`の名前を変えるプルリクエストと、Rubyの実行のfiberを始める処理を別の関数へ移すプルリクエストです。ヘッドの`perf.rb`はベースも測り、一覧にある2つの名前の間の呼び出しは1回と数えるからです。今は、GCCは`ngx_mrb_start_fiber`をインライン化できません。この関数は`ngx_http_mruby_async.c`で定義し、`ngx_http_mruby_module.c`から呼んでいるからです。コンパイラがこの関数をインライン化できるようにする変更では、プロファイルにこの関数の呼び出しが残りません。たとえば、ただ1つの呼び出し元のファイルの中でこの関数を`static`にする変更や、LTOでのビルドです。そうなると、これらのシナリオのウィンドウは、どれも呼び出しが0回になります。そのため、そうした変更では、実際の呼び出しが残る関数を一覧に挙げる必要があります。ローカルの実行では、カンマで区切った`PERF_REQUEST_FUNCTIONS`で一覧を上書きできます。`REQUEST_FUNCTION_CALLS`ではシナリオのリクエストあたりの呼び出しの数を、`SCENARIO_REQUEST_FUNCTIONS`ではシナリオの関数を、別のものに設定します。`ruby test/perf/perf.rb --self-test`は、名前の規則とプロファイルの読み方を、用意した架空のプロファイルで確かめます。ビルドもvalgrindも要りません。`compare.sh`と`run.sh`は、最初にこれを実行します。
 
-`master`でも`next`でも、`ci-ok`はこのジョブを必要とします。そのため、`FAIL`か`ERROR`の行があると必須のチェックが失敗し、`WARN`の行では失敗しません。上のキャリブレーションのとおり、命令の数はランナーの速さで変わりません。`next`へのプルリクエストでの15回の実行(2026年11月9日と10日)では、どの実行も16のシナリオがすべて`ok`で、GCを除いた最大の変化は`responses_stream_plain_50`の0.60%でした。`master`へのプルリクエストでの28回の実行(2026年10月19日から11月24日)でも、どの実行も14のシナリオがすべて`ok`でした。そのうち23本のプルリクエストは、`src/`、`mrbgems/`、`mruby/`、`build_config.rb`のどれかを変えています。どちらの向きでも最大の変化は、`proxy_stream_plain_50`のGCを除いた-0.62%で、リクエストあたりのIrは57543から57186です。判定ごとにプルリクエストで何をするかは、[AGENTS.md](../../../AGENTS.md)の「Design principles」にあります。`WARN`はレビューを通じてオーナーに確かめ、`FAIL`はオーナーがプルリクエストで受け入れるまでマージしません。`ERROR`は測定の失敗なので、原因を直すか、ジョブをもう一度実行します。
+`master`でも`next`でも、`ci-ok`はこのジョブを必要とします。そのため、`FAIL`か`ERROR`の行があると必須のチェックが失敗し、`WARN`の行では失敗しません。上のキャリブレーションのとおり、命令の数はランナーの速さで変わりません。`next`へのプルリクエストでの15回の実行(2026年11月9日と10日)では、どの実行も16のシナリオがすべて`ok`で、GCを除いた最大の変化は`responses_stream_plain_50`の0.60%でした。2026年10月19日から11月24日までに`master`へマージしたプルリクエストでの28回の実行でも、どの実行も14のシナリオがすべて`ok`でした。そのうち23本のプルリクエストは、`src/`、`mrbgems/`、`mruby/`、`build_config.rb`のどれかを変えています。どちらの向きでも最大の変化は、`proxy_stream_plain_50`のGCを除いた-0.62%で、リクエストあたりのIrは57543から57186です。判定ごとにプルリクエストで何をするかは、[AGENTS.md](../../../AGENTS.md)の「Design principles」にあります。`WARN`はレビューを通じてオーナーに確かめ、`FAIL`はオーナーがプルリクエストで受け入れるまでマージしません。`ERROR`は測定の失敗なので、原因を直すか、ジョブをもう一度実行します。
 
 オーナーが受け入れた`FAIL`を通すには、オーナーの受け入れがプルリクエストのコメントに書かれた後で、そのプルリクエストが`test/perf/accepted.txt`に1行を加えます。コメントには、実行、シナリオ、その変化を書きます。行には、条件の`pull-request`、ベースブランチ、プルリクエストの番号、シナリオ、許容幅を書きます。許容幅は、判定の値で測った変化以上のパーセントです。たとえば、+6.05%なら`pull-request next 812 stream_sleep 7`です。「受け入れ済みの差」を参照してください。この行をpushするとジョブがもう一度動き、そのシナリオは`ok (accepted: ...)`と表示されて、ジョブは成功します。後の変更で許容幅を超えると、また`FAIL`になります。どの行にも当てはまらない`FAIL`と、`ERROR`では、`ci-ok`は失敗したままです。
 
