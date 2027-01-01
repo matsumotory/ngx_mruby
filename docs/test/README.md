@@ -572,16 +572,15 @@ of that file. For each finding it prints the file or text, the line, the
 kind and how to rewrite it, never the matched text, and exits with 1.
 Nothing turns a finding off: the line is rewritten, in a new commit.
 
-A line that only an earlier commit adds is printed with its commit. A
-secret there fails the check, because deleting the line does not make the
-secret safe: revoke it first, then ask the repository's owner what to do
-with the commit, without quoting the value. A line of another kind there
-does not fail it. A new commit has repaired the head, and a check that
-stayed red would ask for a rewrite of the branch: name the commit in the
-pull request instead. A finding in the message of a commit fails the
-check, and no new commit changes a message, so ask the owner about it
-too. Commits are rewritten only with the owner's permission. Run the check
-before the first push, when nothing is public yet.
+A line that only an earlier commit adds, and a line of a commit's message,
+are printed with the commit: no new commit takes them away. A secret there
+fails the check, because a new commit does not make the secret safe: revoke
+it first, then ask the repository's owner what to do with the commit,
+without quoting the value. A line of another kind there does not fail it,
+because a check that stayed red would ask for a rewrite of the branch: name
+the commit in the pull request instead, without quoting the line. Commits
+are rewritten only with the owner's permission. Run the check before the
+first push, when nothing is public yet.
 
 The author runs it before marking the pull request ready, after
 committing, with the body in a file (and the title, with `--title-file`);

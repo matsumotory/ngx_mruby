@@ -549,18 +549,21 @@ class CommandTest(unittest.TestCase):
         self.write("docs/a.md", "a\n")
         self.commit(j("docs: a, checked on this ", "Mac"))
         published = self.git("rev-parse", "HEAD").strip()
-        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        found = ["the message of commit %s, line 1: developer's machine: %s"
+                 % (published[:12], cpt.FIX_KEPT_MESSAGE)]
+        self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found)
         for name in ["other", "next-2", "claude/next"]:
             self.git("update-ref", "refs/remotes/origin/" + name, published)
-            self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1, name)
+            self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found, name)
         self.git("update-ref", "refs/heads/next", published)
-        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        self.assertEqual(run([self.base, "HEAD"], self.repo).stdout.splitlines(), found)
         for name in ["master", "next", "v2.x"]:
             with self.subTest(name=name):
                 ref = "refs/remotes/origin/" + name
                 self.git("update-ref", ref, published)
                 result = run([self.base, "HEAD"], self.repo)
                 self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(result.stdout, "", result.stdout)
                 self.git("update-ref", "-d", ref)
         self.git("update-ref", "refs/remotes/origin/next", published)
         self.write("docs/b.md", "b %s\n" % j("/", "Users", "/alice/x"))
