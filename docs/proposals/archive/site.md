@@ -65,7 +65,7 @@ on design, standards and tools (appendix D, with the date each was read).
 On 2026-10-04 it was decided to rebuild the introduction site at
 https://ngx.mruby.org, unchanged since 2020, as part of the
 documentation work of the v3 plan
-([Pillar F](../v3-plan.md#pillar-f-documentation-site-examples-video)), with
+([Pillar F](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#pillar-f-documentation-site-examples-video)), with
 a design tuned to look slightly cyber and to lean towards open source
 software and technology, with the design quality of the owner's other sites
 as the bar, and to reorganize the documentation. This document says
@@ -200,7 +200,7 @@ three section links and the menu, is in "Components and interactions" of
 | `/reference/build/` | configure options, default gems, tested nginx, mruby and OpenSSL | docs/install, `build_config.rb`, [test.yml](../../../.github/workflows/test.yml) | one version table; the build layout diagram (3.5) |
 | `/concepts/` | the mruby VM per configuration and what lives across requests, phases and filters, async, the trust boundary | [v3-plan 2.1, 3.1](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#21-code) | all pages; four diagrams (3.5) |
 | `/releases/` | changes per release, behavior changes first; branches; support periods | `docs/releases/` (#564), [Branch strategy](../../../README.md#branch-strategy) | the page; the v3 migration guide |
-| `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../../SECURITY.md), [Pillar G](../v3-plan.md#pillar-g-process) | the trust boundary |
+| `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../../SECURITY.md), [Pillar G](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#pillar-g-process) | the trust boundary |
 | `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../../AGENTS.md), [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
 | `/v2/…` | the v2 pages, changed only by fixes | `docs/` on `master` (on `v2.x` after the promotion, 5.2) | a banner |
 
