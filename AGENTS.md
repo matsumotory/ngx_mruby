@@ -232,8 +232,8 @@ release notes as a behavior change.
   do not tidy it up with an amend, a rebase, a reset or a force push, not
   even before the push: the commits that redo or correct something show how
   the work went and where its problems are. The only reason to rewrite
-  history is content that must not be seen outside ("What public records
-  hold").
+  history is content that must not be seen outside, and the owner agrees to
+  it first ("What public records hold").
 - These rules are not asked of a contributor, and neither is tidying up
   commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
@@ -631,10 +631,13 @@ are published, and copies of them remain after an edit or a deletion.
   the list above never allows, or details of a vulnerability that is not
   published. A later commit does not take it out of the history, so read the
   staged change and the message for it before each commit. When a commit has
-  it all the same, revoke a secret first, rewrite only the commits that need
-  it, push with `--force-with-lease=<branch>:<the head that was read>` if
-  they were pushed, and record in the PR that the history was rewritten and
-  why, without the content. `test/check_added_files.sh` also fails for a
+  it all the same, revoke a secret at once. Before anything is rewritten,
+  discuss with the owner, in private, whether a rewrite is right: what it
+  protects, which records it loses, and whether another way is enough. After
+  that, rewrite only the commits that need it, push with
+  `--force-with-lease=<branch>:<the head that was read>` if they were
+  pushed, and record in the PR that the history was rewritten and why,
+  without the content. `test/check_added_files.sh` also fails for a
   file that one commit adds and a later one removes, and offers a rebase or
   a squash: when nothing in the file has to be kept from view, leave the
   commits as they are and ask the owner.
