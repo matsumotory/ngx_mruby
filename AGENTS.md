@@ -470,6 +470,8 @@ release notes as a behavior change.
 - v2 fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
+  After each merge into `master`, a PR merges `master` into `next`, so that
+  the two lines do not drift apart.
 - v3 work: PR with base `next`.
 - Never push to `master` or `next` directly. Until v3 is promoted, `v2.x` is
   a copy of `master`: right after each merge into `master`, it is updated
