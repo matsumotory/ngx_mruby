@@ -24,6 +24,8 @@ prepared privately too.
 
 ## What a pull request needs
 
+- One change: one reason explains all of it, and it can be reverted alone.
+  Its code, its tests and its documentation come together.
 - Every section of the
   [pull request template](.github/PULL_REQUEST_TEMPLATE.md), with "n/a"
   where one does not apply.

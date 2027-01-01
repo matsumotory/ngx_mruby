@@ -214,6 +214,13 @@ release notes as a behavior change.
   Backports to 2.x: `backport/v2.x/<topic>`.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
+- A PR, and each of its commits, holds one change: one reason explains all
+  of it, and it can be reverted alone. The code, its tests and the
+  documentation that describes it are one change, and so are parts that do
+  not work without each other. Only the commits that this file asks for
+  separately are apart: the regression test before its fix ("Writing
+  tests") and vendored code ("Do not"). The number of PRs or commits is not
+  a goal.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
