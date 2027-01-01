@@ -2503,7 +2503,8 @@ the modules of `test.sh`, and no run with code. After: the three runs above.
 `master` branch of [mruby/mruby](https://github.com/mruby/mruby) in place
 of the bundled `mruby/`, and runs the suite. It tells early what the next
 update of `mruby/` will meet: a change that breaks ngx_mruby, or a fix
-that ngx_mruby waits for. It is not a check of a pull request, and nothing
+that ngx_mruby waits for. It runs by hand only, because its result is needed
+when such an update is made, and not every night. It is not a check of a pull request, and nothing
 that it finds changes what is bundled.
 
 The script works on a copy of the checkout in `build/mruby-master/tree`

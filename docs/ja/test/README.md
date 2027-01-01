@@ -895,7 +895,7 @@ nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11
 
 ## mrubyのmasterでテストする
 
-`sh test/mruby-master/run.sh`は、同梱の`mruby/`の代わりに[mruby/mruby](https://github.com/mruby/mruby)の`master`ブランチの先頭を使ってngx_mrubyをビルドし、テストを実行します。ngx_mrubyが動かなくなる変更や、ngx_mrubyが待っている修正を、次の`mruby/`の更新より前に知るためです。PRの検査ではなく、結果によって同梱のmrubyが変わることもありません。
+`sh test/mruby-master/run.sh`は、同梱の`mruby/`の代わりに[mruby/mruby](https://github.com/mruby/mruby)の`master`ブランチの先頭を使ってngx_mrubyをビルドし、テストを実行します。ngx_mrubyが動かなくなる変更や、ngx_mrubyが待っている修正を、次の`mruby/`の更新より前に知るためです。結果が要るのはその更新のときなので、毎晩ではなく、手で実行します。PRの検査ではなく、結果によって同梱のmrubyが変わることもありません。
 
 スクリプトは`build/mruby-master/tree`に作ったコピーで作業し、チェックアウトは変えません。
 
