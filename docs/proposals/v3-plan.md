@@ -1,65 +1,24 @@
 # ngx_mruby v3 plan
 
-Status: in effect. Section 7 records the eleven decisions adopted on
-2026-10-03, with the priority in section 6. The agent proxy became the
-scheduled use case of v3 on 2026-10-04, with the protocol scope in
-section 7, items 12 and 13. Written 2026-10-03 from a read of the code at `master` (78e2f89,
-four commits after v2.7.0) and a survey of primary sources dated up to
-2026-10-03. Amended 2026-10-04 for the agent proxy, from measurements on
-`next` and primary sources fetched that day, in these places: the
-introduction of section 4 and its last subsection, "Agent proxy: the v3
-use case"; the Pillar F and Pillar G rows; the heading, the priority
-paragraph and steps 2, 4, 7 and 8 of section 6; the heading and
-introduction of section 7, its items 12 and 13 and the open question after
-them; and the related lines of sections 1, 3.5, 8 and 9. The agent proxy
-rows of step 4 and the parallel start of parts (a) and (c) of step 7 were
-decided on 2026-10-29 (section 7, item 15). The order inside step 7 and
-the condition that step 7 adds for `v3.0.0-rc.1` and v3.0.0 were decided
-on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
-`v3.0.0-rc.1` was decided on 2026-12-07 (section 7, item 17), when item 3
-was amended as well; the targets in section 8 stay proposals. Items 1 and 6 of section 7 were amended and item 15 adopted on
-2026-10-29. Item 13 of section 7 and the paragraph "Protocol scope" of
-section 4 were amended on 2026-12-09 to include the Gemini API. The handler-code frame decision of 2026-10-15 is recorded in
-section 7, item 14 (#502). Item 20 of section 7, adopted on 2026-12-20,
-adds step 9 of section 6, four AI gateway capabilities before v3.0.0,
-with their rows in section 4; it was amended on 2026-12-21, and
-`v3.0.0-rc.5` is the release candidate that has the four. Facts cite a file and line or a URL with its
-date. Statements marked "unverified" come from reading code only and still
-need a build and a test. What is left of the steps is in `docs/HANDOFF.md`,
-Queue; what is finished is in the pull requests and in
-`docs/releases/v3.0.0.md`.
+Status: in effect. It holds what v3 is for, the work that is left, and the
+decisions with their reasons. What is built is described in the guides, in
+`docs/directives/`, `docs/class_and_method/`, `docs/install/`,
+`docs/DEVELOPMENT.md` and `docs/test/README.md`, and its changes of behavior
+in `docs/releases/v3.0.0.md`. The targets in section 8 are proposals. Facts
+cite a file and line or a URL with its date. Statements marked "unverified"
+come from reading code only and still need a build and a test.
 
 Next step: v3.0.0, after the check of "Before the tag" in
 `docs/releases/README.md`, and then the steps of
 [Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
 
-`v3.0.0-rc.6`, published on 2026-12-28, has the results of v2.8.3 that scripts
-need at the move to v3 (500 for `mruby_set` code that refuses a request with a
-call that raises there, and the methods in `mrbgems/core-ext`) and the other
-corrections of its notes ([v3.0.0.md](../releases/v3.0.0.md)).
-`v3.0.0-rc.5`, published on 2026-12-26, has the four parts of step 9 of
-section 6: the MCP gateway parts ([mcp-gateway.md](archive/mcp-gateway.md)),
-`Nginx::Async::HTTP.sub_request` with a method, a body and headers
-([sub-request-options.md](archive/sub-request-options.md)), the event filter
-that changes events ([sse-event-edit.md](archive/sse-event-edit.md)), and the
-signature verification API
-([signature-verification.md](archive/signature-verification.md)).
+Waits for: the decision to release v3.0.0 (item 19 of section 7). No date and
+no period is set. What has to hold is that no defect reported against the last
+release candidate blocks the release.
 
-Waits for: the decision to release v3.0.0, which is made at that time (item 19
-of section 7). No date and no period is set. What has
-to hold is that no defect reported against the last release candidate blocks
-the release.
-
-Security-relevant details found during the code read are deliberately not in
-this document. They are tracked in the repository's private security advisory
-(see `SECURITY.md`, added by #531).
+Security-relevant details are not in this document (see `SECURITY.md`).
 
 ## 1. Purpose
-
-When this plan was written on 2026-10-03, ngx_mruby v2 embedded mruby 3.3.0
-into nginx and its newest release was v2.7.0 (2024-11-07). Much of its build,
-tests, documentation, examples and default dependency selection dated from
-2014 to 2019. The development policy adopted on 2026-10-03 is:
 
 - **v3** (branch `next`) is the base for the next generation of ngx_mruby.
   It is aligned with the 2026 technology background: mruby 4.x, nginx
@@ -68,139 +27,36 @@ tests, documentation, examples and default dependency selection dated from
   memory and performance tests, and a development process that agents and
   humans can follow.
 - **v2** (branch `master`, mirrored to `v2.x` until v3 is promoted) keeps
-  compatibility for existing users and receives only security fixes, nginx
-  version tracking and build fixes.
+  compatibility for existing users. "Branches and pull requests" in
+  `AGENTS.md` says what it takes.
 
-The owner adopted the v3 direction on 2026-12-08 (section 7, item 18).
-**Develop v3 specifically for the AI gateway layer** of applications that
-combine models, agents and MCP components. The owner's working hypothesis
+**v3 is developed specifically for the AI gateway layer** of applications that
+combine models, agents and MCP components. The working hypothesis
 is that HTTP forwarding becomes basic infrastructure as more of the
 operator's control moves to the layer that connects those components.
 The gateway is where operators apply authentication, routing, limits and
 observation. nginx handles transport. ngx_mruby runs the policies that need
 to inspect requests, selected events or outcomes.
 
-The model API relay, adopted on 2026-10-04 and implemented in
-v3.0.0-beta.1, is the first part of that direction. It gives v3 a concrete
+The model API relay is the first part of that direction. It gives v3 a concrete
 configuration to build and measure (section 4, "Agent proxy: the v3 use case", and section 7,
-items 12 and 13). MCP tool policy and other uses of the layer remain in
-the [edge-control proposal](edge-control.md). Item 20 of section 7 adds
-four capabilities for those uses before v3.0.0: the MCP gateway parts,
-`sub_request` with a method, a body and headers, an event filter that
-changes events, and an API that verifies signatures. The
+items 12 and 13). The uses of the layer and their status are in
+the [edge-control proposal](edge-control.md). The
 [beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
 describes the implementation and measurements at that release.
 
-This document records the facts the plan rests on, the candidate changes for
-v3 grouped by pillar, the v2 policy, the order of work, and the adopted
+This document records the facts the plan rests on, what is left for
+v3 grouped by pillar, the v2 policy, the order of work, and the
 decisions.
 
-## 2. Where ngx_mruby stands (2026-10-03)
+## 2. Starting point
 
-### 2.1 Code
-
-- `src/` is about 6,900 lines of C: `src/http/` 5,409 (largest file
-  `ngx_http_mruby_module.c`, 2,150 lines) and `src/stream/` 1,533. HTTP and
-  stream are separate code paths with copied functions.
-- One `mrb_state` per `http {}` block, created in the master process when the
-  configuration is parsed (`ngx_http_mruby_module.c:323-355, 977-990`). All
-  servers, locations, SSL handshake handlers and `mruby_init*` code share it;
-  workers inherit a `fork` copy. Global variables, constants and `Userdata`
-  therefore persist across requests inside a worker (`README.md:91` says the
-  per-request global table is freed; it is not: only `mrb->exc` is cleared,
-  `ngx_http_mruby_module.c:711-714`). stream has its own `mrb_state` per
-  `stream {}` block.
-- Twelve phase handlers (6 phases x file/inline) are registered whether or not
-  a location uses mruby (`ngx_http_mruby_module.c:622-705`). Inline `*_code`
-  is compiled once; file handlers are recompiled on every request unless
-  `cache` or `mruby_cache on` is set (`:827-838, 911-934`).
-- The Ruby APIs do not take their request or connection from one
-  per-request or per-connection context type; the documentation is the only
-  guard on which phase an API may be used in. v3 introduces such a type
-  (Pillar B).
-- `ngx_mrb_finalize_rputs` (`ngx_http_mruby_core.c:84-111`) applies one rule
-  for every phase and is the common cause of five long-standing issues: an
-  exception after `Nginx.rputs` returns 200 with a partial body, `Nginx.return
-  200` without a body becomes 500 (#200, #225), a body with a non-200 status
-  is discarded (#484), the async resume path overwrites 500
-  (`ngx_http_mruby_async.c:116-132`), and the recursion inside a header filter
-  (#206).
-- Async is Fiber-based. The registration of fibers with the GC, the cleanup
-  when a request or session ends, and the clearing of the interpreter's error
-  state are handled differently on each path (HTTP sleep, HTTP subrequest,
-  stream sleep), so v3 unifies them (Pillar B). Objects reachable from GC
-  roots are not reported by valgrind. The compiled handler `RProc` is mutated
-  per request through `mruby/internal.h` (`ngx_http_mruby_async.c:48-50`).
-- HTTP and stream keep separate copies of code loading, fiber run and
-  resume, sleep, upstream switching, error logging and the
-  duplicate-directive check. v3 moves them into one common layer so each
-  change is made once (Pillar B).
-- v3 gives each filter handler pointer the type of the handlers assigned to
-  it (Pillar B).
-- Output filter handler pointers are not merged from `server {}` to
-  `location {}` (`ngx_http_mruby_module.c:532-561`), so a filter written at
-  server level does not run inside a location (unverified at runtime).
-- Supported nginx versions are inconsistent: stream `add_listener` uses the
-  1.25.5+ API unconditionally since 9a0f82b (2024-11), `docs/install` says
-  1.11.5+, the code still has nginx 1.2/1.3 branches
-  (`ngx_http_mruby_module.c:810`), and CI tests 1.26.2 to 1.31.5.
-
-### 2.2 Dependencies and build
-
-- Bundled mruby is 3.3.0 (`mruby/include/mruby/version.h`), last synced
-  2024-03-11. Upstream is 4.0.0 (2026-04-20) with 4.1.0-rc2 (2026-09-11).
-- Bundled `ngx_devel_kit` is 0.2.15 (2018-06); upstream is v0.3.4
-  (2025-02-19).
-- `build_config.rb` fetches 12 third-party mrbgems from GitHub branch heads
-  with no commit pin and no committed lock file; `hiredis` and `vedis` are
-  cloned unpinned inside `mrbgem.rake` files. `mruby-redis` was removed from
-  the default build on 2026-09-02 (7256106, unreleased) because `hiredis`
-  changed; docs and the auto-ssl example still assume `Redis`.
-- `auto-ssl` depends on `pyama86/mruby-acme-client`, an ACMEv1 client
-  (`new-reg`, `new-authz`); Let's Encrypt turned ACMEv1 off in 2021-06. It
-  also pulls GPL-licensed `mruby-polarssl` into the default `libmruby`.
-- `Dockerfile` is `ubuntu:18.04`; `.travis.yml` is unused; `configure.in`
-  does not look in `/opt/homebrew` for OpenSSL.
-
-### 2.3 Tests and CI
-
-- Tests are integration tests only: `test.sh` builds nginx, starts it with
-  `master_process off` and one worker, and runs `test/t/ngx_mruby.rb` (98
-  assert blocks, 210 `assert_*` calls) over HTTP/1.0.
-- valgrind runs with no options and its result is not part of the exit status
-  (`test.sh:138-147`); CI on `master` passes with `definitely lost: 8 bytes`,
-  `possibly lost: 86,208 bytes`.
-- CI (`.github/workflows/test.yml`) runs on push only, on `ubuntu-22.04`, 16
-  cells (4 nginx x static/dynamic x OpenSSL from source), OpenSSL 1.1.1w
-  only. No sanitizer, fuzzing, load, soak, RSS, reload or multi-worker test.
-- 15 directives and about 20 Ruby methods have no test; `mrbgems/*/test` are
-  empty. `test.sh` runs `killall nginx` and uses fixed ports, so only one run
-  per machine is possible.
-
-### 2.4 Documentation
-
-- Directive contexts in `docs/directives/README.md` differ from the
-  implementation (implementation also allows `http` and `if in location`);
-  eight directives have no section; `docs/use_case` still shows
-  `mruby_output_filter`, removed in v1.17.2; several Ruby examples do not
-  parse; `LOG_ALERT` and `LOG_EMERG` descriptions are swapped; example output
-  shows nginx 1.4.4 and module version 0.0.1.
-
-### 2.5 Users (public evidence)
-
-- 998 stars, 114 forks. Seven releases in 2023-2024, none since. No commits
-  in 2025. Contributors since 2023: pyama86, dearblue, buty4649, sawanoboly.
-- GitHub code search (default branches only): `mruby_content_handler` 103,
-  `mruby_access_handler` 36, `mruby_set_code` 31, `mruby_rewrite_handler` 30,
-  `mruby_ssl_handshake_handler` 22, `mruby_output_body_filter` 11,
-  `mruby_stream` 9.
-- Production use with evidence: GMO Pepabo (dynamic certificates, rate limit,
-  waiting room using `Nginx::Async::HTTP.sub_request`; tech.pepabo.com
-  2021-03-22, PHPerKaigi 2024), TMDB (#505, Redis), a user whose production
-  build broke when the v2.7.0 tag was renamed (#527).
-- No distribution packages (Debian, Alpine, Homebrew, FreeBSD ports). Docker
-  Hub images are stale (2019-2022). Most issues since 2023 are build
-  failures (#519, #521, #524, #526).
+The code, build, tests, documentation and users of v2.7.0, from which the plan
+started, are in
+[section 2 of an earlier version](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#2-where-ngx_mruby-stands-2026-10-03).
+The users were blocked by builds that broke on new nginx and OS releases, by
+builds that were not reproducible, and by behavior under long-running load, not
+by missing features.
 
 ## 3. The 2026 technology background
 
