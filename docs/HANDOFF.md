@@ -28,6 +28,8 @@
 - Since 2027-01-01, the rulesets `protected-lines` and `owner-approves` and the
   settings of the repository allow a merge commit only. A squash or a rebase
   takes the commits of a pull request out of the history.
+  Still to write: this goes into the list of the rulesets in `docs/DEVELOPMENT.md`
+  by a pull request to `master`, and into the Japanese page with the next merge.
 - Open pull requests: the one that brings this text, and the drafts
   [#1156](https://github.com/matsumotory/ngx_mruby/pull/1156) (the check of the
   public text reads every commit),
