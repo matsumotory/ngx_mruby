@@ -833,9 +833,7 @@ The owner checks that all of these hold and gives the go before step 1:
 
 ### Decisions on the promotion
 
-These were decided on 2026-12-11 and are recorded in item 19 of section 7 of
-the v3 plan (`docs/proposals/v3-plan.md` on `next`). Condition 4 asks for them
-before step 1.
+Condition 4 asks for these before step 1.
 
 - **What `next` becomes after the promotion.** It stays the development
   branch of the next minor release (v3.1), with pre-release tags, so that

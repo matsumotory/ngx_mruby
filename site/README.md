@@ -44,9 +44,7 @@ English is primary and Japanese is a translation (decision 9 in
   (Japanese) is the source; the site renders it and GitHub shows the same
   files. `README.md` keeps the definition, the branch table and links into
   the site.
-- **Four kinds of page**, as
-  [Pillar F](../docs/proposals/v3-plan.md#pillar-f-documentation-site-examples-video)
-  of the v3 plan proposes after Diátaxis: Start (tutorial), Guides
+- **Four kinds of page**, after Diátaxis: Start (tutorial), Guides
   (how-to), Reference and Concepts (explanation).
 - **Version and language** appear in the URL and the header of every page.
 - Pages with three or more second-level headings get an on-page table of
@@ -76,9 +74,8 @@ OpenResty, and no place for an introduction video until one exists
 
 ## Versions and languages
 
-- v3 at unprefixed paths, v2 under `/v2/`: Pillar F's "stable URL" with
-  "no live version switcher". These URLs hold before v3.0.0 too, with the
-  development banner below from the launch (decided on 2026-10-15). The
+- v3 at unprefixed paths, v2 under `/v2/`, without a live version switcher.
+  These URLs hold before v3.0.0 too, with the development banner below. The
   footer links each page's version to the other version's index
   ([Components and interactions](DESIGN.md#components-and-interactions)
   in `DESIGN.md`).
