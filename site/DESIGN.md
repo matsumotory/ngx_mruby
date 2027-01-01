@@ -243,7 +243,7 @@ its documentation. The machine-readable values above match
 
 ## Direction and reader
 
-Adopted on 2026-12-08: ngx_mruby v3 specializes in the application
+ngx_mruby v3 specializes in the application
 control layer of AI gateways. HTTP proxying is a foundation; the growing
 need is to control how models, agents, MCP services and other AI application
 components are combined. Ruby programmability explains how policies are
@@ -258,14 +258,12 @@ uses and stable v2 documentation stay accessible.
 
 Sources of this direction are `docs/proposals/v3-plan.md` (purpose, agent
 proxy and verification), `docs/proposals/edge-control.md` (purpose and
-use-case ledger), item 18 of section 7 of the plan (the direction of v3,
-decided on 2026-12-08), and the public
+use-case ledger), item 18 of section 7 of the plan (the direction of v3), and the public
 [beta.1 design and implementation report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report).
-The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
-informs compatibility and supporting documentation; it does not replace
-the adopted v3 direction with the priorities of past deployments.
+The usage survey in `docs/proposals/archive/site-middleware-oss.md`
+informs compatibility and supporting documentation, not the direction of v3.
 
-### Home page direction adopted on 2026-12-24
+### What the home page is for
 
 The home page shows what ngx_mruby does, and the documentation is read by
 agents. A person looks at the pictures and sees that requests of AI
@@ -276,14 +274,10 @@ agent reads in full.
 
 Words are the last means of the home page. When a picture is not
 understood, the picture is redrawn; a sentence, a second explanation or a
-label is not added to it. In doubt, words are removed. This replaces the
-direction of 2026-12-08, whose home page described the current capabilities
-in sentences and listed the documentation. An inventory found that seven
-tenths of its characters were not needed to tell what the software is or
-what to do next, that drawings took 0.14% of the page, and that the page
-kept growing, because every new guide had to be linked from it.
+label is not added to it. In doubt, words are removed. The page lists no
+documents: one that links every new guide grows with each of them.
 
-### The machine, adopted on 2026-12-26
+### The machine
 
 The home page is there to be looked at. It shows ngx_mruby as one machine
 that a person likes to look at and wants to come closer to: an engine,
@@ -291,13 +285,7 @@ painted all over like a scale model, in a dark studio, with one ruby at its
 center. What it does is seen on it. What has to be read is handed to the
 reader's agent.
 
-This replaces the line drawings of 2026-12-24. They were understood, but
-nobody had a reason to look at them twice, and they could have stood on the
-page of another gateway. What stays from that direction: words are the last
-means, a picture that is not understood is made again instead of explained,
-and the page lists no documents.
-
-### Everything is asked of an agent, adopted on 2026-12-27
+### Everything is asked of an agent
 
 Text is read by agents, so the home page gives a person nothing to read and
 no document to open. Its one verb is to ask: whatever can be pressed for
@@ -308,7 +296,7 @@ person who wants to read finds the documentation in the header and at the foot
 of the page. The link to the other language stays in the header at every
 width: a reader looks for it before anything else can be read.
 
-### One machine that moves with the scroll position, adopted on 2026-12-27
+### One machine that moves with the scroll position
 
 From the first screen to the last one the page is one work: one machine, one
 light and one camera that goes around the machine and comes to its ruby. It is
@@ -321,12 +309,9 @@ and none is drawn while the page is read.
 The scenes show that a line of Ruby can be changed, and what follows from it:
 the same request goes elsewhere, the limit stops the next request, the same
 call passes with another key. Each is a movement of its own, to branch off, to
-pile up and to open. This replaces the three acts of 2026-12-26, whose scenes
-showed one request that passes and one that does not, in three places that
-looked alike, and whose tubes, plates and frames around words competed with
-the machine.
+pile up and to open.
 
-### What a reader wants, the answer, and one button, adopted on 2026-12-28
+### What a reader wants, the answer, and one button
 
 The page is for a person who does not know the software yet and has one of the
 problems that it solves: the model API has to be another one, a key uses too
@@ -336,11 +321,7 @@ has happened. Only then a button comes, the only white one in the view, and it
 does the one thing that follows: it opens what the reader's agent is asked
 about exactly this.
 
-This replaces what stood there on 2026-12-27: the second line of a heading was
-there in gray from the beginning, and said the answer before it was to be seen.
-The pictures are the same.
-
-### Something to talk over with an agent, adopted on 2026-12-29
+### Something to talk over with an agent
 
 A reader does not come to run a container. They have a system, and want to know
 what the software could do for it. An ask therefore starts a conversation: the
@@ -350,15 +331,12 @@ reader has chosen, and changes nothing before the reader agrees.
 
 At the end of the page six topics stand below each other, and the reader chooses
 one. The button of the header opens the same list from everywhere, with some more.
-
-This replaces two things of 2026-12-28. The page led to a trial in Docker, from its
-first button to its last one. And what else one could ask for stood behind a small
-link at the lower left, where nobody found it. The trial is one of the six topics
-now, and it ends with the reader's own system.
+The trial in Docker is one of the six topics, and it ends with the reader's own
+system.
 
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
-The direction of the project does not change: the home page leads with the
+The home page leads with the
 [v3 direction](../docs/proposals/v3-plan.md#1-purpose), an nginx-based
 gateway for AI applications that combine models, agents and MCP
 components, with Ruby as the policy mechanism and nginx as the transport.
@@ -461,18 +439,10 @@ which come from the git tags:
 | Links, header and footer included | 16 | 16 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
-other words away; it does not raise a limit. Three were raised once, on
-2026-12-28: that of the page, from 255 to 370 characters in Japanese and from 375
-to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
-40, and that of the links, from 15 to 16. A scene did not say which problem of
-the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. Those of the first screen were raised on
-2026-12-29, by 5 in Japanese and by 10 in English, and that of the page by 10 in
-Japanese, for the words that say that one can scroll: with the button alone, one
-could take the page for a video. Those of an ask, which stands on its card only, were
-raised on 2026-12-29: an ask that talks something over says what the
-agent asks first and what it compares. The rules behind the numbers:
+other words away; it does not raise a limit. The rules behind the numbers:
 
+- The first screen says that one can scroll: with the button alone, one could take
+  the page for a video.
 - A word that a picture or another word says already goes. Few words, and each of them
   well chosen: one that sounds translated, abbreviated or like a specification is
   worse than none. So a new or changed word is read by a native reader of its
@@ -632,13 +602,13 @@ goes on by itself.
   of the two pictures comes from the other one. That is so at 60 frames a second and
   at 120, slowly and fast, on the way down and up. What one sees through the glass tube
   of the arm lies on the far half of the glass, which is a part of the machine for that:
-  taken from where it is, far behind the machine, it fell apart between the ribs.
+  otherwise it falls apart between the ribs.
 - **Nothing starts or stops at once.** Where the page goes on by itself, the camera
   takes its time from rest to its full speed, and to come to rest. The measure is how
   far the points of the machine's shape go in a window that is 810px high: 300 of them,
   in each of the two forms, and of those in the window the 80th percentile. Within a
   quarter of a second, that changes by at most 3.5px a frame, but for the flight into the
-  ruby, where one sees nothing but light. It was up to 9px, which looked like a jerk. For
+  ruby, where one sees nothing but light: 9px looks like a jerk. For
   the same reason the camera goes no faster than 6.5px a frame: a short run with fast ways
   between long stops looks as if frames were missing. The words of a scene stand still, so
   one reads them while the camera goes on. The step `pace` of `art/film/make.mjs` works
@@ -648,28 +618,27 @@ goes on by itself.
   the rest a quarter of a second later.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
-  frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
+  frame. The ribs of the machine stand 5px apart, and would seem to jump. A picture that
   rests has none of it, and neither has the wall: nothing jumps there, and each edge of
-  the machine left a line on it, beside itself. For the same reason, the wall takes its
+  the machine would leave a line on it, beside itself. For the same reason, the wall takes its
   color rather from the picture in which no part stands right before it, where only one
   of the two is so. A part near the camera is out of focus, and covers more of the wall
   than its edge does.
-- **Little is out of focus.** The camera has a third of the blur that it had,
-  but where the picture is that of a photograph. One can read what stands on the plates,
-  and a part has an edge along which the browser can take it out of the picture. With
-  the blur, more light paths and more bytes changed nearly nothing.
+- **Little is out of focus**, but where the picture is that of a photograph.
+  One can read what stands on the plates,
+  and a part has an edge along which the browser can take it out of the picture.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it
   lights up and with its image in the floor, before the curve that makes a picture from
   light (`tone` in `art/lib/grade.py`), so that it looks like the one that Blender would
   have made. What stands before a light hides it, and its glow with it. Right before the
-  camera a light comes out of the dark, with a soft edge: there, one was wider than the
-  window for five frames, which looked like a flash.
+  camera a light comes out of the dark, with a soft edge: wider than the
+  window for some frames, it would look like a flash.
 - **Whatever flies is gone before the time goes slower.** The run nearly stops where one
-  reads. What a closed intake threw back was in the air then, for four seconds at a
-  fiftieth of its speed, and looked like pictures that come late. Now it bursts at its own
-  speed, in half a second, and the time goes slower when nothing flies any more. The
+  reads. What a closed intake throws back bursts at its own
+  speed, in half a second, and the time goes slower when nothing flies any more: in slow
+  time it would look like pictures that come late. The
   picture itself goes on a little towards the reader meanwhile (`nearerAt` in
   `film/plan.js`), so that it does not look stopped. `test-home-page.mjs` fails when a
   light is there while the run is slower than a quarter of its mean speed.
@@ -681,14 +650,12 @@ goes on by itself.
 - **Nothing is asked of the graphics processor.** A picture that it has got stays open
   for some frames, and is not closed when it says that it has read it. For the answer,
   Safari waits until it has done all that it was told before, up to 9 ms on an iPhone 17
-  Pro. How many frames are late does not depend on it: 0 to 3 of 1190 with the question,
-  and 0 to 8 without it.
+  Pro. How many frames are late does not depend on it.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, and as many all the way.** An iPhone 17 Pro that got fewer when it was
-  late, and more again when it was in time, changed them four times in a run and was late
-  with 4 to 5 % of its frames all the same. So a device keeps all pixels, also when it is
+- **All pixels, and as many all the way.** To change their number in a run does not bring
+  the frames in time. So a device keeps all pixels, also when it is
   late in a scene, and what it draws there is made lighter. Only one that is late with half
   of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
   draw, by the time that a frame has taken, and no more of them on the way. A phone goes
@@ -697,23 +664,19 @@ goes on by itself.
   with them: it may have been busy with something else. When fewer do not help, something
   else holds the device up, such as a phone that saves its battery, and all pixels come
   back for good (`film/ease.js`).
-- **A frame costs a phone little.** An iPhone was late with half of its frames
-  (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
+- **A frame costs a phone little.**
+  What is around a place of a picture is looked up when the picture comes,
   and not for every point of the window. The machine is drawn once for a frame, also
   where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
-  one of CSS, where nobody sees a step. Together that is a third of the time less.
-- **No scene costs much more than the others.** An iPhone 17 Pro was late with none of its
-  frames for 19 seconds, and then until the end of the run: with 83 of 2283, 151 of 2149
-  and, with fewer pixels from the start, 32 of 2338. In
-  that second the token limit bursts, with eight lights at once. Their glow is made in a
-  sixteenth of the points now, and what the weak ones light up comes from the places of the
-  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:
-  that is up to a quarter of a narrow window, and took up to half of the time for a frame.
-  The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). After
-  that, the iPhone was late with none of 2393 frames in a first run, and in a second and a
-  third one right after it with 108 and 89, from the 18th second on. With one new picture
-  after the other (`film/reel.js`), these were 41 and 29, in the seconds 19 to 25 and 30 to
-  32. Compare
+  one of CSS, where nobody sees a step.
+- **No scene costs much more than the others.** When the token limit bursts, eight lights
+  are there at once. Their glow is made in a
+  sixteenth of the points, and what the weak ones light up comes from the places of the
+  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture,
+  which is up to a quarter of a narrow window (`film/screen.js`). One new picture comes
+  after the other (`film/reel.js`). An iPhone 17 Pro is late with none of 2393 frames in a
+  first run, and in a second and a third one right after it with 41 and 29, in the seconds
+  19 to 25 and 30 to 32. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -740,7 +703,7 @@ goes on by itself.
   brightest thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  40 seconds. It once took a minute, and a reader waited at two lines that are read in a
+  40 seconds. In a longer run, a reader waits at two lines that are read in a
   second. Whoever wants to look longer stops it. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
@@ -857,8 +820,8 @@ own from the start, so that it need not be drawn anew then, and the button gets
 white in a fifth of a second and not in one frame (`home.css`). The place of the
 scrollbar is there from the first paint on and stays (`overflow-y: scroll`). On most
 computers a scrollbar takes its place from the page, and browsers leave it out of
-`100vw` for as long as that stands there: when it went with the wait, the title, whose
-size comes from `100vw`, grew by half a pixel and moved. `check-home-film.mjs` looks at
+`100vw` for as long as that stands there: if it went with the wait, the title, whose
+size comes from `100vw`, would grow by half a pixel and move. `check-home-film.mjs` looks at
 the first screen with such a scrollbar, which a browser without a window hides
 otherwise.
 
@@ -954,8 +917,7 @@ tarballs (`src/home-page/.gitattributes`), because nobody needs them to build ng
 
 ## Color and typography
 
-The steel palette and the previous faces were replaced on 2026-12-08
-because they were difficult to read. Light mode now uses a
+Light mode uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text; in dark mode no color is `#000000`
 and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
@@ -978,8 +940,7 @@ on other text in the monospace face). Without JavaScript the OS setting
 reader's choice (`check-styles.mjs` loads pages with JavaScript off in
 both color schemes).
 
-The owner supplied a reading-focused article reference on 2026-12-08.
-Its useful relationships apply to the documentation:
+The documentation has
 17px body text, line height 2 and a 680px maximum reading measure.
 On documentation pages at 1440px, a line of English body text holds at most 90 characters, and
 one of Japanese body text at most 40 Japanese characters with a line
@@ -1172,7 +1133,7 @@ An unreleased release-note page keeps its separate `data-banner="unreleased"`
 message immediately below the line notice, with 8px between them in one
 neutral area. It still names the latest pre-release and stable tag and links
 to GitHub releases. Other page-specific notices follow the line notice.
-All notices stay out of the search index. The existing v2 notice is unchanged.
+All notices stay out of the search index.
 The same development status and the individual unreleased-note status stay
 in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
 line and links to its own version/language documents. These files reuse
@@ -1217,7 +1178,7 @@ the focus outline.
 
 ### Handing a page to an agent
 
-Adopted on 2026-12-24. The documentation is long, and an agent reads it
+The documentation is long, and an agent reads it
 for the person who came to the page. One row directly below the title of
 every page made from a Markdown source hands the page over, in both
 versions and both languages, the release notes and the reference included:
