@@ -423,7 +423,8 @@ function inspect(cfg) {
   // No heading ends with a last line of one or two characters (the rule
   // for titles: fix it by adding or removing a few characters, not by
   // breaking lines). Body text, lists, captions and table cells are not
-  // checked (since 2026-11-27, "Decisions" of docs/HANDOFF.md).
+  // checked: a short last line there does not keep a reader from reading it,
+  // and the rule made people reword sentences and run the checks again for it.
   if (cfg.width > 0) {
     for (const el of document.querySelectorAll('main :is(h1, h2, h3, h4)')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;

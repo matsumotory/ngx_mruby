@@ -384,8 +384,7 @@ A PR is merged, with a merge commit, when all of these hold:
    (one of them in each output is enough, since the build runs the tests
    on the code). An overlap of `docs`, `site`, `examples` or `workflows`
    alone runs nothing again, because CI is not relied on for what runs
-   locally (the decision and its reason are in "Decisions" of
-   `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
+   locally: the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
    and `examples`, for the home pages alone what "The site" lists, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
@@ -609,9 +608,7 @@ release notes as a behavior change.
   item). CI is
   not packed with so many checks that a run takes tens of minutes, and
   what ran locally is not repeated in CI beyond that spread and the
-  exception of the published text above (the
-  decisions of 2026-10-31, 2026-11-02 and 2026-11-12 in "Decisions" of
-  `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
+  exception of the published text above. So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/` (`npm run
   check:home` for a change of the home pages alone, which may follow the merge,
   "The site"), and
@@ -633,8 +630,7 @@ release notes as a behavior change.
   `docs/test/README.md`). A listed file that passes is a finding too, so the
   fix of a defect that `known.txt` lists removes its lines there. PRs do not
   run `nginx-tests.yml`, which CI keeps only as a nightly run of `next`
-  ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
-  is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
+  ("nginx-tests in CI" in `docs/test/README.md` on `next`). The reason: the
   rules above run locally what can run locally and do not repeat it in
   CI, and nginx-tests runs in Docker. The case of the observability guide
   (`test/t/cases/guide_observability.rb`, which builds nginx's
@@ -660,8 +656,7 @@ release notes as a behavior change.
   `test/html/guide_observability*` and the steps of `test.yml` that run
   it) runs `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` locally
   before marking the PR ready, in a Linux container on macOS
-  ("OpenTelemetry" in `docs/test/README.md`, with the decision in
-  "Decisions" of `docs/HANDOFF.md`). The author runs
+  ("OpenTelemetry" in `docs/test/README.md`). The author runs
   the checks that the change touches locally before marking the PR ready
   (`sh test/check_added_files.sh` and `python3
   .github/scripts/check_public_text.py origin/<base> HEAD --body-file
@@ -681,7 +676,7 @@ release notes as a behavior change.
   valgrind as three jobs, each with a third of the suite, so that no job comes
   near its `timeout-minutes` and the run of a PR stays short), and every cell
   runs in the scheduled run and in the
-  check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
+  check before a release:
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
   code or the tests runs nginx 1.31.11 with the static module, 1.30.9 with the
@@ -794,9 +789,10 @@ uses in place of the upstream repository, through a pull request here;
 the copy's `README.md` says where it comes from and what this repository
 changed. Whether such an upstream is maintained is not known, and the
 copy lets ngx_mruby fix a defect when it decides to and in the release
-that it chooses. mruby itself (mruby/mruby) gets a pull request only for
-the fix of a serious defect, and the session asks the owner, for each
-fix, whether to offer it; until a release of mruby has the fix, it stays
+that it chooses. mruby itself (mruby/mruby) gets a report or a pull
+request only for a serious defect that was confirmed and whose fix mruby
+needs for its own users, not only for ngx_mruby, and only with a patch. The
+session asks the owner, for each fix, whether to offer it; until a release of mruby has the fix, it stays
 in `mruby/` as the exceptions under "Do not" allow.
 
 The rest of this subsection is the procedure for changes of the owner's
@@ -2021,7 +2017,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
     `./update-mruby-subtree` replaces the tree, and the update removes the
     entry. Before that update, check which of the upstream commits of the
     list the release has, and apply again the ones that it does not have,
-    and the changes of this repository.
+    and the changes of this repository whose fix it does not have. Such a
+    change is for a defect that was confirmed in ngx_mruby and that
+    upstream mruby has not fixed. It is a commit of its own, comes with its
+    test in the suite of this repository, and has an entry here that names
+    the files, the reason and how to tell that a release of mruby has the
+    fix. For the changes that the last entry groups, the message of each
+    commit has the reason, and its test tells whether a release has the fix.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
@@ -2146,7 +2148,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       Set, comes from the hash function with a random key that places the
       String keys, so that the time does not depend on what the numbers are.
       It builds on the changes of `src/hash.c` for String keys in the entry
-      below. After an update of `mruby/`, apply it again after them, and run
+      below. After an update of `mruby/` to a release without the fix,
+      apply it again after them, and run
       `test/t/cases/hash_many_names.rb`: its cases for numbers fail without
       it.
     - Other changes of this repository, in `include/mruby.h`,
@@ -2154,7 +2157,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`, `src/state.c`,
       `src/string.c`, `src/symbol.c`, `src/vm.c`,
       `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of its own, and `git log -- mruby/`
-      shows them. Apply them again at an update of `mruby/`. The one of
+      shows them. Apply them again at an update of `mruby/`, except those
+      whose fix the release has. The one of
       `src/vm.c` that `test/t/cases/break_wait.rb` tests is also
       `test/mruby-master/vm-break-vmexec.patch`, for the run against the
       `master` of mruby/mruby.

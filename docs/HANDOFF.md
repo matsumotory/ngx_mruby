@@ -1,11 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2027-01-01 (10:14 UTC)
+## State as of 2027-01-01 (10:39 UTC)
 
 - Heads: `master` and `v2.x` are `690e0c1d8c`, the merge of
   [#1168](https://github.com/matsumotory/ngx_mruby/pull/1168), and `next` was
-  at `38aef28bd9`, the merge of
-  [#1165](https://github.com/matsumotory/ngx_mruby/pull/1165), before the pull
+  at `abb4ce9be4`, the merge of
+  [#1169](https://github.com/matsumotory/ngx_mruby/pull/1169), before the pull
   request that brings this text. Since the two releases of 2026-12-28,
   `master` has thirteen pull requests: #1094, which writes v2.8.4 into the
   installation guide, #1119, whose clone for a build leaves out the
@@ -25,7 +25,8 @@
   `files` of `test.yml` fetches the history without the contents of its files),
   #1118 (the same as #1119, with the examples), #1121 (Strings with multibyte
   characters, a key for each API in the test behind `examples/gateway/`, and a
-  smaller source tarball), and pull requests for the home page. Before them came
+  smaller source tarball), #1169 (the documents give a reason in place of
+  pointing at "Decisions" of this file), and pull requests for the home page. Before them came
   the fixes of the two releases,
   `04ec3b766` of v2.8.4 and `c8674ba76` of v3.0.0-rc.6, both merged on
   2026-12-28 at 16:19 JST from the private fork of an advisory, and those that
@@ -40,9 +41,7 @@
   takes the commits of a pull request out of the history. The list of the
   rulesets in `docs/DEVELOPMENT.md` and its Japanese page say so (#1161).
 - Open pull requests: the one that brings this text,
-  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158), and the draft
-  [#1169](https://github.com/matsumotory/ngx_mruby/pull/1169), after which the
-  documents give a reason in place of pointing at "Decisions" of this file.
+  [#1158](https://github.com/matsumotory/ngx_mruby/pull/1158).
 - v2.8.4 is the latest stable release: the tag `v2.8.4` is on `04ec3b766`,
   and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.4)
@@ -4591,18 +4590,6 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
-- **2027-01-01, which files may stay in the history after a later commit removed
-  them.** Adopted: `test/check_added_files.sh` fails for a file with a forbidden path
-  that only an earlier commit has when it can hold what must not be seen outside in a
-  form that the check does not find (the lines with `+` in `test/forbidden_paths.txt`),
-  when it holds a secret or a local path, or when all such files add more than 1 MiB to
-  a clone. Any other one is named and passes. What the head has fails as before.
-  Rationale: no new commit takes a file out of the history, and a check that fails for a
-  harmless log asks for a rewrite, which is only for what must not be seen outside.
-  Constraints: a new line of `test/forbidden_paths.txt` needs the answer whether its
-  files list names or hold contents that the check does not read, and then a `+`; the
-  name of each file that passes is printed. Written in "Files that do not belong in the
-  repository" of `docs/test/README.md`.
 - **2026-12-30, a phone and a computer each get the best picture of the home page.**
   Adopted: neither has fewer pixels or smaller pictures because of the other, and what
   makes a device late is made lighter where one does not see it. Only a device that is

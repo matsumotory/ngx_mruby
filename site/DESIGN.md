@@ -258,8 +258,8 @@ uses and stable v2 documentation stay accessible.
 
 Sources of this direction are `docs/proposals/v3-plan.md` (purpose, agent
 proxy and verification), `docs/proposals/edge-control.md` (purpose and
-use-case ledger), the 2026-12-08 clarification recorded in
-`docs/HANDOFF.md`, and the public
+use-case ledger), item 18 of section 7 of the plan (the direction of v3,
+decided on 2026-12-08), and the public
 [beta.1 design and implementation report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report).
 The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
 informs compatibility and supporting documentation; it does not replace
@@ -1358,8 +1358,7 @@ documentation index presents them, and tell the ten links of the future use
 cases apart. Four of the changes were decided on 2026-12-07: the right
 edge gives way to an identifier, column headers take the text face, code
 takes the same line height in Japanese, and wrapped code takes a hanging
-indent, with the visual lines that it adds ("Decisions" of
-`docs/HANDOFF.md`). The amount of the indent, three characters, was chosen
+indent, with the visual lines that it adds. The amount of the indent, three characters, was chosen
 by measurement, below. A review of #939 found the faults that this section
 also records as fixed: the caps of the indent, the lines of spaces in
 wrapped code, the time of a theme switch, the destination and the names of
