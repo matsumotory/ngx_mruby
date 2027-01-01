@@ -316,11 +316,12 @@ go-ahead, publish the releases with their tags, as
 also give the owner the go for the promotion and the repository settings of
 steps 2 and 3; those parts are recommendations (see "Open questions" below).
 
-The repository has seven rulesets (as of 2026-12-27). Step 3 changes the first
+The repository has seven rulesets (as of 2027-01-01). Step 3 changes the first
 four:
 
 - `protected-lines`, on `master` and `next`: changes only through pull
-  requests, the `ci-ok` check must pass, no deletion, no force push. Admins
+  requests, merged with a merge commit, the `ci-ok` check must pass, no
+  deletion, no force push. Admins
   can pass over it for a pull request. The merge of a fix from an advisory
   needs a wider exception for a moment (`docs/releases/README.md`).
 - `owner-approves`, on `master` and `next`: a pull request needs the approval
@@ -339,6 +340,11 @@ four:
   branch.
 - `no-tag-shaped-branches`, on the branches `v*` other than `v2.x`: nobody
   can create them, so that a name such as `v2.8.2` always means the tag.
+
+The settings of the repository allow a merge commit only, too, and give it the
+title and the description of the pull request. A merge commit keeps the commits
+of the pull request as they were made and reviewed, with their messages. A squash
+makes one commit of them, and a rebase makes new ones in their place.
 
 ### Conditions
 

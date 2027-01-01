@@ -73,11 +73,9 @@ jobs:
               echo "Until v3 is promoted, v2.x must only ever be a copy of master. To repair it, either:"
               echo "  - keep those commits: merge them into master with a pull request"
               echo "    (for example from a branch created at $v2x), then update v2.x; or"
-              echo "  - drop them: reset v2.x to master. This needs a force push, so turn off"
-              echo "    'Block force pushes' in the ruleset v2x-mirror, run"
-              echo "      git fetch origin"
-              echo "      git push --force-with-lease=refs/heads/v2.x:$v2x origin $tip:refs/heads/v2.x"
-              echo "    and turn the rule back on."
+              echo "  - drop what they change: merge them into master with a pull request from a branch"
+              echo "    of master on which 'git merge -s ours $v2x' was run. It keeps the files of"
+              echo "    master. Then update v2.x. No rule is turned off, and no push is forced."
               exit 1
             fi
 
