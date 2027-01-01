@@ -450,206 +450,70 @@ on the rows above name the uses that each row serves.
 "Branches and pull requests" in `AGENTS.md` says what the v2 line takes, and
 item 11 of section 7 how long it is supported.
 
-## 6. Order of work (decided 2026-10-03; the priority paragraph and steps 2, 4, 7 and 8 amended 2026-10-04)
+## 6. Order of work
 
 Priority: stability, performance and current dependencies come before new
-capabilities. The evidence in 2.5 shows that users are blocked by builds
-breaking on new nginx and OS releases, by builds that are not reproducible,
-and by behaviour under long-running load, not by missing features. New
+capabilities. New
 capabilities (Pillar C) are taken up where users ask for them and where the
 agent proxy, the v3 use case (section 7, item 12), needs them; the
-Redis connection pool (#428, #505) is the one item with a demonstrated
+Redis connection pool is the one item with a demonstrated
 demand from users.
 
-1. **Finish the infrastructure PRs** (#529 to #532) and the v2.7.1 security
-   release through the private fork. Done: #529 to #532 were merged on
-   2026-10-03, and v2.7.1 was released on 2026-10-19.
-2. **Safety net first** (Pillar E, parts of G): harness rewrite, ASan+UBSan
-   gate, valgrind exit code, GC root test hooks, tests for untested
-   directives and methods, pinned gems, nginx-tests recorded. Nothing in the
-   core is refactored before this exists; otherwise v3 cannot show it keeps
-   v2 behaviour. The harness of the agent proxy (#554: the mock LLM
-   upstream, the `agent_*` soak scenarios, the agent proxy scenarios of the
-   perf lane, `test/t/cases/agent_proxy.rb`) is part of it.
-3. **Runtime** (Pillar A): mruby 4.1, NDK, OpenSSL 3.5/4.x, nginx floor,
-   `build_config.rb` rewrite, build each bundled gem on mruby 4.
-4. **Core stability** (Pillar B): execution context, finalization, fiber
-   lifecycle, common layer, headers and variables. Decided on 2026-10-29
-   (item 15 of section 7): the two Pillar B rows of the agent proxy, log handlers before `access_log`
-   (impact behavior) and the variable declaration (additive), so that this
-   behavior change comes in alpha.1 with the other behavior changes of
-   Pillar B. Tag `v3.0.0-alpha.1` when the v2 suite passes under the new
-   core with sanitizers clean. The design of the fiber lifecycle, of how a
-   request or a session ends after a handler waited, and of the fiber part
-   of the common layer is proposed in
-   [core-stabilization.md](archive/core-stabilization.md), implemented on
-   `next` by #712, #714, #715, #720, #722, #727, #728 and #735 (2026-11-02)
-   and described in
-   [docs/DEVELOPMENT.md](../DEVELOPMENT.md#how-a-handler-waits-the-record-of-its-fiber).
-   Done: the rest of the step was designed in
-   [core-alpha1.md](archive/core-alpha1.md) and merged by #770 to #855,
-   #862 checked the release notes and the performance before the tag, and
-   `v3.0.0-alpha.1` was tagged on 2026-11-25 as a pre-release. The part of
-   the Pillar B row on headers that this step left, `Content-Length` set
-   through `headers_out` and its relation to the output of `Nginx.rputs`
-   (left out of this step on 2026-11-17, because that relation had to be
-   designed first), was designed in [content-length.md](archive/content-length.md) and
-   implemented by #874 (2026-11-26).
-5. **Distribution** (Pillar D): `.so` per nginx version, images, releases
-   with attestations. Designed in [distribution.md](archive/distribution.md)
-   (decisions of 2026-12-03 and 2026-12-04). Done on `next` by #926: the
-   images on GHCR and the source tarball of each v3 release, first
-   published by the first pre-release after `v3.0.0-alpha.5`. The daily
-   rebuild workflow on `master` (section 12 of that file) is merged by #927,
-   and Immutable Releases was turned on on 2026-12-06, before that release.
-   That release, `v3.0.0-beta.1` (2026-12-07), carries the tarball and
-   published the first images; the GHCR package was public from them, since
-   it takes the visibility of the repository, so nothing is left of this
-   step.
-6. **Docs, site, examples, video** (Pillar F) in parallel from step 4.
-   Tag `v3.0.0-beta.1` when the migration guide and examples exist.
-   `v3.0.0-beta.1` was published as a pre-release on 2026-12-07, at
-   `30a43c357`, the merge of the check before the tag (#935). The site
-   proceeded in the steps of section 6 of the site proposal (adopted on
-   2026-10-15), which did not wait for step 4 of this plan; every step is
-   done, the proposal is archived as `archive/site.md`, and
-   `site/README.md` describes the site.
-7. **Agent proxy** (section 4, "Agent proxy: the v3 use case"), after the
-   safety net (step 2). By the priority above, it does not delay steps 4, 5
-   and 6. Decided on 2026-10-29 (item 15 of section 7): parts (a) and (c)
-   start after the safety net, beside step 4 and not after step 3, and they
-   do not hold back step 4 or `v3.0.0-alpha.1`. Its parts and what each waits for
-   (from the dependencies in section 4; the waits of (a) and (c) were decided
-   on 2026-10-29, item 15 of section 7, and the order of the parts on
-   2026-12-03, item 16):
-   (a) the shared dictionary, after the safety net of step 2, beside step 4
-   (done by [#898](https://github.com/matsumotory/ngx_mruby/pull/898));
-   (b) the SSE event filter and the JSON body read, after step 4 (the JSON
-   body read done by [#930](https://github.com/matsumotory/ngx_mruby/pull/930),
-   the SSE event filter by [#931](https://github.com/matsumotory/ngx_mruby/pull/931)
-   without the C-side measures and the count of text-delta characters);
-   (c) the upstream peer hook and the first-byte deadline, after the safety
-   net of step 2, beside step 4
-   (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899));
-   (d) the non-blocking socket API with worker timers, Redis on it (the
-   Redis pool of #428 and #505, first among the Pillar C rows in the order
-   of 2026-10-03), and budgets shared across hosts, after the fiber
-   lifecycle of step 4;
-   (e) the reference proxy and its how-to, on the parts that exist
-   (done by [#933](https://github.com/matsumotory/ngx_mruby/pull/933)).
-   Decided on 2026-12-03 (item 16 of section 7): (b) is the next part to
-   start, since step 4, which it waits for, is done in `v3.0.0-alpha.1`;
-   (e) is built on (a), (b) and (c); `v3.0.0-rc.1` waits for (a), (b), (c)
-   and the reference proxy built on them; and (d) does not hold back rc.1
-   or v3.0.0. The design of the socket API is still to be evaluated (the
-   Pillar C row), and until (d) lands the reference proxy keeps its
-   budgets in the shared dictionary of one host.
-   Each feature lands with its perf and soak scenarios (section 8).
-8. **Capabilities on demand** (Pillar C, the rows that step 7 does not
-   schedule): SSL repositioning, read-only TLS facts and stream phases only
-   when asked. `v3.0.0-rc.1` when the site and the examples are complete
-   (section 7, item 17, decided on 2026-12-07): the v3 development banner
-   (done by #970), the observability and certificate-lookup guides (done
-   by #965 and #962), an empty `NOTES_ONLY` of the Japanese line check
-   (done by #970), the examples check on Docker Desktop for Mac (done by
-   #961), and the run of Claude Code and Codex against the reference agent
-   proxy, which is among those examples (on parts (a) to (c) of step 7;
-   done with #945). Every condition was met, and `v3.0.0-rc.1` was
-   published as a pre-release on 2026-12-10, at `23c19fb0e`, the merge of
-   the check of "Before the tag" in `docs/releases/README.md` (#978).
-9. **AI gateway capabilities before v3.0.0** (item 20 of section
-   7, decided on 2026-12-20 and amended on 2026-12-21). They are implemented one after another, in
-   this order, each with its tests, its guide in English and in Japanese
-   and the performance comparison of `AGENTS.md`:
-   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](archive/mcp-gateway.md)),
-   in `v3.0.0-rc.4`: first part A, for operators who run their own MCP service (on `next`
-   since #1034, [the guide](../guides/mcp-gateway.md)), then part B, for
-   operators who put nginx in front of MCP servers that others run (on
-   `next` since #1038, [the guide](../guides/mcp-tool-authorization.md));
-   (b) `Nginx::Async::HTTP.sub_request` with a method, a body and headers
-   ([sub-request-options.md](archive/sub-request-options.md); on `next`,
-   [the guide](../guides/http-api.md));
-   (c) the event filter that changes events
-   ([sse-event-edit.md](archive/sse-event-edit.md); on `next`,
-   [the guide](../guides/event-guardrail.md));
-   (d) the signature verification API
-   ([signature-verification.md](archive/signature-verification.md); on
-   `next`), in three parts: `Nginx::Signature::Keys` and
-   `Nginx::Signature::JWT`, with keys from a file;
-   `Nginx::Signature::RemoteKeys`, with the keys of an issuer fetched
-   from its URL ([the guide](../guides/verify-tokens.md)), with which the
-   sample of the MCP guide verifies the client's token; and
-   `Nginx::Signature::HTTPMessage` and `Nginx::Signature::WebBotAuth`, for
-   signed requests (RFC 9421;
-   [the guide](../guides/signed-agents.md)).
-   Their rows are in section 4, "Agent proxy: the v3 use case", except
-   (a), whose design is in its proposal, as are those of (b) and (c). `v3.0.0-rc.5` is tagged when the
-   four are on `next`. When v3.0.0 follows is decided at that time (item 19).
+Steps 1 (the CI of pull requests), 3 (the runtime), 4 (the core), 5 (the
+distribution) and 9 (the AI gateway capabilities of item 20 of section 7) are
+done. What the others have left:
 
-<a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
+- Step 2, **safety net** (Pillar E): a test of Encrypted Client Hello. Nothing
+  in the core is refactored without tests of its v2 behavior; otherwise v3
+  cannot show that it keeps it.
+- Step 6, **docs, site, examples, video** (Pillar F): the generated reference
+  and the video.
+- Step 7, **agent proxy** (section 4, "Agent proxy: the v3 use case"). By the
+  priority above, it does not delay the other steps. Each feature lands with its
+  perf and soak scenarios (section 8). Its parts (a) the shared dictionary, (c)
+  the upstream peer hook and the first-byte deadline, and (e) the reference
+  proxy and its how-to are done. What is left:
+  - of part (b), the JSON body read and the SSE event filter: the C-side
+    measures of named JSON fields, the count of text-delta characters, and the
+    Ruby share of the event filter at its target (section 8);
+  - part (d): the non-blocking socket API with worker timers, Redis on it (first
+    among the Pillar C rows), and budgets shared across hosts. It does not hold
+    back v3.0.0 (item 16 of section 7). The design of the socket API is still to
+    be evaluated (the Pillar C row), and until (d) lands the reference proxy
+    keeps its budgets in the shared dictionary of one host.
+- Step 8, **capabilities on demand** (Pillar C, the rows that step 7 does not
+  schedule): SSL repositioning, read-only TLS facts and stream phases only
+  when asked.
 
 ## 7. Decisions and rationale
 
-Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
-and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
-decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
-2026-12-03. Item 17 and the amendment of item 3 were adopted on
-2026-12-07. Item 18 was adopted on 2026-12-08. Item 13 was amended on
-2026-12-09 to include the Gemini API, with the paragraph "Protocol scope"
-of section 4. Item 19 was adopted on 2026-12-11. Item 20 and the
-amendment of the last bullet of item 19 were adopted on 2026-12-20, and
-the amendment of the last but one bullet of item 20 on 2026-12-21.
-
-1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
-   #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
-   async design depends on and adds core regexp/env/process.
-   The intermediate step adopted on 2026-10-04 (#561) was: `next` bundles
-   mruby 4.0.0 first and moves to 4.1.0 when 4.1.0 is tagged, with Prism
-   vendored as a subset, mruby-encoding left out of the default build with a
-   documented opt-in, and mruby-onig-regexp kept for 3.0. The target of v3
-   stays 4.1.0. The amendment of 2026-10-29 changes the intermediate
-   version: `next` bundles mruby 4.1.0-rc2 now, in one pull request, and
-   moves to 4.1.0 in
-   a small subtree pull request when 4.1.0 is tagged; it no longer waits for
-   the tag. Carried out for 4.1.0-rc2 in #678, which keeps
-   mruby-onig-regexp, iij/mruby-env and iij/mruby-process (their
-   replacement is the Pillar A row), and for 4.1.0 (tagged 2026-12-02) in
-   #917. `next` then moved to 4.1.1, the security release of 4.1
-   (published 2026-12-09 UTC; item 19), in #988, which keeps the same
-   gems. The build of mruby 4.1 needs Ruby 3.0 or later.
+1. mruby target for v3: **the newest 4.1 release** (4.1.1 now), not 4.0.0,
+   because 4.1 counts GC registrations correctly, which the async design
+   depends on, and has env and process in its core. Prism is
+   vendored as a subset, mruby-encoding is left out of the default build with a
+   documented opt-in, and mruby-onig-regexp is kept for 3.0 in place of the
+   core mruby-regexp. The build of mruby 4.1 needs Ruby 3.0 or later.
 2. nginx floor for v3: **1.30 stable and 1.31 mainline**, raised every
-   April. Distro users on 1.26/1.24 stay on v2. Carried out in #789.
+   April. Distro users on 1.26/1.24 stay on v2.
 3. OpenSSL: **3.0 or later required, 3.5 LTS tested and recommended, the
-   newest 4.x release tested (4.1.1 now)**, 1.1.1 dropped. Amended on
-   2026-12-07; the text of 2026-10-03
-   made 3.5 the baseline and dropped 3.0 as well. Rationale: requiring 3.5
-   would mean that a system whose OpenSSL is of the 3.0 series builds
+   newest 4.x release tested (4.1.1 now)**, 1.1.1 dropped. Rationale: requiring
+   3.5 would mean that a system whose OpenSSL is of the 3.0 series builds
    ngx_mruby only with an OpenSSL built from source, and the soak and
    perf jobs run on the OpenSSL 3.0.2 of their runner. CI builds 3.5
-   from source in the `build` matrix and adds a cell for the newest
+   from source in the `build` matrix and has a cell for the newest
    release of 4.x, because a user who builds with OpenSSL 4 takes it and
-   the support of 4.0 ends on 2027-05-14 (3.4); decided on 2026-12-07,
-   when it replaced a cell for 4.0. #958 adds that cell, which builds
-   4.1.1, to the full `build` matrix.
+   the support of 4.0 ends on 2027-05-14 (3.4).
 4. Default artifact: **dynamic module**; static build documented, not
    released as a binary.
-5. `mruby-redis` in 2.7.1: **restore with pinned `hiredis`**. Carried out
-   in 2.7.2 (#604); 2.7.1 shipped without mruby-redis.
-6. `auto-ssl`: **remove from the default build in v3**; replace with
-   nginx-acme plus store-lookup examples; document breakage in v2. On
-   2026-10-29 the removal scope was extended: `mrbgems/auto-ssl`
-   is removed from `next` (3.0.0), with its entry under "Behavior changes:
-   read before upgrading" in the 3.0.0 release notes and in the migration
-   guide; 2.x keeps it. The replacement by nginx-acme examples is not part
-   of this amendment. The reason: `auto-ssl` depends on
-   `pyama86/mruby-polarssl` (through `pyama86/mruby-acme-client`, which pins
-   its branch `disable-base64`, last changed in May 2020), which is not the
-   owner's gem, has had no commit on its default branch since March 2017 and
-   does not build on mruby 4, and the ACMEv1
+5. `mruby-redis`: **in the default build, with pinned `hiredis`**.
+6. `auto-ssl`: **removed in v3**, with nginx-acme and store-lookup examples in
+   its place; 2.x keeps it. The reason: `auto-ssl` depends on
+   `pyama86/mruby-polarssl` (through `pyama86/mruby-acme-client`), which
+   is not the owner's gem, has had no commit on its default branch since March
+   2017 and does not build on mruby 4, and the ACMEv1
    protocol that its ACME client speaks was turned off at Let's Encrypt in
-   2021. This follows the policy of 2026-10-29 in AGENTS.md ("Other
-   repositories"): a library that a gem uses having stopped
-   being updated is the reason to drop it.
+   2021. A library that a gem uses having stopped being updated is the reason
+   to drop it ("Other repositories" in `AGENTS.md`).
 7. `mruby_stream`: **keep in v3** and ask users in a GitHub Discussion
    before investing in new stream features.
 8. Behavior changes in v3 (exceptions outside phase, 500 after `rputs`
@@ -660,16 +524,14 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
     confirm whether a Company License applies before production.
 11. v2 support period: **twelve months after v3.0.0**.
 12. Use case of v3.0: **the agent proxy is scheduled work**, and this public
-    plan says so (section 4, "Agent proxy: the v3.0 use case"; section 6,
+    plan says so (section 4, "Agent proxy: the v3 use case"; section 6,
     step 7): a complex proxy for LLM agents, written in Ruby on ngx_mruby
-    with good performance. Its features are no longer capabilities "only
-    when asked".
+    with good performance.
     It is made of the decisions that 3.5 gives ngx_mruby (authentication,
     routing, rate limits, observability), taken per request in front of
-    long streamed responses, and the perf and soak lanes on `next` already
-    measure its baselines (#554).
+    long streamed responses.
 13. Protocol scope of the agent proxy: **pass-through of the Anthropic
-    Messages API, the OpenAI Responses API and, since 2026-12-09, the Gemini
+    Messages API, the OpenAI Responses API and the Gemini
     API** (`generateContent` and `streamGenerateContent` of the Gemini
     Developer API), including their streamed (SSE) responses. The proxy
     reads requests and the events of a stream that it lists. It changes only
@@ -686,31 +548,27 @@ the amendment of the last but one bullet of item 20 on 2026-12-21.
     ngx_mruby's part to decisions on requests and events, and leaves the
     semantics of the APIs to their providers.
     The API key track of the agent kit (`docs/proposals/agent-kit.md`)
-    relays the Gemini API for Antigravity CLI. The Gemini API was added to
-    this scope on 2026-12-09, after a session checked that the CLI
+    belongs to the scope because Antigravity CLI
     in API key mode sends `POST
     <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` to a local
-    `http://127.0.0.1` base URL with the key in `X-Goog-Api-Key`, and that
-    every event of the uncompressed stream carries `usageMetadata`. The
+    `http://127.0.0.1` base URL with the key in `X-Goog-Api-Key`, and
+    every event of the uncompressed stream carries `usageMetadata`
+    (checked on 2026-12-09). The
     track therefore has the shape of those of Claude Code and Codex, and
     reads the usage with the SSE event filter, with nothing added to
     ngx_mruby (decision 10 of section 1 of [agent-kit.md](agent-kit.md)).
 
-14. Frame of handler code (#502), decided on 2026-10-15: **keep the
+14. Frame of handler code: **keep the
     top-level frame**. Handler code keeps running as the top-level code of
     its fiber, with `self` as `main`. A `return` inside a block or a `for`
-    body of handler code ends the code since mruby 4.0.0 (#561), so no
-    change of the frame is needed for #502. A method frame would make
+    body of handler code ends the code since mruby 4.0.0, so no
+    change of the frame is needed for it. A method frame would make
     `nginx -t` refuse handler code that assigns a constant or defines a
     class, and a lambda frame would either change nothing that a script can
     observe or add a frame, a backtrace line and 1,075 to 1,941 instructions
     to every run of handler code; none of them would change what handler
     code shares between requests
     ([the proposal for the frame of handler code](archive/handler-code-frame.md)).
-    With the decision: on `next`, a regression test and the entry in the
-    release notes of 3.0.0 (#584); on `master`, a note in
-    `docs/class_and_method/README.md` on how to write such a handler in 2.x
-    (#586). Both are merged, and #502 is closed.
 
 15. Decisions of 2026-10-29; the amendments of items 1 and 6 are in those
     items.
