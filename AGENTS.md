@@ -118,7 +118,7 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
   - an operator's script blocks its worker when it uses mruby-sleep,
     mruby-socket or mruby-io, which the default build includes on both
     branches, or matsumotory/mruby-redis (a hiredis client), which the
-    default build includes again since v2.7.2. The rule is for ngx_mruby's
+    default build includes as well. The rule is for ngx_mruby's
     own code, not for such scripts.
 - Which changes are measured. A PR that changes an input of the measured
   binary is compared with its base in the callgrind lane ("Performance
@@ -174,9 +174,8 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
     and misses more lookups than its base, which is judged with the
     lookups counted (`w/o GC`). Two lookups share an entry
     of the cache depending on where the ireps were allocated, which can
-    differ between runs of the same binary: on #766, `stream_sleep`
-    measured 671 Ir more per session in one run than in another on the
-    same commits. A clear of the whole cache (`mrb_const_set`,
+    differ between runs of the same binary (by 671 Ir per session of
+    `stream_sleep` in one case). A clear of the whole cache (`mrb_const_set`,
     `mrb_const_remove`, `mrb_define_const_id`, `include`, `prepend`,
     `extend`) makes every later lookup of the request miss, which is the
     cost of the code that clears. The report prints both per request for
@@ -598,12 +597,8 @@ release notes as a behavior change.
   the first place where a check runs, its failure is
   found there, and every fix costs one more push and one more wait for
   CI; and when a run fails for a reason of the runner, only a local
-  result of the same check tells whether the code is at fault. On #796,
-  three attempts of the CI run stopped in the step `install` because the
-  runner could not resolve its package mirror, while the suite, the
-  sanitizers, valgrind, the comparison, the soak, the steps of
-  `examples/start` and nginx-tests had passed on the same head in
-  containers on linux/arm64. The sanitizers, valgrind, the comparison and the soak
+  result of the same check tells whether the code is at fault. The
+  sanitizers, valgrind, the comparison and the soak
   need Linux; on macOS they run in a Linux container ("Build and test").
   When a check is to stay in CI and not run locally, its reason is written
   here, and the proposal to add it gives that reason (the end of this
@@ -687,13 +682,10 @@ release notes as a behavior change.
   tip of the base (the check PR's label `full-matrix`, or "Run workflow"
   on the base when the check needs no PR; "Before the tag" in
   `docs/releases/README.md`) and on "Run workflow" without the
-  input `base`. The run finishes in about
-  fifteen minutes, not in tens of minutes: on
-  2026-10-31, a cell of the build matrix took 6 to 14 minutes and the run
-  of `test.yml` with the whole matrix 15 minutes ("Required status check"
-  in `docs/test/README.md`). The jobs of the cell under valgrind and `perf`
-  have grown past that: "Required status check" has their times of December
-  2026, and what they are estimated to take since they were made shorter. A
+  input `base`. The run is meant to finish in about
+  fifteen minutes, not in tens of minutes. The jobs of the cell under valgrind
+  and `perf` take longer ("Required status check"
+  in `docs/test/README.md` has the times). A
   change that adds to their time says by how much. A proposal to add a check to CI says whether it
   can run locally, why CI needs it, and how many minutes it adds to the
   run.
@@ -1356,8 +1348,8 @@ The site uses Astro with the repository's route, schema, layout and components.
 There is no shell-selection environment flag or Starlight runtime dependency.
 `site/scripts/check-shells.mjs` (HTML and search) and
 `check-layout-parity.mjs` (boxes and computed styles) compare a build of a
-base commit with the head, using the same v2 input. CI ran them only on the
-pull request that replaced Starlight (#713); a later change of the site's
+base commit with the head, using the same v2 input. CI does not run them: a
+change of the site's
 shell runs them locally, from `site/` of the head, with a checkout of the
 base commit (after `npm ci` in its `site/`) and one of `master`:
 
@@ -1372,7 +1364,7 @@ replace browser, layout or interaction evidence.
 `site/` (on `next`) builds the ngx.mruby.org site from `docs/` with Astro
 and its own components (`site/README.md`). It needs git with the whole
 history and Node.js at the version in `site/.node-version` (22.24.0), with
-its npm. The archived site proposal says "Node 22.12 or later"; the packages of
+its npm. The packages of
 `site/package-lock.json` need 22.23.4 or later. Install Node.js for your
 user (nvm, fnm, volta, or the archive from nodejs.org), not system-wide.
 
@@ -1557,8 +1549,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   configuration, script, request and response files; the generator writes
   them as code blocks with a line that names the case and the date of the
   last commit to them (`scripts/lib/samples.mjs`; no page uses
-  `src/components/Sample.astro` since the home pages dropped their
-  sample in #956). A block may name several scripts, and,
+  `src/components/Sample.astro`). A block may name several scripts, and,
   for a case whose client prints values instead of whole responses, files
   of the compared values (`compared:`) in place of the request and the
   response. `label: development` in a sample or diagram block marks a
