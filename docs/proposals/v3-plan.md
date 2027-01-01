@@ -651,34 +651,20 @@ done. What the others have left:
         read, the body reader, the event filter and the request store,
         which are only on `next`.
 
-## 8. Verification before implementation
+## 8. Verification
 
-- Read nginx 1.31.x source for: phase handler return value semantics
-  (`NGX_OK` vs `NGX_DECLINED` in rewrite/access), the type of
-  `headers_out.status`, `ngx_list_push` capacity rules, `ngx_parse_url`
-  allocation, stream phase return values, `ngx_http_core_run_phases` after
-  async resume.
-- Build each bundled and third-party gem on mruby 4.0.0 and 4.1.0-rc2.
-- Confirm HTTP/3 and ECH paths call the SSL handshake handler; confirm the
-  `cert_cb` conflict with variable `ssl_certificate`.
+- Confirm that the ECH path calls the SSL handshake handler.
+- Confirm with a test the `cert_cb` conflict with variable `ssl_certificate`.
 - Measure worker RSS and config-load time on mruby 3.3.0 versus 4.1.
-- Run the v2 suite under ASan and UBSan before and after each Pillar B
-  change, and record the result in the PR.
 - Agent proxy (section 4, "Agent proxy: the v3 use case"). What shows that
   the use case works and performs:
   - Each feature of step 7 lands with scenarios of its own in the perf lane
-    and the soak lane, beside the agent proxy scenarios that exist (`proxy_*`,
-    `auth`, `route_json_*`, `ruby_call_*` in the perf lane; `agent_stream`,
-    `agent_client_abort`, `agent_upstream_reset` in the soak lane).
+    and the soak lane, beside the agent proxy scenarios that exist.
   - The number of Ruby calls per request does not depend on the length of
     the stream: the perf lane counts the entry function of the event filter,
     and the count per request is the same at 50 and at 1,000 events.
-  - The upstream peer hook adds nothing to a location that does not use it:
-    in the PR that adds the hook, `proxy_plain_*` and `proxy_stream_plain_*`
-    are measured with the hook installed by another location of the same
-    configuration and show no `WARN` against the base.
-  - Ir targets, proposed from the baselines of section 4 and checked when
-    each scenario is added:
+  - The upstream peer hook adds nothing to a location that does not use it.
+  - Ir targets, proposed from the baselines of section 4:
     - The JSON body read: a target per KB, set from a prototype measurement
       and compared with the about 24,100 Ir per KB of `JSON.parse` (section
       4), in two sets of scenarios at 2 KB, 64 KB, 512 KB and 4 MB: one with
@@ -694,29 +680,25 @@ done. What the others have left:
       measurement. A share of nginx's relay cost per event does not work as
       the target: 10% of the 398 Ir of section 4 is about 40 Ir per event,
       about 0.33 Ir per byte of the mock's default `content_block_delta`
-      event (121 bytes), which would also have to cover the C-side measures
-      and the count of text-delta characters, and the 398 Ir depend on when
-      the bytes arrive (section 4). Measured with the event filter
-      ([#931](https://github.com/matsumotory/ngx_mruby/pull/931), section 8
-      of [sse-event-filter.md](archive/sse-event-filter.md)): 7.97 Ir per
-      byte on the 50-delta stream and 7.63 on the 1000-delta stream, with
+      event (121 bytes), and the 398 Ir depend on when
+      the bytes arrive (section 4). The target is at most 9 Ir per byte for
+      streams of the mock's shape on the x86-64 runner of the `perf` job, with
       field names read byte by byte and the values of lines searched 8
-      bytes at a time for CR and LF, on aarch64 (a Linux container on an
-      Apple CPU, gcc 11), and 8.78 Ir per byte on the 50-delta stream on
-      the x86-64 runner of the `perf` job (run
-      [47609912407](https://github.com/matsumotory/ngx_mruby/actions/runs/47609912407),
-      gcc 11). The target is set for the runner of the `perf` job, whose
-      numbers the PRs quote: at most 9 Ir per byte for streams of the
-      mock's shape on that x86-64 runner, with the same scanning method.
+      bytes at a time for CR and LF. The filter measured 8.78 there on the
+      50-delta stream, and 7.97 (50 deltas) and 7.63 (1000 deltas) in a
+      container on linux/arm64 (gcc 11; section 8
+      of [sse-event-filter.md](archive/sse-event-filter.md)).
       A faster scan (wider words or SIMD for the search of CR and LF) would
       change the method, so it is measured against this target as a change
       of its own. The C-side measures and the count of text-delta
       characters, which are not built yet, are measured against it when
       they come.
     - The Ruby share of the event filter: at most 1 H with two listed
-      events, at both stream lengths. Measured with #931 after its review
-      (aarch64 container): 39,689 Ir (3.3 H) at 50 deltas and 46,288
-      (3.9 H) at 1000, without the GC, which misses the target. It is the
+      events, at both stream lengths. Measured on
+      2026-12-10 for `v3.0.0-rc.1`, in an `ubuntu:22.04`
+      container on linux/arm64 (`PERF_N=20000` at 50 deltas, `PERF_N=4000`
+      at 1000): 39,558 Ir (3.3 H) at 50 deltas and 46,005 (3.9 H) at
+      1000, without the GC, which misses the target. It is the
       two runs of Ruby (about 2,700 Ir each), the handler's Ruby and the
       JSON reader of `Nginx::Filter::Event#json`, most of whose cost is the
       read of each string. Reaching the target is open work: the C-side
@@ -724,46 +706,19 @@ done. What the others have left:
       listed events in C and give them to `access_log` without Ruby, and a
       cheaper string read in the JSON reader, which alone does not reach
       1 H. The number of Ruby calls meets its condition: two runs per
-      request at both lengths. This target is not a condition of
-      `v3.0.0-rc.1` (section 7, item 17): the check pull request of rc.1
-      measures the current values and records them. Measured for rc.1 on
-      2026-12-10 on the tip of `next` (`70c821a6e`), in an `ubuntu:22.04`
-      container on linux/arm64 (`PERF_N=20000` at 50 deltas, `PERF_N=4000`
-      at 1000): 39,558 Ir (3.3 H) at 50 deltas and 46,005 (3.9 H) at
-      1000, without the GC; with the `hello` of the 50-delta run (10,537
-      Ir without the GC) as H, 3.8 H and 4.4 H. The target is still missed.
-      `v3.0.0-beta.1`, measured in the same runs, had 39,459 and 46,092.
-      Ruby still runs twice per request (`ruby_calls` 3.00; "SSE event
-      filter scenarios in the comparison" in `docs/test/README.md` says
-      why the count is not 2.00).
+      request at both lengths ("SSE event
+      filter scenarios in the comparison" in `docs/test/README.md`).
+      This target holds back no release (section 7, item 17).
     - One dictionary operation: at most 0.1 H.
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
     and its target is set from the sum of its parts once they are measured.
-    The first record is `reference_stream_50` of
-    [#933](https://github.com/matsumotory/ngx_mruby/pull/933): 216,812 Ir per
+    The first record is `reference_stream_50`: 216,812 Ir per
     request without the GC and the missed constant lookups on 2026-12-06,
     162,747 (13.7 H) above the same stream without Ruby
     ([agent-proxy-example.md](archive/agent-proxy-example.md), section 8).
     After that, the relative gate of the lane (`WARN` from 3%, `FAIL` from
     5% between base and head) guards them.
-  - The Responses API: the mock answers `POST /v1/responses` as well
-    (`test/soak/mock_llm.rb`, "Mock LLM upstream" in `docs/test/README.md`),
-    with a stream that ends with `response.completed`,
-    `response.incomplete` or `response.failed`, chosen per request. The perf
-    lane, the soak lane and the functional tests get Responses scenarios
-    beside the Messages ones: a stream relayed without Ruby, a stream through
-    the event filter, and a terminal event larger than the filter's size
-    limit, which reaches the client unchanged while the access log names it.
-    The first is in place: `responses_stream_plain_50` and `_1000` in the
-    perf lane, `agent_responses_stream` (through the access handler of
-    `/v1/route`) in the soak lane, and the recipes of
-    `test/t/cases/agent_proxy.rb` on `/v1/responses`, with a stream for each
-    terminal event compared byte for byte. The other two came with the event
-    filter ([#931](https://github.com/matsumotory/ngx_mruby/pull/931)):
-    `responses_event_filter_50` in the perf lane, `agent_event_filter` and
-    `agent_event_oversize` in the soak lane, and the Responses streams and
-    the terminal event above `max_size` of `test/t/cases/event_filter.rb`.
   - Recorded, not gated: throughput and p50 and p99 latency of the stream
     and end-to-end scenarios with `oha` or `h2load`; the time to the first
     event that the proxy adds (the client's first event through nginx minus
@@ -783,25 +738,9 @@ done. What the others have left:
     accepts and never answers, does not cut a stream that pauses longer
     than the deadline between events, and leaves `keepalive ... local`
     reusing connections.
-  - Several workers: N concurrent `incr` calls from 4 workers end at N. This
-    needs the Pillar E harness with `master_process on`, because the perf
-    lane runs `master_process off` and the soak test samples one worker.
   - The reference proxy (`examples/agent-proxy/`) starts in CI and answers
     the requests of its README; Claude Code and Codex are run against it
-    before the documentation names them as supported clients. The first part
-    is in place ([#933](https://github.com/matsumotory/ngx_mruby/pull/933)):
-    the job `example (agent-proxy)` of `examples.yml`, and
-    `test/t/cases/agent_reference.rb`, which runs the files of the example
-    with two workers. Both clients ran through it on 2026-12-07, against
-    the Anthropic API and the OpenAI API, with the version before
-    [#945](https://github.com/matsumotory/ngx_mruby/pull/945). That run
-    found that the example counted no tokens of prompt caching and read no
-    events of a compressed stream; #945 fixed both. Both clients ran
-    against the fixed version on 2026-12-08, with the owner's permission
-    for that run (section 7, item 17): every stream was read and charged,
-    and the prompt-cache tokens were charged as the clients' own records
-    show them; the cache reads of the Responses API, which no real client
-    showed in that run, are checked with the mock.
+    before the documentation names them as supported clients.
 
 ## 9. Sources
 
