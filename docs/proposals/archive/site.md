@@ -106,7 +106,7 @@ The site has three jobs:
 | people building LLM agent infrastructure | a gateway to put in front of Claude Code, Codex or a provider API | what Ruby decides and what nginx relays, the protocol scope, the measured cost per request, a reference proxy that runs |
 
 English is primary and Japanese is a translation (decision 9 in
-[v3-plan section 7](../v3-plan.md#7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15)).
+[v3-plan section 7](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15)).
 Japanese readers exist (two of the three external articles in
 [docs/use_case](../../use_case/README.md) are in Japanese), yet on `next` at
 ec227408d, before this proposal, no Markdown file outside the vendored trees
@@ -147,14 +147,14 @@ Appendix E lists the files. What the site work has to fix, not only render:
    three different headlines and two statements of the supported nginx
    versions.
 2. **A wrong statement.** The abstract in `README.md` says the server process
-   frees the global variables table; [v3-plan 2.1](../v3-plan.md#21-code)
+   frees the global variables table; [v3-plan 2.1](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#21-code)
    says only `mrb->exc` is cleared and globals persist in a worker.
 3. **Stale content.** The install page lists `mruby-redis` and
    `mruby-memcached` as default gems, which
    [build_config.rb](../../../build_config.rb) comments out, and starts with a
    2019 Docker image that needs a Docker Hub account. A use case relies on
    `mruby_output_filter`, now a configuration error. One external article
-   answers 404. [v3-plan 2.4](../v3-plan.md#24-documentation) lists more.
+   answers 404. [v3-plan 2.4](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#24-documentation) lists more.
 4. **Coverage.** The `ngx_command_t` tables in `src/` hold 42 directives:
    32 in `ngx_http_mruby_module.c`, 1 in `ngx_http_mruby_upstream.h` and 9
    in `ngx_stream_mruby_module.c`. 13 of them have no section heading in
@@ -198,7 +198,7 @@ three section links and the menu, is in "Components and interactions" of
 | `/reference/directives/` | syntax, context, phase and version per directive | [docs/directives](../../directives/README.md); later generated from `ngx_command_t` | missing and stream directives |
 | `/reference/ruby/` | classes and methods | [docs/class_and_method](../../class_and_method/README.md); later YARD | missing methods |
 | `/reference/build/` | configure options, default gems, tested nginx, mruby and OpenSSL | docs/install, `build_config.rb`, [test.yml](../../../.github/workflows/test.yml) | one version table; the build layout diagram (3.5) |
-| `/concepts/` | the mruby VM per configuration and what lives across requests, phases and filters, async, the trust boundary | [v3-plan 2.1, 3.1](../v3-plan.md#21-code) | all pages; four diagrams (3.5) |
+| `/concepts/` | the mruby VM per configuration and what lives across requests, phases and filters, async, the trust boundary | [v3-plan 2.1, 3.1](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#21-code) | all pages; four diagrams (3.5) |
 | `/releases/` | changes per release, behavior changes first; branches; support periods | `docs/releases/` (#564), [Branch strategy](../../../README.md#branch-strategy) | the page; the v3 migration guide |
 | `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../../SECURITY.md), [Pillar G](../v3-plan.md#pillar-g-process) | the trust boundary |
 | `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../../AGENTS.md), [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
@@ -233,7 +233,7 @@ shown.
    protocol scope of decision 13, and the perf lane's instructions per
    request with their date. Claude Code and Codex are named as supported
    clients only after both have run against the reference proxy
-   ([v3-plan section 8](../v3-plan.md#8-verification-before-implementation)).
+   ([v3-plan section 8](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#8-verification-before-implementation)).
    Written: `docs/guides/agent-proxy.md`.
 4. **Releases**: the rule of #564 (each release file starts with the
    behavior changes), the branch table, and v2 support for twelve months
@@ -970,7 +970,7 @@ reviews besides that.
 | 8 | agent proxy how-to with `examples/agent-proxy/` (v3-plan step 7, part (e)); the samples of each planned feature of 3.5 as it merges | the how-to page and its samples | the example starts in CI and answers the requests of its README; each new sample names its case; Claude Code and Codex named only after both have run against the reference proxy; a session runs both before `v3.0.0-rc.1` (item 17 of section 7 of the v3 plan), after stating the keys, the models, the number of requests and the estimated cost and getting the owner's permission for that run (done on 2026-12-08 with the version of #945) | nothing |
 
 Steps 1 to 7 are Pillar F's site work, which
-[the v3 plan's step 6](../v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
+[the v3 plan's step 6](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
 runs in parallel from its step 4. Step 2 comes before the pages of step 4,
 because the tokens and the four choices of 4.12 change every page. That plan
 tags `v3.0.0-beta.1` when the migration guide and the examples exist, and

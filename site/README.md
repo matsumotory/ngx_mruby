@@ -320,11 +320,9 @@ these compared values, labeled as such, and no other part of a response.
 The expected values are in files next to the scripts, which the case reads
 and the generator copies, so that nothing on the page is copied by hand.
 The samples of the planned features of step 7 of
-[the v3 plan](../docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
-(`body_json` and the event filter of 7b, timers and Redis of 7d, the
-reference proxy of 7e) appear when the feature and its test merge; a page never shows a sample
-of a feature that has not merged. The shared dictionary of 7a (#898) and the
-first-byte deadline of 7c (#899) have their samples in the directive reference. Until v3.0.0, each v3 sample carries the
+[the v3 plan](../docs/proposals/v3-plan.md#6-order-of-work)
+appear when the feature and its test merge; a page never shows a sample
+of a feature that has not merged. Until v3.0.0, each v3 sample carries the
 label "New in v3, in development".
 
 ### The home page example
