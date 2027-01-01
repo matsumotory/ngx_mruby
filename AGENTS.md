@@ -991,7 +991,8 @@ being done. These rules keep it a list of the work in progress:
 - A file directly under `docs/proposals/` is a proposal in progress.
   `docs/proposals/archive/` holds the finished and the rejected ones. The
   paragraph under the title that starts with `Status:` says what is decided
-  and what is left, and in an archived one where its content is now.
+  and what is left, and in an archived one where its content is now, or why it
+  was rejected.
 - A proposal in progress names, before its first `##` heading, its next
   step in a paragraph that starts with `Next step:` (the next piece of
   work), or what it waits for in one that starts with `Waits for:` (what
