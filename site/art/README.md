@@ -162,10 +162,9 @@ second. `work a→b` is the median work of a frame in the first and second
 halves of a run. The longest frames name their second, film time and number
 of new pictures. Work in one frame can make the following frame late.
 
-Twice a guess from totals was wrong: the question to the graphics processor
-in [#1144](https://github.com/matsumotory/ngx_mruby/pull/1144), and the number
-of pixels in [#1145](https://github.com/matsumotory/ngx_mruby/pull/1145).
-The line of seconds showed where to look. The pixels changed after the first
+A guess from totals can be wrong: the question to the graphics processor and the
+number of pixels looked like reasons and were none.
+The line of seconds shows where to look. The pixels changed after the first
 late frames, not before them. Keep that line beside every comparison.
 
 ```sh
@@ -197,8 +196,7 @@ of the samples, the median and the 95th percentile, in ms. Look at `both`:
 frames are late where a picture comes, not where one is only drawn.
 
 Two runs differ by a few per cent. If they do not agree, something else uses the
-processor. It took four tries to get there, and each of these made the
-numbers wrong:
+processor. Each of these makes the numbers wrong:
 
 - Several draws in one query look too cheap: the processor drops what a later
   one hides. So there is one in a query, and the next waits for its result.
@@ -210,8 +208,8 @@ numbers wrong:
 - The timer (`EXT_disjoint_timer_query_webgl2`) loses a part of work that goes
   from one texture to the next. So the clock takes `both`, over six in a row.
 
-For #1146, on one computer, at 65.4 in the window of a phone: 3.1 ms before and 1.9
-after for the draw, 4.3 and 3.1 for `both`. The share counts and not the
+An example, on one computer, at 65.4 in the window of a phone: 3.1 ms before a change
+and 1.9 after it for the draw, 4.3 and 3.1 for `both`. The share counts and not the
 time: a phone needs several times as long.
 
 `--without` changes only the shader sent to the browser. Repeat it for separate
