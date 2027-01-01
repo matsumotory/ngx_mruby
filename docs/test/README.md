@@ -567,8 +567,12 @@ only when the history must not take it:
 - Its pattern starts with `+` in `test/forbidden_paths.txt`. Files of these
   kinds hold secrets, or information that has no shape to look for: `.env`
   files, key material, core dumps (the memory of a process), `config.log`
-  (the name of the host), the swap files of Vim (the names of the user and
-  the host), and what is under `.claude/` or `.vagrant/`.
+  and `libtool` of a build (the name of the host), the swap files of Vim (the names of the user and
+  the host), and what is under `.claude/` or `.vagrant/`. Others list what a
+  directory holds, also the files that git does not track, or hold contents
+  in a form that the check does not read: `.DS_Store` (names in UTF-16),
+  `Thumbs.db` (small copies of pictures, with their names), the tag files of
+  GNU Global and ctags, and `node_modules/.cache/` (often compressed).
 - A version of it, the one that was added or a later one, holds a secret or a
   local absolute path. The contents are read with the patterns of
   [Public text](#public-text) (`check_public_text.py --blobs`), those of

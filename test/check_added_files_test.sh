@@ -137,8 +137,11 @@ check 0 '__pycache__/a.pyc: only in the history'
 # Some of them match a later line of the pattern file as well.
 for path in .env server.key .claude/settings.local.json core.123 config.log \
   .a.c.swp .vagrant/machines/default/virtualbox/id .env~ .env.orig .env.local~ \
-  .claude/tmp/session.log .claude/x/node_modules/a.js node_modules/x/.env; do
-  start "kept_from_view_$(printf %s "$path" | tr -c 'a-z0-9' _)"
+  .claude/tmp/session.log .claude/x/node_modules/a.js node_modules/x/.env \
+  docs/.DS_Store docs/Thumbs.db GPATH GTAGS src/tags \
+  node_modules/.cache/a.json.gz site/node_modules/.cache/b/c \
+  mruby/build/host/mrbgems/a/libtool; do
+  start "kept_from_view_$(printf %s "$path" | tr -c 'A-Za-z0-9' _)"
   mkdir -p "$(dirname "$path")"
   echo x >"$path"
   commit 'add a file'
