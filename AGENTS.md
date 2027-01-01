@@ -221,6 +221,10 @@ release notes as a behavior change.
   separately are apart: the regression test before its fix ("Writing
   tests"), with later corrections after them, and vendored code ("Do not").
   The number of PRs or commits is not a goal.
+- Improvements come one at a time. The body says what effect was expected,
+  and what changed, and how, when it was run, also when this differs from
+  what was expected. When several come together, nobody can tell later which
+  of them had the effect.
 - Commits and PRs record what was done, in the order in which it was done.
   For a way that was tried and dropped, the body says what was tried, what
   happened and why it was dropped. Changes and fixes go on top as new
@@ -230,7 +234,7 @@ release notes as a behavior change.
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside ("What public records
   hold").
-- These two rules are not asked of a contributor, and neither is tidying up
+- These rules are not asked of a contributor, and neither is tidying up
   commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
 - Agents open PRs and fill in every section of the PR template. A PR is a
