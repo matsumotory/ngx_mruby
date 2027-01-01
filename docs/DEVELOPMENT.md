@@ -35,16 +35,19 @@ context, not prerequisites for continuing work.
 3. Before continuing an existing PR, read its latest checkpoint (step 4)
    and confirm that the work stopped at the branch's current head; a head
    that has moved since means that the work goes on, so do not push to
-   it. Before pushing to the branch of an existing PR, fetch it and push with
-   `--force-with-lease=<branch>:<the head that was read>`, so that the push
-   fails instead of overwriting commits pushed since. For new work, open a PR as a draft once the scoped changes are
+   it. Before pushing to the branch of an existing PR, fetch it, and push
+   without force, so that the push fails instead of overwriting commits
+   pushed since. For new work, open a PR as a draft once the scoped changes are
    reviewable, and mark it ready for review when the work and its local
    checks are done ("Branches and pull requests" in AGENTS: a draft runs no
    CI, ready starts it, and ready is not approval).
    Keep its template sections current as the head or evidence changes;
    update the queue through HANDOFF as AGENTS requires. Use commit messages
-   to preserve the problem, reasoning, relevant tradeoffs and validation,
-   with explicit limits when something was not tested.
+   to preserve the problem, reasoning, relevant tradeoffs, the ways that
+   were tried and dropped, and validation, with explicit limits when
+   something was not tested. "Branches and pull requests" in AGENTS says
+   what one PR and one commit hold, and that a correction is a new commit,
+   also before the push.
 4. Before work on a PR stops, put a dated checkpoint in that PR:
    **scope and decisions** (link the accepted decision, distinguish open
    questions); **state** (branch, head/base, that the work stopped at that
