@@ -1608,8 +1608,8 @@ paths, never personal paths or unrelated product names.
 Render English and Japanese home pages at 1440 and 2000px in Chromium and
 402px in WebKit, on a computer with a graphics processor, and the
 parts of the home page below each other, in the three paints. Also inspect the install/docs
-journey, a guide, a reference and a v2 page, light and dark. The 2000px capture is the explicit
-2026-12-08 acceptance request; routine checks retain their two patterns.
+journey, a guide, a reference and a v2 page, light and dark. The routine checks
+have their two patterns only.
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
 section. On the home page, look at the parts below each other first, then at the first second after
@@ -1619,12 +1619,13 @@ reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
 Run `npm run check:ci` on the committed head (`npm run check:home` for a change
-of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
-for removed demos with static example, copy, no-JavaScript, link, alignment
-and full-width footer checks. Paragraph orphan checks supplement the
-existing heading tests. Record commands, commits, images and unresolved
-issues in the draft PR. Images may be attached to that PR as requested on
-2026-12-08; keep raw screenshots out of source history.
+of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto.
+When a check is replaced, keep what it covered: examples, copy, no JavaScript,
+links, alignment and the full-width footer.
+Paragraph orphan checks supplement the
+heading tests. Record commands, commits, images and unresolved
+issues in the draft PR. Images may be attached to that PR; keep raw screenshots
+out of source history.
 
 The owner approves the rendered screens of a new design before the merge: a
 page that gets another structure, look or message. An independent review and
@@ -1640,7 +1641,8 @@ homepage, trial path, documentation navigation, examples and version entry
 pages. These are the sessions' working procedures; they do not change the
 repository's authorization, security, review or merge rules.
 
-**Choose the references for the job.** The middleware survey in #954
+**Choose the references for the job.** The middleware survey in
+`docs/proposals/archive/site-middleware-oss.md`
 records the homepage and documentation patterns it observed. "Reference observations" in
 this file records the references for the current design. When a
 change needs more, inspect real desktop and mobile pages, recording the URL, date,
@@ -1676,9 +1678,7 @@ assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
 
-**Read a continuous section, including temporary states.** The reading-order
-correction of 2026-12-08 in this file supersedes the earlier paired
-heading/description and code columns. Follow heading, explanation,
+**Read a continuous section, including temporary states.** Follow heading, explanation,
 configuration, handler and sources without horizontal jumps. Review the gap
 between two complete examples: it must separate examples more clearly than
 it separates an explanation from its code. Click copy and inspect the success
@@ -1686,7 +1686,8 @@ message while it is visible, then after it disappears, with normal and enlarged
 text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
 
 **Inspect the complete journey.** Follow the home page into installation
-and the documentation. Check the v2 entry when affected. Current entry
+and the documentation, find the stable release and a reference, and say which
+example is being read and which follows. Check the v2 entry when affected. Current entry
 pages must describe current use; do not lead with an old wiki introduction or
 historical benchmark. Preserve useful historical references and contracts when
 moving old material. Group navigation by reader task, with a clear destination
@@ -1730,8 +1731,7 @@ engines (a small phone, a phone without the bars of its browser, one on
 its side, tablets both ways, a small window of a computer, half of a large
 screen and all of it), because a word that is in its place in one window can lie
 on the machine in another. `check-home-film.mjs` reads the contrast of its words
-in eight windows. The mobile
-pattern is 402px since the replacement of Starlight (#713). The content area has
+in eight windows. The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
 prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
@@ -1805,20 +1805,17 @@ or fix the layout when the answer is none.
 ## Reference observations
 
 The middleware survey of 2026-12-08 is in
-`docs/proposals/archive/site-middleware-oss.md`. This rebuild also inspected
-[the existing site](https://ngx.mruby.org/ja/),
+`docs/proposals/archive/site-middleware-oss.md`.
 [Varnish](https://varnish.org/) and [H2O](https://h2o.examp1e.net/)
-in actual desktop and phone browsers on that date. Varnish gives direct
+were read in desktop and phone browsers on that date. Varnish gives direct
 installation and documentation actions, then working configuration; H2O
 links features directly to reference material. Adopt these task-to-source
 relationships and stacked mobile reading order, not their visual assets,
 old benchmark charts or distinct decoration.
 
 WCAG 2.2, JLREQ and UAX #14 guide contrast, focus and Japanese wrapping.
-The previous trace signature, steel/Schibsted/Geist presentation, hero
-copy, ordering and unequal prose/code widths are superseded by this file.
 
-### A home page of pictures, 2026-12-24
+### Home pages of pictures, read on 2026-12-24
 
 Twenty-six public sites of infrastructure software, documentation and agent
 tools were read on this date at 1440px and 402px. What the present home page
@@ -1826,9 +1823,8 @@ takes from them:
 
 - A title that names the kind of software is understood without a picture
   ([Agent Router](https://theagentrouter.ai/), [Hono](https://hono.dev/)); a
-  title that names a benefit is not, even with one. So the title still says
-  what the software is. Since 2026-12-26 it is "An AI gateway inside nginx,
-  scripted in Ruby".
+  title that names a benefit is not, even with one. So the title says
+  what the software is.
 - A drawing with the way in, the software in the middle and the ways out is
   understood ([agentgateway](https://agentgateway.dev/),
   [NATS](https://nats.io/)). NATS draws it in SVG of a few kilobytes that
@@ -1843,12 +1839,11 @@ takes from them:
 Not taken: repeating motion, a recorded terminal, logos of other companies,
 and an instruction to the agent inside the documents.
 
-### One machine instead of line drawings, 2026-12-26
+### A painted machine instead of a drawing
 
-The line drawings were compared with the first screens of the sites above.
-Every one of these sites explains itself with boxes, lines and a dark or white
+Every one of the sites above explains itself with boxes, lines and a dark or white
 ground, so another drawing of that kind could not be told from them, however
-clear it was. A painted engine with a ruby at its center can: it carries the
+clear it is. A painted engine with a ruby at its center can: it carries the
 two names in one picture, engine x and Ruby, and gives a reason to go down.
 Taken from the painting of scale models: a dark metallic main color with gold
 and one candy red, panel lines, small technical markings that name real
@@ -1857,45 +1852,15 @@ parts, and the light of a studio.
 Not taken: parts, emblems or names of existing models and makers, a video, a
 library for 3D, and a page that takes over the scrolling.
 
-### Reading-order correction, 2026-12-08
+### Reading order, read on 2026-12-08
 
-The deployed overview was difficult to read: headings and
-paragraphs were disconnected, example reading order was unclear, repeated
-rows left large gaps, and copy feedback shifted the code. The earlier
-acceptance emphasized aligned outer edges, absence of overflow and copied
-bytes; it missed semantic proximity and the transient success state. The
-reading column and interaction checks above replace those insufficient
-criteria, while retaining the checks for links, accessibility and source
-correctness.
-
-[Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy) was
-read at 1440px and 402px on 2026-12-08. Its subheadings sit directly above
+[Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy),
+read at 1440px and 402px, has its subheadings directly above
 their explanations, with one shared configuration example. Adopt that
 proximity, not its animated/hover-dependent code treatment or large visual
-separators. The owner-provided article reference was also rendered at both
-widths; its continuous reading axis and spacing determine this correction.
-The supplied article text and personal screenshots are not site assets.
+separators.
 
 [Traefik's service guide](https://doc.traefik.io/traefik/expose/overview/)
-and [Agent Router](https://theagentrouter.ai/) were examined through their
-public HTML and CSS on that date. Their task-specific guide destinations
-support separating navigation from running explanations. They were not
-claimed as in-app browser visual reviews.
-
-### Short homepage and visible content groups, 2026-12-08
-
-The next reading review found that the release panel still separated its
-labels and links, every link carried the same strong underline, and the
-long page mixed an overview with detailed build and code tutorials. The
-owner also could not tell the whole structure, current position or what
-would come next while reading. The earlier acceptance checked example
-order but missed the complete page and its metadata/directory regions.
-
-That homepage kept the direction, current capabilities, one quick
-start and grouped document destinations, until 2026-12-24. Detailed
-examples live in `docs/guides/proxy-examples.md` and its Japanese
-translation. The common site axis replaced the earlier centered-home rules.
-Reviewers must read the full home-to-guide journey, find the stable release
-and a reference without scanning an undifferentiated list, and identify
-which example they are reading and which follows. Review all three
-viewport widths in both themes; machine checks do not establish this alone.
+and [Agent Router](https://theagentrouter.ai/) have task-specific guide
+destinations, which separate navigation from running explanations (read in
+their public HTML and CSS, not in a browser).
