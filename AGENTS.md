@@ -224,6 +224,21 @@ release notes as a behavior change.
   regression test before its fix ("Writing tests"), with later corrections
   after them, and vendored code ("Do not").
   The number of PRs or commits is not a goal.
+- Commit when a step works, when a try has failed, and when the plan changes,
+  not once at the end. Work that is committed once at its end does not show
+  what was tried and where it went wrong, and there is no going back to a
+  state inside it. In a bug fix, the test is still the first commit and the
+  fix the next one ("Writing tests"): a try that failed before the fix goes
+  into the body of the fix.
+- Keep PRs small, too. A task usually gives several of them: when a part is
+  done that breaks nothing by itself, open a PR with that part, and go on
+  with the next one. A large PR hides faults from its review, and a revert
+  takes back what was right with what was wrong. Take more than 500 lines,
+  or 10 files and more than 200 lines, as a sign to look for parts, in a PR
+  and in a commit. Generated and vendored files do not count. What does not
+  work in parts stays together, however large it is, and the body says why:
+  the size is no condition for a merge. To part a branch that has grown, put
+  each part on a new branch, and leave the old one as it is.
 - Improvements come one at a time. The PR body says what effect was
   expected, and what changed, and how, when it was run, also when this
   differs from what was expected. When several come together, nobody can tell later which
@@ -237,12 +252,17 @@ release notes as a behavior change.
   the work went and where its problems are. The only reason to rewrite
   history is content that must not be seen outside, and the owner agrees to
   it first ("What public records hold").
-- The three items above are for the maintainers of this repository and their
+- The five items above are for the maintainers of this repository and their
   agents. They are not asked of other contributors, and neither is tidying
   up commits: the PR is merged with the history it came with, and what its
   commits and description leave out goes into the body of the merge commit.
   When a bug fix came without the two commits of "Writing tests", do not ask
   for other commits: ask the owner what evidence to use instead.
+- `master` and `next` have every commit of every PR. `git log --first-parent
+  <branch>` shows the merge of each PR without the commits of its branch. `git
+  revert -m 1 <merge>` takes a whole PR back, and `git revert <commit>` one step
+  of it. To bring back a PR that was taken back, revert the revert: a second
+  merge of the same commits changes nothing.
 - Agents open PRs and fill in every section of the PR template. A PR is a
   draft while its author's work is not finished: the implementation, or a
   verification that the template asks for, is still to do. A draft runs no
@@ -978,7 +998,9 @@ sh test.sh
     include a changed header before building: headers in `src/` are not
     make dependencies, so an unchanged `.c` is not rebuilt otherwise.
   - The merge commit keeps the red first commit in the history, so
-    `git bisect` needs `git bisect skip` on it.
+    `git bisect` needs `git bisect skip` on it. With a good and a bad commit
+    of `master` or `next`, `git bisect start --first-parent` steps from merge
+    to merge and does not meet it.
   - When no harness test can express the bug (build, CI or packaging
     problems), say so in the PR and ask the owner what evidence to use
     instead.
