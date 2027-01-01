@@ -4,19 +4,14 @@ Here, **AI traffic** covers four kinds: model API traffic, MCP traffic,
 requests from AI crawlers and agents to a site, and log-handler telemetry.
 [The glossary](../glossary.md) defines each kind and the AI gateway.
 
-Status: design direction requested on 2026-11-01. This proposal records what v3
+Status: a design direction. This proposal records what v3
 should enable, not completed features or a commitment to ship every recipe in
-v3.0. The public [use-case guide](../guides/edge-control.md) distinguishes
-this direction from the tested agent-proxy mechanisms on `next`.
+v3.0. The table below has the status of each use. The public
+[use-case guide](../guides/edge-control.md) distinguishes
+this direction from what is tested on `next`.
 Next step: the row at `designing`,
 [`mcp-progressive-retrieval`](#mcp-progressive-retrieval), which is ready
-to start. The MCP gateway parts of
-[mcp-gateway.md](archive/mcp-gateway.md) (step 9(a) of the plan) are on
-`next`, and tests run the recipes of the rows
-[`mcp-burst-control`](#mcp-burst-control),
-[`mcp-trajectory-logging`](#mcp-trajectory-logging),
-[`mcp-tool-authorization`](#mcp-tool-authorization) and
-[`mcp-tool-profiles`](#mcp-tool-profiles).
+to start.
 
 ## Purpose
 
