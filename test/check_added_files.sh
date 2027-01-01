@@ -349,7 +349,7 @@ if [ -n "$kept" ]; then
   if [ -n "$new" ]; then
     # The exit status of git goes past wc, and comes first.
     size=$({ {
-      printf '%s\n' "$new" | git -c pack.compression=-1 pack-objects --stdout -q
+      printf '%s\n' "$new" | git -c pack.compression=-1 pack-objects --stdout -q --no-reuse-object
       echo "$?" >&3
     } | wc -c; } 3>&1)
     set -- $size
@@ -366,9 +366,9 @@ if [ -n "$kept" ]; then
   # Python also exits with 1 after an error that it does not expect, but
   # without a finding.
   found=$(printf '%s' "$kept" | python3 -B "$content_check" --blobs -)
-  case $?$found in
-    0) ;;
-    1?*)
+  case $?:$found in
+    0:) ;;
+    1:?*)
       printf '%s\n' "$found"
       n=$(printf '%s\n' "$found" | wc -l)
       failed=$((failed + n))
