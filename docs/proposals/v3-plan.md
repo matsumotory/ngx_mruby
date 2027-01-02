@@ -58,6 +58,12 @@ The users were blocked by builds that broke on new nginx and OS releases, by
 builds that were not reproducible, and by behavior under long-running load, not
 by missing features.
 
+An archived proposal that names a section, a row, a step or an item of this plan
+which is not here, or which says something else here, means
+[that earlier version](https://github.com/matsumotory/ngx_mruby/blob/438323e54f29fea9f5bd4046fc094bc2768ff738/docs/proposals/v3-plan.md)
+(`git show 438323e5:docs/proposals/v3-plan.md`). So do the comments in `test/`
+that name this plan for the behavior of v2.
+
 ## 3. The 2026 technology background
 
 All claims below were checked against the cited page on 2026-10-03.
@@ -674,7 +680,8 @@ done. What the others have left:
       `model` as the first key of the body, as in the bodies that
       `MockLLM.request_body` builds (`test/soak/mock_llm.rb`), and one with
       `model` after `messages`. The read goes on to the end of the top-level
-      object to find a repeated key (section 4), so its cost grows with the
+      object to find a repeated key (sections 3 and 4 of
+      [json-body-read.md](archive/json-body-read.md)), so its cost grows with the
       body wherever `model` is. A read that stopped at the first `model`
       could meet 0.5 H at 4 MB, about 0.0014 Ir per byte, but it would miss
       a repeated key, so the target does not assume an early stop.
