@@ -417,7 +417,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | W9, W10 | TLS with a checked certificate, and 502 for a wrong name; no free connection, and a run once one is free |
 | W11 | A `sub_request` in a block of a method written in C raises `FiberError`; a real `proxy_pass` gets the request, and the next run starts after it has ended |
 | W12 | Two timers wait at once, and each gets its own answer |
-| W13 | W11 under `lingering_close always`, the only way to `ngx_http_finalize_connection`: it fails without `eof` |
+| W13 | W11 under `lingering_close always` and `lingering_timeout 1h`, the only way to `ngx_http_finalize_connection`: it fails without `eof` |
 | W14 | A handler of the service's location sets a request header, after a `sub_request` without options |
 | W15, W16 | An answer that is too large ends the run without the `post_action` of the server, and the next one comes; a second `sub_request` after a 502 |
 | W17 | The code calls `Fiber.yield` itself, at its start and after a sleep: one line, and the next run comes. The step without waits has the first half |
