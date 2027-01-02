@@ -282,7 +282,9 @@ lock is needed, because a timer has one run at a time.
   reached. The bound covers the queue and the batch in flight, so a batch that
   comes back has room.
 - The timer takes a batch out of the queue before the call, and keeps it as in
-  flight until its answer comes. After a 200 it is done. After a 408, 429, 502,
+  flight until its answer comes. After a 200 it is done, and the number in
+  `partialSuccess.rejectedLogRecords` of the answer, a String or an Integer, is
+  added to the dropped events. After a 408, 429, 502,
   503 or 504 it goes back to the front of the queue, and the next run tries
   again. After any other status it is counted as dropped.
 - A run that raised in the call, or that nginx terminated, leaves a batch in
@@ -426,7 +428,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | W17 | The code calls `Fiber.yield` itself, at its start and after a sleep: one line, and the next run comes. The step without waits has the first half |
 | F1 to F6 | Events from before and after a reload arrive, each `final` timer runs once more, a worker without one exits as before (F4), and no last run starts after `worker_shutdown_timeout` (F5) or at SIGTERM |
 | E1 to E7 | 250 requests give 250 events in three POSTs; no client waits for the collector; a 503 repeats the batch; the queue stays at its bound; a 400 is counted; no secret is in a POST; a reload loses nothing |
-| E8 | A batch without an answer is counted as unknown, or logged at the exit |
+| E8, E9 | A batch without an answer is counted as unknown, or logged at the exit; a 200 with rejected records is counted |
 | B1 to B6 | Two hosts exhaust one budget; an answer that comes twice; a host that restarts; a host that is down; a new period; another address gets no totals |
 | B7 | More than 1,024 entries and more than one page arrive whole, which fails with `keys` or without pages |
 | R1 to R4 | No value, an empty one, and 64 KiB with CR, LF and NUL; an error in a pipeline; replies cut at every byte; 100 calls over one connection |
@@ -457,7 +459,7 @@ reference, its guide and the release notes in both languages.
 | `mruby_worker_timer` | the promotion | T1 to T8; useful alone, to read a file again or to write counters out |
 | Waits in a timer | the timers | W1 to W17. If they cannot pass, the way out is a small HTTP client in C, and the timers stay |
 | `final` | the waits | F1 to F6 |
-| The guide that sends events to a collector | the waits, `final` | E1 to E8 |
+| The guide that sends events to a collector | the waits, `final` | E1 to E9 |
 | Budgets that hosts exchange | the waits, the clock periods | B1 to B7 |
 | `mruby_redis_pass` and `Nginx::Async::Redis` | the promotion; the waits only for R11 | R1 to R12, and the same calls against a real Redis server |
 | TLS to Redis, with the certificate checked by default | Redis | For a wrong name or an unknown issuer, the server gets no command |
