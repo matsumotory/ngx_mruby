@@ -721,7 +721,18 @@ How it is kept:
   change in a small PR to `next`, or in the merge of `master` into `next` if
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
-- A decision is written, with its date and its reason, in the document that
+- Every document says what holds now: the specification, a proposal in progress,
+  what waits and for what, and the results of a measurement or an evaluation.
+  A reason that still holds stays with it, in a sentence or two.
+  How the document came to be is in the commits, the PRs and `git log`: when it
+  was changed and by whom, what it said before, which PR did it. A longer story
+  that a reader still has to have goes into an archived proposal or a record of
+  its own that the document links, not into a file that is read before the work
+  starts. A
+  date or a number stays where it is content: the day on which a source was
+  read or something was measured, the version from which something works, and
+  what the release notes, the advisories and the migration guide tell a user.
+- A decision is written, as what holds and why, in the document that
   it concerns, by the PR that carries it out: this file, the plan
   (`docs/proposals/v3-plan.md` on `next`), a guide, or `site/DESIGN.md` on
   `next`. A decision that no PR can write there yet is an item of the queue,

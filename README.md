@@ -30,7 +30,7 @@ ngx_mruby has three long-lived code branches: `master`, `next` and `v2.x`. Their
 ```text
               until the promotion                 |  after the promotion
                                                   |
-next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  - - ?
+next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  --- ... --> 3.1
                                                  \
 master  -*v2.7.0--*v2.x.y-- ... -----------o------M------*------*--- ... --> 3.x
          :        :                        :
@@ -41,7 +41,6 @@ v2.x    -*v2.7.0--*v2.x.y-- ... -----------o----------*------*------ ... --] 2.x
 o  the last 2.x commit on master
 :  the same commit on both branches
 M  the merge of next into master, tagged v3.0.0
-?  what next becomes after the promotion is open (see the table below)
 ]  the end of 2.x support, twelve months after v3.0.0
 The merges of master into next before the promotion are not drawn.
 ```
@@ -50,17 +49,13 @@ The merges of master into next before the promotion are not drawn.
 |---|---|---|
 | `master` (default branch) | The 2.x line: 2.x fixes, `v2.*` releases | The 3.x line: `v3.*` releases |
 | `v2.x` | The same commits as `master`: updated right after each merge into `master` | The 2.x line: stability and security fixes, `v2.*` releases |
-| `next` | Development of v3 and its pre-releases | Open; the recommendation is to keep it for the development of 3.1 (see [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master)) |
+| `next` | Development of v3 and its pre-releases | Development of the next minor release, 3.1, and its pre-releases (see [Decisions on the promotion](docs/DEVELOPMENT.md#decisions-on-the-promotion)) |
 
 Until the promotion, `master` is merged into `next` after 2.x fixes, so v3 has them too.
 
-v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0-beta.N` and `v3.0.0-rc.N` and are marked as pre-releases on GitHub. Section 6 of the v3 plan ([docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md) on `next`) sets when the first pre-release of each kind is tagged:
+v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0-beta.N` and `v3.0.0-rc.N` and are marked as pre-releases on GitHub. What is left before v3.0.0 and after it is in the v3 plan ([docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md) on `next`).
 
-- `v3.0.0-alpha.1`: when the 2.x test suite passes on the new core of v3 and the sanitizers report nothing.
-- `v3.0.0-beta.1`: when the migration guide and the examples exist.
-- `v3.0.0-rc.1`: when the site and the examples are complete.
-
-`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. At least one `v3.0.0-rc.N` comes first, and how long the last one stays out before v3.0.0 is still open. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
+`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
 
 ### For existing users
 
