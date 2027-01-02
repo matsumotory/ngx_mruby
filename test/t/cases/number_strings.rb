@@ -47,8 +47,9 @@ end
     t.assert_equal 'EOF', status
     whole, product, right = body.split(',')
     t.assert_equal 'true', right
-    # Base 10 takes about 1.5 multiplications of two numbers of that size. It
-    # takes 8 or more when the whole number is multiplied for every few digits.
+    # Base 10 takes about 1.6 multiplications of two numbers of that size, and
+    # the others less than 0.1. Each takes more than 25 when the whole number is
+    # multiplied for every few digits.
     limit = product.to_f * 4
     t.assert_true whole.to_f <= limit, "#{whole} ms, limit #{limit} ms (one multiplication: #{product} ms)"
   end
