@@ -493,11 +493,11 @@ Condition 4 asks for these before step 1.
   go-ahead for the release of step 6 is the owner's, and the settings need
   admin rights; a mistake there lets `v2.x` move to 3.x. AGENTS.md does not
   cover the go or the repository settings yet.
-- **The last 2.x release on `master`** (condition 3) is v2.8.0, or a later
-  2.x release when one is tagged on `master` before step 1. v2.8.0 moves the
-  bundled mruby of the 2.x line from 3.3.0 to 4.1.1, because mruby 3.3.0 has
-  published memory-safety defects and mruby makes no maintenance releases of
-  3.x.
+- **The last 2.x release on `master`** (condition 3) is the newest `v2.*`
+  release that is tagged on `master` before step 1, v2.8.0 or later. v2.8.0
+  moves the bundled mruby of the 2.x line from 3.3.0 to 4.1.1, because mruby
+  3.3.0 has published memory-safety defects and mruby makes no maintenance
+  releases of 3.x.
 - **Which version the site shows after the promotion.** The unprefixed paths
   show the released 3.x from `master`, and `/v2/` shows 2.x from `v2.x`.
 
