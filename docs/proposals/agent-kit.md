@@ -652,8 +652,9 @@ unnecessary.
    the SSE form, and the body reader (`mruby_output_body_reader`,
    `body_reader.rb`) reads the JSON form of unknown length (chunked),
    which `mruby_output_body_filter` passes on unread. The kit compares every
-   list of tools that an agent may hold with the pins, and writes the settings of
-   a project only inside that project. After a list that
+   list of tools that an agent may hold with the pins. Its setup changes a file of
+   a project only when the file is inside that project, unless the user gives the
+   option `--outside-project`. After a list that
    the kit could not read, it stops every call to that server, with the
    reason, until `agent-kit-mcp clear <name>`.
 
