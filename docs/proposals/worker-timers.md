@@ -180,7 +180,10 @@ handles `c->close`, clears `delayed` and `timedout` of an event that has timed
 out, calls the event handler of the request, and runs the posted requests. If
 `delayed` stayed set, a subrequest that `limit_req` delays would never go on. For
 `c->close`, it ends the main request with `NGX_ERROR` and without the
-`post_action` of the server. After each special response (a 502 or a 504),
+`post_action` of the server. An answer that is too large would bring the
+subrequest there too, since its location inherits `post_action`: the post handler
+of a run's subrequest sets `post_action` to 1 and `uri_changes` to 0 on it when
+`rc` is `NGX_ERROR`, 408 or 499 or `c->error` is set. After each special response (a 502 or a 504),
 `ngx_http_finalize_request` puts nginx's own handler on the connection, so a run
 works with either.
 
@@ -408,15 +411,15 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | T5 to T8 | What `nginx -t` refuses; no run in the cache manager; the calls of section 2 that raise; the end of the timers at a reload of a single process |
 | W1, W2 | The service gets the method, the headers and the body; 504 and 502 come back, and the next run comes |
 | W3 to W5 | During a wait, requests are answered, the timer has one run, new events stay in the queue, and `$1` of the run survives |
-| W6 | A reload during a wait: the old worker gets the answer and ends. With `worker_shutdown_timeout`, the marker after the wait is missing |
+| W6 | A reload during a wait: the old worker gets the answer and ends. With `worker_shutdown_timeout`, the marker after the wait is missing, and a `post_action` of the server does not run |
 | W7 | `ip_hash`, `$binary_remote_addr` in a header, and a `limit_req` that delays. Access rules prove nothing: nginx skips them in a subrequest |
-| W8 | `post_action` does not run, and after 100 runs `stub_status` has the same active connections and no run in `requests` |
+| W8 | After 100 runs, `stub_status` has the same active connections and no run in `requests` |
 | W9, W10 | TLS with a checked certificate, and 502 for a wrong name; no free connection, and a run once one is free |
 | W11 | A `sub_request` in a block of a method written in C raises `FiberError`; a real `proxy_pass` gets the request, and the next run starts after it has ended |
 | W12 | Two timers wait at once, and each gets its own answer |
 | W13 | W11 under `lingering_close always`, the only way to `ngx_http_finalize_connection`: it fails without `eof` |
 | W14 | A handler of the service's location sets a request header, after a `sub_request` without options |
-| W15, W16 | An answer that is too large ends the run, and the next one comes; a second `sub_request` after a 502 |
+| W15, W16 | An answer that is too large ends the run without the `post_action` of the server, and the next one comes; a second `sub_request` after a 502 |
 | W17 | The code calls `Fiber.yield` itself, at its start and after a sleep: one line, and the next run comes. The step without waits has the first half |
 | F1 to F6 | Events from before and after a reload arrive, each `final` timer runs once more, a worker without one exits as before (F4), and no last run starts after `worker_shutdown_timeout` (F5) or at SIGTERM |
 | E1 to E7 | 250 requests give 250 events in three POSTs; no client waits for the collector; a 503 repeats the batch; the queue stays at its bound; a 400 is counted; no secret is in a POST; a reload loses nothing |
