@@ -856,7 +856,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   and `sh test/check_added_files_test.sh` ("Files that do not belong in the
   repository" there), which no CI job runs either, when it touches
   `test/check_added_files.sh`, `test/forbidden_paths.txt` or
-  `.github/scripts/check_public_text.py`.
+  `.github/scripts/check_public_text.py`, and `sh
+  test/ci/apt_install_test.sh` ("The packages that a job installs" there), which
+  no CI job runs either, when it touches `test/ci/apt_install.sh`.
   The oldest
   nginx of the build matrix is the oldest version of the list
   `NGINX_VERSION` of `full_matrix` in `.github/workflows/test.yml` (now
