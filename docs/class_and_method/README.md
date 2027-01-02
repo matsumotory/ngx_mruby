@@ -2403,8 +2403,8 @@ See [Constants for log levels](#constants-for-log-levels) in the Nginx Class doc
 Name|Description
 -----|-----------
 Nginx::Stream::LOG_STDERR|Defined in core/ngx_log.h, but it's never used
-Nginx::Stream::LOG_ALERT|Emergency error log level
-Nginx::Stream::LOG_EMERG|Alert error log level
+Nginx::Stream::LOG_EMERG|Emergency error log level
+Nginx::Stream::LOG_ALERT|Alert error log level
 Nginx::Stream::LOG_CRIT|Critical error log level
 Nginx::Stream::LOG_ERR|Error log level
 Nginx::Stream::LOG_WARN|Warning log level
