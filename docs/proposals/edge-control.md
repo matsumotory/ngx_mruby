@@ -4,19 +4,14 @@ Here, **AI traffic** covers four kinds: model API traffic, MCP traffic,
 requests from AI crawlers and agents to a site, and log-handler telemetry.
 [The glossary](../glossary.md) defines each kind and the AI gateway.
 
-Status: design direction requested on 2026-11-01. This proposal records what v3
+Status: a design direction. This proposal records what v3
 should enable, not completed features or a commitment to ship every recipe in
-v3.0. The public [use-case guide](../guides/edge-control.md) distinguishes
-this direction from the tested agent-proxy mechanisms on `next`.
+v3.0. The table below has the status of each use. The public
+[use-case guide](../guides/edge-control.md) distinguishes
+this direction from what is tested on `next`.
 Next step: the row at `designing`,
 [`mcp-progressive-retrieval`](#mcp-progressive-retrieval), which is ready
-to start. The MCP gateway parts of
-[mcp-gateway.md](archive/mcp-gateway.md) (step 9(a) of the plan) are on
-`next`, and tests run the recipes of the rows
-[`mcp-burst-control`](#mcp-burst-control),
-[`mcp-trajectory-logging`](#mcp-trajectory-logging),
-[`mcp-tool-authorization`](#mcp-tool-authorization) and
-[`mcp-tool-profiles`](#mcp-tool-profiles).
+to start.
 
 ## Purpose
 
@@ -47,8 +42,11 @@ supports this interaction without copying domain policy into its routing layer.
    separate bounded worker facility, not network I/O from the log handler.
 
 Reuse the execution-context work and phase validity of
-[core stabilization](archive/core-stabilization.md), plus the shared dictionary, JSON
-field reader, worker timers, sockets and provider-transport work of
+[core stabilization](archive/core-stabilization.md), the shared dictionary
+([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict)) and the JSON
+field reader
+([`Nginx::Request#body_json`](../class_and_method/README.md#nginxrequestbody_jsonpath---object)),
+plus the worker timers, sockets and provider-transport work of
 [the v3 plan](v3-plan.md#agent-proxy-the-v3-use-case). Prefer nginx `map`,
 `limit_req` and `limit_conn` where a fixed configuration is enough. New APIs need
 measured evidence that the existing mechanisms cannot express the required policy.
@@ -329,7 +327,7 @@ the gateway checks each event before it goes on:
 
 ## Delivery and acceptance
 
-First preserve current correctness and the Pillar B stabilization order. Then add
+First preserve current correctness. Then add
 mock recipes alongside the existing agent-proxy work, one policy boundary at a
 time. These are the directions of the work; detailed API shapes, compatibility
 profiles and release placement remain under design. A later implementation PR

@@ -27,13 +27,10 @@ in the agent proxy guide. The [guide](../../docs/guides/agent-proxy.md)
 also describes how to point Claude Code and Codex at a proxy like this
 one, and how to trace requests with OpenTelemetry.
 
-On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through
-this proxy, with the Anthropic API and the OpenAI API as its providers
-("Real providers" below). That run found the two defects that this
-version fixes: the example did not count the tokens of prompt caching,
-and it did not read the events of a stream that the provider compressed.
-On 2026-12-08 the fixed version was run the same way with both clients
-and curl: every stream arrived uncompressed and was charged, and the
+On 2026-12-08, Claude Code, Codex and curl were run through
+this proxy as it was on that day, with the Anthropic API and the OpenAI API as
+its providers
+("Real providers" below): every stream arrived uncompressed and was charged, and the
 prompt-cache tokens were charged as the clients' own records show them
 (cache reads of the Responses API were not seen from a real client; the
 tests check them with the mock).

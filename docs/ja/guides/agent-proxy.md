@@ -146,7 +146,7 @@ location = /v1/messages {
 
 [リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。レスポンスから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストと、Responses APIの`background: true`のリクエストには400を返します。`background: true`のレスポンスは、処理が終わる前に、使用量の無いまま返るので、キーに計上できません。使用量は、ストリームではイベントから、ストリームでないレスポンスではJSONから読みます。使用量のイベントが届く前にクライアントが切断したストリームなど、使用量を読めないレスポンスには、見積もった使用量を計上します。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
-2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
+2026年12月8日に、Claude Code、Codex、curlを、Anthropic APIとOpenAI APIをプロバイダにした、その日の版のリファレンス実装のプロキシにつないで動かしました。Claude CodeとCodexは、下の設定で動きました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
 安定版のv2系の文書は現在の挙動を説明します。予定しているv3系のAPIをv2系の設定へコピーしないでください。将来のAPIの例は、実装と対応するテストが入るまで、実行可能であることの証拠にはしません。
 
@@ -185,7 +185,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 
 `model`は、セッションを始めるときのモデルです。書かないと、Claude Codeは既定のClaudeのモデルで始まります。リファレンス実装のプロキシはどのキーにもそのモデルを許していないので、最初のプロンプトが403になります。プロキシのモデルは`/model`でも選べます。`ANTHROPIC_DEFAULT_HAIKU_MODEL`には、Claude Codeが小さいモデルに送るリクエストのために、キーで使えるモデルを書きます。Claude Codeの`/status`で、使っているベースURLを確かめられます。
 
-2026年12月7日の試験では、Claude Code 2.1.221は`Accept-Encoding: gzip, deflate, br, zstd`を送りました。プロキシはこのヘッダを消します。Claude Codeはすべてのリクエストでプロンプトキャッシュを使い、入力のトークンのほとんどは、キャッシュへ書き込んだトークンか、キャッシュから読んだトークンでした。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`を設定した`claude -p`は、`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定しても、`GET /v1/models`を送りませんでした。2026年12月6日に読んだClaude Codeの文書は、プロキシに次のことを求めています。このうち、プロキシがクエリに`?beta=true`の付いたリクエストを受け付けることと、`HEAD /api/hello`に404を返すことは、12月7日の試験でも確かめました。
+2026年12月7日に前の版のプロキシで行った試験では、Claude Code 2.1.221は`Accept-Encoding: gzip, deflate, br, zstd`を送りました。プロキシはこのヘッダを消します。Claude Codeはすべてのリクエストでプロンプトキャッシュを使い、入力のトークンのほとんどは、キャッシュへ書き込んだトークンか、キャッシュから読んだトークンでした。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`を設定した`claude -p`は、`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定しても、`GET /v1/models`を送りませんでした。2026年12月6日に読んだClaude Codeの文書は、プロキシに次のことを求めています。このうち、プロキシがクエリに`?beta=true`の付いたリクエストを受け付けることと、`HEAD /api/hello`に404を返すことは、12月7日の試験でも確かめました。
 
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、クエリは`proxy_pass`の`$is_args$args`で送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
@@ -217,7 +217,7 @@ wire_api = "responses"
 
 上の設定で、Codexはリクエストをこのプロキシへ送ります。環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定してCodexを起動すると、その値がbearerのトークンとしてプロキシへ送られます。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。リファレンス実装のプロキシがClaude Codeのために返すModels APIの形式とは違います。
 
-2026年12月7日の試験では、Codex CLI 0.174.0は上のプロバイダの設定のままで動きました。Codexは`Accept-Encoding: zstd,gzip`を送り、プロキシはこのヘッダも消します。`GET /v1/models`は送りませんでした。gitのリポジトリの外のディレクトリで`codex exec`を動かすときは、`--skip-git-repo-check`が要ります。Codexは、失敗したリクエストを`request_max_retries`の回数まで送り直し、途中で切れたストリームを`stream_max_retries`の回数まで送り直します。既定の値は、それぞれ4と5です。送り直すたびにプロバイダへのリクエストが増えるので、値を小さくすると、1回の失敗で増えるリクエストの数を抑えられます。
+同じ2026年12月7日の試験では、Codex CLI 0.174.0は上のプロバイダの設定のままで動きました。Codexは`Accept-Encoding: zstd,gzip`を送り、プロキシはこのヘッダも消します。`GET /v1/models`は送りませんでした。gitのリポジトリの外のディレクトリで`codex exec`を動かすときは、`--skip-git-repo-check`が要ります。Codexは、失敗したリクエストを`request_max_retries`の回数まで送り直し、途中で切れたストリームを`stream_max_retries`の回数まで送り直します。既定の値は、それぞれ4と5です。送り直すたびにプロバイダへのリクエストが増えるので、値を小さくすると、1回の失敗で増えるリクエストの数を抑えられます。
 
 出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードで読んだファイルは、項目ごとに次のとおりです。
 
