@@ -8,8 +8,12 @@ what no run has shown yet, with the case of section 8 that will show it.
 Next step: the budget periods of the reference proxy follow the clock (sections 6
 and 9), the one step that waits for nothing. It touches the example with its
 README, the guides `agent-proxy` and `proxy-examples` in both languages,
-`site/scripts/lib/proxy-examples.mjs`, and an expectation in `test/t/cases/agent_reference.rb`, which needs the approval that
-"Writing tests" in [AGENTS.md](../../AGENTS.md) asks for.
+`site/scripts/lib/proxy-examples.mjs`, and an expectation in
+`test/t/cases/agent_reference.rb`, which needs the approval that "Writing tests"
+in [AGENTS.md](../../AGENTS.md) asks for. The requests of
+`test/t/cases/_agent_reference.rb` that use a budget up have to fall into one
+period, or the test fails at the turn of an hour; `mcp_wait_for_window` in
+`test/t/cases/mcp_gateway.rb` does this for the limits of MCP.
 
 Waits for: the release of v3.0.0 and
 [the promotion of v3](../DEVELOPMENT.md#promoting-v3-to-master), after which
