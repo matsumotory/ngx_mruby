@@ -1955,12 +1955,13 @@ it ([OpenTelemetry](#opentelemetry)).
 
 `event_change.rb` and `mcp_checks.rb`, the two longest cases, send fewer requests
 under valgrind ([Testing](#testing)): in an ubuntu:22.04 container on
-linux/arm64, `event_change.rb` takes 582 seconds, and
-`mcp_checks.rb` 434. By the weights of `test/t/cases/_part.rb`,
+linux/arm64, `event_change.rb` took 582 seconds (1133 with all of its requests), and
+`mcp_checks.rb` 434 (534). By the weights of `test/t/cases/_part.rb`,
 the tests of each job take 29 minutes. The runners differ in speed by a factor of
 two: over the ten jobs of part 2/2 of the nightly run
 [51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)
-of 2026-12-25, `event_change.rb` took 677 to 1422 seconds.
+of 2026-12-25, which sent all the requests, `event_change.rb` took 677 to
+1422 seconds.
 
 A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
