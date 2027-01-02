@@ -1402,10 +1402,12 @@ Adopted:
   indentation should shrink when text is enlarged (WCAG 1.4.10,
   Understanding). The indent stops at 15 characters, and at 5 while the
   code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; a narrow cap there could put lines indented by 4 left of their text). Both caps
+  phone). At 402 px and the usual text size, the code area holds more, and
+  `check-code-layout.mjs` fails a line that the narrow cap puts left of its
+  text there. Both caps
   are odd, so a capped continued line does not stand where a line indented
   by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
-  right of its text. With these caps the
+  right of its text, which a cap of 3 did not. With these caps the
   narrowest room is 9.9 characters in `check-code-layout.mjs`. While the code area holds 36 characters, more
   than the deepest indent of the examples (27 spaces), the indentation of
   a line is `white-space: pre`, so that a line does not start with a
@@ -1497,8 +1499,7 @@ Not adopted:
 - **Line numbers for code blocks.** They add a dependency and take three or
   four of about 38 characters per line at 402 px.
 - **Japanese code at 1.7.** It made the same example about 12% longer on
-  the Japanese page, and English code at 1.7 would be looser than English
-  body text.
+  the Japanese page.
 - **The indentation of code as `white-space: pre` at every width, or as an
   `inline-block` capped at half of the code area.** The first scrolled 6
   blocks sideways at 200% text; the second left as many lines whose first
@@ -1614,8 +1615,8 @@ paths, never personal paths or unrelated product names.
 Render English and Japanese home pages at 1440 and 2000px in Chromium and
 402px in WebKit, on a computer with a graphics processor, and the
 parts of the home page below each other, in the three paints. Also inspect the install/docs
-journey, a guide, a reference and a v2 page, light and dark. The routine checks
-have their two patterns only.
+journey, a guide, a reference and a v2 page, light and dark. The 2000px view is
+for this review only: no check measures it ("Measure two patterns" below).
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
 section. On the home page, look at the parts below each other first, then at the first second after
