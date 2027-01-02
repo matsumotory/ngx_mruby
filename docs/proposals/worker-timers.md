@@ -168,9 +168,11 @@ The start of a run:
    down: `stub_status` shows a run that waits as an active connection, and the
    reference says so. What the creation added to `reading` and `requests` is
    taken back, so that these count clients.
-6. The fiber starts. When it yields, the start calls
-   `ngx_http_run_posted_requests`: the timer runs outside nginx's request handler,
-   and nothing else would start the subrequest.
+6. The fiber starts. After this first stretch, whether the code waits, has
+   returned or has raised, the start calls `ngx_http_run_posted_requests`: the
+   timer runs outside nginx's request handler, and nothing else would start a
+   subrequest that the code posted (W11). When the code has ended, this comes after
+   "The end" below, because the subrequest can finish at once.
 
 **Events.** The read and write handler of the connection follows
 `ngx_http_request_handler`, which is static: it sets the request of the log,
