@@ -243,7 +243,7 @@ its documentation. The machine-readable values above match
 
 ## Direction and reader
 
-Adopted on 2026-12-08: ngx_mruby v3 specializes in the application
+ngx_mruby v3 specializes in the application
 control layer of AI gateways. HTTP proxying is a foundation; the growing
 need is to control how models, agents, MCP services and other AI application
 components are combined. Ruby programmability explains how policies are
@@ -258,14 +258,12 @@ uses and stable v2 documentation stay accessible.
 
 Sources of this direction are `docs/proposals/v3-plan.md` (purpose, agent
 proxy and verification), `docs/proposals/edge-control.md` (purpose and
-use-case ledger), item 18 of section 7 of the plan (the direction of v3,
-decided on 2026-12-08), and the public
+use-case ledger), item 18 of section 7 of the plan (the direction of v3), and the public
 [beta.1 design and implementation report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report).
-The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
-informs compatibility and supporting documentation; it does not replace
-the adopted v3 direction with the priorities of past deployments.
+The usage survey in `docs/proposals/archive/site-middleware-oss.md`
+informs compatibility and supporting documentation, not the direction of v3.
 
-### Home page direction adopted on 2026-12-24
+### What the home page is for
 
 The home page shows what ngx_mruby does, and the documentation is read by
 agents. A person looks at the pictures and sees that requests of AI
@@ -276,14 +274,10 @@ agent reads in full.
 
 Words are the last means of the home page. When a picture is not
 understood, the picture is redrawn; a sentence, a second explanation or a
-label is not added to it. In doubt, words are removed. This replaces the
-direction of 2026-12-08, whose home page described the current capabilities
-in sentences and listed the documentation. An inventory found that seven
-tenths of its characters were not needed to tell what the software is or
-what to do next, that drawings took 0.14% of the page, and that the page
-kept growing, because every new guide had to be linked from it.
+label is not added to it. In doubt, words are removed. The page lists no
+documents: one that links every new guide grows with each of them.
 
-### The machine, adopted on 2026-12-26
+### The machine
 
 The home page is there to be looked at. It shows ngx_mruby as one machine
 that a person likes to look at and wants to come closer to: an engine,
@@ -291,13 +285,7 @@ painted all over like a scale model, in a dark studio, with one ruby at its
 center. What it does is seen on it. What has to be read is handed to the
 reader's agent.
 
-This replaces the line drawings of 2026-12-24. They were understood, but
-nobody had a reason to look at them twice, and they could have stood on the
-page of another gateway. What stays from that direction: words are the last
-means, a picture that is not understood is made again instead of explained,
-and the page lists no documents.
-
-### Everything is asked of an agent, adopted on 2026-12-27
+### Everything is asked of an agent
 
 Text is read by agents, so the home page gives a person nothing to read and
 no document to open. Its one verb is to ask: whatever can be pressed for
@@ -308,7 +296,7 @@ person who wants to read finds the documentation in the header and at the foot
 of the page. The link to the other language stays in the header at every
 width: a reader looks for it before anything else can be read.
 
-### One machine that moves with the scroll position, adopted on 2026-12-27
+### One machine that moves with the scroll position
 
 From the first screen to the last one the page is one work: one machine, one
 light and one camera that goes around the machine and comes to its ruby. It is
@@ -321,12 +309,9 @@ and none is drawn while the page is read.
 The scenes show that a line of Ruby can be changed, and what follows from it:
 the same request goes elsewhere, the limit stops the next request, the same
 call passes with another key. Each is a movement of its own, to branch off, to
-pile up and to open. This replaces the three acts of 2026-12-26, whose scenes
-showed one request that passes and one that does not, in three places that
-looked alike, and whose tubes, plates and frames around words competed with
-the machine.
+pile up and to open.
 
-### What a reader wants, the answer, and one button, adopted on 2026-12-28
+### What a reader wants, the answer, and one button
 
 The page is for a person who does not know the software yet and has one of the
 problems that it solves: the model API has to be another one, a key uses too
@@ -336,11 +321,7 @@ has happened. Only then a button comes, the only white one in the view, and it
 does the one thing that follows: it opens what the reader's agent is asked
 about exactly this.
 
-This replaces what stood there on 2026-12-27: the second line of a heading was
-there in gray from the beginning, and said the answer before it was to be seen.
-The pictures are the same.
-
-### Something to talk over with an agent, adopted on 2026-12-29
+### Something to talk over with an agent
 
 A reader does not come to run a container. They have a system, and want to know
 what the software could do for it. An ask therefore starts a conversation: the
@@ -350,15 +331,12 @@ reader has chosen, and changes nothing before the reader agrees.
 
 At the end of the page six topics stand below each other, and the reader chooses
 one. The button of the header opens the same list from everywhere, with some more.
-
-This replaces two things of 2026-12-28. The page led to a trial in Docker, from its
-first button to its last one. And what else one could ask for stood behind a small
-link at the lower left, where nobody found it. The trial is one of the six topics
-now, and it ends with the reader's own system.
+The trial in Docker is one of the six topics, and it ends with the reader's own
+system.
 
 <a id="homepage-direction-adopted-on-2026-12-08"></a>
 
-The direction of the project does not change: the home page leads with the
+The home page leads with the
 [v3 direction](../docs/proposals/v3-plan.md#1-purpose), an nginx-based
 gateway for AI applications that combine models, agents and MCP
 components, with Ruby as the policy mechanism and nginx as the transport.
@@ -461,18 +439,10 @@ which come from the git tags:
 | Links, header and footer included | 16 | 16 |
 
 `check-home.mjs` fails above a limit. A change that needs more room takes
-other words away; it does not raise a limit. Three were raised once, on
-2026-12-28: that of the page, from 255 to 370 characters in Japanese and from 375
-to 580 in English, that of the two lines of a part, from 14 to 22 and from 24 to
-40, and that of the links, from 15 to 16. A scene did not say which problem of
-the reader it is about, and had no button, and nothing on the page led to the
-source where it says what one tries. Those of the first screen were raised on
-2026-12-29, by 5 in Japanese and by 10 in English, and that of the page by 10 in
-Japanese, for the words that say that one can scroll: with the button alone, one
-could take the page for a video. Those of an ask, which stands on its card only, were
-raised on 2026-12-29: an ask that talks something over says what the
-agent asks first and what it compares. The rules behind the numbers:
+other words away; it does not raise a limit. The rules behind the numbers:
 
+- The first screen says that one can scroll: with the button alone, one could take
+  the page for a video.
 - A word that a picture or another word says already goes. Few words, and each of them
   well chosen: one that sounds translated, abbreviated or like a specification is
   worse than none. So a new or changed word is read by a native reader of its
@@ -632,13 +602,13 @@ goes on by itself.
   of the two pictures comes from the other one. That is so at 60 frames a second and
   at 120, slowly and fast, on the way down and up. What one sees through the glass tube
   of the arm lies on the far half of the glass, which is a part of the machine for that:
-  taken from where it is, far behind the machine, it fell apart between the ribs.
+  otherwise it falls apart between the ribs.
 - **Nothing starts or stops at once.** Where the page goes on by itself, the camera
   takes its time from rest to its full speed, and to come to rest. The measure is how
   far the points of the machine's shape go in a window that is 810px high: 300 of them,
   in each of the two forms, and of those in the window the 80th percentile. Within a
   quarter of a second, that changes by at most 3.5px a frame, but for the flight into the
-  ruby, where one sees nothing but light. It was up to 9px, which looked like a jerk. For
+  ruby, where one sees nothing but light: 9px looks like a jerk. For
   the same reason the camera goes no faster than 6.5px a frame: a short run with fast ways
   between long stops looks as if frames were missing. The words of a scene stand still, so
   one reads them while the camera goes on. The step `pace` of `art/film/make.mjs` works
@@ -648,28 +618,28 @@ goes on by itself.
   the rest a quarter of a second later.
 - **What goes fast has the blur of a film.** Where a point of the picture goes farther
   than about 3px in a frame, it has the colors of the way that it goes in 0.4 of that
-  frame. The ribs of the machine stand 5px apart, and seemed to jump. A picture that
+  frame. The ribs of the machine stand 5px apart, and would seem to jump. A picture that
   rests has none of it, and neither has the wall: nothing jumps there, and each edge of
-  the machine left a line on it, beside itself. For the same reason, the wall takes its
+  the machine would leave a line on it, beside itself. For the same reason, the wall takes its
   color rather from the picture in which no part stands right before it, where only one
   of the two is so. A part near the camera is out of focus, and covers more of the wall
   than its edge does.
-- **Little is out of focus.** The camera has a third of the blur that it had,
-  but where the picture is that of a photograph. One can read what stands on the plates,
+- **Little is out of focus**, but where the picture is that of a photograph.
+  One can read what stands on the plates,
   and a part has an edge along which the browser can take it out of the picture. With
-  the blur, more light paths and more bytes changed nearly nothing.
+  more blur, more light paths and more bytes change nearly nothing.
 - **A light that flies is drawn, and not a picture.** A request crosses the window in
   a sixth of a second, and there would be four pictures of it. The pictures are made
   without these lights. The browser adds each as light, with its glow, with what it
   lights up and with its image in the floor, before the curve that makes a picture from
   light (`tone` in `art/lib/grade.py`), so that it looks like the one that Blender would
   have made. What stands before a light hides it, and its glow with it. Right before the
-  camera a light comes out of the dark, with a soft edge: there, one was wider than the
-  window for five frames, which looked like a flash.
+  camera a light comes out of the dark, with a soft edge: wider than the
+  window for some frames, it would look like a flash.
 - **Whatever flies is gone before the time goes slower.** The run nearly stops where one
-  reads. What a closed intake threw back was in the air then, for four seconds at a
-  fiftieth of its speed, and looked like pictures that come late. Now it bursts at its own
-  speed, in half a second, and the time goes slower when nothing flies any more. The
+  reads. What a closed intake throws back bursts at its own
+  speed, in half a second, and the time goes slower when nothing flies any more: in slow
+  time it would look like pictures that come late. The
   picture itself goes on a little towards the reader meanwhile (`nearerAt` in
   `film/plan.js`), so that it does not look stopped. `test-home-page.mjs` fails when a
   light is there while the run is slower than a quarter of its mean speed.
@@ -686,9 +656,9 @@ goes on by itself.
 - **A late picture does not hold the film up.** Where the reader is faster than the
   line or the device, the machine goes on all the same, with the colors of the nearest
   picture that is there.
-- **All pixels, and as many all the way.** An iPhone 17 Pro that got fewer when it was
-  late, and more again when it was in time, changed them four times in a run and was late
-  with 4 to 5 % of its frames all the same. So a device keeps all pixels, also when it is
+- **All pixels, and as many all the way.** To change their number in a run does not bring
+  the frames in time: an iPhone 17 Pro that got fewer when it was late, and more when it was
+  in time, was late with 4 to 5 % of its frames all the same. So a device keeps all pixels, also when it is
   late in a scene, and what it draws there is made lighter. Only one that is late with half
   of its frames in three windows of 30 frames in a row gets fewer: at once as many as it can
   draw, by the time that a frame has taken, and no more of them on the way. A phone goes
@@ -697,23 +667,19 @@ goes on by itself.
   with them: it may have been busy with something else. When fewer do not help, something
   else holds the device up, such as a phone that saves its battery, and all pixels come
   back for good (`film/ease.js`).
-- **A frame costs a phone little.** An iPhone was late with half of its frames
-  (1165 of 2354). What is around a place of a picture is looked up when the picture comes,
+- **A frame costs a phone little.**
+  What is around a place of a picture is looked up when the picture comes,
   and not for every point of the window. The machine is drawn once for a frame, also
   where lights fly. The edges are not smoothed on a screen with 2.5 pixels or more for
-  one of CSS, where nobody sees a step. Together that is a third of the time less.
-- **No scene costs much more than the others.** An iPhone 17 Pro was late with none of its
-  frames for 19 seconds, and then until the end of the run: with 83 of 2283, 151 of 2149
-  and, with fewer pixels from the start, 32 of 2338. In
-  that second the token limit bursts, with eight lights at once. Their glow is made in a
-  sixteenth of the points now, and what the weak ones light up comes from the places of the
-  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture:
-  that is up to a quarter of a narrow window, and took up to half of the time for a frame.
-  The heavy scenes take 21 to 43 % less time with the same picture (`film/screen.js`). After
-  that, the iPhone was late with none of 2393 frames in a first run, and in a second and a
-  third one right after it with 108 and 89, from the 18th second on. With one new picture
-  after the other (`film/reel.js`), these were 41 and 29, in the seconds 19 to 25 and 30 to
-  32. Compare
+  one of CSS, where nobody sees a step.
+- **No scene costs much more than the others.** When the token limit bursts, eight lights
+  are there at once. Their glow is made in a
+  sixteenth of the points, and what the weak ones light up comes from the places of the
+  strong ones near them. The machine is not worked out in the dark beyond the edge of a picture,
+  which is up to a quarter of a narrow window (`film/screen.js`). One new picture comes
+  after the other (`film/reel.js`). On 2026-12-30, before a frame was held to one new
+  picture, an iPhone 17 Pro was late with 0, 41 and 29 of 2330 frames in three runs one
+  after the other, in the seconds 19 to 25 and 30 to 32. Compare
   the time of each scene on a graphics processor before and after a change there.
 - **Words stand on the picture of their own part.** A reader who flicks through
   several scenes is further ahead than that. A small picture of each part, all in
@@ -740,7 +706,7 @@ goes on by itself.
   brightest thing in the window. It keeps its contrast (`test-home-page.mjs`,
   `check-home-film.mjs`).
 - **The play button** lets the page scroll by itself, through the whole way in
-  40 seconds. It once took a minute, and a reader waited at two lines that are read in a
+  40 seconds. In a longer run, a reader waits at two lines that are read in a
   second. Whoever wants to look longer stops it. A wheel, a finger, a key, a press anywhere, the same button or a
   hidden tab stop it, and the reader goes on from exactly there, by hand or with
   the button (WCAG 2.2, 2.2.2). Nothing starts it but this button. Its ring shows
@@ -857,8 +823,8 @@ own from the start, so that it need not be drawn anew then, and the button gets
 white in a fifth of a second and not in one frame (`home.css`). The place of the
 scrollbar is there from the first paint on and stays (`overflow-y: scroll`). On most
 computers a scrollbar takes its place from the page, and browsers leave it out of
-`100vw` for as long as that stands there: when it went with the wait, the title, whose
-size comes from `100vw`, grew by half a pixel and moved. `check-home-film.mjs` looks at
+`100vw` for as long as that stands there: if it went with the wait, the title, whose
+size comes from `100vw`, would grow by half a pixel and move. `check-home-film.mjs` looks at
 the first screen with such a scrollbar, which a browser without a window hides
 otherwise.
 
@@ -954,8 +920,7 @@ tarballs (`src/home-page/.gitattributes`), because nobody needs them to build ng
 
 ## Color and typography
 
-The steel palette and the previous faces were replaced on 2026-12-08
-because they were difficult to read. Light mode now uses a
+Light mode uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text; in dark mode no color is `#000000`
 and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
@@ -978,8 +943,7 @@ on other text in the monospace face). Without JavaScript the OS setting
 reader's choice (`check-styles.mjs` loads pages with JavaScript off in
 both color schemes).
 
-The owner supplied a reading-focused article reference on 2026-12-08.
-Its useful relationships apply to the documentation:
+The documentation has
 17px body text, line height 2 and a 680px maximum reading measure.
 On documentation pages at 1440px, a line of English body text holds at most 90 characters, and
 one of Japanese body text at most 40 Japanese characters with a line
@@ -1172,7 +1136,7 @@ An unreleased release-note page keeps its separate `data-banner="unreleased"`
 message immediately below the line notice, with 8px between them in one
 neutral area. It still names the latest pre-release and stable tag and links
 to GitHub releases. Other page-specific notices follow the line notice.
-All notices stay out of the search index. The existing v2 notice is unchanged.
+All notices stay out of the search index.
 The same development status and the individual unreleased-note status stay
 in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
 line and links to its own version/language documents. These files reuse
@@ -1217,7 +1181,7 @@ the focus outline.
 
 ### Handing a page to an agent
 
-Adopted on 2026-12-24. The documentation is long, and an agent reads it
+The documentation is long, and an agent reads it
 for the person who came to the page. One row directly below the title of
 every page made from a Markdown source hands the page over, in both
 versions and both languages, the release notes and the reference included:
@@ -1343,31 +1307,15 @@ the card, and when it refreshes its cache, is not verified.
 
 ## Code, identifiers and lists that read the same on a phone
 
-Adopted on 2026-12-07.
-
-Between the rebrand (2026-12-08) and 2026-12-24, the home pages had a measured
-table, the one exception to "Stacked or scrolling tables" under "Not adopted"
-below. They have no table now, and no exception is left.
-
-The review of the screens of #934 found six places where a reader at 402 px
-cannot do what the page asks: read an identifier as one word, tell a
-continued line of code from a new line, read the numbers of the table of
-instructions per request as separate columns, see the same example the same
-length in both languages, find the guides in the order in which the
-documentation index presents them, and tell the ten links of the future use
-cases apart. Four of the changes were decided on 2026-12-07: the right
-edge gives way to an identifier, column headers take the text face, code
-takes the same line height in Japanese, and wrapped code takes a hanging
-indent, with the visual lines that it adds. The amount of the indent, three characters, was chosen
-by measurement, below. A review of #939 found the faults that this section
-also records as fixed: the caps of the indent, the lines of spaces in
-wrapped code, the time of a theme switch, the destination and the names of
-the use-case links, and the right-edge exception. This section records the sources
-read, the principles adopted and not adopted, and the measurements; the
-earlier rules that it changed were rewritten where they stood in the site
-proposal (now `docs/proposals/archive/site.md`) and in
-[Documentation and planned use cases](#documentation-and-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
-1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
+A reader at 402 px has to be able to do what the page asks: read an
+identifier as one word, tell a continued line of code from a new line, read
+numbers in separate columns, see the same example the same length in both
+languages, find the guides in the order in which the documentation index
+presents them, and tell the links of the planned use cases apart. This section
+has the rules for that, the sources read and the measurements. The values and
+counts of this section were measured on 2026-12-07. The pages and the checks
+have changed since, and a run of the checks prints the counts of its day. They
+were measured in WebKit at 402 by 664 px and in Chromium at 1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
 face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
 320 px and at 200% code text where reflow was at stake.
 
@@ -1430,19 +1378,12 @@ Adopted:
   characters still wrap one by one (`word-break: normal`, `line-break:
   strict`), and no `keep-all` or `<wbr>` is added to prose. `word-break:
   break-all`, which allows a break between any two letters (CSS Text 3
-  5.1), is removed from inline code; its selector also reached the code
-  blocks inside list items of the Japanese pages. The generator puts
+  5.1), is not used. The generator puts
   `<wbr>` into long names only in headings and table cells, where a name is
-  often wider than its box; in prose those `<wbr>` added breaks that the
-  reader did not need. Breaks after a hyphen, a slash or a dot remain: CSS
+  often wider than its box; in prose those `<wbr>` would add breaks that the
+  reader does not need. Breaks after a hyphen, a slash or a dot remain: CSS
   keeps a break after U+002D under `hyphens: none` (5.3), and
   `white-space: nowrap` would overflow at 320 px (WCAG 1.4.10).
-  On the Japanese pages at 402 px, the breaks between two letters or digits
-  inside inline code went from 4254 to 49, and those inside a name that
-  fits the line from 3859 to 2; at 1440 px from 1988 to 5. The breaks
-  after a hyphen, a slash or a dot inside inline code went from 1013 to
-  1353 at 402 px, since a long name now breaks there instead of between
-  letters.
 - **A continued line of code starts to the right of the text of its own
   line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
   the wrapped part from the line's own indentation, and copying keeps the
@@ -1461,15 +1402,13 @@ Adopted:
   indentation should shrink when text is enlarged (WCAG 1.4.10,
   Understanding). The indent stops at 15 characters, and at 5 while the
   code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; the samples that the home page had then held 33 and 35 at 402 px,
-  and a narrow cap there put lines indented by 4 left of their text). Both caps
+  phone). At 402 px and the usual text size, the code area holds more, and
+  `check-code-layout.mjs` fails a line that the narrow cap puts left of its
+  text there. Both caps
   are odd, so a capped continued line does not stand where a line indented
   by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
-  right of its text. Capping at half of the code area left about 8
-  characters for the text of a deep line at 200%; with these caps the
-  narrowest room is 9.9 characters in `check-code-layout.mjs` (10.8 at 200%
-  and 18.6 at 320 px on nine code pages; a narrow cap of 3 gave 14.2 and
-  23.4 but put lines indented by 4 left of their text). While the code area holds 36 characters, more
+  right of its text, which a cap of 3 did not. With these caps the
+  narrowest room is 9.9 characters in `check-code-layout.mjs`. While the code area holds 36 characters, more
   than the deepest indent of the examples (27 spaces), the indentation of
   a line is `white-space: pre`, so that a line does not start with a
   visual line of spaces alone; below that the indentation wraps and never
@@ -1478,27 +1417,22 @@ Adopted:
   spaces in a line, such as the spaces before an aligned comment, hangs at
   the end of a visual line (`white-space: pre-wrap`, CSS Text 3), and the
   line clips what hangs past its edge (`overflow-x: clip`), which WebKit
-  otherwise counted as overflow at 200% on `/reference/ruby/` and
-  `/releases/migration/`. `break-spaces` on the whole line made such runs
-  a visual line of their own, so that the comment read as a separate line
-  after an empty one (15 such lines at 320 px and 108 at 200% on seven
-  code pages; 0 now). The indentation at the start of a line keeps
+  otherwise counts as overflow at 200% text. `break-spaces` on the whole line
+  would make such runs
+  a visual line of their own, so that the comment reads as a separate line
+  after an empty one. The indentation at the start of a line keeps
   `break-spaces`.
 - **The indent of a line is a class, not a custom property.** Expressive
   Code writes `style="--ecIndent:Nch"` on every line; `ec.config.mjs` turns
   it into the class `ec-indent-K` (K the indent, capped at 15) and
   `data-ec-indent="N"`, and `site.css` gives each class its padding and
   text-indent. A custom property on every line, inherited by every token
-  of the line, and a container unit on every line made Chromium resolve
-  every line again when the theme or the width changed. On
+  of the line, and a container unit on every line make Chromium resolve
+  every line again when the theme or the width changes. On
   `/reference/ruby/` (689 lines), Chromium at 402 px with a CPU four times
-  slower, median of 5, a click on the theme button (Event Timing) takes
-  184 to 216 ms before the indent (medians of runs on different hours),
-  264 ms with the first form of the indent, and 200 to 224 ms now (single
-  clicks up to 240 ms); a change of the page width that does not cross the
-  narrow cap 31, 93 and 32 ms, and one from 402 to 320 px, which crosses
-  it, 36 ms before and 64 to 75 ms now. About 16 ms over the base are the
-  rules of the indent classes: without the classes the click took 184 ms.
+  slower, a click on the theme button (Event Timing) takes
+  200 to 224 ms with the classes and 264 ms with the custom property, and a
+  change of the page width 32 and 93 ms (medians of 5).
   The theme switch of that page stays at or a little above the 200 ms of a
   responsive interaction on a slowed phone; other pages stay near or below
   120 ms.
@@ -1506,16 +1440,12 @@ Adopted:
   monospace Latin text: no line of code on the site has kana or kanji. They
   take a line height of 1.5 in both languages (`--leading-code`), as the
   Digital Agency design system sets all of its Mono styles at 150%.
-  Japanese body text keeps 1.8. The value also stays at the 1.5 that WCAG
+  The value also stays at the 1.5 that WCAG
   1.4.8 (AAA, paragraphs) asks of text. Code blocks set `line-break:
   normal` in both languages: WebKit applies one set of break rules for
   `auto` and another for an explicit value, and the Japanese pages
-  inherited the `strict` of their body text, so the same example wrapped
-  differently on the two pages; the `word-break: break-all` of inline code
-  also reached the code blocks inside list items of the Japanese pages
-  until it was removed. At 402 px on the v3 pages, `normal` gives
-  9750 visual lines and 568 breaks inside a word, the inherited values 9795
-  and 688. The title row of a code block may hold Japanese, so it keeps the
+  would inherit the `strict` of their body text, so that the same example would wrap
+  differently on the two pages. The title row of a code block may hold Japanese, so it keeps the
   navigation line height; the frame of a block with a title is therefore
   about 3 px taller on a Japanese page, and `check-code-layout.mjs`
   compares the `pre`.
@@ -1528,10 +1458,8 @@ Adopted:
   number in a data cell stays monospace (monospace for code and numbers, [Color and typography](#color-and-typography)).
 - **Numbers in adjacent columns are visibly apart.** Larger cell margins
   are the most effective way to make a dense table legible (Butterick).
-  The home table keeps 402 px without scrolling and adds `--space-4`
-  before its last column only, which keeps the page free of sideways
-  scrolling at 320 px. At 402 px the numbers of the head release and of
-  the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
+  Two cells of numbers side by side have their text at least 16 px apart at
+  402 px (`check-styles.mjs`).
 - **The guides follow the order of the documentation index, in both
   languages.** Navigation is grouped by reader task ("Site design
   acceptance"). An alphabetical order helps only readers who already know
@@ -1540,10 +1468,7 @@ Adopted:
   last. `SIDEBAR_ORDER` holds the order, and `check-v2.mjs` compares it
   with the links of the built index. Ordering the same way in both
   languages keeps the previous and next links and the position after a
-  language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
-  guides below the fold are now edge-control and the use cases of v2,
-  instead of tcp and upstream-headers; readers miss what is below a long
-  list (U.S. Web Design System, side navigation).
+  language switch the same (WCAG 3.2.3).
 - **The open menu shows the current page.** On a phone the sidebar is a
   menu that is closed when the page opens; the sidebar's script scrolls the
   current row into view when the menu opens, not only on load.
@@ -1556,10 +1481,10 @@ Adopted:
   different pages, and a link to a page in another language says so
   (GOV.UK, Add links). `hreflang="en"` is added, but it is advisory (HTML
   Standard), so the visible text carries the language. The links of the
-  future use cases lead to the row of the use case in the ledger of
+  planned use cases lead to the row of the use case in the ledger of
   `docs/proposals/edge-control.md`, an `<a id="row-...">` in its first
   cell, which GitHub keeps as `user-content-row-...`. One rule for their
-  text in both languages, on the home page and in the guides: it holds the
+  text in both languages: it holds the
   name of the row as the ledger gives it, which the reader finds there;
   Japanese adds the name of the Japanese guide and the language,
   「<Japanese name>」の行を英語で読む：<row name>.
@@ -1574,8 +1499,7 @@ Not adopted:
 - **Line numbers for code blocks.** They add a dependency and take three or
   four of about 38 characters per line at 402 px.
 - **Japanese code at 1.7.** It made the same example about 12% longer on
-  the Japanese page, and English code at 1.7 would be looser than English
-  body text.
+  the Japanese page.
 - **The indentation of code as `white-space: pre` at every width, or as an
   `inline-block` capped at half of the code area.** The first scrolled 6
   blocks sideways at 200% text; the second left as many lines whose first
@@ -1587,69 +1511,59 @@ Not adopted:
 - **`hanging-punctuation: allow-end` on Japanese text.** It cut the lines
   that start with 、 or 。 at 402 px from 13 to 4 in WebKit, but the hanging
   marks end 6 px from the edge, inside the 20 px gutter of [Layout](#layout).
-- **`--space-5` in every column of the home table.** It widened the
-  English table to 327 px and scrolled the page sideways at 320 and 340 px.
-- **Stacked or scrolling tables** (U.S. Web Design System; Digital
-  Agency). The decision of 2026-11-25 keeps this table at 402 px
-  without scrolling.
 - **Ordering the guides by their titles.** Sorted with
   `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and
   kanji runs, not into kana order. English titles begin with verbs.
 - **Distinguishing the links only with `aria-label`.** Sighted readers
   would still see ten identical links.
 - **Removing the status label of a use case or the status word from its
-  first Japanese sentence.** The label is the status (GOV.UK, tag; the
-  decision of 2026-11-25). In Japanese, the word marks what does not exist
+  first Japanese sentence.** The label is the status (GOV.UK, tag). In Japanese, the word marks what does not exist
   yet, as "could" and "would" do in English, and the build's check of the
   ledger depends on it. The repetition is kept on purpose.
 - **The last line of a link or a paragraph as a criterion.** The rule on
-  one or two characters on the last line applies to h1 to h4 only
-  (decision of 2026-11-27).
+  one or two characters on the last line applies to h1 to h4 only.
 
 Known, not fixed here:
 
 - A break after a hyphen, slash or dot inside an identifier
   (`3.0.0-|alpha.4`).
 - Lines whose first visual line holds only their indentation, where the
-  code area holds fewer than 36 characters: 840 in all the conditions of
+  code area holds fewer than 36 characters: 840 on that day (6 of them in
+  samples that the home page had) in all the conditions of
   `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
-  at 200% (8 of them at 402 px) and 6 in the two home samples at 402 px
-  (83 lines on the v3 pages at 402 px before).
+  at 200% (8 of them at 402 px).
 - Gaps of 2 em or more in the middle of a Japanese block whose longest line
   reaches the edge, which the right-edge check counts and does not fail
-  (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
-  stand before a Latin unit that did not fit (names no longer break
-  inside), 64 and 73 before Japanese that does not start a line (small
-  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7), 12 and
+  (402 px, Noto): 4265 lines. Of these, 4110
+  stand before a Latin unit that did not fit (names do not break
+  inside), 73 before Japanese that does not start a line (small
+  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7),
   52 before a name that UAX #14 binds to the Japanese before it (no break
-  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and 14 and
+  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and
   30 others: lists of quoted names or of versions joined by 、 that move
   together, and names in table cells (`check-japanese-lines.mjs --middle`
   lists them).
 - Lines that start with 、 。 or ）, which a name as wide as the line pushes
   there (the last break of `overflow-wrap: anywhere` falls between the
-  name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
+  name and the mark): at 402 px in WebKit, 13 on `/ja/` and 3 on
   `/v2/ja/` (`check-japanese-lines.mjs` counts them).
-- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`
-  (a page of `NOTES_ONLY` until #970): `.waitp|id` and `.locatio|n` after 、. UAX #14
+- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`:
+  `.waitp|id` and `.locatio|n` after 、. UAX #14
   allows no break before the full stop (LB13) and 、 does not start a line,
   so 、 and the name form one unit wider than the room left, and
   `overflow-wrap: anywhere` breaks the name.
 - At 320 px in WebKit, the box of inline code (with its padding) crosses
   the right edge of its paragraph by 2 to 4 px in 8 places on the 57
-  Japanese pages (1 before), as long names no longer break inside; no page
+  Japanese pages, as long names do not break inside; no page
   scrolls sideways.
-- At 320 px, the home table crosses the 280 px text box by 15 px into the
-  gutter (11 px before the change), without a page scroll.
 - A numeric column header written as code in the Markdown (`b3df70f` in
   the performance table of `/releases/v2.7.1/`) stays monospace, as code
   (monospace for code and numbers, [Color and typography](#color-and-typography)).
-- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
-  predate this section, in the Japanese release notes of v2 on `master`
+- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja`
+  in the Japanese release notes of v2 on `master`
   (a heading that ends with one character on the release notes of v2.7.1
   to v2.7.3, an h3 of v2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
-  itself. The English pages of v2 under `/v2/ja/` no longer fail on their
-  English titles: since #952 the check measures only their notice.
+  itself.
 
 Checks:
 
@@ -1701,8 +1615,8 @@ paths, never personal paths or unrelated product names.
 Render English and Japanese home pages at 1440 and 2000px in Chromium and
 402px in WebKit, on a computer with a graphics processor, and the
 parts of the home page below each other, in the three paints. Also inspect the install/docs
-journey, a guide, a reference and a v2 page, light and dark. The 2000px capture is the explicit
-2026-12-08 acceptance request; routine checks retain their two patterns.
+journey, a guide, a reference and a v2 page, light and dark. The 2000px view is
+for this review only: no check measures it ("Measure two patterns" below).
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
 section. On the home page, look at the parts below each other first, then at the first second after
@@ -1712,12 +1626,13 @@ reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
 Run `npm run check:ci` on the committed head (`npm run check:home` for a change
-of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto. Preserve meaningful coverage while replacing tests
-for removed demos with static example, copy, no-JavaScript, link, alignment
-and full-width footer checks. Paragraph orphan checks supplement the
-existing heading tests. Record commands, commits, images and unresolved
-issues in the draft PR. Images may be attached to that PR as requested on
-2026-12-08; keep raw screenshots out of source history.
+of the home pages alone, before or after the merge: "The site" in `AGENTS.md`), and Japanese line checks in both Hiragino and Noto.
+When a check is replaced, keep what it covered: examples, copy, no JavaScript,
+links, alignment and the full-width footer.
+Paragraph orphan checks supplement the
+heading tests. Record commands, commits, images and unresolved
+issues in the draft PR. Images may be attached to that PR; keep raw screenshots
+out of source history.
 
 The owner approves the rendered screens of a new design before the merge: a
 page that gets another structure, look or message. An independent review and
@@ -1733,7 +1648,8 @@ homepage, trial path, documentation navigation, examples and version entry
 pages. These are the sessions' working procedures; they do not change the
 repository's authorization, security, review or merge rules.
 
-**Choose the references for the job.** The middleware survey in #954
+**Choose the references for the job.** The middleware survey in
+`docs/proposals/archive/site-middleware-oss.md`
 records the homepage and documentation patterns it observed. "Reference observations" in
 this file records the references for the current design. When a
 change needs more, inspect real desktop and mobile pages, recording the URL, date,
@@ -1769,9 +1685,7 @@ assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
 
-**Read a continuous section, including temporary states.** The reading-order
-correction of 2026-12-08 in this file supersedes the earlier paired
-heading/description and code columns. Follow heading, explanation,
+**Read a continuous section, including temporary states.** Follow heading, explanation,
 configuration, handler and sources without horizontal jumps. Review the gap
 between two complete examples: it must separate examples more clearly than
 it separates an explanation from its code. Click copy and inspect the success
@@ -1779,7 +1693,8 @@ message while it is visible, then after it disappears, with normal and enlarged
 text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
 
 **Inspect the complete journey.** Follow the home page into installation
-and the documentation. Check the v2 entry when affected. Current entry
+and the documentation, find the stable release and a reference, and say which
+example is being read and which follows. Check the v2 entry when affected. Current entry
 pages must describe current use; do not lead with an old wiki introduction or
 historical benchmark. Preserve useful historical references and contracts when
 moving old material. Group navigation by reader task, with a clear destination
@@ -1823,8 +1738,7 @@ engines (a small phone, a phone without the bars of its browser, one on
 its side, tablets both ways, a small window of a computer, half of a large
 screen and all of it), because a word that is in its place in one window can lie
 on the machine in another. `check-home-film.mjs` reads the contrast of its words
-in eight windows. The mobile
-pattern is 402px since the replacement of Starlight (#713). The content area has
+in eight windows. The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
 prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
@@ -1898,30 +1812,26 @@ or fix the layout when the answer is none.
 ## Reference observations
 
 The middleware survey of 2026-12-08 is in
-`docs/proposals/archive/site-middleware-oss.md`. This rebuild also inspected
-[the existing site](https://ngx.mruby.org/ja/),
+`docs/proposals/archive/site-middleware-oss.md`.
 [Varnish](https://varnish.org/) and [H2O](https://h2o.examp1e.net/)
-in actual desktop and phone browsers on that date. Varnish gives direct
+were read in desktop and phone browsers on that date. Varnish gives direct
 installation and documentation actions, then working configuration; H2O
 links features directly to reference material. Adopt these task-to-source
 relationships and stacked mobile reading order, not their visual assets,
 old benchmark charts or distinct decoration.
 
 WCAG 2.2, JLREQ and UAX #14 guide contrast, focus and Japanese wrapping.
-The previous trace signature, steel/Schibsted/Geist presentation, hero
-copy, ordering and unequal prose/code widths are superseded by this file.
 
-### A home page of pictures, 2026-12-24
+### Home pages of pictures
 
 Twenty-six public sites of infrastructure software, documentation and agent
-tools were read on this date at 1440px and 402px. What the present home page
+tools were read on 2026-12-24 at 1440px and 402px. What the present home page
 takes from them:
 
 - A title that names the kind of software is understood without a picture
   ([Agent Router](https://theagentrouter.ai/), [Hono](https://hono.dev/)); a
-  title that names a benefit is not, even with one. So the title still says
-  what the software is. Since 2026-12-26 it is "An AI gateway inside nginx,
-  scripted in Ruby".
+  title that names a benefit is not, even with one. So the title says
+  what the software is.
 - A drawing with the way in, the software in the middle and the ways out is
   understood ([agentgateway](https://agentgateway.dev/),
   [NATS](https://nats.io/)). NATS draws it in SVG of a few kilobytes that
@@ -1936,12 +1846,11 @@ takes from them:
 Not taken: repeating motion, a recorded terminal, logos of other companies,
 and an instruction to the agent inside the documents.
 
-### One machine instead of line drawings, 2026-12-26
+### A painted machine instead of a drawing
 
-The line drawings were compared with the first screens of the sites above.
-Every one of these sites explains itself with boxes, lines and a dark or white
+Every one of the sites above explains itself with boxes, lines and a dark or white
 ground, so another drawing of that kind could not be told from them, however
-clear it was. A painted engine with a ruby at its center can: it carries the
+clear it is. A painted engine with a ruby at its center can: it carries the
 two names in one picture, engine x and Ruby, and gives a reason to go down.
 Taken from the painting of scale models: a dark metallic main color with gold
 and one candy red, panel lines, small technical markings that name real
@@ -1950,45 +1859,15 @@ parts, and the light of a studio.
 Not taken: parts, emblems or names of existing models and makers, a video, a
 library for 3D, and a page that takes over the scrolling.
 
-### Reading-order correction, 2026-12-08
+### Reading order in other sites
 
-The deployed overview was difficult to read: headings and
-paragraphs were disconnected, example reading order was unclear, repeated
-rows left large gaps, and copy feedback shifted the code. The earlier
-acceptance emphasized aligned outer edges, absence of overflow and copied
-bytes; it missed semantic proximity and the transient success state. The
-reading column and interaction checks above replace those insufficient
-criteria, while retaining the checks for links, accessibility and source
-correctness.
-
-[Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy) was
-read at 1440px and 402px on 2026-12-08. Its subheadings sit directly above
+[Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy),
+read on 2026-12-08 at 1440px and 402px, has its subheadings directly above
 their explanations, with one shared configuration example. Adopt that
 proximity, not its animated/hover-dependent code treatment or large visual
-separators. The owner-provided article reference was also rendered at both
-widths; its continuous reading axis and spacing determine this correction.
-The supplied article text and personal screenshots are not site assets.
+separators.
 
 [Traefik's service guide](https://doc.traefik.io/traefik/expose/overview/)
-and [Agent Router](https://theagentrouter.ai/) were examined through their
-public HTML and CSS on that date. Their task-specific guide destinations
-support separating navigation from running explanations. They were not
-claimed as in-app browser visual reviews.
-
-### Short homepage and visible content groups, 2026-12-08
-
-The next reading review found that the release panel still separated its
-labels and links, every link carried the same strong underline, and the
-long page mixed an overview with detailed build and code tutorials. The
-owner also could not tell the whole structure, current position or what
-would come next while reading. The earlier acceptance checked example
-order but missed the complete page and its metadata/directory regions.
-
-That homepage kept the direction, current capabilities, one quick
-start and grouped document destinations, until 2026-12-24. Detailed
-examples live in `docs/guides/proxy-examples.md` and its Japanese
-translation. The common site axis replaced the earlier centered-home rules.
-Reviewers must read the full home-to-guide journey, find the stable release
-and a reference without scanning an undifferentiated list, and identify
-which example they are reading and which follows. Review all three
-viewport widths in both themes; machine checks do not establish this alone.
+and [Agent Router](https://theagentrouter.ai/) have task-specific guide
+destinations, which separate navigation from running explanations (read on
+2026-12-08 in their public HTML and CSS, not in a browser).

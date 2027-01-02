@@ -9,12 +9,10 @@ procedure for site work, [Site design acceptance](DESIGN.md#site-design-acceptan
 "The site" in [AGENTS.md](../AGENTS.md#the-site) gives the commands, the
 generator's details and what each check script checks.
 
-The site was planned and decided in the site proposal, archived as
-[`docs/proposals/archive/site.md`](../docs/proposals/archive/site.md)
-once its steps were done. The archive keeps the history: the state of the
-old site, the tools compared, the steps and their pull requests, the dated
-iterations of the home page, and the sources read. Where a rule below
-comes from a decision of that proposal, the reason is given with the rule.
+The archived site proposal,
+[`docs/proposals/archive/site.md`](../docs/proposals/archive/site.md),
+has the tools compared and the sources read. Where a rule below
+comes from a decision, the reason is given with the rule.
 
 ## Purpose and readers
 
@@ -52,8 +50,7 @@ English is primary and Japanese is a translation (decision 9 in
 
 Japanese pages have the same paths under `/ja/`. `docs/proposals/` stays
 on GitHub only. The site has no page that compares ngx_mruby with njs or
-OpenResty, and no place for an introduction video until one exists
-(decided on 2026-10-15).
+OpenResty, and no place for an introduction video until one exists.
 
 | Path | One line | Built from |
 |---|---|---|
@@ -107,8 +104,7 @@ OpenResty, and no place for an introduction video until one exists
   nginx.org and njs mark the version that introduced each directive.
 - Japanese pages live under `/ja/`, from `docs/ja/<path>.md`. Every page
   written by hand is translated into Japanese; the reference generated
-  from `src/` stays in English under `/ja/` with a notice (decided on
-  2026-10-15). The handoff page follows the same policy:
+  from `src/` stays in English under `/ja/` with a notice. The handoff page follows the same policy:
   `/ja/contributing/handoff/` shows the English text of `docs/HANDOFF.md`
   with a Japanese notice, as the generated reference does. An untranslated
   page shows the English text with the site’s fallback notice.
@@ -118,7 +114,7 @@ OpenResty, and no place for an introduction video until one exists
   Search Central). Search keeps one index per version and language.
 - Japanese copy has no space typed between Japanese and Latin characters;
   `text-autospace` in the site stylesheet adds the gap. No em dashes or emoji; parentheses only for identifiers and
-  first uses of abbreviations (owner's practice).
+  first uses of abbreviations.
 
 ### Search and sharing
 
@@ -137,7 +133,7 @@ duplicate policy, and the error page stays out of search.
 
 ## Diagrams and samples
 
-The site carries many diagrams and samples (decided on 2026-10-15),
+The site carries many diagrams and samples,
 especially for the content towards v3. This section describes which
 diagrams there are, how they are drawn, the samples, and how both are kept
 true.
@@ -152,27 +148,22 @@ Each diagram names the source it describes, at `next` 73fc9098f
 | Request phases | nginx's HTTP phases in order; in which of them ngx_mruby runs a handler from a file and an inline one (post-read, server rewrite, rewrite, access, content, log); `mruby_set` inside the rewrite module's script; where the header and body filters and the SSL handshake handler come; the directive for each; and, for TCP and UDP, the one stream handler | `src/http/ngx_http_mruby_module.c` lines 635 to 718 (`ngx_http_mruby_handler_init`), 1453 to 1525 (`mruby_set` through `ndk_set_var`), 428 (the certificate callback); `src/stream/ngx_stream_mruby_module.c` line 760 (`NGX_STREAM_ACCESS_PHASE`); the `ngx_http_phases` list of nginx 1.31.6 | Concepts: phases |
 | Filter chain | ngx_mruby's header filter and body filter in nginx's two filter chains, after nginx's not-modified header filter and its range and copy body filters and before the filters of nginx's other modules; what each receives; that the body filter reads a response of known length as one buffer and passes a response without `Content-Length` on unread | `src/http/ngx_http_mruby_module.c` lines 1666 to 1676, 1824 to 1844 | Concepts: phases; Reference: directives |
 | Non-blocking wait | `Nginx::Async.sleep` in a handler: the handler's fiber yields, a timer goes into nginx's event loop, the worker serves other connections, and the timer's handler resumes the fiber | `src/http/ngx_http_mruby_async.c` lines 356 to 403 (`ngx_mrb_async_sleep`), 309 to 341 (`ngx_mrb_timer_handler`), 240 to 307 (`ngx_mrb_post_fiber`), 186 to 238 (`ngx_mrb_run_fiber`) | Concepts: async |
-| One `mrb_state` per worker | the `mrb_state` that nginx opens for an `http {}` block while it reads the configuration; the copy that each worker has after the fork; `mruby_init_worker` and `mruby_exit_worker`; what persists in a worker between requests (globals, constants, methods, classes); that only `mrb->exc` is cleared; that workers share nothing in Ruby, except the shared dictionary of v3 (`mruby_shared_dict`, #898) | `src/http/ngx_http_mruby_module.c` lines 999 to 1023 (`mrb_open`), 724 to 727 (`ngx_mrb_state_clean`), 601 to 633 (worker start and exit) | Concepts: lifetimes |
+| One `mrb_state` per worker | the `mrb_state` that nginx opens for an `http {}` block while it reads the configuration; the copy that each worker has after the fork; `mruby_init_worker` and `mruby_exit_worker`; what persists in a worker between requests (globals, constants, methods, classes); that only `mrb->exc` is cleared; that workers share nothing in Ruby, except the shared dictionary of v3 (`mruby_shared_dict`) | `src/http/ngx_http_mruby_module.c` lines 999 to 1023 (`mrb_open`), 724 to 727 (`ngx_mrb_state_clean`), 601 to 633 (worker start and exit) | Concepts: lifetimes |
 | Build layout | `build_config.rb` and mruby's `rake` producing `libmruby.a`; `./configure` writing `config` and `Makefile` from `config.in` and `Makefile.in`; nginx's `--add-module` or `--add-dynamic-module` producing a static binary or one module file that holds `ngx_http_mruby_module`, `ngx_stream_mruby_module` and ngx_mruby's upstream keepalive module; where `ngx_devel_kit` comes in | `config.in` lines 1 to 81 (the dynamic and the static branch, and `have=NDK_SET_VAR` for `ngx_devel_kit`), `Makefile.in` lines 27 to 28, 103 (nginx's configure with `--add-module=$(NDK_ROOT)`) and 118, `configure.in` lines 190 to 194 (`NDK_ROOT`), `build.sh`, `build_config.rb` | Reference: build |
 | Agent proxy: the request (v3) | a client request through the server rewrite handler (the client key; 401 with a JSON body before any upstream), the access handler (the `model` of the body, the allowlist and the budget; 403 and 429; the upstream and the provider credential), and `proxy_pass` with the `Host` and SNI of the chosen provider; on an upstream 529, `error_page 529 = @name` to the location of another provider | [v3-plan, "Agent proxy: the v3 use case"](../docs/proposals/v3-plan.md#agent-proxy-the-v3-use-case); for what exists today, `test/conf/conf.d/60-agent-proxy.conf` and `test/t/cases/agent_proxy.rb` | Guides: agent proxy |
-| Agent proxy: the streamed response (v3) | the provider's server-sent events relayed to the client byte for byte as they arrive; the event filter framing events in C and calling Ruby once per listed event; the usage read from `message_start` and `message_delta`, or from the terminal `response.*` event; the counters of the shared dictionary charged when the response ends or is cut; the log handlers before `access_log`; the first-byte deadline and `proxy_read_timeout` as the idle timeout | the same section of the plan, its feature rows 7a to 7c, of which 7a and 7c exist on `next` | Guides: agent proxy |
+| Agent proxy: the streamed response (v3) | the provider's server-sent events relayed to the client byte for byte as they arrive; the event filter framing events in C and calling Ruby once per listed event; the usage read from `message_start` and `message_delta`, or from the terminal `response.*` event; the counters of the shared dictionary charged when the response ends or is cut; the log handlers before `access_log`; the first-byte deadline and `proxy_read_timeout` as the idle timeout | the same section of the plan | Guides: agent proxy |
 | Agent proxy: the endpoints (v3) | what the proxy answers itself (`GET /v1/models` from the client's allowlist; its own 401, 403, 429 and 504), what it passes through unchanged (`POST /v1/messages`, `POST /v1/responses`, their streams, upstream errors with their bodies), and that it refuses `Upgrade` | the same section of the plan, "Protocol scope" | Guides: agent proxy |
 
-The three agent proxy diagrams show v3 features of which some are not merged
-yet. Until v3.0.0 they carry the label "New in v3, in development" and sit
-under the banner of [Versions and languages](#versions-and-languages). Each
-element says whether it exists today
-(the recipes of `test/t/cases/agent_proxy.rb`, or the case that the element
-names) or which step of the plan adds it (7b to 7e), with the symbols of the
-owner's practice: a filled circle for what exists, a dashed ring for a
-later step, and a legend beside the diagram. The pictures of the home page
+The three agent proxy diagrams show v3 features.
+Until v3.0.0 they carry the label "New in v3, in development" and sit
+under the banner of [Versions and languages](#versions-and-languages). Every
+element exists on `next`, so they have no status symbols and no legend. A diagram
+with a step that is not built marks what exists with a filled circle and that step
+with a dashed ring, with a legend beside the diagram. The pictures of the home page
 need no legend and have other rules ([The pictures of the home
-page](DESIGN.md#the-pictures-of-the-home-page)). No element is at the next step, so
-none has the ring of that step. They describe the plan until the features
-merge, and then the source lines.
+page](DESIGN.md#the-pictures-of-the-home-page)).
 
-**Tool: labels in HTML, lines and symbols in SVG, as the owner's sites draw
-their figures.** Each diagram has two parts:
+**Tool: labels in HTML, lines and symbols in SVG.** Each diagram has two parts:
 
 - The drawing, `site/src/diagrams/<name>.svg`: lines, boxes, arrows and
   symbols only, with classes that refer to the tokens and no `<text>`
@@ -200,11 +191,7 @@ three ways compared:
 | Japanese labels | from the Japanese page itself | a second file per language | a second source per language |
 | On GitHub | the block reads as a list of its labels; the drawing is not shown | shown as an image | rendered |
 
-The site uses the first way. It is the owner's practice: the corporate
-site's design document sets figure text in HTML and draws only lines and
-symbols in SVG, the corporate site's diagram components and the landing
-page's figure components contain no SVG `<text>` element, and the profile
-site's charts are HTML and CSS. Its cost is a small layout per
+The site uses the first way. Its cost is a small layout per
 diagram and arrangement, and that GitHub shows the label list instead of
 the picture; the facts of each diagram are also in the text (below), so
 `docs/` reads completely on GitHub. Mermaid becomes the tool if the
@@ -216,13 +203,13 @@ its own translation. The generator stops the build when the Japanese
 block lacks a key of the English block or has one that the English block
 does not have. Until a page is translated, the site's fallback route shows the
 English page, labels included. Japanese labels wrap by phrase with `<wbr>`
-and `keep-all`, as the corporate site's figure text does. The checks of the
+and `keep-all`. The checks of the
 Japanese pages (`check-japanese.mjs`, `check-japanese-lines.mjs`) check
 that every diagram on `/ja/` takes its labels from `docs/ja/` and that no
 label overflows its place in the two patterns of
 [Site design acceptance](DESIGN.md#site-design-acceptance) (402 and 1440 px).
 
-**Drawing rules**, after the owner's practice:
+**Drawing rules:**
 
 - Boxes and lines in `border-strong`, strokes of 1.5 to 2 px with round
   caps and `vector-effect: non-scaling-stroke`, so that lines keep their
@@ -232,10 +219,10 @@ label overflows its place in the two patterns of
 - A line joins two elements only where the diagram states a relation
   between them, such as an order or a flow. A diagram of kinds, such as
   the agent proxy endpoints, draws no line between its items, in either
-  arrangement (chosen after the review of #622).
+  arrangement.
 - Labels are short HTML text at 14 or 15 px (the caption and navigation
   sizes of [Color and typography](DESIGN.md#color-and-typography) in
-  `DESIGN.md`), where the owner's figures go down to 13 px; details go into
+  `DESIGN.md`); details go into
   the text around the diagram.
 - A diagram fits one screen at 402 by 664 and at 1440 by 900 px, so that the
   reader sees it whole, and takes a vertical arrangement below 640 px
@@ -243,13 +230,13 @@ label overflows its place in the two patterns of
 - Each diagram has a caption that says what it shows, and the facts it
   shows are also in the text or a table (WCAG 1.1.1). The figure's
   `aria-label` says what the diagram shows, and the drawing is hidden from
-  screen readers, as on the corporate site.
+  screen readers.
 
 **Keeping them true.** Under a diagram's caption, a note gives the source
 it describes and when: a lead line with the commit and its date, then one
 item per file with its lines, for example "`src/http/ngx_http_mruby_module.c`
 lines 635 to 718", at the caption size of 14 px, so that the Japanese
-caption stays readable at narrow widths (the review of 2026-10-29). A
+caption stays readable at narrow widths. A
 check (`check-diagrams.mjs`) reads these lines: it
 fails when a named file or line range no longer exists, and lists in the
 run summary every diagram whose lines changed since its commit
@@ -324,11 +311,10 @@ label "New in v3, in development".
 
 ### The home page example
 
-The site has no live endpoint (decided on 2026-10-15): what a page
+The site has no live endpoint: what a page
 shows of a response is what CI compares, with the date of the last change
 to those files. Performance appears only as measurements of the perf lane
-with their date and method, never on the home page; the 2014 benchmark and
-its TechEmpower link are gone (decided on 2026-10-15). The home page holds
+with their date and method, never on the home page. The home page holds
 no sample. It shows in pictures what one Ruby file of the test suite does,
 `test/html/home_gateway.rb` ([The pictures of the home
 page](DESIGN.md#the-pictures-of-the-home-page)), and hands over texts with which a
@@ -340,22 +326,12 @@ in `docs/guides/proxy-examples.md`. A new guide is linked from the
 documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
 home page.
 
-The example of the first home page of the rebuilt site remains a test of
-a content handler, written the way
-[docs/test](../docs/test/README.md#add-a-test-as-a-fragment-and-a-case-file)
-describes: a `server {}` in `test/conf/conf.d/` on a port of its own,
-its Ruby script in `test/html/`, and a case in `test/t/cases/` that
-compares the whole response body, and the headers the page showed, with a
-file of expected output next to the script
-(`test/t/cases/home_example.rb`, `test/conf/conf.d/70-home-example.conf`).
-The generator copied the configuration, the script and that file into the
-home page, so the page showed what `test.sh` checks, with the date of the
-last commit to those files. No page shows this example now: #668
-(2026-10-30) put a sample of the agent proxy in its place.
+`test/t/cases/home_example.rb` is a test of a content handler, with its
+server in `test/conf/conf.d/70-home-example.conf`. No page shows it.
 
 ## Complete API names in search
 
-Adopted on 2026-10-30. Pagefind 1.5.2 segments Japanese body text and browser queries differently
+Pagefind 1.5.2 segments Japanese body text and browser queries differently
 for names such as `mruby_content_handler`. A successful search for an
 unrelated prefix is not evidence that the reference is reachable. The
 canonical-page generator therefore derives a deduplicated identifier list
@@ -457,9 +433,7 @@ push to `next`.
   checks that need no browser, and uploads the result. The deploy job runs
   `actions/deploy-pages` (v5.0.1) with `pages: write` and
   `id-token: write`, one deployment at a time, and only when `github.ref`
-  is `refs/heads/next`; actions are pinned by commit SHA (Pillar G). A
-  deployment from `next` is refused before the settings below, so the
-  deploy job came after them.
+  is `refs/heads/next`; actions are pinned by commit SHA.
 - **A change to `docs/` on `master`.** `.github/workflows/site-dispatch.yml`
   on `master`, on every push (not filtered by path, for the reason above:
   the v2 pages link to files outside `docs/`), calls
@@ -469,10 +443,10 @@ push to `next`.
   `repository_dispatch` would run on the default branch, where setting 2
   refuses the deployment; a `workflow_dispatch` runs on the ref it names.
   GitHub's documentation allows that once the workflow has run, as
-  `site.yml` has on `next` since its first version, but also says that the
+  `site.yml` has on `next`, but also says that the
   workflow must be on the default branch (appendix B of the
   [archived proposal](../docs/proposals/archive/site.md) quotes both). A
-  run on 2026-10-30 settled it (#656): with `actions: write` the job's
+  run on 2026-10-30 showed that it need not be: with `actions: write` the job's
   token started `site.yml` on `next`, which was not on `master`; with
   `actions: read` GitHub refused the dispatch with HTTP 403. No token or
   `site.yml` on `master` is needed. `site-dispatch.yml` triggers only for
@@ -515,15 +489,10 @@ push to `next`.
   still a branch would let a deployment from `next` replace the live site
   early.
 - **The Google verification file.** `googleba3435e4002729b6.html`, the
-  Google site verification file of the old site (added on 2014-03-08), is
-  kept in `site/public/` (decided on 2026-10-15).
-- **No analytics.** The site launched without analytics (decided on
-  2026-10-15); the old site loaded Google Analytics `ga.js` with a
-  Universal Analytics property, whose hits Google stopped processing on
-  2023-07-01.
+  Google site verification file, is kept in `site/public/`.
+- **No analytics.** The site has none.
 - **Discussions and the wiki.** GitHub Discussions are on and linked from
-  Contributing, and the wiki is off after the launch (decided on
-  2026-10-15).
+  Contributing, and the wiki is off.
 - **Previews.** GitHub Pages has no public per-pull-request preview:
   `actions/deploy-pages` calls its `preview` input "only in alpha currently
   and is not available to the public". The author of a pull request that
