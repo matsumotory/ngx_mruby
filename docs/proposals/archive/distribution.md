@@ -7,9 +7,9 @@ suite with NDK loaded as a module. The point of 2.4 that this document left
 unverified was checked there first: on 2026-12-06, ngx_mruby with NDK
 loaded as a dynamic module passed `nginx -t` and answered from
 `mruby_content_handler_code` and `mruby_set_code` in the official images of
-nginx 1.31.10 and 1.30.8, on Debian and Alpine. The pull request to
-`master` of section 12 (the daily rebuild) is not made yet; its state is in
-`docs/HANDOFF.md`. This is the design of step 5 of section 6 of
+nginx 1.31.10 and 1.30.8, on Debian and Alpine. The daily rebuild of
+section 12 is `.github/workflows/image-rebuilds.yml` on `master`, which
+[docs/releases/README.md](../../releases/README.md) describes. This is the design of step 5 of section 6 of
 [the plan](../v3-plan.md), distribution (Pillar D). Its seven decisions were
 adopted on 2026-12-03 (decisions 1 to 3) and 2026-12-04 (decisions 4 to 7);
 section 11 records them. Facts cite a file of this repository or a source of

@@ -267,7 +267,7 @@ describes. The generator copies the configuration, the script, the request
 and the response that the case compares into the page, with a line that names the case and the
 date of the last commit to those files. Nothing is copied by hand, and the
 generator stops the build when a referenced file or case is missing.
-`examples/<use>/` of Pillar F packages the same configuration and script
+`examples/<use>/` packages the same configuration and script
 with a `compose.yaml` for readers who want to run them, and its CI job
 compares the output with the same expected response: each
 `examples/<use>/` starts in CI and returns the output its README states.
@@ -407,8 +407,9 @@ push to `next`.
   links rewritten to site routes, links into `src/` or `test/` turned into
   GitHub URLs. It turns each diagram block into a figure with HTML
   labels around the inlined drawing, and copies each [sample](#samples) from the
-  test files that pin it. The generated reference of Pillar
-  F goes the same way. Nothing generated is committed.
+  test files that pin it. The reference that
+  [Pillar F of the v3 plan](../docs/proposals/v3-plan.md#pillar-f-documentation-site-examples-video)
+  is to generate from `src/` goes the same way. Nothing generated is committed.
 - **Why `next`, not a separate branch**: a documentation change and its
   rendering are reviewed in one pull request, and its author builds and
   checks the site with `npm run check:ci` before the review. `gh-pages` shows what a separate branch does over
