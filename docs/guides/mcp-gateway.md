@@ -158,8 +158,11 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
   decide them from the body alone, and the service keeps its own handling
   of `Mcp-Session-Id`.
 - The counts and the cache live in the shared memory of one nginx. Several
-  nginx servers count apart: a limit across them needs an external store,
-  which needs a non-blocking socket API that ngx_mruby does not have yet.
+  nginx servers count apart, and these parts have no limit across them. An
+  access handler can ask a service that counts for all of them, when it speaks
+  HTTP ([Call an HTTP API from a handler](http-api.md)). Counts that the servers
+  exchange, and Redis without blocking the worker, are
+  [designed and not built](../proposals/worker-timers.md).
 - The windows of a limit are fixed and end on the hour (or on the minute,
   for a window of 60 seconds): a principal can send up to twice the limit
   around the end of a window.

@@ -174,11 +174,14 @@ read the usage of a streamed answer and a log handler put it into variables
 that `ngx_otel_module` sends as attributes of the request's span; a test checks
 the span that a collector gets.
 
-For events that Ruby collects and sends itself, the planned exporter uses a bounded worker queue and a worker timer over a
-non-blocking transport. Define overflow, sampling, shutdown and delivery-failure
-behavior before implementing it. Metrics may be dropped with a counter; an
-audit trail that requires durable delivery needs a separate explicit contract.
-Neither path should quietly turn collector failure into a stalled response.
+Events that Ruby collects and sends itself are
+[designed and not built](../proposals/worker-timers.md): the log handler puts them
+into a bounded queue of its worker, and a timer of the worker sends the queue to
+an HTTP collector while the worker serves its requests. The design says what
+happens when the queue is full, at a reload and a shutdown, and when the collector
+fails: lost events are counted, except after a crash of the worker, and no
+response waits for the collector. An event can arrive twice, so an audit trail
+that requires durable delivery needs a separate explicit contract.
 
 Semantic caching is a separate request-time decision, not a log-phase feature.
 An external service owns embedding, similarity search and cached answers; the
