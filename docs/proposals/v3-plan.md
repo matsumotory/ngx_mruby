@@ -603,9 +603,9 @@ done. What the others have left:
     the boundary. Application orchestration and domain decisions remain
     with the application and its services.
 19. The stable v3.0.0 **follows a release candidate without a reported
-    defect that blocks the release**. The fix of such a defect, and an update
-    that changes the binary, lead to a new release candidate, so that they
-    reach users in one before the stable tag. No date and no period is set:
+    defect that blocks the release**. The fix of such a defect, and a move
+    to another version of nginx or mruby, lead to a new release candidate, so
+    that they reach users in one before the stable tag. No date and no period is set:
     when v3.0.0 is released is decided at that time, from the state of
     the last release candidate and the reports against it. "Decisions on the
     promotion" in [docs/DEVELOPMENT.md](../DEVELOPMENT.md#decisions-on-the-promotion)
