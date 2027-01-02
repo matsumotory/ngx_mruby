@@ -257,7 +257,7 @@ this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Worker timers whose code can wait, and Redis as an nginx upstream ([worker-timers.md](worker-timers.md)). A timer of each worker calls HTTP services with `sub_request`, and Redis comes as an upstream protocol on the same wait, so nginx keeps the connections. There is no general socket API: every use of the ledger speaks HTTP or can use Redis, and the design names the condition under which one is looked at again. mruby-redis, which blocks its worker, stays in the default build, pinned in `build_config.rb.lock`. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry), [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache). | additive | 3.5 |
+| Worker timers whose code can wait, and Redis as an nginx upstream, which is the first of them ([worker-timers.md](worker-timers.md), section 9). A timer of each worker calls HTTP services with `sub_request`, and Redis comes as an upstream protocol on the same wait, so nginx keeps the connections. There is no general socket API: every use of the ledger speaks HTTP or can use Redis, and the design names the condition under which one is looked at again. mruby-redis, which blocks its worker, stays in the default build, pinned in `build_config.rb.lock`. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry), [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache). | additive | 3.5 |
 | `Nginx::SSL`: keep for lookups nginx variables cannot express (external stores, tenant logic, ECH outer SNI); chain with nginx's own `cert_cb` or reject the combination at config time; add an in-process certificate cache with TTL; verify behaviour under ECH. | additive; behavior where the combination is rejected | 3.1, 3.4 |
 | Read-only TLS facts for Ruby (`$ssl_curve`, ECH status, protocol). | additive | 3.4 |
 | stream: `preread` and `content` phase handlers, variables, SNI-based routing; stream APIs share their implementation with HTTP through the common layer. | additive / behavior | |
@@ -463,9 +463,9 @@ item 11 of section 7 how long it is supported.
 Priority: stability, performance and current dependencies come before new
 capabilities. New
 capabilities (Pillar C) are taken up where users ask for them and where the
-agent proxy, the v3 use case (section 7, item 12), needs them; the
-Redis connection pool is the one item with a demonstrated
-demand from users.
+agent proxy, the v3 use case (section 7, item 12), needs them; Redis
+without blocking the worker, over connections that nginx keeps, is the one item
+with a demonstrated demand from users.
 
 Steps 1 (the CI of pull requests), 3 (the runtime), 4 (the core), 5 (the
 distribution) and 9 (the AI gateway capabilities of item 20 of section 7) are
@@ -484,9 +484,10 @@ done. What the others have left:
   - of part (b), the JSON body read and the SSE event filter: the C-side
     measures of named JSON fields, the count of text-delta characters, and the
     Ruby share of the event filter at its target (section 8);
-  - part (d): worker timers, waits in them, budgets shared across hosts, and
-    Redis as an nginx upstream. The design and the order of the pull requests are
-    in [worker-timers.md](worker-timers.md). The code is for v3.1 (item 16 of
+  - part (d): Redis as an nginx upstream, which comes first because users have
+    asked for it and it needs only the wait that handlers have; beside it, worker
+    timers, waits in them, and budgets shared across hosts. The design and what
+    each pull request needs are in [worker-timers.md](worker-timers.md). The code is for v3.1 (item 16 of
     section 7), and until it lands the reference proxy keeps its budgets in the
     shared dictionary of one host.
 - Step 8, **capabilities on demand** (Pillar C, the rows that step 7 does not

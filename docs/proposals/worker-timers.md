@@ -467,16 +467,20 @@ reference, its guide and the release notes in both languages.
 | Step | Needs | What it proves |
 |---|---|---|
 | The budget periods of the reference proxy follow the clock | nothing | B5 on one host, and the time that is left in `retry-after` |
+| `mruby_redis_pass` and `Nginx::Async::Redis` | the promotion | R1 to R12 but R11, and the same calls against a real Redis server |
+| TLS to Redis, with the certificate checked by default | Redis | For a wrong name or an unknown issuer, the server gets no command |
 | `mruby_worker_timer` | the promotion | T1 to T8; useful alone, to read a file again or to write counters out |
-| Waits in a timer | the timers | W1 to W17. If they cannot pass, the way out is a small HTTP client in C, and the timers stay |
+| Waits in a timer | the timers | W1 to W17. If they cannot pass, the way out is a small HTTP client in C, and the timers stay. With Redis built, R11 |
 | `final` | the waits | F1 to F6 |
 | The guide that sends events to a collector | the waits, `final` | E1 to E9 |
 | Budgets that hosts exchange | the waits, the clock periods | B1 to B7 |
-| `mruby_redis_pass` and `Nginx::Async::Redis` | the promotion; the waits only for R11 | R1 to R12, and the same calls against a real Redis server |
-| TLS to Redis, with the certificate checked by default | Redis | For a wrong name or an unknown issuer, the server gets no command |
 
-Redis needs only the waits that handlers have today, so it can come earlier when
-its demand asks for it.
+Redis comes first after the promotion, because it is the one capability that
+users have asked for ([#162](https://github.com/matsumotory/ngx_mruby/issues/162),
+[#505](https://github.com/matsumotory/ngx_mruby/issues/505)), and it needs only the
+wait that handlers have today. The timers come beside it, in the order of the
+table, and neither waits for the other: of the two, the later one brings R11, a
+timer and a handler that use Redis at once.
 
 ## 10. Sources
 
