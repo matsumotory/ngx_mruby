@@ -33,8 +33,7 @@ The test client is `test/t/client.rb`. `test.sh` runs `test/t/ngx_mruby.rb`
 and each case file with CRuby (3.0 or later, as for the build of mruby) and
 loads the client first with `ruby -r`. The client defines `HttpRequest`,
 `SimpleHttp` and `SimpleTest` with the behavior of the mrbgems
-matsumotory/mruby-httprequest, mruby-simplehttp and mruby-simpletest, which
-the tests took from the `test` build of mruby before:
+matsumotory/mruby-httprequest, mruby-simplehttp and mruby-simpletest:
 
 - Each request is HTTP/1.0 on a connection of its own, with
   `Connection: close`, `Host`, `Accept: */*` and the header names
@@ -240,13 +239,8 @@ A cancelled run of a draft reports no result. Marking a draft ready for
 review starts the run that counts, and cancels the run of the draft when
 that is still going (`cancel-in-progress`). In that cancelled run `ci-ok`
 does not run: GitHub marks it cancelled, as it marks every job of the run
-that had not finished, and a cancelled check is not a pass. The draft run
-of [#692](https://github.com/matsumotory/ngx_mruby/pull/692) shows this
-([run 41193944190](https://github.com/matsumotory/ngx_mruby/actions/runs/41193944190));
-before, `ci-ok` ran there on `always()` and failed, and the draft run of
-[#678](https://github.com/matsumotory/ngx_mruby/pull/678) left a failed
-`ci-ok (draft)` beside the passing `ci-ok` of the run that counted
-([run 41191594780](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594780)).
+that had not finished, and a cancelled check is not a pass
+([an example](https://github.com/matsumotory/ngx_mruby/actions/runs/41193944190)).
 A job that GitHub cancels before it starts keeps the expression of its
 `name` as its name, and `gh pr checks` lists a cancelled check as `fail`;
 neither is the `ci-ok` of the run that counts.
@@ -286,9 +280,8 @@ and the checks that "Branches and pull requests" keeps in CI with their
 reason: one, CodeQL ([CodeQL](#codeql)). The check of the published text
 also runs in CI, on each edit of the title or the body, which are on
 GitHub and not in the commits ([Public text](#public-text)). A failure is then found before the push that
-would show it in CI, and when a run fails for a reason of the runner (on
-#796, three attempts stopped in the step `install`, where the runner
-could not resolve its package mirror), the local result of the same
+would show it in CI, and when a run fails for a reason of the runner (a
+package mirror that it cannot resolve, for example), the local result of the same
 check shows whether the code is at fault. Before marking a pull request
 ready, its author runs the local commands of the checks that the change
 touches: `sh test/check_added_files.sh` and `python3
@@ -301,14 +294,13 @@ valgrind, as the four standard cells run it (this file describes them;
 check that can run locally is not left to CI. The run of a ready pull request runs only the jobs that the
 change needs (the tables below) and finishes in about fifteen minutes. On
 2026-10-31, a cell of the build matrix took 6 to 14 minutes, and the run of
-`test.yml` with the whole matrix for #678 took 15 minutes from its start to
+`test.yml` with the whole matrix took 15 minutes from its start to
 its end
 ([run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)).
 The jobs under valgrind take longer ([valgrind in CI](#valgrind-in-ci)), and so
-does `perf`: 32 min 47 s in December 2026
-([run 51503678082](https://github.com/matsumotory/ngx_mruby/actions/runs/51503678082)).
-Two of its scenarios send fewer requests since then, which by estimate leaves
-about 25 minutes.
+does `perf`: 30 and 23 minutes in two runs of 2026-12-28 and 2026-12-29
+([run 52380304899](https://github.com/matsumotory/ngx_mruby/actions/runs/52380304899),
+[run 52428783004](https://github.com/matsumotory/ngx_mruby/actions/runs/52428783004)).
 A proposal to add a check to CI says whether it can run locally, why CI
 needs it, and how many minutes it adds to the run.
 
@@ -895,7 +887,7 @@ that are not on the action's repository), and fails on any finding. The
 vendored `mruby/` tree has workflows of its own, which ngx_mruby does not
 run; they are not audited. The version of zizmor is pinned in the workflow
 (`version:`): Dependabot updates the pin of the action but not that input.
-Since 2026-12-26, the settings of the repository also require a full commit
+The settings of the repository also require a full commit
 SHA in every `uses:` of an action, those inside an action that a workflow
 uses included, and GitHub fails a run that names an action by a tag or a
 branch.
@@ -1304,9 +1296,7 @@ the script above measured the time until all ports accepted connections:
 In CI, a cell under valgrind (nginx 1.28.3 on an x86_64 runner) was still
 reading the configuration 10 seconds after the start: valgrind's report at
 the SIGTERM of `test.sh` shows nginx inside `ngx_conf_parse()`
-([the run](https://github.com/matsumotory/ngx_mruby/actions/runs/37181065564),
-reported in
-[#564](https://github.com/matsumotory/ngx_mruby/pull/564#issuecomment-5977252444)).
+([the run](https://github.com/matsumotory/ngx_mruby/actions/runs/37181065564)).
 The time is longer on a loaded CI runner, under valgrind (here more than 20
 times the time without it), with the sanitizer build (not measured here) and
 with more configuration to read. 60 seconds is 6 times the 10 seconds of
@@ -1423,8 +1413,7 @@ with 11 CPUs:
   (`timer=-1`), and delivered SIGTERM there. nginx logged `signal 15
   (SIGTERM) received from ..., exiting` and then `epoll timer: -1`, and
   still ran 10 seconds later. A second SIGTERM ended it within 0.1 seconds.
-  This is the state of the run of `test.sh` at `7926f72`
-  ([#600](https://github.com/matsumotory/ngx_mruby/pull/600)), where nginx
+  A run of `test.sh` has met this state: nginx
   logged the SIGTERM and stayed in `epoll_wait()` for 20 minutes.
 
 ### Ports
@@ -1944,7 +1933,7 @@ cell. Which cells run nginx under valgrind depends on the run:
   run of `test.yml` every day at 18:23 UTC (03:23 JST), waits for it, and
   fails when it fails. GitHub runs a schedule only from the workflow file
   on the default branch, `master`, so the copy of the file on `master`
-  (#674) starts the runs on `master` and on `next`. Pull requests do not
+  starts the runs on `master` and on `next`. Pull requests do not
   start it: a change of `test.yml` or `test/valgrind.supp` runs the cell
   under valgrind in its own run, and every cell under valgrind waits for
   the next night, or for "Run workflow" of `valgrind-nightly.yml` or of
@@ -1953,28 +1942,26 @@ cell. Which cells run nginx under valgrind depends on the run:
   run starts](#which-jobs-a-run-starts)).
 
 Under valgrind, the time of a cell is mostly that of the suite, and grows with
-it. On 2026-12-23, the cell took 59 minutes and 51 seconds of the 60 of
-`timeout-minutes`, 54 of them for the case files (run
+it. The cell runs as three jobs, because fewer come too near the 60 minutes of
+`timeout-minutes`: on 2026-12-23 the whole cell took 59 minutes 51 seconds in one
+job (run
 [51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)),
-and became two jobs. On 2026-12-27, the first of the two jobs reached the 60
-minutes and the second took 37 (run
-[52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)),
-and in the nightly run of 2026-12-26, two of the 20 jobs under valgrind reached
-them (run
-[51989598969](https://github.com/matsumotory/ngx_mruby/actions/runs/51989598969)).
-So the cell runs as three jobs. What a job does before the tests (it builds
-OpenSSL, mruby and nginx) took 3 to 10 minutes in the last two of these runs,
+and on 2026-12-27 the first of two jobs reached the limit (run
+[52143310207](https://github.com/matsumotory/ngx_mruby/actions/runs/52143310207)).
+What a job does before the tests (it builds
+OpenSSL, mruby and nginx) took 3 to 10 minutes in runs of 2026-12-26 and 2026-12-27,
 and the build of `ngx_otel_module` 7 to 8 more in each job of the cell that has
 it ([OpenTelemetry](#opentelemetry)).
 
 `event_change.rb` and `mcp_checks.rb`, the two longest cases, send fewer requests
-under valgrind since then ([Testing](#testing)): in an ubuntu:22.04 container on
-linux/arm64, `event_change.rb` took 582 seconds instead of 1133, and
-`mcp_checks.rb` 434 instead of 534. By the weights of `test/t/cases/_part.rb`,
+under valgrind ([Testing](#testing)): in an ubuntu:22.04 container on
+linux/arm64, `event_change.rb` took 582 seconds (1133 with all of its requests), and
+`mcp_checks.rb` 434 (534). By the weights of `test/t/cases/_part.rb`,
 the tests of each job take 29 minutes. The runners differ in speed by a factor of
 two: over the ten jobs of part 2/2 of the nightly run
 [51829159893](https://github.com/matsumotory/ngx_mruby/actions/runs/51829159893)
-of 2026-12-25, `event_change.rb` took 677 to 1422 seconds.
+of 2026-12-25, which sent all the requests, `event_change.rb` took 677 to
+1422 seconds.
 
 A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
 nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
@@ -2082,12 +2069,12 @@ nginx 1.31.8 does not set it while `quic_bpf` is off. nginx never frees
 the connection and event arrays; a worker that ends on SIGTERM destroys the cycle
 pool that points at them and exits, and on the x86-64 runner valgrind
 reports them as definitely and indirectly lost (14,848 and 2 x 6,144
-bytes in each such worker, in the first CI run of #706), where the arm64
+bytes in each such worker), where the arm64
 container reports them as possibly lost. That entry needs the frame
 `ngx_worker_process_init`. The next one is for the same arrays of a single
 process: the nginx of `test/t/cases/hash_many_names.rb`, which also runs under
 valgrind, leaves no pointer to them on the x86-64 runner either (15,360 and
-2 x 6,144 bytes, in the first CI run of #1148). The last entry is not a leak. In the cells that build OpenSSL from
+2 x 6,144 bytes). The last entry is not a leak. In the cells that build OpenSSL from
 source, valgrind 3.18.1 reports that the ranges of a `memcpy` overlap. The
 call is the `memmove` of mruby's `mrb_float_to_str()`, for which gcc emits a
 call to `__memmove_chk`, and `memmove` allows overlapping ranges (the nightly
@@ -2532,28 +2519,23 @@ On the runner, the job took 7 minutes 38 seconds, 7 minutes 56 seconds and
 9 minutes 19 seconds from its start to its end in three runs of 2026-12-23:
 2 minutes 21 seconds to 2 minutes 45 seconds for the builds, 90 to 101
 seconds for each of the three runs of the suite, and 23 to 28 seconds for the
-packages, but 1 minute 33 seconds in the longest job. The nightly run of
-2026-12-22 made two runs of the suite, without the modules of `NGINX_MODULES`,
-and took 9 minutes 4 seconds: 4 test files ran at a time instead of 12, and a
-run took 179 seconds.
+packages, but 1 minute 33 seconds in the longest job.
 
 ### Results of nginx-tests
 
 Measured with nginx-tests at `ec44bc80c4bf`, nginx 1.31.11, gcc 11.4.0,
-OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI. Before: only
-the modules of `test.sh`, and no run with code. After: the three runs above.
+OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI
+([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459), 2026-12-23).
 
-| | Run | Test files | Passed | Failed | Skipped | Subtests run |
-|---|---|---|---|---|---|---|
-| Before ([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764), 2026-12-22) | with and without ngx_mruby, the same | 511 | 353 | 1 | 157 | 5297 |
-| After ([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
-| | `code` | 511 | 487 | 9 | 15 | 7513 |
+| Run | Test files | Passed | Failed | Skipped | Subtests run |
+|---|---|---|---|---|---|
+| `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
+| `code` | 511 | 487 | 9 | 15 | 7513 |
 
 - No test file fails with ngx_mruby only.
 - Three files fail in every run, so in nginx without ngx_mruby too:
-  `control_api.t` (subtest 79), `http_resolver.t` (11; the one failure
-  "before") and `stream_ssl_preread_protocol.t` (5). The other two were
-  skipped before. The pinned commit is older than nginx 1.31.11: at
+  `control_api.t` (subtest 79), `http_resolver.t` (11) and
+  `stream_ssl_preread_protocol.t` (5). The pinned commit is older than nginx 1.31.11: at
   nginx-tests `a4a6bbd1163e` (2026-12-22), the three pass on nginx without ngx_mruby;
   moving the pin is a row of the queue in [HANDOFF.md](../HANDOFF.md).
 - Six files failed with the code only. `known.txt` lists two of them, with
@@ -3600,9 +3582,9 @@ no other secret, and actions pinned by commit, as zizmor checks.
 storage records need the permission `artifact-metadata: write`, which a
 repository of a personal account has no use for.
 
-Both workflows exist only on `next`, and GitHub dispatches a workflow only
-after another trigger ran it once. The ready run of #926, the pull request
-that added them, was that first run.
+Both workflows exist only on `next`. GitHub dispatches a workflow that is not on
+the default branch only after another trigger ran it once, as their runs on pull
+requests do.
 
 Before a pull request that changes these files is marked ready, its author
 runs, from a checkout of the head (on macOS, the tarball in a Linux
@@ -3822,8 +3804,8 @@ one class misses for two reasons:
 
 - Two lookups that a request makes take the same entry, and then both
   miss on every request. Whether they do depends on where the ireps were
-  allocated, which can differ between two runs of the same binary. On
-  #766, the head of `stream_sleep` missed 2 lookups per TCP session in two
+  allocated, which can differ between two runs of the same binary. In one
+  comparison, the head of `stream_sleep` missed 2 lookups per TCP session in two
   runs of the `perf` job and none in a third run on the same base and head
   commits (`ea3c5996e` and `e7140ba08`): `mrb_vm_const_get` and `iv_get`
   made 671 Ir more per session, +6.05% without GC, a `FAIL` of a change
@@ -3960,7 +3942,7 @@ without GC and constant lookups, with "not judged", and from half of
 miss the constant cache of mruby, for example `const_misses 0.00/2.00
 (const_misses +2.00 per request: +671 Ir, +5.86% of base w/o GC/const, not
 judged; more constant lookups of head miss the constant cache of mruby)`
-for `stream_sleep` of the `FAIL` run on #766. When the head does not
+for `stream_sleep`. When the head does not
 clear the cache, the note shows that the addresses of the head took other
 cache entries: it does not change the verdict, and a second run is not
 needed for it. When the head clears the cache more often, or clears it
@@ -4472,11 +4454,9 @@ scenarios with an upstream by a few tenths of a percent as well; a change
 of these scenarios near `WARN` needs a second run, and the
 `non_buffered_calls` note, before it is taken as a regression.
 
-In the `compare.sh` run, the seven scenarios of `test/soak/nginx.conf`
-failed their window check in both builds on aarch64: they counted
-`ngx_mrb_run` then, and callgrind recorded two calls of it per request (see
-"Agent proxy scenarios in the comparison"). They count
-`ngx_mrb_start_fiber` now. A null change on 2026-10-04 in the same kind of
+The scenarios of `test/soak/nginx.conf` (on 2026-10-04 the seven of the first
+table above) count `ngx_mrb_start_fiber` (see
+"Agent proxy scenarios in the comparison"). A null change on 2026-10-04 in the same kind of
 container (`compare.sh` with `next` at `45c9e52` as the base and a branch
 that changes only `test/perf/` and the documentation as the head) found
 exactly 20000 calls of it in each window of the seven, in both builds, and
@@ -4535,12 +4515,12 @@ prints. On `next`, `ci-ok` needs the job; see "In CI" below.
 ### Known differences
 
 These differences of the bundled mruby are accepted, so a later comparison
-measures against them; the base of a pull request is `next` with mruby
-4.1 since #678 (4.1.0-rc2, and 4.1.0 since #917, which changes only the
-version string and the release date).
+measures against them.
 
-- mruby 4.1.0-rc2 against 4.0.0, both with the GC root holder of #682
-  ([the comparison on #678](https://github.com/matsumotory/ngx_mruby/pull/678)):
+- mruby 4.1.0-rc2, from which 4.1.0 differs in the version string and the
+  release date only, against 4.0.0, both with the GC root holder (the `perf`
+  job of [run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773),
+  2026-10-31, x86_64):
   `auth` 42599 → 45621 Ir per request without GC (+7.10%), and the GC share
   of the scenarios with Ruby grows, for example `auth` 3.7% → 13.5% and
   `headers` 6.6% → 20.9%; the other scenarios stay below `WARN` without GC.
@@ -4559,20 +4539,18 @@ version string and the release date).
     `GC.interval_ratio` does not change it, and a larger heap
     (`MRB_HEAP_PAGE_SIZE` 4096, or pages that `mrb_gc_add_region()` adds at
     the start) takes the GC share to 0-3% but raises the number without GC
-    in most scenarios, by up to 17%; the measurements are on #678. Since
-    #1008, `ngx_mrb_gc_settings()` (`src/http/ngx_http_mruby_gc_roots.h`)
+    in most scenarios, by up to 17%. `ngx_mrb_gc_settings()`
+    (`src/http/ngx_http_mruby_gc_roots.h`)
     turns that full GC off: the heap grows when it is full, as up to mruby
-    4.0, with no page added in advance. In the comparison of #1008 with
+    4.0, with no page added in advance. With it, compared with
     `next` at `dee9b1675` (linux/arm64), the GC share of `auth` went from
     13.4% to 4.1% and of `headers` from 17.3% to 5.6%, and no scenario
     changed by more than 1.4% without GC. The other GC settings are
     mruby's defaults. In return, a worker keeps a larger heap. A pull request
     takes the setting back if a later measurement shows a cost.
-- These differences were accepted on 2026-10-31 (the record is on #678).
 
 A comparison whose base bundles an older mruby than the head measures such
-a difference again: one with a commit of `next` from before #678 as the
-base meets the differences of mruby 4.0.0 above. The comparison with the
+a difference again. The comparison with the
 previous tag before a tag (see "Design principles" in `AGENTS.md`) has an
 older base as well: before the first pre-release of v3 the base is
 `v2.7.2`, which bundles mruby 3.3.0. No line of the file covers mruby 3.3
@@ -4766,17 +4744,13 @@ valgrind; `compare.sh` and `run.sh` run it first.
 `ci-ok` needs the job on `master` and on `next`, so a `FAIL` or an
 `ERROR` row fails the required check, and a `WARN` row does not.
 Instruction counts do not vary with the runner's speed (calibration
-above). In the 15 runs of the job that
-compared on the pull requests to `next` from #779 to #791 (2026-11-09 and
+above). In 15 runs of the job on pull requests to `next` (2026-11-09 and
 10, 16 scenarios each), every row was `ok`, the largest change 0.60%
-without GC (`responses_stream_plain_50`). Judged again without the
-constant lookups as well (the profiles of the runs of #788, #791 and #794),
-every row stays `ok`. On `master`, the latest runs of the job on the pull
-requests to `master` merged from 2026-10-19 to 2026-11-24 compared in 28
-runs (14 scenarios each; 23 of the pull requests changed `src/`,
-`mrbgems/`, `mruby/` or `build_config.rb`), and every row was `ok`; the
-largest change in either direction was -0.62% without GC
-(`proxy_stream_plain_50` on #822, 57543 to 57186 Ir per request).
+without GC (`responses_stream_plain_50`). In 28 runs on the pull requests that
+were merged into `master` from 2026-10-19 to 2026-11-24 (14 scenarios each; 23 of
+the pull requests changed `src/`, `mrbgems/`, `mruby/` or `build_config.rb`), every row was `ok`;
+the largest change in either direction was -0.62% without GC
+(`proxy_stream_plain_50`, 57543 to 57186 Ir per request).
 "Design principles" in
 [AGENTS.md](../../AGENTS.md) says what each verdict asks of the pull
 request: a `WARN` goes to the owner through the review, and a `FAIL`
@@ -4793,13 +4767,6 @@ stream_sleep 7` for +6.05% ("Known differences"). The push of the line
 runs the job again, which shows the row as `ok (accepted: ...)` and
 passes; a later change above the allowance is a `FAIL` again. A `FAIL`
 that no line covers, or an `ERROR`, keeps `ci-ok` failed.
-
-On #766, two runs of the job measured `stream_sleep` at +6.05% (`FAIL`)
-and a third run on the same base and head commits at -0.01%; the
-difference was the misses of mruby's constant cache, which the judged
-number now leaves out ("What it measures"). Judged again from the
-profiles of those runs, both give `ok` (+0.19% and -0.01%), and the first
-has the note on `const_misses`.
 
 The artifact `perf-callgrind` has the report, and for `base` and `head` the
 profiles of the windows (`callgrind/callgrind.out.<scenario>`), the output
@@ -4854,9 +4821,7 @@ answers 200, then checks that context again from its first page, once.
 The browser can also get a page that differs from the artifact after
 `check-live.mjs` has seen every page as the build: the CDN can answer a
 navigation with its copy of the earlier build after a fetch from Node got
-the new one. Until 2026-12-24 the pages differed between builds of different
-days, because the header showed the date on which the build read the star
-count of the repository. In run
+the new one. In run
 49102662142 of `site.yml` (2026-12-13), `check-live.mjs` saw all 10 pages
 as the build at its first attempt, and this step then failed because the
 `/` that Chromium got differed from the artifact; the same job passed
