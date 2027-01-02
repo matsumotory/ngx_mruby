@@ -41,16 +41,17 @@ t.assert('number-strings', 'to_f counts all the digits that an exponent takes ba
   t.assert_equal 'Infinity,0.0,10.0,5.0,1.0,1000000000.0,0.0,Infinity,100000.0', body
 end
 
-[[16, 128, 16], [8, 128, 16], [10, 512, 8]].each do |base, thousands, part|
+[[16, 128], [8, 128], [10, 512]].each do |base, thousands|
   t.assert('number-strings', "the time of to_i(#{base}) for #{thousands}000 digits") do
     status, body = number_strings_get("/digits?#{base},#{thousands}")
     t.assert_equal 'EOF', status
-    whole, pieces, right = body.split(',')
+    whole, product, right = body.split(',')
     t.assert_equal 'true', right
-    # The limit is a multiple of the time for the pieces, with room for the
-    # noise of a busy machine.
-    limit = pieces.to_f * thousands / part + 100
-    t.assert_true whole.to_f <= limit, "#{whole} ms, limit #{limit} ms (in pieces: #{pieces} ms)"
+    # Base 10 takes about 1.6 multiplications of two numbers of that size, and
+    # the others less than 0.1. Each takes more than 25 when the whole number is
+    # multiplied for every few digits.
+    limit = product.to_f * 4
+    t.assert_true whole.to_f <= limit, "#{whole} ms, limit #{limit} ms (one multiplication: #{product} ms)"
   end
 end
 
