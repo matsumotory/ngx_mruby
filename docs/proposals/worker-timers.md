@@ -381,8 +381,8 @@ count, _ = redis.pipeline([["INCR", key], ["EXPIRE", key, 60]])
 - `call` raises `CommandError` for an error reply, and `pipeline` returns it as an
   element. Both raise `ConnectionError` for a failed connection, a timeout, and a
   reply that is broken or too large.
-- The subrequest is a POST, so nginx does not send a pipeline to a second server
-  unless the operator sets `non_idempotent`.
+- The subrequest is a POST, so nginx sends a pipeline that went out to no second
+  server, and no directive changes that: a command could run twice.
 - It works where `sub_request` works, and in a timer. `mruby-redis` stays in the
   default build, and the guide says which of the two blocks.
 
@@ -397,7 +397,9 @@ every caller of a pool:
 - On a new connection, `AUTH` and `SELECT` go out first, and the commands only
   after both were accepted. In one pipeline, Redis would run the commands after a
   refused `AUTH` as its default user, and after a refused `SELECT` in another
-  database. How the two steps fit into `ngx_http_upstream` is not verified (R5).
+  database. nginx's gRPC module is the model: its output filter holds the rest of
+  a request back (`NGX_AGAIN`) until `process_header` has read an answer and posts
+  the write event. This is not verified for Redis (R5).
 - The methods refuse the commands that leave a state behind, with `ArgumentError`
   and before something is sent: `AUTH`, `HELLO`, `SELECT`, `RESET`, `QUIT`,
   `MULTI`, `WATCH`, `CLIENT`, `MONITOR`, `SCRIPT DEBUG`, and those that subscribe, replicate or
