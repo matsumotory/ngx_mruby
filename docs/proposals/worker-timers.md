@@ -153,7 +153,10 @@ The start of a run:
 2. The connection gets a pool, `sockaddr` and `local_sockaddr` of `AF_UNIX`, the
    `addr_text` `unix:`, an empty header buffer, and an `ngx_http_connection_t`
    with the `conf_ctx` of the server. `ip_hash` and `$binary_remote_addr` read the
-   address without a check for NULL.
+   address without a check for NULL. It also gets what `ngx_event_accept` gives a
+   UNIX-domain connection: a log of its own, set on the connection, its pool and
+   both events; `write->ready`; the I/O functions; both address lengths;
+   `tcp_nopush` and `tcp_nodelay` disabled; the number and the start time.
 3. The `data` of its log is an `ngx_http_log_ctx_t`, to which nginx writes the
    current request. The handler of the log is ours and names the directive:
    `ngx_http_log_error` reads `c->listening`, which a run does not have.
@@ -412,7 +415,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | W1, W2 | The service gets the method, the headers and the body; 504 and 502 come back, and the next run comes |
 | W3 to W5 | During a wait, requests are answered, the timer has one run, new events stay in the queue, and `$1` of the run survives |
 | W6 | A reload during a wait: the old worker gets the answer and ends. With `worker_shutdown_timeout`, the marker after the wait is missing, and a `post_action` of the server does not run |
-| W7 | `ip_hash`, `$binary_remote_addr` in a header, and a `limit_req` that delays. Access rules prove nothing: nginx skips them in a subrequest |
+| W7 | `ip_hash`, `$binary_remote_addr` in a header, a `limit_req` that delays, and `proxy_buffering off`. Access rules prove nothing: nginx skips them in a subrequest |
 | W8 | After 100 runs, `stub_status` has the same active connections and no run in `requests` |
 | W9, W10 | TLS with a checked certificate, and 502 for a wrong name; no free connection, and a run once one is free |
 | W11 | A `sub_request` in a block of a method written in C raises `FiberError`; a real `proxy_pass` gets the request, and the next run starts after it has ended |
