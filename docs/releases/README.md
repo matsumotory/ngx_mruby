@@ -842,11 +842,10 @@ runs a schedule only from the default branch, and runs every day at 03:47
 UTC (12:47 JST). Among the v3 tags that have `images.yml`, it takes two:
 the newest, and the newest without a pre-release part, whose images also
 carry the tags that move (`mainline`, `latest`, `stable` and their
-`-alpine` forms). Before v3.0.0 both are the newest pre-release. Decision 3
-of `docs/proposals/archive/distribution.md` on `next` (2026-12-03) names
-only the newest v3 tag; the second tag is added so that a pre-release
+`-alpine` forms). Before v3.0.0 both are the newest pre-release. The second
+is there so that a pre-release
 after a release does not leave the images behind `latest` and `stable` on
-an old base, which is what the decision is for. It reads the nginx
+an old base. It reads the nginx
 versions of `nginx:mainline` and `nginx:stable` and the digests of
 `nginx:<version>` and `nginx:<version>-alpine`, and compares them with the
 label `org.opencontainers.image.base.digest` of the images of each of the
@@ -858,7 +857,7 @@ without a pre-release part, it does the same when a tag that moves is
 missing or names another image than the one of its cell. The run pushes the
 same tags with new digests and their own attestations. It needs no
 go-ahead: the module in the images is the one of the release that was
-already published (decision 3). It starts nothing when no v3 tag has
+already published. It starts nothing when no v3 tag has
 `images.yml`, for a tag while a run of `images.yml` on it has not finished
 (the run of the tag's push among them), and when every image is built on
 the current base and every tag that moves names the image of its cell. It

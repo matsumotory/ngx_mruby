@@ -62,7 +62,7 @@ ngx_mruby has three long-lived code branches: `master`, `next` and `v2.x`. Their
 ```text
               until the promotion                 |  after the promotion
                                                   |
-next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  - - ?
+next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  --- ... --> v3.1
                                                  \
 master  -*v2.7.0--*v2.x.y-- ... -----------o------M------*------*--- ... --> v3
          :        :                        :
@@ -73,7 +73,6 @@ v2.x    -*v2.7.0--*v2.x.y-- ... -----------o----------*------*------ ... --] v2
 o  the last v2 commit on master
 :  the same commit on both branches
 M  the merge of next into master, tagged v3.0.0
-?  what next becomes after the promotion is open (see the table below)
 ]  the end of v2 support, twelve months after v3.0.0
 The merges of master into next before the promotion are not drawn.
 ```
@@ -82,7 +81,7 @@ The merges of master into next before the promotion are not drawn.
 |---|---|---|
 | `master` (default branch) | The v2 line: v2 fixes, `v2.*` releases | The v3 line: `v3.*` releases |
 | `v2.x` | The same commits as `master`: updated right after each merge into `master` | The v2 line: stability and security fixes, `v2.*` releases |
-| `next` | Development of v3 and its pre-releases | Open; the recommendation is to keep it for the development of v3.1 (see [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master)) |
+| `next` | Development of v3 and its pre-releases | Development of the next minor release, v3.1, and its pre-releases (see [Decisions on the promotion](docs/DEVELOPMENT.md#decisions-on-the-promotion)) |
 
 Until the promotion, `master` is merged into `next` after v2 fixes, so v3 has them too.
 

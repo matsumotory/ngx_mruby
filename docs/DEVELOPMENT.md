@@ -615,7 +615,7 @@ Agents prepare the pull requests, run the checks and, after the owner's
 go-ahead, publish the releases with their tags, as
 [AGENTS.md](../AGENTS.md#branches-and-pull-requests) says. The steps below
 also give the owner the go for the promotion and the repository settings of
-steps 2 and 3, as decided on 2026-12-11 (see "Decisions on the promotion" below).
+steps 2 and 3 (see "Decisions on the promotion" below).
 
 The repository has seven rulesets (as of 2027-01-01). Step 3 changes the first
 four:
@@ -663,8 +663,8 @@ The owner checks that all of these hold and gives the go before step 1:
 3. The last v2 release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. v2 fixes merged after that tag
    go out in the next v2 release from `v2.x`.
-4. The questions of "Decisions on the promotion" below are decided and
-   recorded (2026-12-11). Step 4 describes the branches as they are after the
+4. The questions of "Decisions on the promotion" below are decided, and the
+   answers are recorded there. Step 4 describes the branches as they are after the
    promotion, and that text depends on what `next` becomes, how fixes travel
    between the lines and which version the site shows.
 
@@ -719,9 +719,9 @@ The owner checks that all of these hold and gives the go before step 1:
      `site-dispatch.yml` are removed.
 
      Other workflows, scripts and documents name a branch as well, and the
-     same pull request changes them. The list comes from reading every
-     workflow and script of `next` on 2026-12-23; search again before the
-     promotion, because the files change until then:
+     same pull request changes them. Search for them again before the
+     promotion, because the files change until then (every workflow and script
+     of `next` was last read for this list on 2026-12-23):
      - `examples.yml`, `images.yml` and `tarball.yml`, which run on ready
        pull requests to `next` only: add `master`, which v3 fixes target
        after the promotion.
@@ -833,9 +833,7 @@ The owner checks that all of these hold and gives the go before step 1:
 
 ### Decisions on the promotion
 
-These were decided on 2026-12-11 and are recorded in item 19 of section 7 of
-the v3 plan (`docs/proposals/v3-plan.md` on `next`). Condition 4 asks for them
-before step 1.
+Condition 4 asks for these before step 1.
 
 - **What `next` becomes after the promotion.** It stays the development
   branch of the next minor release (v3.1), with pre-release tags, so that
@@ -844,8 +842,7 @@ before step 1.
 - **How long the last release candidate stays out before v3.0.0.** No date
   and no period is set. When v3.0.0 is released is decided at that time, from
   the state of the last release candidate and the reports against it, which
-  a period set in advance does not show (amended on 2026-12-27; before, it
-  was to be out for two weeks).
+  a period set in advance does not show.
 - **How a fix that both lines need travels after the promotion.** It is
   merged into `master` first and backported to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.
@@ -859,15 +856,13 @@ before step 1.
   v2 release when one is tagged on `master` before step 1. v2.8.0 moves the
   bundled mruby of the v2 line from 3.3.0 to 4.1.1, because mruby 3.3.0 has
   published memory-safety defects and mruby makes no maintenance releases of
-  3.x (decided on 2026-12-12).
+  3.x.
+- **Which version the site shows after the promotion.** The unprefixed paths
+  show the released v3 from `master`, and `/v2/` shows v2 from `v2.x`.
 
-Which version the site shows after the promotion was decided on
-2026-10-15 (Q1 and Q4 in section 7 of the site proposal, archived as
-[`docs/proposals/archive/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/archive/site.md#7-decisions-2026-10-15)
-on `next`; `site/README.md` there describes the site that follows from it). The site, ngx.mruby.org, is built from `docs/` by
+The site, ngx.mruby.org (`site/README.md` on `next`), is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
 v3 from `next` at the unprefixed paths, and
-v2 from `master` under `/v2/`. From the promotion on, the unprefixed
-paths show the released v3 from `master` and `/v2/` shows v2 from
-`v2.x`: steps 4, 5 and 7 move the workflows and the deployment branch
+v2 from `master` under `/v2/`. At the promotion,
+steps 4, 5 and 7 move the workflows and the deployment branch
 rule.
