@@ -224,7 +224,7 @@ nginx terminates the request.
 | An exception, or a `Fiber.yield` of the code itself | it is logged, and the next run comes after the interval, also before the waits are built |
 | A reload or SIGQUIT | no new run starts; the worker waits for an active one, whose timers are not cancelable |
 | `worker_shutdown_timeout` | the run is terminated, and the code after the wait does not run |
-| SIGTERM | the worker exits at once |
+| SIGTERM, and SIGQUIT with `master_process off` | the process exits at once |
 | A crash | what the worker had in memory is lost; the new worker starts its timers |
 
 A service that does not answer keeps an old worker until the timeouts of its
@@ -250,7 +250,9 @@ wait for the network. With `final`:
    verified).
 
 Such a worker holds one more connection, and exits up to 200 ms later, plus its
-last runs. Other workers change nothing.
+last runs. Other workers change nothing. With `master_process off`, nginx has no
+graceful shutdown, so the connection is not made and `final` has no effect; the
+reference says so.
 
 ## 4. Limits, and what waits
 
