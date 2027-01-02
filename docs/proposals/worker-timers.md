@@ -5,13 +5,18 @@ step 7 of section 6 of [the v3 plan](v3-plan.md#6-order-of-work). It rests on
 reading the code of `next` and of nginx 1.30.9 and 1.31.11. "Not verified" marks
 what no run has shown yet, with the case of section 8 that will show it.
 
+Next step: the budget periods of the reference proxy follow the clock (sections 6
+and 9), the one step that waits for nothing. It touches the example with its
+README, the guides `agent-proxy` and `proxy-examples` in both languages, and an
+expectation in `test/t/cases/agent_reference.rb`, which needs the approval that
+"Writing tests" in [AGENTS.md](../../AGENTS.md) asks for.
+
 Waits for: the release of v3.0.0 and
 [the promotion of v3](../DEVELOPMENT.md#promoting-v3-to-master), after which
 `next` is the development branch of v3.1. The code adds directives and methods,
 and changes how handlers resume and how a worker exits. Merged earlier, it would
 put into v3.0.0 a surface that no release candidate had, and v3.0.0 needs none of
-it. One step does not wait: the budget periods that follow the clock (section 9)
-change only the example.
+it.
 
 ## 1. Purpose and decision
 
