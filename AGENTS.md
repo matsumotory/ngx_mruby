@@ -709,9 +709,8 @@ How it is kept:
   replaces the one before it on its line. The check before its tag is in the
   body of a PR ("Before the tag" in `docs/releases/README.md`). The PRs, the
   release notes and `git log` keep the history. A file that keeps it as
-  well grows until nobody can read it before the work starts (it had
-  460 KB on 2027-01-01), and PRs that all add to it conflict with each
-  other.
+  well grows until nobody can read it before the work starts, and PRs that all
+  add to it conflict with each other.
 - A PR with base `next` updates the file in the same PR when it starts,
   changes or finishes an item of the queue or the work in progress. A PR
   that does neither leaves the file alone: its own merge and the new heads
@@ -803,7 +802,7 @@ How it is kept:
   never copy private conversation text, message identifiers, personal
   environment details or internal circumstances. This applies to commit
   messages, PR and issue text, comments, HANDOFF and other documentation
-  (recording policy, 2026-11-02). Distinguish adopted decisions from
+  alike. Distinguish adopted decisions from
   proposals. Do not rewrite existing public git history without
   an explicit decision; report any sensitive historical content privately.
 - Public checkpoints use repository-relative paths and public commit/PR/run
