@@ -160,9 +160,10 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
 - The counts and the cache live in the shared memory of one nginx. Several
   nginx servers count apart, and these parts have no limit across them. An
   access handler can ask a service that counts for all of them, when it speaks
-  HTTP ([Call an HTTP API from a handler](http-api.md)). Counts that the servers
-  exchange, and Redis without blocking the worker, are
-  [designed and not built](../proposals/worker-timers.md).
+  HTTP ([Call an HTTP API from a handler](http-api.md)). Redis without blocking
+  the worker, in which an access handler could keep such a count, is
+  [designed and not built](../proposals/worker-timers.md). These parts themselves
+  have no design for a count that servers share.
 - The windows of a limit are fixed and end on the hour (or on the minute,
   for a window of 60 seconds): a principal can send up to twice the limit
   around the end of a window.
