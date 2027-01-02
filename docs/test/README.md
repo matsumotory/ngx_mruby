@@ -1740,8 +1740,8 @@ then the values that every version must give:
 | `/sub_request` | `Nginx::Async::HTTP.sub_request` from a content handler |
 | `/handshake` | The SSL handshake handler of the server ran once for the connection of each request, with the server name of the client and TLS 1.3 |
 
-Not covered: early data (0-RTT), Encrypted Client Hello (the other half of
-the item "Confirm HTTP/3 and ECH paths call the SSL handshake handler" of
+Not covered: early data (0-RTT), Encrypted Client Hello (the item "Confirm that
+the ECH path calls the SSL handshake handler" of section 8 of
 `docs/proposals/v3-plan.md`: nginx's `ssl_ech_file` needs OpenSSL 4.0
 or later, which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
 other cells have 3.5.10 and the docker forms of this file 3.0.2), and HTTP/3 with several workers, where nginx

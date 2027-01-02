@@ -44,9 +44,7 @@ English is primary and Japanese is a translation (decision 9 in
   (Japanese) is the source; the site renders it and GitHub shows the same
   files. `README.md` keeps the definition, the branch table and links into
   the site.
-- **Four kinds of page**, as
-  [Pillar F](../docs/proposals/v3-plan.md#pillar-f-documentation-site-examples-video)
-  of the v3 plan proposes after Diátaxis: Start (tutorial), Guides
+- **Four kinds of page**, after Diátaxis: Start (tutorial), Guides
   (how-to), Reference and Concepts (explanation).
 - **Version and language** appear in the URL and the header of every page.
 - Pages with three or more second-level headings get an on-page table of
@@ -76,9 +74,8 @@ OpenResty, and no place for an introduction video until one exists
 
 ## Versions and languages
 
-- v3 at unprefixed paths, v2 under `/v2/`: Pillar F's "stable URL" with
-  "no live version switcher". These URLs hold before v3.0.0 too, with the
-  development banner below from the launch (decided on 2026-10-15). The
+- v3 at unprefixed paths, v2 under `/v2/`, without a live version switcher.
+  These URLs hold before v3.0.0 too, with the development banner below. The
   footer links each page's version to the other version's index
   ([Components and interactions](DESIGN.md#components-and-interactions)
   in `DESIGN.md`).
@@ -270,7 +267,7 @@ describes. The generator copies the configuration, the script, the request
 and the response that the case compares into the page, with a line that names the case and the
 date of the last commit to those files. Nothing is copied by hand, and the
 generator stops the build when a referenced file or case is missing.
-`examples/<use>/` of Pillar F packages the same configuration and script
+`examples/<use>/` packages the same configuration and script
 with a `compose.yaml` for readers who want to run them, and its CI job
 compares the output with the same expected response: each
 `examples/<use>/` starts in CI and returns the output its README states.
@@ -320,11 +317,9 @@ these compared values, labeled as such, and no other part of a response.
 The expected values are in files next to the scripts, which the case reads
 and the generator copies, so that nothing on the page is copied by hand.
 The samples of the planned features of step 7 of
-[the v3 plan](../docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
-(`body_json` and the event filter of 7b, timers and Redis of 7d, the
-reference proxy of 7e) appear when the feature and its test merge; a page never shows a sample
-of a feature that has not merged. The shared dictionary of 7a (#898) and the
-first-byte deadline of 7c (#899) have their samples in the directive reference. Until v3.0.0, each v3 sample carries the
+[the v3 plan](../docs/proposals/v3-plan.md#6-order-of-work)
+appear when the feature and its test merge; a page never shows a sample
+of a feature that has not merged. Until v3.0.0, each v3 sample carries the
 label "New in v3, in development".
 
 ### The home page example
@@ -412,8 +407,9 @@ push to `next`.
   links rewritten to site routes, links into `src/` or `test/` turned into
   GitHub URLs. It turns each diagram block into a figure with HTML
   labels around the inlined drawing, and copies each [sample](#samples) from the
-  test files that pin it. The generated reference of Pillar
-  F goes the same way. Nothing generated is committed.
+  test files that pin it. The reference that
+  [Pillar F of the v3 plan](../docs/proposals/v3-plan.md#pillar-f-documentation-site-examples-video)
+  is to generate from `src/` goes the same way. Nothing generated is committed.
 - **Why `next`, not a separate branch**: a documentation change and its
   rendering are reviewed in one pull request, and its author builds and
   checks the site with `npm run check:ci` before the review. `gh-pages` shows what a separate branch does over
