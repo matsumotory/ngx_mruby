@@ -28,7 +28,8 @@ also describes how to point Claude Code and Codex at a proxy like this
 one, and how to trace requests with OpenTelemetry.
 
 On 2026-12-08, Claude Code, Codex and curl were run through
-this proxy, with the Anthropic API and the OpenAI API as its providers
+this proxy as it was on that day, with the Anthropic API and the OpenAI API as
+its providers
 ("Real providers" below): every stream arrived uncompressed and was charged, and the
 prompt-cache tokens were charged as the clients' own records show them
 (cache reads of the Responses API were not seen from a real client; the

@@ -230,8 +230,8 @@ event with the usage, is charged by an estimate;
 lists what it leaves out.
 
 On 2026-12-08, Claude Code, Codex and curl were run through
-the reference proxy, with the Anthropic API and the OpenAI API as its
-providers. Claude Code and Codex worked with the settings below. Every stream arrived
+the reference proxy as it was on that day, with the Anthropic API and the
+OpenAI API as its providers. Claude Code and Codex worked with the settings below. Every stream arrived
 uncompressed and was charged, although the clients asked for compressed
 answers. The cache writes and
 cache reads of the Messages API were charged as Claude Code's own record
