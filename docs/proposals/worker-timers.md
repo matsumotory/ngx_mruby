@@ -350,8 +350,9 @@ and logs one line at the level `error` per pass.
 **How far a budget can be exceeded**: by what the other hosts charge within an
 interval and a pass, and by the requests in flight, as on one host. A host that
 cannot be reached counts with its last known totals, with one line at the level
-`warn`, and the excess grows until it is back. What is charged under a 17th id
-counts only on its own host until the period ends.
+`warn`, and the excess grows until it is back. What is charged under an id that a
+host left out does not count there until the period ends; hosts can leave out
+different ones, by the order in which they meet them.
 
 ## 7. Redis as an upstream
 
@@ -475,7 +476,7 @@ reference, its guide and the release notes in both languages.
 | The budget periods of the reference proxy follow the clock | nothing | B5 on one host, and the time that is left in `retry-after` |
 | `mruby_redis_pass` and `Nginx::Async::Redis` | the promotion | R1 to R12 but R11, and the same calls against a real Redis server |
 | TLS to Redis, with the certificate checked by default | Redis | For a wrong name or an unknown issuer, the server gets no command |
-| `mruby_worker_timer` | the promotion | T1 to T8; useful alone, to read a file again or to write counters out |
+| `mruby_worker_timer` | the promotion | T1 to T8 and the first half of W17; useful alone, to read a file again or to write counters out |
 | Waits in a timer | the timers | W1 to W17. If they cannot pass, the way out is a small HTTP client in C, and the timers stay. With Redis built, R11 |
 | `final` | the waits | F1 to F6 |
 | The guide that sends events to a collector | the waits, `final` | E1 to E9 |
