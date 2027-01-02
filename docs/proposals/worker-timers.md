@@ -142,7 +142,7 @@ a free connection skips the run, with nginx's line in the log.
 To nginx, a run is the request of a client on a UNIX-domain socket that sends
 nothing more and does not leave. Neither njs nor lua-nginx-module makes
 subrequests from a timer, so there is no precedent: all of this section is not
-verified until W1 to W16 pass.
+verified until W1 to W17 pass.
 
 The start of a run:
 
@@ -197,7 +197,10 @@ only kinds of a request, so it has to keep today's text for a call outside one.
 **The resume.** `ngx_http_mrb_resume` gets a branch for a timer, beside that of
 `mruby_set`. The latter is a precedent for a sleep only, because `sub_request`
 raises in `mruby_set`: the resume after a subrequest, outside a phase checker, is
-new. Where another kind answers a failure with 500, the run ends.
+new. Where another kind answers a failure with 500, the run ends. So does, at the
+start and at each resume, a fiber that yields while neither `async_sleep_pending`
+nor `sub_response_more` is set, because nothing would wake it: one line goes to
+the log at the level `error`, the fiber is released, and the next tick is armed.
 
 **The end.** The write event handler becomes the empty one again, `c->read->eof`
 is set, and `ngx_http_close_request` drops the reference of the run. A subrequest
@@ -212,7 +215,7 @@ nginx terminates the request.
 |---|---|
 | The service is slow or gone | `sub_request` returns 504 or 502, by the timeouts of the location |
 | The answer is above `subrequest_output_buffer_size` | nginx terminates the run: the code after the call does not run, and the next run comes after the interval |
-| An exception | it is logged, and the next run comes after the interval |
+| An exception, or a `Fiber.yield` of the code itself | it is logged, and the next run comes after the interval, also before the waits are built |
 | A reload or SIGQUIT | no new run starts; the worker waits for an active one, whose timers are not cancelable |
 | `worker_shutdown_timeout` | the run is terminated, and the code after the wait does not run |
 | SIGTERM | the worker exits at once |
@@ -414,6 +417,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | W13 | W11 under `lingering_close always`, the only way to `ngx_http_finalize_connection`: it fails without `eof` |
 | W14 | A handler of the service's location sets a request header, after a `sub_request` without options |
 | W15, W16 | An answer that is too large ends the run, and the next one comes; a second `sub_request` after a 502 |
+| W17 | The code calls `Fiber.yield` itself, at its start and after a sleep: one line, and the next run comes. The step without waits has the first half |
 | F1 to F6 | Events from before and after a reload arrive, each `final` timer runs once more, a worker without one exits as before (F4), and no last run starts after `worker_shutdown_timeout` (F5) or at SIGTERM |
 | E1 to E7 | 250 requests give 250 events in three POSTs; no client waits for the collector; a 503 repeats the batch; the queue stays at its bound; a 400 is counted; no secret is in a POST; a reload loses nothing |
 | E8 | A batch without an answer is counted as unknown, or logged at the exit |
@@ -445,7 +449,7 @@ reference, its guide and the release notes in both languages.
 |---|---|---|
 | The budget periods of the reference proxy follow the clock | nothing | B5 on one host, and the time that is left in `retry-after` |
 | `mruby_worker_timer` | the promotion | T1 to T8; useful alone, to read a file again or to write counters out |
-| Waits in a timer | the timers | W1 to W16. If they cannot pass, the way out is a small HTTP client in C, and the timers stay |
+| Waits in a timer | the timers | W1 to W17. If they cannot pass, the way out is a small HTTP client in C, and the timers stay |
 | `final` | the waits | F1 to F6 |
 | The guide that sends events to a collector | the waits, `final` | E1 to E8 |
 | Budgets that hosts exchange | the waits, the clock periods | B1 to B7 |
