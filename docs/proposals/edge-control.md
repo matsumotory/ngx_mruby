@@ -42,8 +42,11 @@ supports this interaction without copying domain policy into its routing layer.
    separate bounded worker facility, not network I/O from the log handler.
 
 Reuse the execution-context work and phase validity of
-[core stabilization](archive/core-stabilization.md), plus the shared dictionary, JSON
-field reader, worker timers, sockets and provider-transport work of
+[core stabilization](archive/core-stabilization.md), the shared dictionary
+([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict)) and the JSON
+field reader
+([`Nginx::Request#body_json`](../class_and_method/README.md#nginxrequestbody_jsonpath---object)),
+plus the worker timers, sockets and provider-transport work of
 [the v3 plan](v3-plan.md#agent-proxy-the-v3-use-case). Prefer nginx `map`,
 `limit_req` and `limit_conn` where a fixed configuration is enough. New APIs need
 measured evidence that the existing mechanisms cannot express the required policy.
@@ -324,7 +327,7 @@ the gateway checks each event before it goes on:
 
 ## Delivery and acceptance
 
-First preserve current correctness and the Pillar B stabilization order. Then add
+First preserve current correctness. Then add
 mock recipes alongside the existing agent-proxy work, one policy boundary at a
 time. These are the directions of the work; detailed API shapes, compatibility
 profiles and release placement remain under design. A later implementation PR
