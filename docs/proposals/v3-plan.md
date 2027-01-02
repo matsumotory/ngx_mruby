@@ -257,9 +257,8 @@ this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Non-blocking socket API on the nginx event loop with a per-worker connection pool (Redis, HTTP APIs, certificate stores). Evaluate mruby 4.0 `mruby-task` with an nginx HAL versus extending the Fiber design. This is the prerequisite for Redis, external auth and certificate lookup; until it exists, the reuse of connections belongs to the gem of the client. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | additive | 3.5 |
+| Worker timers whose code can wait, and Redis as an nginx upstream ([worker-timers.md](worker-timers.md)). A timer of each worker calls HTTP services with `sub_request`, and Redis comes as an upstream protocol on the same wait, so nginx keeps the connections. There is no general socket API: every use of the ledger speaks HTTP or can use Redis, and the design names the condition under which one is looked at again. mruby-redis, which blocks its worker, stays in the default build, pinned in `build_config.rb.lock`. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry), [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache). | additive | 3.5 |
 | `Nginx::SSL`: keep for lookups nginx variables cannot express (external stores, tenant logic, ECH outer SNI); chain with nginx's own `cert_cb` or reject the combination at config time; add an in-process certificate cache with TTL; verify behaviour under ECH. | additive; behavior where the combination is rejected | 3.1, 3.4 |
-| Redis on the new socket API. mruby-redis, which blocks its worker, is in the default build, pinned in `build_config.rb.lock`. | additive | |
 | Read-only TLS facts for Ruby (`$ssl_curve`, ECH status, protocol). | additive | 3.4 |
 | stream: `preread` and `content` phase handlers, variables, SNI-based routing; stream APIs share their implementation with HTTP through the common layer. | additive / behavior | |
 
@@ -437,8 +436,8 @@ What is left of the features (step 7 of section 6 is the agent proxy):
 | Feature | What it adds for the proxy | Pillar | Impact | Step |
 |---|---|---|---|---|
 | What is left of the SSE event filter ([`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code), designed in [sse-event-filter.md](archive/sse-event-filter.md), whose section 7 says why these parts were left out): the C-side measures of named JSON fields and the count of the characters of text deltas. Also open: each read and assignment of `Nginx::Var` takes memory from the request pool, so code that uses it for every listed event makes the memory of one response grow with its number of listed events; the directive reference tells users to assign once per response, and a change of `Nginx::Var` comes in a PR of its own. serves: [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | The usage of a stream in `access_log` without Ruby, and the characters of text deltas, to estimate the output of a cut stream. | C | additive | 7b |
-| Non-blocking socket API and Redis on it (the Pillar C rows). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Budgets shared by several proxy hosts in an external store. A log handler cannot wait (`Nginx::Async` raises there), so the charges are queued per worker and sent by a worker timer. | C | additive | 7d |
-| Worker timers: a repeating timer per worker, stopped when the worker exits. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Sends the queued charges, and refreshes the local copy of the shared budgets and the key and price tables without a reload. | C | additive | 7d |
+| Budgets that several hosts count together, and Redis as an nginx upstream ([worker-timers.md](worker-timers.md), sections 6 and 7). serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache). | One budget per client for all hosts of the reference proxy, which exchange their totals over HTTP from a worker timer, without an external store; and limits and values in Redis without blocking the worker. | C | additive | 7d |
+| Worker timers whose code can wait, with a last run before the worker exits ([worker-timers.md](worker-timers.md), sections 2 to 5). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | A log handler cannot wait (`Nginx::Async` raises there), so it queues its events, and the timer sends them. A timer also exchanges the totals of the budgets, and reads the key and price tables again without a reload. | C | additive | 7d |
 | Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook ([upstream-peer-hook.md](archive/upstream-peer-hook.md)), chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request ([the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0 |
 | Several `sub_request` calls at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | A lookup in several services before the request goes upstream, without waiting for one after the other. | C | additive | after v3.0.0 |
 
@@ -485,11 +484,11 @@ done. What the others have left:
   - of part (b), the JSON body read and the SSE event filter: the C-side
     measures of named JSON fields, the count of text-delta characters, and the
     Ruby share of the event filter at its target (section 8);
-  - part (d): the non-blocking socket API with worker timers, Redis on it (first
-    among the Pillar C rows), and budgets shared across hosts. It does not hold
-    back v3.0.0 (item 16 of section 7). The design of the socket API is still to
-    be evaluated (the Pillar C row), and until (d) lands the reference proxy
-    keeps its budgets in the shared dictionary of one host.
+  - part (d): worker timers, waits in them, budgets shared across hosts, and
+    Redis as an nginx upstream. The design and the order of the pull requests are
+    in [worker-timers.md](worker-timers.md). The code is for v3.1 (item 16 of
+    section 7), and until it lands the reference proxy keeps its budgets in the
+    shared dictionary of one host.
 - Step 8, **capabilities on demand** (Pillar C, the rows that step 7 does not
   schedule): SSL repositioning, read-only TLS facts and stream phases only
   when asked.
@@ -582,10 +581,12 @@ done. What the others have left:
 15. In 3.0.0 the content handler of a subrequest that returns
     `Nginx::HTTP_OK` without output answers 500, so that
     `auth_request` fails closed.
-16. Part (d) of step 7 of section 6, the non-blocking socket API with
-    worker timers, Redis on it and budgets shared across hosts, **does not hold
-    back v3.0.0**. The design of the socket API has not been evaluated yet;
-    making (d) a condition would leave open when v3.0.0 can be tagged.
+16. Part (d) of step 7 of section 6, worker timers with waits in them, budgets
+    shared across hosts and Redis as an nginx upstream, **is for v3.1 and does not
+    hold back v3.0.0**. It is new surface, and it changes how handlers resume and
+    how a worker exits, which no release candidate of v3.0.0 has had. Its base is
+    the timers and `sub_request`, and not a general socket API
+    ([worker-timers.md](worker-timers.md), section 1).
 17. The target of the Ruby share of the event filter (1 H, section 8) **does
     not hold back v3.0.0**. Before a session runs Claude Code and Codex against
     the reference proxy, it states the keys, the models, the
