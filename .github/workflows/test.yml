@@ -365,13 +365,6 @@ jobs:
           echo $BUILD_WITH_OPENSSL_SRC
           echo $SANITIZER
           echo "$OPENSSL_SRC_VERSION"
-      - name: before_install
-        env:
-          NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
-          BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
-          BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
-        run: |
-          sudo apt-get -qq update
       - name: install
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
@@ -379,7 +372,7 @@ jobs:
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           CXX: g++
         run: |
-          sudo apt-get -qq install rake bison git gperf zlib1g-dev g++-11 libstdc++-11-dev valgrind
+          sh test/ci/apt_install.sh rake bison git gperf zlib1g-dev g++-11 libstdc++-11-dev valgrind
           sudo apt-get remove -y libssl-dev
           if [ "$CXX" = "g++" ]; then
             export CXX="g++-11" CC="gcc-11" LD="gcc-11"
@@ -658,8 +651,7 @@ jobs:
       - name: install
         if: steps.scope.outputs.run == 'yes'
         run: |
-          sudo apt-get -qq update
-          sudo apt-get -qq install rake bison git gperf zlib1g-dev ruby valgrind
+          sh test/ci/apt_install.sh rake bison git gperf zlib1g-dev ruby valgrind
           valgrind --version
       - name: Check out the base
         if: steps.scope.outputs.run == 'yes'

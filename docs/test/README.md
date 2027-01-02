@@ -440,6 +440,22 @@ another reason (a failed `changes` job) fails `ci-ok`, as does a needed job
 that did not pass. A pull request whose run skipped jobs that its files do
 not need meets condition 2 of "Review and merge" with that run.
 
+### The packages that a job installs
+
+The jobs `build` and `perf` install their Ubuntu packages with
+`sh test/ci/apt_install.sh PACKAGE...`. apt ends a try when a server sends
+nothing, and waits for one that sends slowly. The mirror of some regions does
+that: in the cell 1.30.9 of the nightly run of 2027-01-01
+([run 53180514558](https://github.com/matsumotory/ngx_mruby/actions/runs/53180514558)),
+the packages took 38 minutes, and the cell reached its `timeout-minutes` of 60
+in the tests. The script gives `apt-get update` and the download 60 seconds
+each, and 180 for a second and a third try, which leave out the first mirror of
+the runner's list. Without success, it fails with the command that it could not
+finish. It never stops an installation that has begun.
+
+`sh test/ci/apt_install_test.sh` checks the tries with programs that stand for
+`apt-get`, `sudo` and `timeout`. Run it after a change of the script.
+
 ### Files that do not belong in the repository
 
 The `files` job runs `test/check_added_files.sh BASE HEAD TIP`. The script
