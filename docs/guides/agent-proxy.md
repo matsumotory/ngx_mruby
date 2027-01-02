@@ -555,7 +555,7 @@ callgrind (`test/perf/compare.sh`). Its handlers `agent_auth.rb` and
 `agent_route.rb` of `test/soak/handlers/` look up the client key and route by the `model` of the body as the recipes above do,
 in the perf lane's own configuration. On 2026-10-14, with `PERF_N=20000`
 and nginx 1.31.6, in an Ubuntu 22.04 container on aarch64, the tree of
-`next` at `bc2488a` with mruby 4.0.0 measured:
+`next` at `bc2488a`, with its mruby 3.3.0 replaced by 4.0.0 (#561), measured:
 
 | What | Instructions per request (without GC) |
 |---|---|
