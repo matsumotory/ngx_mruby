@@ -314,7 +314,7 @@ Agents prepare the pull requests, run the checks and, after the owner's
 go-ahead, publish the releases with their tags, as
 [AGENTS.md](../AGENTS.md#branches-and-pull-requests) says. The steps below
 also give the owner the go for the promotion and the repository settings of
-steps 2 and 3; those parts are recommendations (see "Open questions" below).
+steps 2 and 3 (see "Decisions on the promotion" below).
 
 The repository has seven rulesets (as of 2027-01-01). Step 3 changes the first
 four:
@@ -351,14 +351,14 @@ makes one commit of them, and a rebase makes new ones in their place.
 The owner checks that all of these hold and gives the go before step 1:
 
 1. A `v3.0.0-rc.N` pre-release is tagged on `next`, CI passed on it, and no
-   defect reported against it blocks the release. How long the last release
-   candidate stays out is open (see "Open questions" below).
+   defect reported against it blocks the release. No date and no period is
+   set for the release (see "Decisions on the promotion" below).
 2. The v3 migration guide and the release notes of v3.0.0 are complete.
 3. The last 2.x release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. 2.x fixes merged after that tag
    go out in the next 2.x release from `v2.x`.
-4. The open questions below are decided and recorded, in the v3 plan or in
-   this section. Step 4 describes the branches as they are after the
+4. The questions of "Decisions on the promotion" below are decided, and the
+   answers are recorded there. Step 4 describes the branches as they are after the
    promotion, and that text depends on what `next` becomes, how fixes travel
    between the lines and which version the site shows.
 
@@ -472,36 +472,38 @@ The owner checks that all of these hold and gives the go before step 1:
    `make_latest` defaults to `true` for a published release; in the web form,
    leave "Set as latest release" unselected.
 
-### Open questions
+### Decisions on the promotion
 
-The v3 plan does not decide these yet. Each has a recommendation. Condition 4
-requires them to be decided before step 1.
+Condition 4 asks for these before step 1.
 
-- **What `next` becomes after the promotion.** Recommendation: keep it as the
-  development branch of the next minor release (3.1), with pre-release tags, so
-  that `master` stays the released 3.x line that users of the default branch
-  build, as it is the released 2.x line today. The other choice is to retire
-  `next` and develop 3.1 on `master`.
+- **What `next` becomes after the promotion.** It stays the development
+  branch of the next minor release (3.1), with pre-release tags, so that
+  `master` is the released 3.x line that users of the default branch build, as
+  it is the released 2.x line today.
 - **How long the last release candidate stays out before v3.0.0.** No date
   and no period is set. When v3.0.0 is released is decided at that time, from
-  the state of the last release candidate and the reports against it.
-- **How a fix that both lines need travels after the promotion.**
-  Recommendation: fix `master` first and backport the fix to `v2.x` on a
+  the state of the last release candidate and the reports against it, which
+  a period set in advance does not show.
+- **How a fix that both lines need travels after the promotion.** It is
+  merged into `master` first and backported to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.
   Merging `v2.x` into `master` would also bring changes made only for 2.x.
 - **Who gives the go for the promotion and changes the repository settings
-  in steps 2 and 3.** Recommendation: the owner. Whether condition 1 holds is
-  a judgment, the go-ahead for the release of step 6 is the owner's, and
-  the settings need admin rights; a mistake there lets `v2.x` move to 3.x.
-  AGENTS.md does not cover the go or the repository settings yet.
+  in steps 2 and 3.** The owner. Whether condition 1 holds is a judgment, the
+  go-ahead for the release of step 6 is the owner's, and the settings need
+  admin rights; a mistake there lets `v2.x` move to 3.x. AGENTS.md does not
+  cover the go or the repository settings yet.
+- **The last 2.x release on `master`** (condition 3) is v2.8.0, or a later
+  2.x release when one is tagged on `master` before step 1. v2.8.0 moves the
+  bundled mruby of the 2.x line from 3.3.0 to 4.1.1, because mruby 3.3.0 has
+  published memory-safety defects and mruby makes no maintenance releases of
+  3.x.
+- **Which version the site shows after the promotion.** The unprefixed paths
+  show the released 3.x from `master`, and `/v2/` shows 2.x from `v2.x`.
 
-Which version the site shows after the promotion was decided on
-2026-10-15 (Q1 and Q4 in section 7 of the site proposal, archived as
-[`docs/proposals/archive/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/archive/site.md#7-decisions-2026-10-15)
-on `next`; `site/README.md` there describes the site that follows from it). The site, ngx.mruby.org, is built from `docs/` by
+The site, ngx.mruby.org (`site/README.md` on `next`), is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
 3.x from `next` at the unprefixed paths, and
-2.x from `master` under `/v2/`. From the promotion on, the unprefixed
-paths show the released 3.x from `master` and `/v2/` shows 2.x from
-`v2.x`: steps 4, 5 and 7 move the workflows and the deployment branch
+2.x from `master` under `/v2/`. At the promotion,
+steps 4, 5 and 7 move the workflows and the deployment branch
 rule.
