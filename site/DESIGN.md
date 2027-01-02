@@ -1312,8 +1312,10 @@ identifier as one word, tell a continued line of code from a new line, read
 numbers in separate columns, see the same example the same length in both
 languages, find the guides in the order in which the documentation index
 presents them, and tell the links of the planned use cases apart. This section
-has the rules for that, the sources read and the measurements. Values were measured in WebKit at 402 by 664 px and in Chromium at
-1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
+has the rules for that, the sources read and the measurements. The values and
+counts of this section were measured on 2026-12-07. The pages and the checks
+have changed since, and a run of the checks prints the counts of its day. They
+were measured in WebKit at 402 by 664 px and in Chromium at 1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
 face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
 320 px and at 200% code text where reflow was at stake.
 
@@ -1525,7 +1527,8 @@ Known, not fixed here:
 - A break after a hyphen, slash or dot inside an identifier
   (`3.0.0-|alpha.4`).
 - Lines whose first visual line holds only their indentation, where the
-  code area holds fewer than 36 characters: 834 in all the conditions of
+  code area holds fewer than 36 characters: 840 on that day (6 of them in
+  samples that the home page had) in all the conditions of
   `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
   at 200% (8 of them at 402 px).
 - Gaps of 2 em or more in the middle of a Japanese block whose longest line
