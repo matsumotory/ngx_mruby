@@ -29,10 +29,13 @@ mirrors=${APT_MIRRORS:-/etc/apt/apt-mirrors.txt}
 
 download() {
     for limit in ${APT_INSTALL_LIMITS:-60 180 180}; do
-        if sudo timeout -k 10 "$limit" apt-get -q -y "$@"; then
-            return 0
-        fi
-        echo "apt_install.sh: no success within $limit seconds: apt-get $*"
+        status=0
+        sudo timeout -k 10 "$limit" apt-get -q -y "$@" || status=$?
+        case $status in
+            0) return 0 ;;
+            124 | 137) echo "apt_install.sh: stopped after $limit seconds: apt-get $*" ;;
+            *) echo "apt_install.sh: exit status $status: apt-get $*" ;;
+        esac
         if [ -f "$mirrors" ]; then
             sudo sed -i '/priority:1$/d' "$mirrors"
         fi
