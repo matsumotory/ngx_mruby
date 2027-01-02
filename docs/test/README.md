@@ -4453,8 +4453,8 @@ scenarios with an upstream by a few tenths of a percent as well; a change
 of these scenarios near `WARN` needs a second run, and the
 `non_buffered_calls` note, before it is taken as a regression.
 
-The seven scenarios of `test/soak/nginx.conf` count
-`ngx_mrb_start_fiber` (see
+The scenarios of `test/soak/nginx.conf` (on 2026-10-04 the seven of the first
+table above) count `ngx_mrb_start_fiber` (see
 "Agent proxy scenarios in the comparison"). A null change on 2026-10-04 in the same kind of
 container (`compare.sh` with `next` at `45c9e52` as the base and a branch
 that changes only `test/perf/` and the documentation as the head) found
