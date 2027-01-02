@@ -4518,7 +4518,9 @@ These differences of the bundled mruby are accepted, so a later comparison
 measures against them.
 
 - mruby 4.1.0-rc2, from which 4.1.0 differs in the version string and the
-  release date only, against 4.0.0, both with the GC root holder:
+  release date only, against 4.0.0, both with the GC root holder (the `perf`
+  job of [run 41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773),
+  2026-10-31, x86_64):
   `auth` 42599 → 45621 Ir per request without GC (+7.10%), and the GC share
   of the scenarios with Ruby grows, for example `auth` 3.7% → 13.5% and
   `headers` 6.6% → 20.9%; the other scenarios stay below `WARN` without GC.
