@@ -383,9 +383,9 @@ every caller of a pool:
   database. How the two steps fit into `ngx_http_upstream` is not verified (R5).
 - The methods refuse the commands that leave a state behind, with `ArgumentError`
   and before something is sent: `AUTH`, `HELLO`, `SELECT`, `RESET`, `QUIT`,
-  `MULTI`, `WATCH`, `CLIENT`, `MONITOR`, and those that subscribe, replicate or
+  `MULTI`, `WATCH`, `CLIENT`, `MONITOR`, `SCRIPT DEBUG`, and those that subscribe, replicate or
   belong to a cluster. `EVAL` does what a transaction would. The list goes by
-  name, so a command that the server renamed passes it, and the guide says so.
+  name, in upper or lower case, as a String or a Symbol, so a command that the server renamed passes it, and the guide says so.
 - The connection is kept only when the last reply ended exactly at the last byte
   that was received.
 
@@ -432,7 +432,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | R1 to R4 | No value, an empty one, and 64 KiB with CR, LF and NUL; an error in a pipeline; replies cut at every byte; 100 calls over one connection |
 | R5 | After a refused `AUTH` or `SELECT`, the stand-in ran no command |
 | R6 to R8 | One byte too many, no answer, half an answer, and a reply that is too deep or too large: the code goes on |
-| R9 to R12 | 403 for a client; a value with a command in it; a timer and a handler at once; two locations with another user or database on one pool, and each refused command |
+| R9 to R12 | 403 for a client; a value with a command in it; a timer and a handler at once; two locations with another user or database on one pool, and each refused command, also in lower and mixed case and in a pipeline |
 
 **The time in CI.** No job is added: the cases run in the suite, locally and in
 each cell. With some 20 starts of nginx, the estimate is one minute in a cell, and
