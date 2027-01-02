@@ -327,16 +327,20 @@ by name, from the client ids of `tables.rb` and at most 16 host ids of the perio
 `Nginx::SharedDict#keys` returns 1,024 keys by default, in no order, and its
 worker serves nobody while it walks the zone.
 
-With C clients and H host ids, a pass of one host makes
-`(H - 1) * ceil(C * H / 256)` calls, and a period has `2 * C * (H + 1)` entries of
-256 bytes. Two periods overlap, so the zone needs `1 KiB * C * (H + 1)`. The 1 MiB
-of the example holds about 300 clients on two hosts; 1,000 clients on three hosts
-need 4 MiB and 24 calls per pass. This is calculated and not measured (B7).
+With N hosts, C clients and H host ids, which are N and the restarts within the
+period that lost the dictionary, a pass of one host makes
+`(N - 1) * ceil(C * H / 256)` calls, and a period has `2 * C * (H + 1)` entries of
+256 bytes. Two periods overlap, so the zone needs `1 KiB * C * (H + 1)`. With
+room for two restarts, the 1 MiB of the example holds about 180 clients on two
+hosts, and 1,000 clients on three hosts need 6 MiB and 40 calls per pass. This is
+calculated and not measured (B7). Above 16 ids, the exchange takes no further one
+and logs one line at the level `error` per pass.
 
 **How far a budget can be exceeded**: by what the other hosts charge within an
 interval and a pass, and by the requests in flight, as on one host. A host that
 cannot be reached counts with its last known totals, with one line at the level
-`warn`, and the excess grows until it is back.
+`warn`, and the excess grows until it is back. What is charged under a 17th id
+counts only on its own host until the period ends.
 
 ## 7. Redis as an upstream
 
@@ -430,7 +434,7 @@ sanitizer, the exit of nginx can take more than 15 seconds on a busy machine.
 | E1 to E7 | 250 requests give 250 events in three POSTs; no client waits for the collector; a 503 repeats the batch; the queue stays at its bound; a 400 is counted; no secret is in a POST; a reload loses nothing |
 | E8, E9 | A batch without an answer is counted as unknown, or logged at the exit; a 200 with rejected records is counted |
 | B1 to B6 | Two hosts exhaust one budget; an answer that comes twice; a host that restarts; a host that is down; a new period; another address gets no totals |
-| B7 | More than 1,024 entries and more than one page arrive whole, which fails with `keys` or without pages |
+| B7 | More than 1,024 entries and more than one page arrive whole, which fails with `keys` or without pages; a 17th host id gives the line and is left out |
 | R1 to R4 | No value, an empty one, and 64 KiB with CR, LF and NUL; an error in a pipeline; replies cut at every byte; 100 calls over one connection |
 | R5 | After a refused `AUTH` or `SELECT`, the stand-in ran no command |
 | R6 to R8 | One byte too many, no answer, half an answer, and a reply that is too deep or too large: the code goes on |
