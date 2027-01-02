@@ -7,8 +7,8 @@ what no run has shown yet, with the case of section 8 that will show it.
 
 Next step: the budget periods of the reference proxy follow the clock (sections 6
 and 9), the one step that waits for nothing. It touches the example with its
-README, the guides `agent-proxy` and `proxy-examples` in both languages, and an
-expectation in `test/t/cases/agent_reference.rb`, which needs the approval that
+README, the guides `agent-proxy` and `proxy-examples` in both languages,
+`site/scripts/lib/proxy-examples.mjs`, and an expectation in `test/t/cases/agent_reference.rb`, which needs the approval that
 "Writing tests" in [AGENTS.md](../../AGENTS.md) asks for.
 
 Waits for: the release of v3.0.0 and
